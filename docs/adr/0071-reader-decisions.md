@@ -45,6 +45,12 @@ In plugins/maibuk-reader/frame/app.tsx, App treats SurfacesState.focus in chrome
 
 Governs: `plugins/maibuk-reader/frame/app.tsx`
 
+### Side panel focus lands once from the drawn signal
+
+In plugins/maibuk-reader/frame/entry.ts, showSidePanel publishes ChromeState.sidePanelFocusRequest with a fresh token instead of polling for the tab to draw. SidePanel in plugins/maibuk-reader/frame/app.tsx answers sidePanelDrawn from a layout effect once the requested tab is committed and the panel is open, and the Frame lands focus only when that request is still current and its token has not landed, so a superseded or cancelled request never moves focus. contents.toggle(true) only renders the tree; the drawn signal is the sole focus landing on this path.
+
+Governs: `plugins/maibuk-reader/frame/entry.ts`, `plugins/maibuk-reader/frame/app.tsx`
+
 ### Focus falls back to the viewer when hidden bars make the surface toggle inert
 
 In plugins/maibuk-reader/frame/app.tsx, App checks toggle.closest('[inert]') before focusing the Contents or Find toggle after a surface closes. With the bars hidden the toolbar is inert and its toggle cannot take focus, so the viewer element takes focus instead. Leaving focus on the closed surface hidden field loses every reading key.

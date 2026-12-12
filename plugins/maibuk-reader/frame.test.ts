@@ -1989,10 +1989,14 @@ describe("Bookmarks in a PDF (#958)", () => {
           .getAttribute("aria-selected")
       ).toBe("true")
     );
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(el("contents-tree").querySelector('[role="treeitem"]'))
+    );
     await user.keyboard("{Shift>}B{/Shift}");
     await vi.waitFor(() =>
       expect(within(document.body).getByText(LABELS.bookmarksEmpty)).not.toBeNull()
     );
+    await vi.waitFor(() => expect(document.activeElement).toBe(el("side-tab-bookmarks")));
     expect(el("contents").hidden).toBe(false);
     await user.keyboard("{Shift>}B{/Shift}");
     expect(el("contents").hidden).toBe(true);
@@ -2001,8 +2005,8 @@ describe("Bookmarks in a PDF (#958)", () => {
     expect(el("contents").hidden).toBe(true);
   });
 
-  it("a second request supersedes the first and lands focus for the second tab only", async () => {
-    const user = await openPdf({
+  it("a second request before the first tab is drawn lands focus for the second tab only", async () => {
+    await openPdf({
       bookmarks: [
         {
           id: "b1",
@@ -2029,21 +2033,28 @@ describe("Bookmarks in a PDF (#958)", () => {
     const landed: string[] = [];
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as HTMLElement;
-      if (target.classList?.contains("bookmark__jump")) landed.push("bookmarks");
+      if (target.getAttribute?.("role") === "treeitem") landed.push("contents");
+      else if (target.classList?.contains("bookmark__jump")) landed.push("bookmarks");
       else if (target.classList?.contains("highlights__jump")) landed.push("highlights");
     };
     document.addEventListener("focusin", onFocusIn);
     try {
-      await user.keyboard("{Shift>}B{/Shift}");
-      await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]));
-      await user.keyboard("{Shift>}H{/Shift}");
+      frame?.port.deliver({ kind: "command", id: "showBookmarks" });
+      frame?.port.deliver({ kind: "command", id: "showHighlights" });
+      await vi.waitFor(() =>
+        expect(
+          within(document.body)
+            .getByRole("tab", { name: LABELS.highlights })
+            .getAttribute("aria-selected")
+        ).toBe("true")
+      );
       await vi.waitFor(() =>
         expect(document.activeElement).toBe(document.querySelector(".highlights__jump"))
       );
     } finally {
       document.removeEventListener("focusin", onFocusIn);
     }
-    expect(landed).toEqual(["bookmarks", "highlights"]);
+    expect(landed).toEqual(["highlights"]);
   });
 
   it("says the Bookmarks could not be loaded, and B adds none, when the Worker sends null", async () => {
