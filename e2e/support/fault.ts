@@ -13,14 +13,16 @@ export async function failLibraryWrites(page: Page): Promise<void> {
   await worker.evaluate(() => {
     const scope = self as unknown as { __e2eFailWrites?: boolean };
     scope.__e2eFailWrites = true;
-    type SyncAccessHandle = { write(...args: unknown[]): number; __e2ePatched?: boolean };
-    const proto = (
-      self as unknown as { FileSystemSyncAccessHandle: { prototype: SyncAccessHandle } }
-    ).FileSystemSyncAccessHandle.prototype;
+    const proto = FileSystemSyncAccessHandle.prototype as FileSystemSyncAccessHandle & {
+      __e2ePatched?: boolean;
+    };
     if (proto.__e2ePatched) return;
     proto.__e2ePatched = true;
     const original = proto.write;
-    proto.write = function (this: SyncAccessHandle, ...args: unknown[]) {
+    proto.write = function (
+      this: FileSystemSyncAccessHandle,
+      ...args: Parameters<typeof original>
+    ) {
       if (scope.__e2eFailWrites) {
         throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
       }
