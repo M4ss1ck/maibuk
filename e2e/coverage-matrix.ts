@@ -4217,8 +4217,12 @@ export const ROWS: MatrixRow[] = [
     id: "tutorial-offer",
     area: "tutorial",
     workflow:
-      "Empty Library, clean progress: offer shown; accept by keyboard; asserts: Offer focus",
-    edges: ["Decline: dismissed", "not shown after reload"],
+      "Empty Library, clean progress: offer shown; accept by keyboard; asserts: Offer focus, boundary inert as the offer closes and the run begins",
+    edges: [
+      "Decline: dismissed",
+      "not shown after reload",
+      "Start: boundary inert continuously from offer close through run start",
+    ],
     terms: ["Tutorial", "Library"],
     shortcuts: [],
     routes: ["/"],
