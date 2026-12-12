@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
 const mockEpub = vi.hoisted(() => vi.fn());
-vi.mock("epub-gen-memory/bundle", () => ({
+vi.mock("epub-gen-memory", () => ({
   default: mockEpub,
 }));
 
