@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type userEvent from "@testing-library/user-event";
-import { vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import type {
@@ -91,11 +90,53 @@ export interface ConnectOptions {
   library?: TestLibrary;
 }
 
+const KEY_WAIT_TIMEOUT_MS = 10_000;
+
+function storedKey(storage: Map<string, unknown>, changedFrom?: string): string | undefined {
+  const value = storage.get("key");
+  if (typeof value !== "string" || value === "" || value === changedFrom) return undefined;
+  return value;
+}
+
+type KeyListener = () => void;
+
+const keyListeners = new WeakMap<Map<string, unknown>, Set<KeyListener>>();
+
+function onKeySet(storage: Map<string, unknown>, listener: KeyListener): () => void {
+  let listeners = keyListeners.get(storage);
+  if (listeners === undefined) {
+    const set = storage.set;
+    const registered = new Set<KeyListener>();
+    keyListeners.set(storage, registered);
+    storage.set = (key, value) => {
+      const result = set.call(storage, key, value);
+      for (const notify of [...registered]) notify();
+      return result;
+    };
+    listeners = registered;
+  }
+  const registered = listeners;
+  registered.add(listener);
+  return () => registered.delete(listener);
+}
+
 function waitForKey(storage: Map<string, unknown>, changedFrom?: string): Promise<string> {
-  return vi.waitFor(() => {
-    const value = storage.get("key");
-    if (typeof value === "string" && value !== "" && value !== changedFrom) return value;
-    throw new Error("The MCP Key was not stored");
+  const stored = storedKey(storage, changedFrom);
+  if (stored !== undefined) return Promise.resolve(stored);
+
+  return new Promise<string>((resolve, reject) => {
+    let stop = () => {};
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error("The MCP Key was not stored"));
+    }, KEY_WAIT_TIMEOUT_MS);
+    stop = onKeySet(storage, () => {
+      const value = storedKey(storage, changedFrom);
+      if (value === undefined) return;
+      stop();
+      clearTimeout(timer);
+      resolve(value);
+    });
   });
 }
 
