@@ -2,7 +2,7 @@
 import { inflateSync } from "node:zlib";
 import { Document, Page, pdf, Text } from "@react-pdf/renderer";
 import { createElement } from "react";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { generateDocumentPdf } from "@/features/export/document-pdf";
 import { PDF_BASE_FONT } from "@/features/export/types";
 import {
@@ -13,6 +13,16 @@ import {
   sanitizePdfText,
 } from "@/features/export/pdf-text-support";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
+
+const nodeUint8Array = Object.getPrototypeOf(Buffer.prototype).constructor as typeof Uint8Array;
+
+beforeAll(() => {
+  vi.stubGlobal("Uint8Array", nodeUint8Array);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const winAnsi = new TextDecoder("windows-1252");
 const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/;
