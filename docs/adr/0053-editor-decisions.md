@@ -10,7 +10,7 @@ Decisions in the rich-text editor (src/components/editor/): TipTap and ProseMirr
 
 ### The Editor coalesces document serialization and word counting into one trailing-debounced job per typing burst, drained synchronously at every flush point
 
-In src/components/editor/Editor.tsx, runEmit serializes the document with getHTML() and counts its words once per burst, scheduled by scheduleEmit as a trailing debounce of EMIT_COALESCE_MS (300 ms) that restarts on every keystroke, because that work grows with chapter length (about 10 ms per keystroke on a 150k-character chapter on Android) and serializing mid-burst missed vsyncs on WebKit (issue #556). Every consumer is already debounced longer (the chapter store saves after 1000 ms), and the pending burst is drained synchronously on blur, on unmount, through EditorHandle.flush, and on visibilitychange to hidden, because Android kills backgrounded apps without warning. Turning it into a leading or throttled emit brings the frame drops back, and dropping a flush point lets a save, export, sync Flush, or app kill read a document missing the last keystrokes.
+runEmit in src/components/editor/Editor.tsx serializes the document with getHTML() and counts its words once per typing burst. scheduleEmit runs it as a trailing debounce of EMIT_COALESCE_MS (300 ms) that restarts on every keystroke. The work grows with chapter length (about 10 ms per keystroke on a 150k-character chapter), and serializing mid-burst missed vsyncs on WebKit (issue #556). Every consumer already debounces longer. The pending burst drains synchronously on blur, unmount, EditorHandle.flush, and visibilitychange to hidden, because Android kills backgrounded apps without warning. A leading or throttled emit brings the frame drops back. A missing flush point lets a save, export, or sync Flush read a document without the last keystrokes.
 
 Governs: `src/components/editor/Editor.tsx`
 
@@ -191,6 +191,8 @@ Governs: `src/components/editor/SelectionToolbar.tsx`
 ### The selection toolbar re-measures its position in a layout effect once it is visible
 
 In src/components/editor/SelectionToolbar.tsx a useLayoutEffect calls updatePosition when isVisible turns true. The first position is computed before the bubble is in the DOM, using maxWidth as its width. Moving this to useEffect or dropping it paints one frame at the wrong place and width.
+
+Governs: `src/components/editor/SelectionToolbar.tsx`
 
 ### The selection toolbar measures its position from the layout effect, not from a frame wait after selectionUpdate
 
@@ -403,7 +405,8 @@ onFocusCapture in useMoveMode (src/components/editor/toolbar/ToolbarArrangementL
 Governs: `src/components/editor/toolbar/ToolbarArrangementLayouts.tsx`
 
 ### useMoveMode settles the post-drop focus key on explicit signals, not a timer
-useMoveMode in src/components/editor/toolbar/ToolbarArrangementLayouts.tsx keeps focusKeyRef after a drop or cancel so the pullback above can still correct a late React Aria handoff, and clears it on explicit signals instead of a setTimeout(0): when the correction focusin lands on the expected option, on any keydown or pointerdown inside the layouts (the author's next move), and when focusout's relatedTarget is a user-focusable element outside the layouts. Clearing on the first focusin of the expected option would lose to a handoff that lands after the passive effect, since that first focusin is the effect's own. On the happy path, where the expected option never lost focus and no focusin fires at all, the key stays armed until one of those author signals; every path that moves focus or changes the config inside the dialog carries one, so no stale key can yank focus back. While carrying, leaving the layouts is likewise decided by signals, not a timer: focusout to a user-focusable element outside the layouts, a primary-button pointerdown outside the layouts or on a non-focusable non-option inside them (presses on the layouts' own containers, such as scrollbars, do not count), or a focusin on a user-focusable element outside the layouts (document listeners registered only while carrying). A null relatedTarget decides nothing, because removing the focused option during a move fires blur with a null relatedTarget while the passive effect is about to refocus the carried option inside the layouts; if that option cannot be found and focus fell to the body, the passive effect cancels the carry instead. The passive effect also refuses to refocus the expected option while focus already sits on a user-focusable element outside the layouts, so a cancel-by-leaving does not yank the author back in.
+
+useMoveMode in src/components/editor/toolbar/ToolbarArrangementLayouts.tsx keeps focusKeyRef after a drop or cancel, so the pullback can still correct a late React Aria handoff. It clears the key on explicit signals, not a setTimeout(0): the correction focusin on the expected option, any keydown or pointerdown inside the layouts, or a focusout to a user-focusable element outside them. Clearing on the first focusin would lose to a handoff that lands after the passive effect. A null relatedTarget decides nothing, since removing the focused option blurs with null. Leaving the layouts while carrying is also signal-driven, and the passive effect refuses to refocus while focus sits outside them.
 
 Governs: `src/components/editor/toolbar/ToolbarArrangementLayouts.tsx`
 

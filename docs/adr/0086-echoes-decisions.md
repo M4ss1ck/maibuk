@@ -262,7 +262,7 @@ Governs: `plugins/maibuk-echoes/highlights.ts`
 
 ### Runtime strings live in Plugin-owned runtime catalogs outside the manifest locale files
 
-In plugins/maibuk-echoes/i18n.ts, runtime strings load from locales/runtime/ catalogs the Plugin owns, while the host only supplies the app language at startup and on every change and the page re-renders from it (#415). The sibling locales/<lang>.json files serve the host manifest override contract and refuse keys naming no manifest field, so putting runtime keys there fails validation. Counted strings ship _one and _other forms for the Intl.PluralRules categories en and es select, and a count-less lookup of a plural key reads _other. In translate in plugins/maibuk-echoes/i18n.ts a counted lookup whose selected form is missing falls back to _other, then the plain key, then the key itself, so a Spanish count selecting many (for millions) reads _other. catalogFor resolves a language by its base subtag through baseLanguage and falls back to the English catalog, so an unsupported language reads English instead of failing.
+In plugins/maibuk-echoes/i18n.ts, runtime strings load from the Plugin-owned catalogs in locales/runtime/. The host supplies only the app language. The sibling locales/<lang>.json files serve the host manifest override contract and refuse keys that name no manifest field, so runtime keys there fail validation. Counted strings ship _one and _other forms. translate falls back from a missing selected form to _other, then the plain key, then the key itself, so a Spanish count selecting many reads _other. catalogFor resolves a language by its base subtag and falls back to English, so an unsupported language reads English instead of failing.
 
 Governs: `plugins/maibuk-echoes/i18n.ts`
 

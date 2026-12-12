@@ -1204,7 +1204,7 @@ Governs: `vite.config.ts`
 
 ### waitForIdleWork awaits the Plugin launch marker, not a fixed settle
 
-waitForIdleWork in e2e/support/idle.ts polls window.__maibukPluginLaunchSeam.completed instead of queueing one requestIdleCallback and sleeping 50 ms, which could expire before work earlier callbacks started on a slow machine and let an assertion pass vacuously. The marker is installed by src/features/plugins/launch-seam.ts only under ENDPOINT_SEAM_ENABLED in src/main.tsx, the same gate as the Endpoint seam, so shipped builds carry no marker. It completes in a finally around the deferred launch Plugin load, error paths included, so the wait ends when Plugin loading and lifecycle installation are done whether or not any Plugin is installed, on every engine, and still ends when delayIdleWork has parked the idle callback that schedules the load. A marker that never lands fails the helper after a bounded timeout instead of passing silently.
+waitForIdleWork in e2e/support/idle.ts polls `window.__maibukPluginLaunchSeam.completed` instead of queueing one requestIdleCallback and sleeping 50 ms. The fixed sleep can expire before earlier callbacks start on a slow machine, and then an assertion passes vacuously. src/features/plugins/launch-seam.ts installs the marker only under ENDPOINT_SEAM_ENABLED in src/main.tsx, so shipped builds carry none. It completes in a finally around the deferred launch Plugin load, errors included. The wait therefore ends on every engine, whether or not any Plugin is installed. A marker that never lands fails the helper after a bounded timeout instead of passing silently.
 
 Governs: `e2e/support/idle.ts`, `src/features/plugins/launch-seam.ts`, `src/main.tsx`
 
@@ -1272,10 +1272,10 @@ Governs: `scripts/test-guards.mjs`
 
 buildWeb in e2e/run-steps.mjs sets VITE_BUILD_TARGET=web and VITE_E2E_BUILTIN_SEED=1 for the E2E web build. The E2E only Built-in seed in src/features/plugins/builtin.ts compiles in only there, and every other build drops it. Setting the seed in shared build paths ships test seed Plugins in builds that must not carry them.
 
-Governs: `e2e/run-steps.mjs`
+Governs: `e2e/run-steps.mjs`, `src/features/plugins/builtin.ts`
 
 ### buildWeb in e2e/run-steps.mjs compiles the E2E only Update seam in only for E2E builds
 
 buildWeb in e2e/run-steps.mjs sets VITE_E2E_UPDATE_SEAM=1 for the E2E web build. The E2E only Update seam in src/features/update/e2e-seam.ts, which exposes window.__maibukUpdateSeam for the Update specs, compiles in only there, and every other build drops it. Gating the seam on the Built-in seed flag tied two unrelated test seams together and hid which build actually installs the updater seam.
 
-Governs: `e2e/run-steps.mjs`
+Governs: `e2e/run-steps.mjs`, `src/features/update/e2e-seam.ts`

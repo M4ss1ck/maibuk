@@ -64,7 +64,7 @@ Governs: `src/components/settings/useOutlineMotion.ts`
 
 ### The Settings outline jump settles from its scroll events, never from a timer armed at the jump
 
-jumpTo in src/components/settings/useSettingsOutline.ts arms no settle timer. A jump settles when scrollend fires (#1158), or JUMP_SETTLE_MS after the last scroll event once the jump's first scroll event has arrived, or at once when the jump itself knows it cannot move the scroller (no card, or the clamped target is the current position). A timer armed at the jump held for a fixed start wait, and a row reveal or layout shift that started scrolling after it expired handed the selection to the spy mid-jump. Row jumps settle from the same scroll signals, because the reveal scrolls the row into view; a row jump that never moves the scroller keeps its pin through the author's first scroll and settles after a full quiet window of no scrolling. Starting a jump cancels any settle timer a previous jump armed, so a stale timer cannot settle the new jump.
+jumpTo in src/components/settings/useSettingsOutline.ts arms no settle timer. A jump settles on scrollend (#1158), or JUMP_SETTLE_MS after the last scroll event once its first scroll has arrived, or at once when it cannot move the scroller. A timer armed at the jump, held for a fixed start wait, could expire before a row reveal or layout shift began scrolling, and then hand the selection to the spy mid-jump. Row jumps settle from the same signals. A row jump that never moves the scroller keeps its pin through the author's first scroll, then settles after a quiet window. Starting a jump cancels any settle timer a previous jump armed.
 
 Governs: `src/components/settings/useSettingsOutline.ts`
 

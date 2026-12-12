@@ -11,7 +11,7 @@ Decisions in the Reader Built-in Plugin (`plugins/maibuk-reader/`), recovered fr
 
 ### The Frame renders chrome in Preact in place while the Contents and Find engines keep writing their own DOM
 
-In plugins/maibuk-reader/frame/app.tsx, the Preact app draws the toolbar, search bar, Contents panel, page indicator, message area, password prompt, and Shelf and re-renders them in place when language, reading state, or the Shelf changes, so the UI entry.ts wires never reloads or reopens. The Contents and Find engines stay non-React and keep writing the tree and status line, while the app publishes their open state and owns the toggles aria-expanded and post-close focus, and the viewer and stage stay with entry.ts. The Frame bundles as one classic script, so app.tsx takes the Preact automatic runtime and nothing else. Moving the engines or viewer into the app without rewiring entry.ts breaks those direct DOM writes, and importing another runtime breaks the classic script bundle.
+In plugins/maibuk-reader/frame/app.tsx, the Preact app draws the toolbar, search bar, Contents panel, and Shelf in place. It re-renders when language, reading state, or the Shelf changes, so the controls entry.ts wires are never reloaded or reopened. The Contents and Find engines stay non-React and keep writing the tree and status line, while the app publishes their open state and owns the toggles' aria-expanded and post-close focus. The viewer and stage stay with entry.ts. The Frame bundles as one classic script, so app.tsx takes only the Preact automatic runtime. Moving the engines into the app without rewiring entry.ts breaks their direct DOM writes, and a second runtime breaks the classic bundle.
 
 Governs: `plugins/maibuk-reader/frame/app.tsx`
 

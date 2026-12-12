@@ -554,10 +554,6 @@ applyBookSnapshot in src/features/sync/serializer.ts hands a pulled snapshot to 
 
 Governs: `src/features/books/write.ts`, `src/features/sync/serializer.ts`
 
-### A queued note sync waits for the blocked book sync to be released, with the conflict release as the ordering witness
-
-In src/test/unit/features/sync/sync-concurrency.test.ts, releaseConflict wraps resolveConflict and records its invocation order. The note push from syncSingleNote in src/features/sync/sync-engine.ts must land after that release. If the queue is bypassed, the note push lands before the release and overwrites state while the book conflict is still open. Removing the witness leaves no fixed point that shows where the push ran.
-
 ### A pulled Version is inserted once it decrypts, without re-verifying the raw blob checksum
 
 syncVersions in src/features/sync/version-sync.ts, which sync-engine.ts runs through syncVersionsWithRetention, inserts a pulled Version once AES-GCM decrypts. Version checksums are a content hash of the snapshot, not of the raw serialized blob, so a re-hash of the decrypted bytes can never match. The test therefore mocks a naive blob hash that differs by construction; making it match would hide whether the engine still gates on the old re-hash check, which skipped every pulled Version.

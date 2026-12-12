@@ -51,7 +51,7 @@ Spot-check 20 tautology rows per batch. If you would retag more than 2, re-run t
 
 ## 5. Record
 
-- **Decisions** go into one ADR per area, `docs/adr/NNNN-<area>-decisions.md` (next free number, format of ADR 0045). Before creating one, look for an existing `*-decisions.md` ADR for that area and append to it. Each decision is a `###` heading (its title), its record, and a `Governs:` line naming the file and symbol, never a line number. Merge duplicates (consecutive `//` ids share one).
+- **Decisions** go into one ADR per area, `docs/adr/NNNN-<area>-decisions.md` (next free number, format of ADR 0045). Before creating one, look for an existing `*-decisions.md` ADR for that area and append to it. Each decision is a `###` heading (its title), its record, and a `Governs:` line naming the file and symbol, never a line number. Merge duplicates (consecutive `//` ids share one). Every ADR in `docs/adr/` costs every agent that reads it, so an entry earns its place: at most 120 words, governing at least one file outside test code, and saying what the code and tests do not. `src/test/unit/adr-records.test.ts` fails the sweep otherwise.
 - **Excuses** file one issue per `group`, with the `needs-triage` label, following `docs/agents/issue-tracker.md`. The body names the file and symbol, what the hack is, and what a fix looks like. Check `gh issue list --search` for a duplicate first.
 
 - **Contracts** go where `target` says: a `description` in `api-table` or `ui-table`, then `pnpm generate:plugin-api` or `pnpm generate:plugin-ui` to refresh the generated types and reference pages; or a sentence in the named `docs/plugins/` page, beside the topic it belongs to. Check the Plugin docs rule in `AGENTS.md` ("Read before you work") before editing those pages.
