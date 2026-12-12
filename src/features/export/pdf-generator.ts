@@ -9,13 +9,6 @@ import { embeddedPdfFontFamilies } from "@/features/export/pdf-font-registration
 import { getMargins } from "@/features/export/pdf-styles";
 import { bookPdfText, hyphenateWord } from "@/features/export/pdf-text-support";
 
-export function sanitizePdfText(text: string): string {
-  let clean = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, "");
-  clean = clean.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "");
-  clean = clean.replace(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
-  return clean;
-}
-
 let hyphenationRegistered = false;
 
 function ensureHyphenation() {
@@ -75,19 +68,12 @@ export async function generatePdf(
     throw new Error("No chapters selected for export");
   }
 
-  const sanitizedBook: Book = {
-    ...book,
-    title: sanitizePdfText(book.title),
-    authorName: sanitizePdfText(book.authorName),
-    subtitle: book.subtitle ? sanitizePdfText(book.subtitle) : book.subtitle,
-  };
-
   onProgress?.("Generating PDF document...");
 
-  const fontFamilies = await embeddedPdfFontFamilies(bookPdfText(sanitizedBook, exportChapters));
+  const fontFamilies = await embeddedPdfFontFamilies(bookPdfText(book, exportChapters));
 
   const element = createElement(PdfDocument, {
-    book: sanitizedBook,
+    book,
     chapters: exportChapters,
     options,
     fontFamilies,

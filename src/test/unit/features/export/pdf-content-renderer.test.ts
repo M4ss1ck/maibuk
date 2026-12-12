@@ -14,6 +14,7 @@ import { renderHtmlContent } from "@/features/export/pdf-content-renderer";
 import { mapCssFontToPdf } from "@/features/export/pdf-content-renderer";
 import { createPdfStyles } from "@/features/export/pdf-styles";
 import { DEFAULT_PDF_OPTIONS } from "@/features/export/types";
+import { collectText } from "@/test/support/react-text";
 
 function extractKeys(nodes: unknown[]): (string | number | null)[] {
   return nodes
@@ -21,19 +22,6 @@ function extractKeys(nodes: unknown[]): (string | number | null)[] {
       (n): n is { key: string | number | null } => n !== null && typeof n === "object" && "key" in n
     )
     .map((n) => n.key);
-}
-
-function collectText(node: unknown, out: string[] = []): string[] {
-  if (typeof node === "string") {
-    out.push(node);
-  } else if (Array.isArray(node)) {
-    node.forEach((child) => {
-      collectText(child, out);
-    });
-  } else if (node && typeof node === "object" && "props" in node) {
-    collectText((node as { props?: { children?: unknown } }).props?.children, out);
-  }
-  return out;
 }
 
 function collectImages(
@@ -504,5 +492,35 @@ describe("renderHtmlContent() block line height", () => {
     const paragraph = nodes[0] as { props?: { style?: unknown } };
     expect(paragraph.props?.style).toBe(styles.paragraph);
     expect(collectText(nodes).join("")).toBe("x");
+  });
+});
+
+describe("renderHtmlContent() text sanitization", () => {
+  it("strips control characters and lone surrogates from paragraph text", () => {
+    const nodes = renderHtmlContent("<p>abc\x00\x01\x08\x80\uD800def\uDC00</p>", styles);
+    expect(collectText(nodes).join("")).toBe("abcdef");
+  });
+
+  it("keeps emoji pairs, tabs and newlines", () => {
+    const text = "Hello 😊\nworld\ttab";
+    const nodes = renderHtmlContent(`<p>${text}</p>`, styles);
+    expect(collectText(nodes).join("")).toBe(text);
+  });
+
+  it("strips controls from code blocks and scene breaks", () => {
+    const code = collectText(
+      renderHtmlContent("<pre><code>a\x00b\uD800</code></pre>", styles)
+    ).join("");
+    expect(code).toBe("ab");
+
+    const scene = collectText(
+      renderHtmlContent('<p class="scene-break">❧\x00\uDC00</p>', styles)
+    ).join("");
+    expect(scene).toBe("❧");
+  });
+
+  it("strips controls that only appear after entity decoding", () => {
+    const nodes = renderHtmlContent("<p>a&#1;b</p>", styles);
+    expect(collectText(nodes).join("")).toBe("ab");
   });
 });

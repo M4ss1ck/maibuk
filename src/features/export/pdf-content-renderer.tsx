@@ -2,6 +2,7 @@ import { createElement, type ComponentProps, type ReactNode } from "react";
 import { Text, View, Image, Link } from "@react-pdf/renderer";
 import type { PdfStyles } from "@/features/export/pdf-styles";
 import { ENDNOTE_BACKLINK } from "@/features/export/html-sanitizer";
+import { sanitizePdfText } from "@/features/export/pdf-text-support";
 import { parseLinkUri } from "@/features/links/link-uri";
 import {
   imageAlignment,
@@ -120,14 +121,27 @@ function toReactPdfStyle(parsed: ParsedInlineStyles): ComponentProps<typeof View
   };
 }
 
+function sanitizeTextNodes(node: Node): void {
+  if (node.nodeType === Node.TEXT_NODE) {
+    node.textContent = sanitizePdfText(node.textContent ?? "");
+    return;
+  }
+
+  for (let i = 0; i < node.childNodes.length; i++) {
+    sanitizeTextNodes(node.childNodes[i]);
+  }
+}
+
 export function renderHtmlContent(html: string, styles: PdfStyles): ReactNode[] {
   if (!html) return [];
 
   const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${html}</div>`, "text/html");
+  const doc = parser.parseFromString(`<div>${sanitizePdfText(html)}</div>`, "text/html");
   const container = doc.body.firstElementChild;
 
   if (!container) return [];
+
+  sanitizeTextNodes(container);
 
   return renderBlockChildren(container, styles);
 }

@@ -13,14 +13,25 @@ export function builtInFontsCanRender(text: string): boolean {
   return true;
 }
 
+export function sanitizePdfText(text: string): string {
+  let clean = text.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, "");
+  clean = clean.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "");
+  clean = clean.replace(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+  return clean;
+}
+
+export function processPdfHtml(html: string): string {
+  return processChapterHtml(sanitizePdfText(html));
+}
+
 function chapterText(html: string): string {
-  const doc = new DOMParser().parseFromString(processChapterHtml(html), "text/html");
+  const doc = new DOMParser().parseFromString(processPdfHtml(html), "text/html");
   for (const backlink of doc.querySelectorAll(ENDNOTE_BACKLINK)) backlink.remove();
-  return doc.body.textContent ?? "";
+  return sanitizePdfText(doc.body.textContent ?? "");
 }
 
 export function documentPdfText(html: string, title: string): string {
-  return [title, chapterText(html)].join("\n");
+  return sanitizePdfText([title, chapterText(html)].join("\n"));
 }
 
 export function bookPdfText(book: Book, chapters: Chapter[]): string {
@@ -29,7 +40,7 @@ export function bookPdfText(book: Book, chapters: Chapter[]): string {
     if (!chapter.isIncludedInExport) continue;
     parts.push(chapter.title, chapterText(chapter.content ?? ""));
   }
-  return parts.filter((part) => part.length > 0).join("\n");
+  return sanitizePdfText(parts.filter((part) => part.length > 0).join("\n"));
 }
 
 const MAX_WORD_LEN = 28;

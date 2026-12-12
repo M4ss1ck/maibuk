@@ -1,11 +1,14 @@
 import { createElement } from "react";
 import { pdf, Font, Document, Page, Text, View } from "@react-pdf/renderer";
 import { createPdfStyles } from "@/features/export/pdf-styles";
-import { processChapterHtml } from "@/features/export/html-sanitizer";
 import { renderHtmlContent } from "@/features/export/pdf-content-renderer";
 import { embeddedPdfFontFamilies } from "@/features/export/pdf-font-registration";
-import { documentPdfText, hyphenateWord } from "@/features/export/pdf-text-support";
-import { sanitizePdfText } from "@/features/export/pdf-generator";
+import {
+  documentPdfText,
+  hyphenateWord,
+  processPdfHtml,
+  sanitizePdfText,
+} from "@/features/export/pdf-text-support";
 import { DEFAULT_PDF_OPTIONS } from "@/features/export/types";
 
 let hyphenationRegistered = false;
@@ -22,7 +25,7 @@ export async function generateDocumentPdf(html: string, title: string): Promise<
   const options = DEFAULT_PDF_OPTIONS;
   const fontFamilies = await embeddedPdfFontFamilies(documentPdfText(html, title));
   const styles = createPdfStyles(options, fontFamilies);
-  const content = renderHtmlContent(processChapterHtml(html), styles);
+  const content = renderHtmlContent(processPdfHtml(html), styles);
   const safeTitle = sanitizePdfText(title).trim();
 
   const element = createElement(

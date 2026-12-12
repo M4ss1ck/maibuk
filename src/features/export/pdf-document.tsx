@@ -4,8 +4,8 @@ import type { Book } from "@/features/books/types";
 import type { Chapter } from "@/features/chapters/types";
 import type { PdfExportOptions } from "@/features/export/types";
 import { createPdfStyles } from "@/features/export/pdf-styles";
-import { processChapterHtml } from "@/features/export/html-sanitizer";
 import { renderHtmlContent } from "@/features/export/pdf-content-renderer";
+import { processPdfHtml, sanitizePdfText } from "@/features/export/pdf-text-support";
 
 export interface PdfDocumentProps {
   book: Book;
@@ -14,23 +14,39 @@ export interface PdfDocumentProps {
   fontFamilies?: string[];
 }
 
+function sanitizeBookText(book: Book): Book {
+  return {
+    ...book,
+    title: sanitizePdfText(book.title),
+    authorName: sanitizePdfText(book.authorName),
+    subtitle: book.subtitle ? sanitizePdfText(book.subtitle) : book.subtitle,
+    language: book.language ? sanitizePdfText(book.language) : book.language,
+  };
+}
+
+function sanitizeChapterTitles(chapters: Chapter[]): Chapter[] {
+  return chapters.map((chapter) => ({ ...chapter, title: sanitizePdfText(chapter.title) }));
+}
+
 export function PdfDocument({ book, chapters, options, fontFamilies }: PdfDocumentProps) {
   const styles = createPdfStyles(options, fontFamilies);
+  const safeBook = sanitizeBookText(book);
+  const safeChapters = sanitizeChapterTitles(chapters);
 
-  const chapterTypeOnly = chapters.filter((ch) => ch.chapterType === "chapter");
+  const chapterTypeOnly = safeChapters.filter((ch) => ch.chapterType === "chapter");
 
   return createElement(
     Document,
     {
-      title: book.title,
-      author: book.authorName,
-      language: book.language || "en",
+      title: safeBook.title,
+      author: safeBook.authorName,
+      language: safeBook.language || "en",
     },
 
     createElement(
       Page,
       { size: options.pageSize, style: styles.coverPage },
-      renderCover(book, styles)
+      renderCover(safeBook, styles)
     ),
 
     createElement(
@@ -41,9 +57,9 @@ export function PdfDocument({ book, chapters, options, fontFamilies }: PdfDocume
         wrap: true,
       },
 
-      ...(options.includeTableOfContents ? [renderToc(chapters, styles)] : []),
+      ...(options.includeTableOfContents ? [renderToc(safeChapters, styles)] : []),
 
-      ...chapters.map((chapter, index) =>
+      ...safeChapters.map((chapter, index) =>
         renderChapter(
           chapter,
           index,
@@ -111,7 +127,7 @@ function renderChapter(
   styles: ReturnType<typeof createPdfStyles>,
   addBreak: boolean
 ) {
-  const content = chapter.content ? processChapterHtml(chapter.content) : "<p></p>";
+  const content = chapter.content ? processPdfHtml(chapter.content) : "<p></p>";
 
   const contentNodes = renderHtmlContent(content, styles);
 
