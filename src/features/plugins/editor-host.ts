@@ -37,6 +37,8 @@ export const EDITOR_CONTENT_EVENT_MS = 300;
 
 export const PENDING_REVEAL_TTL_MS = 5_000;
 
+export const PLUGIN_EDITOR_READY_TIMEOUT_MS = 5_000;
+
 export interface PluginEditorRegistration {
   id: string;
   editor: Editor;
@@ -78,8 +80,15 @@ interface PendingReveal {
   at: number;
 }
 
+interface EditorReadyWaiter {
+  entity: PluginEntityTarget;
+  timer: ReturnType<typeof setTimeout>;
+  settle: (ready: boolean) => void;
+}
+
 const editors = new Map<string, EditorEntry>();
 const pendingReveals = new Map<string, PendingReveal>();
+const editorReadyWaiters = new Set<EditorReadyWaiter>();
 const contentListeners = new Set<(entity: PluginEditorEntity) => void>();
 const focusListeners = new Set<(entity: PluginEditorEntity | null) => void>();
 
@@ -282,6 +291,7 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
   editors.set(entry.id, entry);
   if (hadFocus || input.editor.isFocused) focusedId = entry.id;
   targetAnnouncementPending = true;
+  notifyEditorReadyWaiters(entry);
   consumePendingReveal(entry);
 
   entry.dispose = () => {
@@ -306,6 +316,42 @@ export function requestEditorReveal(entity: PluginEntityTarget, range: PluginRev
     if (isPendingRevealStale(pending, now)) pendingReveals.delete(key);
   }
   pendingReveals.set(entityKey(entity), { range, at: now });
+}
+
+function waiterMatches(waiterEntity: PluginEntityTarget, registered: PluginEditorEntity): boolean {
+  if (waiterEntity.kind === "book") return registered.kind === "chapter";
+  return registered.kind === waiterEntity.kind && registered.id === waiterEntity.id;
+}
+
+function notifyEditorReadyWaiters(entry: EditorEntry): void {
+  if (editorReadyWaiters.size === 0 || !isUsable(entry)) return;
+  for (const waiter of [...editorReadyWaiters]) {
+    if (waiterMatches(waiter.entity, entry.entity)) waiter.settle(true);
+  }
+}
+
+export function waitForPluginEditor(
+  entity: PluginEntityTarget,
+  timeoutMs: number = PLUGIN_EDITOR_READY_TIMEOUT_MS
+): Promise<boolean> {
+  if (entity.kind === "canvas") return Promise.resolve(false);
+  if (entity.kind !== "book" && findEditorForEntity(entity) !== null) {
+    return Promise.resolve(true);
+  }
+  return new Promise<boolean>((resolve) => {
+    let waiter: EditorReadyWaiter;
+    const timer = setTimeout(() => waiter.settle(false), timeoutMs);
+    waiter = {
+      entity,
+      timer,
+      settle: (ready) => {
+        clearTimeout(waiter.timer);
+        editorReadyWaiters.delete(waiter);
+        resolve(ready);
+      },
+    };
+    editorReadyWaiters.add(waiter);
+  });
 }
 
 export function flushPendingEditorReveal(id: string): void {
@@ -542,6 +588,7 @@ export function resetPluginEditorHostForTests(): void {
   for (const entry of [...editors.values()]) entry.dispose();
   editors.clear();
   pendingReveals.clear();
+  for (const waiter of [...editorReadyWaiters]) waiter.settle(false);
   contentListeners.clear();
   focusListeners.clear();
   focusedId = null;

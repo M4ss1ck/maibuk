@@ -213,6 +213,7 @@ export {
 } from "@/features/plugins/navigation";
 export {
   EDITOR_CONTENT_EVENT_MS,
+  PLUGIN_EDITOR_READY_TIMEOUT_MS,
   clearPluginHighlights,
   commitPluginEditorTarget,
   getPluginEditorContent,
@@ -226,6 +227,7 @@ export {
   resetPluginEditorHostForTests,
   revealInFocusedEditor,
   setPluginEditorHighlights,
+  waitForPluginEditor,
 } from "@/features/plugins/editor-host";
 export {
   currentPluginLanguage,

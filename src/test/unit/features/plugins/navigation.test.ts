@@ -1,5 +1,16 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Editor } from "@tiptap/core";
+import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
+import {
+  PLUGIN_EDITOR_READY_TIMEOUT_MS,
+  commitPluginEditorTarget,
+  insertInFocusedEditor,
+  registerPluginEditor,
+  resetPluginEditorHostForTests,
+} from "@/features/plugins/editor-host";
+import type { PluginEditorEntity } from "@/features/plugins/types";
 import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type { DatabaseAdapter } from "@/lib/platform/types";
@@ -24,6 +35,29 @@ const {
 
 describe("Plugin entity navigation", () => {
   let testDb: DatabaseAdapter;
+  const mountedEditors: Editor[] = [];
+
+  function mountRegisteredEditor(entity: PluginEditorEntity): void {
+    const editor = new Editor({ extensions: createRichTextExtensions(), content: "<p>Hello</p>" });
+    document.body.appendChild(editor.view.dom);
+    mountedEditors.push(editor);
+    registerPluginEditor({
+      id: `nav-editor-${entity.kind}-${entity.id}`,
+      editor,
+      entity,
+      language: "en",
+    });
+    commitPluginEditorTarget();
+  }
+
+  afterEach(() => {
+    resetPluginEditorHostForTests();
+    for (const editor of mountedEditors.splice(0)) {
+      editor.view.dom.remove();
+      editor.destroy();
+    }
+    vi.useRealTimers();
+  });
 
   beforeEach(async () => {
     testDb = await createTestDatabase();
@@ -62,6 +96,7 @@ describe("Plugin entity navigation", () => {
   });
 
   it("opens an entity through the registered navigator and carries a reveal range", async () => {
+    mountRegisteredEditor({ kind: "chapter", id: "c1" });
     const navigate = vi.fn();
     const unregister = setPluginNavigator((to, options) => navigate(to, options));
     try {
@@ -75,6 +110,7 @@ describe("Plugin entity navigation", () => {
   });
 
   it("carries the caller's return target on an entity it opens inside the window", async () => {
+    mountRegisteredEditor({ kind: "note", id: "n1" });
     const navigate = vi.fn();
     const unregister = setPluginNavigator((to, options) => navigate(to, options));
     try {
@@ -102,6 +138,105 @@ describe("Plugin entity navigation", () => {
       unregister();
     }
     await expect(openPluginEntity({ kind: "book", id: "b1" })).resolves.toBeUndefined();
+  });
+
+  it("does not resolve a Note opening until its editor mounts, then an insert applies", async () => {
+    const navigate = vi.fn();
+    const unregister = setPluginNavigator(navigate);
+    try {
+      let settled = false;
+      const opened = openPluginEntity({ kind: "note", id: "n1" }).then(() => {
+        settled = true;
+      });
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/notes/n1", undefined));
+      expect(settled).toBe(false);
+
+      mountRegisteredEditor({ kind: "note", id: "n1" });
+      await opened;
+
+      expect(settled).toBe(true);
+      expect(insertInFocusedEditor({ text: "!" })).toEqual({ status: "applied" });
+    } finally {
+      unregister();
+    }
+  });
+
+  it("does not resolve a Chapter opening until its editor mounts, then an insert applies", async () => {
+    const navigate = vi.fn();
+    const unregister = setPluginNavigator(navigate);
+    try {
+      let settled = false;
+      const opened = openPluginEntity({ kind: "chapter", id: "c1" }).then(() => {
+        settled = true;
+      });
+      await vi.waitFor(() =>
+        expect(navigate).toHaveBeenCalledWith("/book/b1", { state: { openChapterId: "c1" } })
+      );
+      expect(settled).toBe(false);
+
+      mountRegisteredEditor({ kind: "chapter", id: "c1" });
+      await opened;
+
+      expect(settled).toBe(true);
+      expect(insertInFocusedEditor({ text: "!" })).toEqual({ status: "applied" });
+    } finally {
+      unregister();
+    }
+  });
+
+  it("does not resolve a Book opening until a Chapter editor mounts, then an insert applies", async () => {
+    const navigate = vi.fn();
+    const unregister = setPluginNavigator(navigate);
+    try {
+      let settled = false;
+      const opened = openPluginEntity({ kind: "book", id: "b1" }).then(() => {
+        settled = true;
+      });
+      await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/book/b1", undefined));
+      expect(settled).toBe(false);
+
+      mountRegisteredEditor({ kind: "chapter", id: "c1" });
+      await opened;
+
+      expect(settled).toBe(true);
+      expect(insertInFocusedEditor({ text: "!" })).toEqual({ status: "applied" });
+    } finally {
+      unregister();
+    }
+  });
+
+  it("resolves without rejecting when no editor mounts within the bound", async () => {
+    vi.useFakeTimers();
+    const navigate = vi.fn();
+    const unregister = setPluginNavigator(navigate);
+    try {
+      const opened = openPluginEntity({ kind: "chapter", id: "c1" });
+      await vi.advanceTimersByTimeAsync(PLUGIN_EDITOR_READY_TIMEOUT_MS);
+
+      await expect(opened).resolves.toBeUndefined();
+      expect(navigate).toHaveBeenCalledWith("/book/b1", { state: { openChapterId: "c1" } });
+    } finally {
+      unregister();
+    }
+  });
+
+  it("resolves at once for a Canvas, which has no rich-text editor", async () => {
+    vi.useFakeTimers();
+    const navigate = vi.fn();
+    const unregister = setPluginNavigator(navigate);
+    try {
+      let settled = false;
+      const opened = openPluginEntity({ kind: "canvas", id: "cv1" }).then(() => {
+        settled = true;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(settled).toBe(true);
+      expect(navigate).toHaveBeenCalledWith("/canvas/cv1", undefined);
+      await expect(opened).resolves.toBeUndefined();
+    } finally {
+      unregister();
+    }
   });
 });
 

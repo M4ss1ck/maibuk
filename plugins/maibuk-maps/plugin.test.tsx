@@ -714,6 +714,41 @@ describe("Map editor Place dialog", () => {
     }
   });
 
+  it("shows the error notification and inserts once when no editor answers the insert", async () => {
+    const storage = mapStorage([]);
+    const { host, runtime, insert } = placeHostFor(storage);
+    insert.mockResolvedValue({ status: "no-target" });
+    try {
+      expect(await runtime.openMap("m1")).toBe(true);
+      frameStandIn(runtime.editor);
+      const page = await host.renderPage(MAP_PAGE_ID);
+      const user = userEvent.setup({ delay: null });
+
+      const placeButton = await screen.findByRole("button", { name: en["place.label"] });
+      await tabTo(user, placeButton, 120);
+      await user.keyboard("{Enter}");
+
+      const dialog = await screen.findByRole("dialog", { name: en["place.title"] });
+      await within(dialog).findByLabelText(en["place.target"]);
+      await pickOption(user, en["place.target"], "Chapter One", dialog);
+
+      const submit = within(dialog).getByRole("button", { name: en["place.submit"] });
+      await tabTo(user, submit);
+      await user.keyboard("{Enter}");
+
+      await waitFor(() =>
+        expect(host.notifications).toEqual([{ variant: "error", message: en["place.failed"] }])
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(insert).toHaveBeenCalledTimes(1);
+      expect(host.navigations).toEqual([{ entity: { kind: "chapter", id: "c1" } }]);
+
+      await page.unmount();
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("shows the panel error and navigates nowhere when the picture is too large", async () => {
     const storage = mapStorage([]);
     const { host, runtime, insert } = placeHostFor(storage);

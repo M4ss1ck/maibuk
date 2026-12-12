@@ -1,4 +1,5 @@
 import { getPluginPage, pluginPageRoute } from "@/features/plugins/contributions-registry";
+import { waitForPluginEditor } from "@/features/plugins/editor-host";
 import type {
   PluginEntityTarget,
   PluginNavigator,
@@ -77,7 +78,9 @@ export async function openPluginEntity(
     returnTarget !== null
       ? { ...(base ?? {}), returnTo: returnTarget.to, returnLabel: returnTarget.label }
       : base;
+  const editorReady = waitForPluginEditor(target);
   navigator(route.to, state !== undefined ? { state } : undefined);
+  await editorReady;
 }
 
 export async function withPluginReturnTarget<T>(

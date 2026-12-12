@@ -50,7 +50,6 @@ import {
   exportSvg,
   fitUnderCap,
   imageHtml,
-  insertWhenReady,
   maxDpiForPrint,
   placePixelSize,
   printPixelSize,
@@ -281,10 +280,6 @@ interface PlaceCallbacks {
   notifyFailed(): Promise<void>;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function preparePlace(
   { editor, exportFonts }: Pick<MapPictureDeps, "editor" | "exportFonts">,
   alt: string
@@ -309,10 +304,7 @@ async function finishPlace(
   image: PlacedImage
 ): Promise<void> {
   await client.navigation.openEntity({ entity: { kind: target.kind, id: target.id } });
-  const outcome = await insertWhenReady(
-    () => client.editor.insert({ content: { html: image.html } }),
-    sleep
-  );
+  const outcome = await client.editor.insert({ content: { html: image.html } });
   if (outcome.status !== "applied") throw new Error("no editor answered the insert");
   console.info(
     exportLogLine({
