@@ -8,6 +8,11 @@ export async function createTestDatabase(): Promise<DatabaseAdapter> {
   return adapter;
 }
 
+function isDuplicateFormatColumnError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("duplicate column name: format");
+}
+
 export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> {
   await adapter.execute("PRAGMA foreign_keys = ON");
 
@@ -65,9 +70,13 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
     )
   `);
 
-  await adapter
-    .execute(`ALTER TABLE book_versions ADD COLUMN format TEXT NOT NULL DEFAULT 'inline'`)
-    .catch(() => {});
+  try {
+    await adapter.execute(
+      `ALTER TABLE book_versions ADD COLUMN format TEXT NOT NULL DEFAULT 'inline'`
+    );
+  } catch (error) {
+    if (!isDuplicateFormatColumnError(error)) throw error;
+  }
 
   await adapter.execute(`
     CREATE TABLE IF NOT EXISTS version_blobs (
