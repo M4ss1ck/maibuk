@@ -1,7 +1,6 @@
-import { type ReactElement } from "react";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CUSTOM_FILLS_KEY, type CustomFill } from "./assets";
 import en from "./locales/runtime/en.json";
 import { type MapImageElement } from "./maps";
@@ -23,11 +22,6 @@ import {
   addMap,
   ingested,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Map editor uploads (#756)", () => {
   it("resizes, fades, and keeps a Map Image out of exports from the keyboard", async () => {

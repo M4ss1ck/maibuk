@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { useEffect } from "react";
+import { createElement, useEffect } from "react";
 import { join } from "node:path";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -32,6 +32,18 @@ import {
   type MapLineElement,
 } from "./maps";
 import { startMaps, type MapsRuntime } from "./runtime";
+
+const hoistedTooltipStub = vi.hoisted(() => ({ useRealTooltip: false }));
+export const tooltipStub = hoistedTooltipStub;
+
+vi.mock("@/components/ui/Tooltip", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/ui/Tooltip")>();
+  function Tooltip(props: Parameters<typeof actual.Tooltip>[0]) {
+    if (tooltipStub.useRealTooltip) return createElement(actual.Tooltip, props);
+    return props.children;
+  }
+  return { ...actual, Tooltip };
+});
 
 export type User = ReturnType<typeof userEvent.setup>;
 

@@ -1,4 +1,3 @@
-import { type ReactElement } from "react";
 import { Blob as NodeBlob } from "node:buffer";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -22,11 +21,6 @@ import {
   openLayers,
   openExport,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Map editor Export panel", () => {
   const PAGE = { preset: "portrait" as const, widthMm: 152.4, heightMm: 228.6 };

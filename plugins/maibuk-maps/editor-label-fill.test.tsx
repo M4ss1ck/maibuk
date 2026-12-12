@@ -1,7 +1,6 @@
-import { type ReactElement } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DEFAULT_SOFT_EDGE_MM, SOFT_EDGE_STEP_MM } from "./editor";
 import en from "./locales/runtime/en.json";
 import { DEFAULT_FILL_COLOR, DEFAULT_LABEL_FONT, newLabel, type MapLabelElement } from "./maps";
@@ -29,11 +28,6 @@ import {
   openLayers,
   pickOption,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("Map editor page", () => {
   it("adds a Map Label at the view centre by keyboard, then writes, fonts, and bends it", async () => {

@@ -1,7 +1,6 @@
-import { type ReactElement } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import en from "./locales/runtime/en.json";
 import { format } from "./i18n";
 import { MAP_PAGE_ID } from "./runtime";
@@ -15,11 +14,6 @@ import {
   openLayers,
   closeLayers,
 } from "./test-support";
-
-vi.mock("@/components/ui/Tooltip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/ui/Tooltip")>()),
-  Tooltip: ({ children }: { children: ReactElement }) => children,
-}));
 
 describe("the floating editor's chrome (#778)", () => {
   it("picks a belt tool and opens the Layers card by keyboard", async () => {
