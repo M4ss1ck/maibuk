@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SpellCheck } from "@/components/editor/extensions/SpellCheck";
+import { useSettingsStore } from "@/features/settings/store";
 import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
 const fakeWorker = withFakeSpellCheckWorker({ misspelled: ["ola"] });
@@ -12,6 +13,10 @@ function errors(editor: Editor): number {
 }
 
 describe("SpellCheck with the fake worker", () => {
+  afterEach(() => {
+    useSettingsStore.setState({ customDictionary: [] });
+  });
+
   it("decorates the word the fake worker reports as misspelled", async () => {
     const editor = new Editor({
       extensions: [
@@ -37,10 +42,10 @@ describe("SpellCheck with the fake worker", () => {
 
     await vi.waitFor(() => expect(errors(editor)).toBe(1));
 
-    fakeWorker.setMisspelledWords([]);
     editor.commands.addToDictionary("ola");
 
     await vi.waitFor(() => expect(errors(editor)).toBe(0));
+    expect(fakeWorker.workers[0]?.received).toContainEqual({ type: "addWord", word: "ola" });
     editor.destroy();
   });
 });
