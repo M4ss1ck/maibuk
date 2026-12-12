@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { pluginPermissionCopy } from "@/components/plugins/plugin-permission-copy";
 import { asStringTranslate } from "@/lib/locale-keys";
 import { Checkbox } from "@/components/ui/Checkbox";
+import type { PluginPermissionId } from "@/features/plugins/types";
 
 export interface PluginPermissionRowInfo {
   isRequired: boolean;
@@ -11,14 +12,14 @@ export interface PluginPermissionRowInfo {
 }
 
 export interface PluginPermissionListProps {
-  declared: readonly string[];
-  required: readonly string[];
-  checked(permission: string): boolean;
-  onToggle(permission: string, next: boolean): void;
-  disabled?(permission: string): boolean;
-  labelSuffix?(permission: string): string | null;
-  renderAction?(permission: string): ReactNode;
-  renderDetail?(permission: string, info: PluginPermissionRowInfo): ReactNode;
+  declared: readonly PluginPermissionId[];
+  required: readonly PluginPermissionId[];
+  checked(permission: PluginPermissionId): boolean;
+  onToggle(permission: PluginPermissionId, next: boolean): void;
+  disabled?(permission: PluginPermissionId): boolean;
+  labelSuffix?(permission: PluginPermissionId): string | null;
+  renderAction?(permission: PluginPermissionId): ReactNode;
+  renderDetail?(permission: PluginPermissionId, info: PluginPermissionRowInfo): ReactNode;
   className?: string;
   rowClassName?: string;
   rowFlexClassName?: string;

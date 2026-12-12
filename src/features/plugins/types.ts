@@ -147,7 +147,7 @@ export interface PluginApproval {
   granted: PluginPermissionId[];
   enabled: boolean;
   approvedVersion: string;
-  approvedPermissions: { required: string[]; optional: string[] };
+  approvedPermissions: { required: PluginPermissionId[]; optional: PluginPermissionId[] };
   approvedFiles: Record<string, string>;
   builtIn?: PluginApprovalBuiltIn;
   startupError?: string;
@@ -160,7 +160,7 @@ export type PluginEnableResult =
   | {
       ok: false;
       reason: "required-permissions-missing";
-      missing: string[];
+      missing: PluginPermissionId[];
       approval: PluginApproval;
     };
 
@@ -558,7 +558,7 @@ export type PluginCompatibility =
   | { verdict: "older-api"; reason: "api-version"; message: string };
 
 export interface PluginPermissionChange {
-  permission: string;
+  permission: PluginPermissionId;
   required: boolean;
 }
 
@@ -569,7 +569,21 @@ export interface PluginPermissionDiff {
   nowOptional: PluginPermissionChange[];
 }
 
-export type PluginManifest = z.infer<typeof pluginManifestSchema>;
+type ManifestSchemaOutput = z.infer<typeof pluginManifestSchema>;
+
+type ManifestWithoutPermissions = {
+  [Key in keyof ManifestSchemaOutput as Key extends "permissions"
+    ? never
+    : Key]: ManifestSchemaOutput[Key];
+};
+
+export type PluginManifest = ManifestWithoutPermissions & {
+  permissions: {
+    required: PluginPermissionId[];
+    optional: PluginPermissionId[];
+    [key: string]: unknown;
+  };
+};
 export type PluginPermissions = PluginManifest["permissions"];
 type Contributions = NonNullable<PluginManifest["contributes"]>;
 export type PluginCommandContribution = NonNullable<Contributions["commands"]>[number];

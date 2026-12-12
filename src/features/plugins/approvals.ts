@@ -31,12 +31,15 @@ function hasBaseFields(value: unknown): value is Record<string, unknown> {
 
 function readApprovedPermissions(
   value: unknown,
-  granted: string[]
-): { required: string[]; optional: string[] } {
+  granted: PluginPermissionId[]
+): { required: PluginPermissionId[]; optional: PluginPermissionId[] } {
   if (typeof value === "object" && value !== null) {
     const record = value as Record<string, unknown>;
     if (isPermissionList(record.required) && isPermissionList(record.optional)) {
-      return { required: record.required, optional: record.optional };
+      return {
+        required: record.required as PluginPermissionId[],
+        optional: record.optional as PluginPermissionId[],
+      };
     }
   }
   return { required: [...granted], optional: [] };
@@ -64,11 +67,11 @@ function readBuiltIn(value: unknown): PluginApproval["builtIn"] {
 }
 
 function normalizeApproval(record: Record<string, unknown>): PluginApproval {
-  const granted = record.granted as string[];
+  const granted = record.granted as PluginPermissionId[];
   const approval: PluginApproval = {
     pluginId: record.pluginId as string,
     pinnedHash: record.pinnedHash as string,
-    granted: granted as PluginPermissionId[],
+    granted,
     enabled: typeof record.enabled === "boolean" ? record.enabled : true,
     approvedVersion: typeof record.approvedVersion === "string" ? record.approvedVersion : "",
     approvedPermissions: readApprovedPermissions(record.approvedPermissions, granted),
@@ -133,9 +136,9 @@ export function approvePluginCopy(
   optionalGranted: readonly PluginPermissionId[] = []
 ): PluginApproval {
   const optional = manifest.permissions.optional.filter((permission) =>
-    optionalGranted.includes(permission as PluginPermissionId)
+    optionalGranted.includes(permission)
   );
-  const granted = [...manifest.permissions.required, ...optional] as PluginPermissionId[];
+  const granted = [...manifest.permissions.required, ...optional];
   return {
     pluginId: manifest.id,
     pinnedHash: hash,
@@ -156,7 +159,7 @@ export function approveBuiltInCopy(
   digests: ReadonlyMap<string, string>,
   shippedHash: string
 ): PluginApproval {
-  const optionalGranted = manifest.permissions.optional as PluginPermissionId[];
+  const optionalGranted = manifest.permissions.optional;
   return {
     ...approvePluginCopy(manifest, hash, digests, optionalGranted),
     enabled: false,
@@ -184,7 +187,7 @@ export function hasMissingRequired(
 ): boolean {
   if (entry.approval === null) return false;
   return entry.manifest.permissions.required.some(
-    (permission) => !entry.approval?.granted.includes(permission as PluginPermissionId)
+    (permission) => !entry.approval?.granted.includes(permission)
   );
 }
 
@@ -209,7 +212,7 @@ export function enablePlugin(
   manifest: PluginManifest
 ): PluginEnableResult {
   const missing = manifest.permissions.required.filter(
-    (permission) => !approval.granted.includes(permission as PluginPermissionId)
+    (permission) => !approval.granted.includes(permission)
   );
   if (missing.length > 0) {
     return { ok: false, reason: "required-permissions-missing", missing, approval };

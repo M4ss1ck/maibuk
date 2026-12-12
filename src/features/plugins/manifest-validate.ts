@@ -601,7 +601,7 @@ export function validateManifestValue(
   if (!parsed.success) {
     return { ok: false, problems: problemsFromZod(parsed.error) };
   }
-  const manifest: PluginManifest = parsed.data;
+  const manifest = parsed.data as PluginManifest;
   const problems = collectProblems(manifest, options);
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, manifest };

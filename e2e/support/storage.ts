@@ -10,7 +10,12 @@ import {
   serializePluginApprovals,
 } from "@/features/plugins/approvals";
 import { hashPluginDirectory, pluginFileDigests } from "@/features/plugins/directory-hash";
-import type { PluginApproval, PluginFolderFile, PluginManifest } from "@/features/plugins/types";
+import type {
+  PluginApproval,
+  PluginFolderFile,
+  PluginManifest,
+  PluginPermissionId,
+} from "@/features/plugins/types";
 import { PASTE_CLEANUP_PRESETS, type PasteCleanupPreset } from "@/features/settings/types";
 import { readFolderFiles } from "@/test/support/plugin-fixtures";
 import type { FramePage } from "../frames/frame-page";
@@ -54,10 +59,10 @@ export type PluginSeedOverride = PluginSeedEntry & { name: PluginSeed };
 export interface PluginApprovalSeed {
   pluginId: string;
   pinnedHash?: string;
-  granted?: string[];
+  granted?: PluginPermissionId[];
   enabled?: boolean;
   approvedVersion?: string;
-  approvedPermissions?: { required: string[]; optional: string[] };
+  approvedPermissions?: { required: PluginPermissionId[]; optional: PluginPermissionId[] };
   approvedFiles?: Record<string, string>;
   changedFile?: string;
   builtIn?: { shippedHash: string; keptModifiedHash?: string };
@@ -288,7 +293,7 @@ export async function buildApproval(
   return {
     pluginId: overrides.pluginId,
     pinnedHash: overrides.pinnedHash ?? seed.pinnedHash,
-    granted: (overrides.granted ?? []) as PluginApproval["granted"],
+    granted: overrides.granted ?? [],
     enabled: overrides.enabled ?? true,
     approvedVersion: overrides.approvedVersion ?? manifest.version,
     approvedPermissions: overrides.approvedPermissions ?? {

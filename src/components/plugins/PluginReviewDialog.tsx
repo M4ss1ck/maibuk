@@ -19,7 +19,7 @@ interface PluginReviewDialogProps {
 }
 
 function changeLabelKey(
-  permission: string,
+  permission: PluginPermissionId,
   diff: { added: PluginPermissionChange[]; nowRequired: PluginPermissionChange[] }
 ): LocaleStringKey | null {
   if (diff.nowRequired.some((change) => change.permission === permission)) {
@@ -32,7 +32,7 @@ function changeLabelKey(
 export function PluginReviewDialog({ isOpen, onClose, entry, onApprove }: PluginReviewDialogProps) {
   const { t } = useTranslation();
   const translate = asStringTranslate(t);
-  const [selection, setSelection] = useState<string[] | null>(null);
+  const [selection, setSelection] = useState<PluginPermissionId[] | null>(null);
 
   useEffect(() => {
     if (!isOpen) setSelection(null);
@@ -68,11 +68,7 @@ export function PluginReviewDialog({ isOpen, onClose, entry, onApprove }: Plugin
       onClose={onClose}
       title={t("plugins.reviewRequired")}
       size="lg"
-      footer={
-        <Button onClick={() => onApprove(chosen as PluginPermissionId[])}>
-          {t("plugins.permissions.approve")}
-        </Button>
-      }
+      footer={<Button onClick={() => onApprove(chosen)}>{t("plugins.permissions.approve")}</Button>}
     >
       <p className="text-sm text-muted-foreground">{t("plugins.permissions.responsibility")}</p>
 

@@ -19,7 +19,7 @@ export function PluginPermissionDialog({
   onApprove,
 }: PluginPermissionDialogProps) {
   const { t } = useTranslation();
-  const [selection, setSelection] = useState<string[] | null>(null);
+  const [selection, setSelection] = useState<PluginPermissionId[] | null>(null);
   const required = manifest?.permissions.required ?? [];
   const optional = manifest?.permissions.optional ?? [];
 
@@ -41,11 +41,7 @@ export function PluginPermissionDialog({
       onClose={onClose}
       title={t("plugins.permissions.reviewTitle")}
       size="lg"
-      footer={
-        <Button onClick={() => onApprove(chosen as PluginPermissionId[])}>
-          {t("plugins.permissions.approve")}
-        </Button>
-      }
+      footer={<Button onClick={() => onApprove(chosen)}>{t("plugins.permissions.approve")}</Button>}
     >
       <p className="text-sm text-muted-foreground">{t("plugins.permissions.responsibility")}</p>
       <p className="mt-2 text-sm text-muted-foreground">{t("plugins.permissions.first")}</p>

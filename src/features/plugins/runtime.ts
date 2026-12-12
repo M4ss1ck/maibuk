@@ -10,7 +10,6 @@ import type {
   PluginFolder,
   PluginManifest,
   PluginModulePlanEntry,
-  PluginPermissionId,
   PluginSandboxFrame,
   PluginStartOptions,
   PluginStartRefusal,
@@ -163,10 +162,7 @@ export async function startPlugin(options: PluginStartOptions): Promise<PluginSt
   const broker = createPluginBroker({
     pluginId: manifest.id,
     port: channel.port1,
-    declared: [
-      ...manifest.permissions.required,
-      ...manifest.permissions.optional,
-    ] as PluginPermissionId[],
+    declared: [...manifest.permissions.required, ...manifest.permissions.optional],
     granted: typeof granted === "function" ? granted : () => granted ?? [],
     handlers: options.handlers?.(manifest),
     isLibraryAvailable: options.isLibraryAvailable,
