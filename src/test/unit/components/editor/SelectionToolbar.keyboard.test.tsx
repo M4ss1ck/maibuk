@@ -18,11 +18,9 @@ import {
 } from "@/features/settings/toolbar-config";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { deferAnimationFrames } from "@/test/support/animation-frame";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
-vi.mock("@/components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 vi.mock("@/features/metrics/programmatic", () => ({ setContentSilently: vi.fn() }));
 vi.mock("@/components/editor/EditorToolbar", () => ({ EditorToolbar: () => null }));

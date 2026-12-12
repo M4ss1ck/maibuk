@@ -11,11 +11,9 @@ import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
 import { forgetEditor, lastFocusedEditor } from "@/components/editor/editor-command-source";
 import { selectEditorTextRange } from "../../../support/editor-selection";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
-vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return { SpellCheck: Extension.create({ name: "mockSpellCheck" }) };
-});
+withFakeSpellCheckWorker();
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({

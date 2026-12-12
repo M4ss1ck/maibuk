@@ -1,6 +1,7 @@
 import { render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@/components/editor/Editor";
+import { withFakeSpellCheckWorker } from "@/test/support/fake-spellcheck-worker";
 
 const { useReadingPositionMock } = vi.hoisted(() => ({
   useReadingPositionMock: vi.fn(),
@@ -30,7 +31,10 @@ vi.mock("../../../../features/settings/store", () => ({
         spellCheckEnabled: false,
         language: "en",
         metrics: { enabled: { writing: false } },
+        customDictionary: [] as string[],
+        addCustomWord: () => undefined,
       }),
+      subscribe: () => () => undefined,
     }
   ),
 }));
@@ -63,12 +67,7 @@ vi.mock("../../../../components/editor/FootnoteList", () => ({
   FootnoteList: () => null,
 }));
 
-vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
-  const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
-  return {
-    SpellCheck: Extension.create({ name: "mockSpellCheck" }),
-  };
-});
+withFakeSpellCheckWorker();
 
 describe("Editor reading-position wiring", () => {
   beforeEach(() => {
