@@ -10,6 +10,7 @@ import { useModalStore } from "@/components/ui/modal-store";
 import { useTutorialStore } from "@/features/tutorial/store";
 import { runCommand } from "@/lib/command-runner";
 import { forgetEditor, lastFocusedEditor } from "@/components/editor/editor-command-source";
+import { selectEditorTextRange } from "../../../support/editor-selection";
 
 vi.mock("../../../../components/editor/extensions/SpellCheck", async () => {
   const { Extension } = await vi.importActual<typeof import("@tiptap/core")>("@tiptap/core");
@@ -248,10 +249,22 @@ describe("a Text Box's shared editor surface", () => {
     const { container } = renderNode();
     const editor = await findEditor(container);
     await user.click(editor);
-    await user.keyboard("{Control>}a{/Control}");
+    selectEditorTextRange(editor, 0, 3);
+
+    expect(window.getSelection()?.toString()).toBe("Ide");
+    await waitFor(() => {
+      const selection = lastFocusedEditor()?.state.selection;
+      expect(selection?.empty).toBe(false);
+      expect(selection?.from).toBe(1);
+      expect(selection?.to).toBe(4);
+    });
 
     expect(await runCommand("editor.textColor", { source: "palette" })).toBe("ran");
-    await waitFor(() => expect(editor.innerHTML).toContain("rgb(0, 0, 0)"));
+    await waitFor(() =>
+      expect(editor.querySelector("span[style*='rgb(0, 0, 0)']")?.textContent).toBe("Ide")
+    );
+    expect(editor.querySelectorAll("span[style*='rgb(0, 0, 0)']")).toHaveLength(1);
+    expect(editor.textContent).toBe("Idea");
   });
 
   it("toggles Match case with Alt+C from the open Find field", async () => {
