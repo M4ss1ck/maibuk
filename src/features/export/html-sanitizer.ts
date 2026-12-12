@@ -152,8 +152,16 @@ export function sanitizeHtmlForEpub(html: string, options: SanitizeOptions = {})
   });
 
   sanitized = sanitized.replace(
-    /(\s*style=")([^"]*)(")/gi,
-    (_match: string, open: string, declarations: string, close: string) => {
+    /(\s*style\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi,
+    (
+      _match: string,
+      open: string,
+      doubleQuoted: string | undefined,
+      singleQuoted: string | undefined,
+      unquoted: string | undefined
+    ) => {
+      const quote = singleQuoted !== undefined ? "'" : '"';
+      const declarations = doubleQuoted ?? singleQuoted ?? unquoted ?? "";
       const kept = declarations
         .split(";")
         .map((declaration) => declaration.trim())
@@ -167,7 +175,7 @@ export function sanitizeHtmlForEpub(html: string, options: SanitizeOptions = {})
         });
 
       if (kept.length === 0) return "";
-      return `${open}${kept.join("; ")}${close}`;
+      return `${open}${quote}${kept.join("; ")}${quote}`;
     }
   );
 

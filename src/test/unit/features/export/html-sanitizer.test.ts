@@ -177,6 +177,22 @@ describe("sanitizeHtmlForEpub()", () => {
     expect(result.html).toContain('<p style="font-size-adjust: 0.5; line-height: 1.4">Text</p>');
   });
 
+  it("strips fonts from single-quoted and unquoted style attributes", () => {
+    const single = sanitizeHtmlForEpub("<p style='font-family: Georgia; color: red'>Text</p>", {
+      stripFontStyles: true,
+    });
+    const unquoted = sanitizeHtmlForEpub("<p style=font-family:Georgia>Text</p>", {
+      stripFontStyles: true,
+    });
+    const unquotedKept = sanitizeHtmlForEpub("<p style=color:red>Text</p>", {
+      stripFontStyles: true,
+    });
+
+    expect(single.html).toContain("<p style='color: red'>Text</p>");
+    expect(unquoted.html).toContain("<p>Text</p>");
+    expect(unquotedKept.html).toContain('<p style="color:red">Text</p>');
+  });
+
   it("still strips custom properties and keeps image width when stripFontStyles is on", () => {
     const html =
       '<figure data-image="" data-width="40%"><img src="cat.png" style="font-family: Georgia; --x: 1"></figure>';
