@@ -247,9 +247,9 @@ const openContext = (
 
 function spyNavigate() {
   const calls: Array<{ to: string; options: unknown }> = [];
-  const navigate = ((to: unknown, options?: unknown) => {
+  const navigate: CanvasReferenceOpenContext["navigate"] = (to: unknown, options?: unknown) => {
     calls.push({ to: String(to), options });
-  }) as CanvasReferenceOpenContext["navigate"];
+  };
   return { navigate, calls };
 }
 
