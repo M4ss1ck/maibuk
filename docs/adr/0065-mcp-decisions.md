@@ -98,18 +98,6 @@ The address effect in createConnectPage in plugins/maibuk-mcp/page.tsx compares 
 
 Governs: `plugins/maibuk-mcp/page.tsx`
 
-### Connections tests fake only the Plugin clock and timers and leave port macrotasks real
-
-freezeClock in plugins/maibuk-mcp/plugin.test.ts fakes setTimeout, clearTimeout, setInterval, clearInterval, and Date only. The in-process port delivers storage writes on real macrotasks, so those writes can land while the measured clock stays frozen. Faking every timer or using vi.waitFor advances the clock under assertion and misses the idle and activity times the tests measure.
-
-Governs: `plugins/maibuk-mcp/plugin.test.ts`
-
-### The sandbox Worker crypto lacks randomUUID, so its tests remove and restore the realm native one
-
-withoutGlobalRandomUuid in plugins/maibuk-mcp/plugin.test.ts removes crypto.randomUUID for the MCP Server Worker tests. The sandbox Worker opaque origin is not a secure context and provides getRandomValues without randomUUID, which the Worker entry fills. The helper restores the exact prior property descriptor so later realm code keeps the native implementation it started with.
-
-Governs: `plugins/maibuk-mcp/plugin.test.ts`
-
 ### Connection and Activity storage writes throttle to one write per CONNECTION_WRITE_MS window
 
 CONNECTION_WRITE_MS in plugins/maibuk-mcp/plugin.ts is the shared 60 second window for live Connection storage and the Activity log in plugins/maibuk-mcp/activity.ts. Starts and ends write at once because they change the list, while activity writes wait for the window to stay under the broker call rate. Writing storage on every request spends broker calls on timestamps the page does not need at request granularity.
@@ -271,12 +259,6 @@ Governs: `plugins/maibuk-mcp/server.ts`
 The canWrite branch in buildMcpServer in plugins/maibuk-mcp/server.ts registers the write tools only under library write. A read-only Agent lists and calls the read tools alone, and the SDK refuses a call to an unlisted tool as an unknown tool. Registering write handlers unconditionally exposes the write path to an Agent the author made read-only.
 
 Governs: `plugins/maibuk-mcp/server.ts`
-
-### Setup snippet literals pin the vendor documented shapes as a contract
-
-The MCP setup snippet tests in plugins/maibuk-mcp/snippets.test.ts assert exact literal text for each Agent with the Plugin Endpoint address and stored Key filled in. The vendor documentation checked on 2026-10-21 defines those shapes, so a changed shape fails here before it reaches the MCP Server page. Deriving expectations from the snippet builders makes the tests pass on any shape change.
-
-Governs: `plugins/maibuk-mcp/snippets.test.ts`
 
 ### CHAPTER_TYPES mirrors the host Chapter Types in the Plugin
 

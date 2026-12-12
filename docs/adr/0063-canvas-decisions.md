@@ -1220,59 +1220,6 @@ In src/features/canvas/write.ts, parseStoredRaw parses JSON without merging defa
 
 Governs: `src/features/canvas/write.ts`
 
-### The fake clock drains two jsdom frames before each Item Menu test
-
-In src/test/unit/features/canvas/canvas-nodes.test.tsx, TWO_FRAMES_MS is 32 and the node Item Menu afterEach advances the fake clock by it when fake timers are on. jsdom runs requestAnimationFrame from a setInterval it caches for the window and clears that interval only inside the tick, so a tick left on the fake clock leaves a handle real timers cannot clear. Without the drain the window never animates again and React Aria deferred focus never lands in later tests.
-
-Governs: `src/test/unit/features/canvas/canvas-nodes.test.tsx`
-
-### A held Canvas read is released only after it captures its rows
-
-holdFirstCanvasRead in src/test/unit/features/canvas/canvas-store.test.ts holds the first matching canvases SELECT open after the original read captures its rows, defaulting to the gallery list read. The capture point is the ordering the race tests rely on. Releasing the gate before capture would let the held read finish before the newer read lands, so the test would no longer prove the newer read wins.
-
-Governs: `src/test/unit/features/canvas/canvas-store.test.ts`
-
-### The Plugin reference test sink mirrors a real Plugin open request
-
-pluginOpensItsPage in src/test/unit/features/canvas/plugin-reference-source.test.ts makes the mocked Plugin open request open its page as a real Plugin request does. The host source under test calls that request and expects the navigation and return target a real Plugin produces. A sink that only resolved would hide a broken page open behind a passing result.
-
-Governs: `src/test/unit/features/canvas/plugin-reference-source.test.ts`
-
-### The Canvas link test wrapper mirrors the focusable React Flow node wrapper
-
-inFlowNode in src/test/unit/features/canvas/text-box-links.test.tsx renders the node the way React Flow renders it, in a focusable wrapper around it. React Flow puts keyboard focus on that wrapper, so the keyboard gesture only reaches the node through it. Rendering the bare node would send Shift+F10 somewhere a real Canvas never puts it.
-
-Governs: `src/test/unit/features/canvas/text-box-links.test.tsx`
-
-### The open Text Box test render mirrors the F2 opening path
-
-renderOpenTextBox in src/test/unit/features/canvas/text-box-open-selection.test.tsx renders a Text Box already open for editing the way F2 opens it. The deferred TipTap opening path the suite guards only exists on that real opening path. Rendering a resting node instead would not exercise opening at all.
-
-Governs: `src/test/unit/features/canvas/text-box-open-selection.test.tsx`
-
-### The Canvas Widget document test helper mirrors the exact bytes buildWidgetDocument injects
-
-injection in src/test/unit/features/canvas/widget-document.test.ts builds the same meta CSP and script bytes that buildWidgetDocument in src/features/canvas/widgetDocument.ts places in author HTML, with token and storage JSON escaped for <. Mirroring the exact bytes makes the string tests assert production output rather than a reworded copy. Letting the helper drift from buildWidgetDocument would pass tests against bytes no Widget document contains.
-
-Governs: `src/test/unit/features/canvas/widget-document.test.ts`
-
-### The Canvas Widget keyboard helper opens the Item Menu as a keyboard author does
-
-openItemMenu in src/test/unit/features/canvas/widget-node-keyboard.test.tsx opens the focused node Item Menu with Shift+F10 the way a keyboard author does. That gesture is the keyboard route the Widget node tests exist to prove. Opening the menu through a direct call would pass while the Shift+F10 route stayed broken.
-
-Governs: `src/test/unit/features/canvas/widget-node-keyboard.test.tsx`
-
-### Canvas readiness in e2e/specs/canvas.spec.ts is synchronized on the Tools toolbar because shortcuts bind only when the Canvas is ready
-
-In e2e/specs/canvas.spec.ts, expectCanvasReady waits for the Tools toolbar rather than treating the changed URL as ready. The Canvas URL changes while the Canvas still loads and its shortcuts bind only once it is ready, at the same moment the toolbar renders, so a key pressed earlier is dropped in WebKit. Waiting only for the URL makes the following keyboard steps flaky.
-
-Governs: `e2e/specs/canvas.spec.ts`
-
-### The Canvas Image test PNG in e2e/specs/canvas.spec.ts is an inline data URL above the 48 unit minimum edge
-
-In e2e/specs/canvas.spec.ts, IMAGE_PNG is a 96x64 opaque PNG supplied inline as a data URL so the image dialog needs no network and embeds the picture like any fetched URL. Both edges sit well over the 48 unit minimum, so the 10 percent size steps stay observable. Shrinking it below the minimum or replacing it with a network URL makes the resize evidence invisible or nondeterministic.
-
-Governs: `e2e/specs/canvas.spec.ts`
 ### The marker color resolves per theme through React Flow.
 
 THEME_MARKER_COLOR in src/pages/Canvas.tsx holds var(--xy-edge-stroke-default), which React Flow stylesheet resolves per theme. A hardcoded color stops Connection markers following the theme line color.
@@ -1535,10 +1482,10 @@ Governs: `src/pages/Canvas.tsx`
 
 In src/features/canvas/nodes/ReferenceNode.tsx, unavailableDetail calls canvasReferencePluginName, which reads the known Plugin name from src/features/plugins/contributions-registry.ts. That registry is filled when a Plugin starts, so a Canvas loaded while the Plugin is off has no entry and the card shows the unnamed Not available here line. Reading the name from the Plugin Directory instead would make an Unavailable card depend on a directory scan it does not run, and inventing a name would misstate a Plugin the app has not seen.
 
-Governs: `src/features/canvas/nodes/ReferenceNode.tsx`, `src/features/canvas/nodes/ReferenceNode.ts`, `src/features/plugins/contributions-registry.ts` symbol `unavailableDetail`
+Governs: `src/features/canvas/nodes/ReferenceNode.tsx`, `src/features/canvas/nodes/ReferenceNode.tsx`, `src/features/plugins/contributions-registry.ts` symbol `unavailableDetail`
 
 ### A Canvas Reference picker option's name includes its subtitle
 
 In src/features/canvas/CanvasReferencePicker.tsx, each ListBoxItem renders the row's title and subtitle, so React Aria builds the option's accessible name from both. e2e/specs/plugins-canvas-references.spec.ts matches the title as a substring and asserts a single match; an exact name query would fail for a row that carries a subtitle. Adding an aria-label with only the title would change which queries match.
 
-Governs: `src/features/canvas/CanvasReferencePicker.ts`, `e2e/specs/plugins-canvas-references.spec.ts`
+Governs: `src/features/canvas/CanvasReferencePicker.tsx`, `e2e/specs/plugins-canvas-references.spec.ts`

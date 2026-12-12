@@ -25,9 +25,3 @@ Governs: `src/features/export/load-epub-gen.ts`
 ejs calls `path.basename`, `path.extname`, `path.dirname`, and `path.resolve`. Vite's browser stub for `path` implements none of them, so generation fails. `scripts/shims/path.ts` implements those four as POSIX-style functions, rooted at `/` because a browser has no working directory, aliased for bare `path` in the app build only; the Vitest run keeps Node's path.
 
 Governs: `scripts/shims/path.ts`, `vite.config.ts`
-
-### Exporter unit tests mock loadEpubGen
-
-Vitest resolves the package's main entry to the Node build, which returns a Buffer and rejects `data:` image URLs through node-fetch. `src/test/unit/features/export/epub-generator.test.ts` mocks `loadEpubGen`, so it tests the exporter's mapping rather than the library's Node build; the loader's own test checks that it leaves `SharedArrayBuffer` alone.
-
-Governs: `src/test/unit/features/export/epub-generator.test.ts`, `src/test/unit/features/export/load-epub-gen.test.ts`

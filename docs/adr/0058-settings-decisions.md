@@ -421,15 +421,3 @@ Governs: `src/features/settings/types.ts`
 Settings.pluginDevelopmentMode in src/features/settings/types.ts names the Plugin development switch. The setting stays on this device and starts off, and a watched folder completed build reloads the Plugin automatically while the switch is on. Syncing the setting spreads development reload behavior to devices that never enable it.
 
 Governs: `src/features/settings/types.ts`
-
-### The Reset settings test mocks only the database handle
-
-mockGetDatabase in src/test/unit/features/settings/reset-all.test.ts replaces only getDatabase in the db module, spreading the real module for everything else. The real Plugin storage module therefore reads and writes the test database, so the test that Plugin Library data survives can prove a Reset settings run leaves that data intact. Mocking the storage module itself makes the survival assertion hollow.
-
-Governs: `src/test/unit/features/settings/reset-all.test.ts`
-
-### pluginEntry seeds only the fields Plugin cards read
-
-pluginEntry in src/test/unit/features/settings/settings-runtime.test.ts builds a PluginManagementEntry seeded with only the fields the Plugin cards read. Tests use it to name cards without supplying a full manifest. Adding fields no card reads lets a test pass on data the card never uses and hides a missing-field failure in the card.
-
-Governs: `src/test/unit/features/settings/settings-runtime.test.ts`

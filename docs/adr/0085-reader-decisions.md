@@ -537,12 +537,6 @@ applyGalleryEnvironment in plugins/maibuk-reader/frame/gallery-entry.tsx writes 
 
 Governs: `plugins/maibuk-reader/frame/gallery-entry.tsx`
 
-### Restore Node globals around the esbuild bundle in jsdom tests
-
-In plugins/maibuk-reader/frame/gallery.test.tsx, the production proof bundles frame/entry.ts with the same transform and production define scripts/build-plugin.ts uses. jsdom swaps Uint8Array, TextEncoder, and TextDecoder for its own realm, which trips esbuild's startup invariant, so bundleFrame puts Node's back for the call and restores them immediately after. Without the restore the in-memory production bundle does not build under jsdom.
-
-Governs: `plugins/maibuk-reader/frame/gallery.test.tsx`
-
 ### Keep the gallery outside the Frame entry graph and assets so production never bundles it
 
 In plugins/maibuk-reader/frame/gallery.tsx, the Reader component gallery is deliberately outside the Frame entry's import graph and outside assets/, so scripts/build-plugin.ts never bundles or copies it. gallery.test.tsx proves that exclusion with an in-memory production bundle. Moving the gallery into the entry graph or assets ships dev-only screenshot code in the production Frame.
@@ -993,24 +987,6 @@ In plugins/maibuk-reader/frame/shelf-query.ts, gridColumns counts covers across 
 
 Governs: `plugins/maibuk-reader/frame/shelf-query.ts`
 
-### Shelf test fixtures mirror Worker row order by assigning descending lastReadAt to unset rows
-
-In plugins/maibuk-reader/frame/shelf.test.tsx, workerOrder gives rows that leave lastReadAt unset descending times in fixture order. The Worker sends its rows most recently read first, so the default Recent sort then keeps the order the test wrote. Leaving those times equal lets the title tie break reorder rows the test expects in written order.
-
-Governs: `plugins/maibuk-reader/frame/shelf.test.tsx`
-
-### Shelf rail tests read shelf.css text because jsdom draws no layout
-
-In plugins/maibuk-reader/frame/shelf.test.tsx, the rail height test matches rules in the shipped shelf.css instead of measuring drawn boxes. jsdom draws no layout, and the two rules it checks are ones a browser run caught. Measuring layout in jsdom would pass without the CSS sizing the browser needs.
-
-Governs: `plugins/maibuk-reader/frame/shelf.test.tsx`
-
-### Shelf rail counts may fade but must not use visibility hidden
-
-In plugins/maibuk-reader/frame/shelf.test.tsx, the rail test forbids visibility hidden on shelf rail counts in shelf.css. A hidden count drops out of the accessible name, so a count with no value may only fade. Hiding it with visibility hidden removes it from the rail button name.
-
-Governs: `plugins/maibuk-reader/frame/shelf.test.tsx`
-
 ### The Shelf Frame draws only localized Worker rows and token colors, never File Grants or Fingerprints
 
 In plugins/maibuk-reader/frame/shelf.tsx, the Worker sends Shelf rows localized and stripped of the File Grant and Fingerprint and stores the author choices. The Shelf component owns what it draws from those rows, sends every action back as a callback, takes every user-visible string from the Worker catalogs, and takes every color from tokens.css through shelf.css, composing the shared kit instead of reimplementing color, focus rings, or motion. Giving the Frame a File Grant or Fingerprint breaks the stripped boundary, and hardcoding strings or colors breaks localization and theming.
@@ -1131,12 +1107,6 @@ In plugins/maibuk-reader/frame/shelf.tsx, moreButton applies MORE_WIDE_SIZE only
 
 Governs: `plugins/maibuk-reader/frame/shelf.tsx`
 
-### Stats tests unmount inside act so Preact timer cleanups never fire against a torn down jsdom window
-
-In plugins/maibuk-reader/frame/stats.test.tsx, the afterEach hook unmounts the StatsView tree inside act. Outside act, Preact 11 runs effect cleanups on a timer, and when the test file ends first that timer fires against a torn-down jsdom window. Unmounting outside act reproduces the CI failure where frameWindow.removeEventListener is not a function.
-
-Governs: `plugins/maibuk-reader/frame/stats.test.tsx`
-
 ### Frame tests flush the bundled Preact's deferred cleanups through its own options object
 
 In plugins/maibuk-reader/frame.test.ts and frame-books.test.ts, the Frame script is a classic bundle with its own inlined Preact, so act from the test's Preact patches only the test's options object and leaves the bundle's effect cleanups queued past jsdom teardown. entry.ts hands the bundle's options to __readerTestHooks.onPreactOptions when present, and actOnFrame in test-support collects the bundle's requestAnimationFrame and debounceRendering callbacks and drains them after act runs the teardown, the way act drains the test's own options. A fixed 50 ms wait raced the framework timer, and relying on act alone lets window.removeEventListener run after the window is gone.
@@ -1160,12 +1130,6 @@ Governs: `plugins/maibuk-reader/frame/stats.tsx`
 In plugins/maibuk-reader/frame/stats.tsx, dayKey formats a local date as YYYY-MM-DD, the key Reading Stats use in the stored days and sessions records. StatsView and DocumentStats look days up by this key. Changing the format makes the heatmap and per-day bars miss the stored Reading Stats.
 
 Governs: `plugins/maibuk-reader/frame/stats.tsx`
-
-### The Reader Frame style contract is tested from the shipped sources as text
-
-In plugins/maibuk-reader/frame/style-contract.test.ts, the style and source contract tests read the shipped Frame sources as text. The shipped sources are the contract because they are what the Frame installs, so importing this unit's implementation would stop the tests from guarding the installed screens. Reversing this makes a literal color or a reimplemented control in a shipped screen pass unnoticed.
-
-Governs: `plugins/maibuk-reader/frame/style-contract.test.ts`
 
 ### The tap zone presets stay in picker order
 
@@ -1208,12 +1172,6 @@ Governs: `plugins/maibuk-reader/frame/text-settings.tsx`
 In plugins/maibuk-reader/frame/text-settings.tsx, TextSettings renders FontPicker as the swapped body of the one ResponsiveLayer. Esc and Back therefore return to the sheet, and focus never leaves the layer, whereas a stacked layer would need its own close and focus handling. Reversing this breaks Esc, Back, and focus return between the sheet and the font picker.
 
 Governs: `plugins/maibuk-reader/frame/text-settings.tsx`
-
-### Reader design tokens are tested from the stylesheet as text
-
-In plugins/maibuk-reader/frame/tokens.test.ts, the token tests read tokens.css as text. The stylesheet is the contract because every other Reader screen consumes its token surface, so testing a copy in this unit would let the shipped tokens drift from the tested values. Reversing this stops the tests from guarding the tokens other screens actually use.
-
-Governs: `plugins/maibuk-reader/frame/tokens.test.ts`
 
 ### Reader Frame types mirror the Worker frame protocol types
 
@@ -1455,48 +1413,6 @@ In plugins/maibuk-reader/cover-jobs.ts, createCoverJobs gives every job started 
 
 Governs: `plugins/maibuk-reader/cover-jobs.ts`
 
-### The vendored pdf.js loads in a Node test with the Worker prerequisites supplied by hand
-
-In plugins/maibuk-reader/fixtures.test.ts, pdfjs() imports the vendored polyfills for APIs Node lacks (Uint8Array.prototype.toHex), assigns globalThis.self, and points GlobalWorkerOptions.workerSrc at the vendored worker so pdf.js's fake Worker can start. The vendored module is the browser build, so any of those three missing keeps it from loading in the plain Node suite. The module loads once per file and the promise is reused.
-
-Governs: `plugins/maibuk-reader/fixtures.test.ts`
-
-### Reader book tests inject a section page count because jsdom lays nothing out
-
-In plugins/maibuk-reader/frame-books.test.ts, loadFrame installs a measureFlow hook under __readerTestHooks that returns a fixed page count per fixture section. jsdom performs no layout, so the Flowing view cannot measure its columns there; without the hook every section reports no pages and the page-turn tests cannot run.
-
-Governs: `plugins/maibuk-reader/frame-books.test.ts`
-
-### The book tests make createImageBitmap reject because jsdom never decodes an image
-
-In plugins/maibuk-reader/frame-books.test.ts, beforeEach defines createImageBitmap as a mock that throws, so the cover path treats the bitmap as rejected and skips the optional cover. jsdom decodes no image, and the stub keeps the Frame on the same rejected-bitmap branch a real environment takes when decoding fails.
-
-Governs: `plugins/maibuk-reader/frame-books.test.ts`
-
-### The appearance redraw test clicks the Contents toggle natively because user-event flushes microtasks
-
-In the redraw test in plugins/maibuk-reader/frame-books.test.ts, the Contents toggle is pressed with HTMLElement.click instead of user-event. The app mirrors the engines' visibility into aria-expanded a microtask after the engine writes it, and user-event flushes microtasks inside every step, so only a native click keeps the task open long enough to deliver the appearance change before the mirror lands.
-
-Governs: `plugins/maibuk-reader/frame-books.test.ts`
-
-### An appearance redraw must not re-impose stale surfaces state on a surface the author just opened
-
-In plugins/maibuk-reader/frame-books.test.ts, the test delivers an appearance change in the same task that opened Contents and asserts the panel stays open and the toggle ends aria-expanded true. A redraw that writes the pre-open surfaces state back over the DOM closes the panel the author just opened; the engine's DOM state stays the source of truth until the app mirror lands.
-
-Governs: `plugins/maibuk-reader/frame-books.test.ts`
-
-### Back to the Shelf reuses the mounted Frame app so the page indicator node survives
-
-In plugins/maibuk-reader/frame-books.test.ts, the test captures the page indicator element before opening a Document and asserts the same node after Back. Reusing the node proves Back switches the drawn view without remounting the Frame app; a remount discards app state and replaces the captured node.
-
-Governs: `plugins/maibuk-reader/frame-books.test.ts`
-
-### A host Shelf Command without a document id falls back to the Worker's selected row
-
-In plugins/maibuk-reader/frame-books.test.ts, the Shelf posts a host removeFromShelf Command with no documentId when no row is selected, and the Worker resolves it against its own selectedDocumentId in session.ts. Sending a guessed row or dropping the Command when the Shelf has no selection would act on the wrong Document or lose the action.
-
-Governs: `plugins/maibuk-reader/frame-books.test.ts`
-
 ### FrameShelfEntry.lastReadAt falls back to the Import time when never read
 
 In plugins/maibuk-reader/frame-protocol.ts, FrameShelfEntry.lastReadAt is the last read time and the Import time when the Document was never read. The Worker's Recent sort needs every row to carry a time, and a never-read Document must sort by when it arrived. Leaving the field zero or undefined puts new Documents last instead of with recent imports.
@@ -1562,30 +1478,6 @@ Governs: `plugins/maibuk-reader/frame-shelf.ts`
 In plugins/maibuk-reader/frame-shelf.ts, shelfRemovalCopy passes a noun-bearing count to the remove body when the language is Spanish or a count is singular. The English plural body spells Bookmarks and Highlights itself, while the Spanish body reads Se eliminan también: {{bookmarks}} y {{highlights}} and needs each count to name its noun. Dropping the Spanish branch prints bare numbers in the Spanish body.
 
 Governs: `plugins/maibuk-reader/frame-shelf.ts`
-
-### An Enter the IME owns must not search, and Safari's commit Enter is told apart only by keyCode 229
-
-In plugins/maibuk-reader/frame.test.ts, the search and password tests assert that an Enter still composing and Safari's commit Enter with keyCode 229 do nothing. The search handler claims its Enter with preventDefault synchronously, so an unclaimed event proves the handler ran nothing. Dropping the isComposing and keyCode 229 guards makes an IME commit start a search or submit a password mid-composition.
-
-Governs: `plugins/maibuk-reader/frame.test.ts`
-
-### The Reader Frame sandbox omits allow-forms, so the password form submits through a key handler and button click
-
-In plugins/maibuk-reader/frame.test.ts, the password test listens for submit events because the Frame sandbox sets only allow-scripts, so a real browser blocks every form submission. The password therefore travels through the Enter key handler and the Open button click, never a form submit. Switching to a real submit passes in jsdom and fails silently in the deployed Frame.
-
-Governs: `plugins/maibuk-reader/frame.test.ts`
-
-### An Enter the IME owns must not search, and Safari's commit Enter is told apart only by keyCode 229
-
-In plugins/maibuk-reader/frame.test.ts, the search and password tests assert that an Enter still composing and Safari's commit Enter with keyCode 229 do nothing. The search handler claims its Enter with preventDefault synchronously, so an unclaimed event proves the handler ran nothing. Dropping the isComposing and keyCode 229 guards makes an IME commit start a search or submit a password mid-composition.
-
-Governs: `plugins/maibuk-reader/frame.test.ts`
-
-### The hidden-bars focus test tabs until the page takes focus because jsdom ignores inert
-
-In plugins/maibuk-reader/frame.test.ts, the hidden-bars test tabs up to twenty times before it expects the page to hold focus. jsdom ignores the inert attribute, so Tab can stop on a hidden bar button that a browser skips. Assuming the first Tab reaches the page fails in jsdom even though the shipped Frame falls back to the viewer correctly.
-
-Governs: `plugins/maibuk-reader/frame.test.ts`
 
 ### Reader's runtime strings live in locales/runtime/ because the host manifest locale files refuse keys naming no manifest field
 
@@ -1737,12 +1629,6 @@ In plugins/maibuk-reader/loaders.ts, classicPdfCoreSource strips the core's trai
 
 Governs: `plugins/maibuk-reader/loaders.ts`
 
-### The reading page hides the host Back because the Frame draws its own Back to the opener
-
-In plugins/maibuk-reader/manifest.json, the document page sets hideBack because the Reader Frame draws its own Back control, which returns to the place that opened the Document (#786). Showing the host Back beside it gives the author two Back controls with different destinations. The flag depends on the Frame control existing, so removing it without dropping hideBack leaves the page with no way back.
-
-Governs: `plugins/maibuk-reader/manifest.test.ts`
-
 ### SESSIONS_KEPT truncates the session log without losing per-Document totals
 
 In plugins/maibuk-reader/reading-stats.ts, flush adds each batch into the per-Document ms, read, and word totals before it appends the batch sessions and slices the stored log to SESSIONS_KEPT. The totals therefore stay exact when old sessions fall off the log. Deriving Document totals from the kept sessions undercounts reading time once the log fills.
@@ -1844,18 +1730,6 @@ Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
 In plugins/maibuk-reader/scripts/generate-fixtures.mjs, the noise function shifts the LCG output right by 29 to take its high bits. A small LCG's low bits cycle quickly, so low-bit noise would repeat and compress far smaller than the emulator lane's target. Changing the shift weakens the fixture's entropy and its size.
 
 Governs: `plugins/maibuk-reader/scripts/generate-fixtures.mjs`
-
-### FailingStorage creates its Shelf write log lazily because Map's constructor sets before subclass fields initialize
-
-FailingStorage extends Map in plugins/maibuk-reader/session.test.ts and overrides set; Map's constructor calls set for seeded entries before the subclass field initializers run. shelfWrites is created with ??= inside set and then reset to an empty array by its field initializer, which keeps the seeded rows out of the log. Initializing the field normally throws on the constructor's set call, and logging the seeds breaks the no-write assertions.
-
-Governs: `plugins/maibuk-reader/session.test.ts`
-
-### Reader's Back returns to the place that opened the Document and opens the Shelf only without one
-
-followReturnTarget and leaveReading in plugins/maibuk-reader/runtime.tsx keep the host's return label; the Frame labels Back as Back to {place} and posts the return instead of opening the Shelf. The Shelf opens only when the host has no return target or the return does not happen (#786). Sending every Back to the Shelf drops the page the author came from.
-
-Governs: `plugins/maibuk-reader/session.test.ts`
 
 ### A stored Reading Position without a kind reads as a one-based page
 
@@ -1959,12 +1833,6 @@ In plugins/maibuk-reader/sha256.ts, createSha256 implements FIPS 180-4 directly 
 
 Governs: `plugins/maibuk-reader/sha256.ts`, `plugins/maibuk-reader/shelf.ts`
 
-### The no-subtle Fingerprint test installs a crypto without subtle instead of editing the realm prototype
-
-In plugins/maibuk-reader/shelf.test.ts, the fallback Fingerprint test calls withoutSubtleCrypto from src/test/support/worker-crypto.ts, which swaps globalThis.crypto for a stand-in without subtle that keeps the realm's other members, and restores the original property descriptor afterwards. The Plugin Worker runs on a blob: origin that is not a secure context, so its crypto lacks subtle, and the Fingerprint must still match the one with subtle. Deleting subtle from the realm crypto and its prototype mutates internals every later test shares; a stand-in leaves the realm untouched. Node and jsdom define globalThis.crypto as configurable, so the swap can replace it; a non-configurable global would refuse it.
-
-Governs: `plugins/maibuk-reader/shelf.test.ts`, `src/test/support/worker-crypto.ts`
-
 ### The Fingerprint hashes in slices and yields so the Worker answers the host heartbeat
 
 In fingerprint in plugins/maibuk-reader/shelf.ts, FINGERPRINT_SLICE is 8 KB and the hash yields after each slice. The yield gives a slow device time to answer the host's one-second heartbeat during a long hash. Hashing a whole window without yielding holds the Worker and misses the heartbeat.
@@ -2029,7 +1897,7 @@ Governs: `plugins/maibuk-reader/zip.ts`
 
 In plugins/maibuk-reader/frame/entry.ts, the backToShelf Command calls leave, which posts the same back message as the reading bars' Back. plugins/maibuk-reader/runtime.tsx leaveReading calls navigation.return when the host reported a return label and only opens the Shelf page otherwise. A reader opened from a Canvas Reference therefore returns to that Canvas; opening the Shelf page unconditionally would strand the author away from the Canvas they came from.
 
-Governs: `plugins/maibuk-reader/frame/entry.ts`, `plugins/maibuk-reader/runtime.ts`
+Governs: `plugins/maibuk-reader/frame/entry.ts`, `plugins/maibuk-reader/runtime.tsx`
 
 ### import-report.ts stays DOM-free so the node-run shelf frame test can share the Import report builder
 
