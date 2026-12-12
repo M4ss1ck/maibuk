@@ -51,7 +51,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         type: "computed",
         id: msg.id,
         key: msg.key,
-        payload: computeAggregate(msg.key, msg.rows, msg.params),
+        payload: computeAggregate(msg.key, msg.rows),
         sourceHighWatermark: getHighWatermark(msg.rows),
       });
       break;

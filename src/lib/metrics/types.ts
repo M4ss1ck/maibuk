@@ -3,6 +3,7 @@ import type {
   AggregateKey,
   AggregateParams,
   AggregatePayload,
+  EventAggregateKey,
   StreakAggregate,
 } from "@/features/metrics/aggregates/types";
 import type { DayWordTotal } from "@/features/metrics/events-repo";
@@ -14,7 +15,7 @@ export type WorkerRequest =
   | {
       type: "computeAggregate";
       id: number;
-      key: AggregateKey;
+      key: EventAggregateKey;
       rows: MetricEvent[];
       params: AggregateParams;
     }

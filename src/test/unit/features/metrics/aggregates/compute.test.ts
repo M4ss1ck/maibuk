@@ -37,22 +37,12 @@ describe("computeAggregate()", () => {
     });
   });
 
-  it("computes streaks and written-day counts from typed local days", () => {
-    const payload = computeAggregate(
-      "streak:current",
+  it("computes streaks and written-day counts from day totals", () => {
+    const payload = computeStreakFromDayTotals(
       [
-        event({
-          localDate: "2026-05-20",
-          payload: { words: 50, chars: 250, chapterId: "chapter-1" },
-        }),
-        event({
-          localDate: "2026-05-21",
-          payload: { words: 25, chars: 125, chapterId: "chapter-1" },
-        }),
-        event({
-          localDate: "2026-05-22",
-          payload: { words: 80, chars: 400, chapterId: "chapter-1" },
-        }),
+        { date: "2026-05-20", words: 50 },
+        { date: "2026-05-21", words: 25 },
+        { date: "2026-05-22", words: 80 },
       ],
       { today: "2026-05-23", dailyWordThreshold: 50 }
     );
@@ -207,6 +197,20 @@ describe("computeAggregate()", () => {
       activeSec: 0,
       timeOfDay: [],
       timeByWork: [],
+    });
+  });
+
+  it("returns a zero streak aggregate for empty chunk sets", () => {
+    expect(
+      mergeAggregatePayloads("streak:current", [], {
+        today: "2026-05-23",
+        dailyWordThreshold: 50,
+      })
+    ).toEqual({
+      currentStreak: 0,
+      longestStreak: 0,
+      daysThisWeek: 0,
+      daysThisMonth: 0,
     });
   });
 

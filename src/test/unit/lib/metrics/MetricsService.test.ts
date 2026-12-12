@@ -44,7 +44,7 @@ class MockWorker {
         type: "computed",
         id: message.id,
         key: message.key,
-        payload: computeAggregate(message.key, message.rows, message.params),
+        payload: computeAggregate(message.key, message.rows),
         sourceHighWatermark: message.rows[message.rows.length - 1]?.timestamp ?? "",
       });
     }
@@ -296,11 +296,7 @@ describe("MetricsService", () => {
     expect(payload.currentStreak).toBe(3);
     expect(payload.longestStreak).toBe(3);
     expect(worker.posted.some((message) => message.type === "computeStreakFromDays")).toBe(true);
-    expect(
-      worker.posted.some(
-        (message) => message.type === "computeAggregate" && message.key === "streak:current"
-      )
-    ).toBe(false);
+    expect(worker.posted.some((message) => message.type === "computeAggregate")).toBe(false);
   });
 
   it("invalidates a cached heatmap when the year's window_start no longer matches", async () => {
