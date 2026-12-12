@@ -1,22 +1,8 @@
-export async function loadEpubGen() {
-  const real = globalThis.SharedArrayBuffer;
-  if (typeof real === "function") {
-    Object.defineProperty(globalThis, "SharedArrayBuffer", {
-      configurable: true,
-      get: () => real,
-      set: () => {},
-    });
-  }
-  try {
-    const mod = await import("epub-gen-memory/bundle");
-    return mod.default;
-  } finally {
-    if (typeof real === "function") {
-      Object.defineProperty(globalThis, "SharedArrayBuffer", {
-        configurable: true,
-        writable: true,
-        value: real,
-      });
-    }
-  }
+import type { Content, Options } from "epub-gen-memory";
+
+type BrowserEpubGen = (options: Options, content: Content) => Promise<Blob>;
+
+export async function loadEpubGen(): Promise<BrowserEpubGen> {
+  const mod = await import("epub-gen-memory");
+  return mod.default as unknown as BrowserEpubGen;
 }
