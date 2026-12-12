@@ -20,6 +20,13 @@ describe("readsRepoFiles()", () => {
     );
   });
 
+  it("picks a test that walks the entry graph through the shared helper", () => {
+    expect(readsRepoFiles('import { walkEntryGraph } from "../support/entry-graph";')).toBe(true);
+    expect(readsRepoFiles('import { walkEntryGraph } from "../../../support/entry-graph";')).toBe(
+      true
+    );
+  });
+
   it("leaves out a test that only imports app code", () => {
     expect(
       readsRepoFiles(
@@ -37,6 +44,8 @@ describe("guardTests()", () => {
     expect(files).toContain("src/test/unit/features/tutorial/gates.test.ts");
     expect(files).toContain("src/test/unit/test-time-budget.test.ts");
     expect(files).toContain("src/test/unit/command-coverage.test.ts");
+    expect(files).toContain("src/test/unit/entry-chunk.test.ts");
+    expect(files).toContain("src/test/unit/features/update/update-seam-gate.test.ts");
   });
 
   it("leaves out tests that only render app code", () => {

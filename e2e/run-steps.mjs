@@ -48,7 +48,7 @@ export function buildWeb({ sourcemap = false, outDir = "e2e/.output/web-dist", e
       "warn",
       ...(sourcemap ? ["--sourcemap"] : []),
     ],
-    { VITE_BUILD_TARGET: "web", VITE_E2E_BUILTIN_SEED: "1", ...env }
+    { VITE_BUILD_TARGET: "web", VITE_E2E_BUILTIN_SEED: "1", VITE_E2E_UPDATE_SEAM: "1", ...env }
   );
 }
 

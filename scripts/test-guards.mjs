@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const TEST_ROOTS = ["src/test", "plugins", "templates"];
 
 const REPO_READ_IMPORT =
-  /\bfrom\s+["'](?:node:)?fs(?:\/promises)?["']|\bfrom\s+["'][./]*(?:e2e\/guards|scripts)\//;
+  /\bfrom\s+["'](?:node:)?fs(?:\/promises)?["']|\bfrom\s+["'][./]*(?:e2e\/guards|scripts)\/|\bfrom\s+["'][./]*support\/entry-graph["']/;
 
 export function readsRepoFiles(source) {
   return REPO_READ_IMPORT.test(source);

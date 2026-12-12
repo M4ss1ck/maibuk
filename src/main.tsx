@@ -40,6 +40,15 @@ const BENCH_DRIVER_ENABLED = import.meta.env.VITE_PLUGIN_BENCH_DRIVER === "1";
 
 const ENDPOINT_SEAM_ENABLED = import.meta.env.VITE_E2E_BUILTIN_SEED === "1";
 
+const UPDATE_SEAM_ENABLED = import.meta.env.VITE_E2E_UPDATE_SEAM === "1";
+
+const installUpdateSeamForE2E = async () => {
+  const { installUpdateSeam } = await import("@/features/update/e2e-seam");
+  installUpdateSeam();
+};
+
+if (UPDATE_SEAM_ENABLED) void installUpdateSeamForE2E();
+
 const loadPlugins = async () => {
   const { createMemoryPluginSecretStore, registerPluginSecretStore } = await import(
     "@/features/plugins/secret-store"
@@ -82,10 +91,6 @@ const loadPlugins = async () => {
   if (ENDPOINT_SEAM_ENABLED) {
     const { installEndpointSeam } = await import("@/features/plugins/endpoint-seam");
     installEndpointSeam();
-  }
-  if (ENDPOINT_SEAM_ENABLED) {
-    const { installUpdateSeam } = await import("@/features/update/e2e-seam");
-    installUpdateSeam();
   }
   if (BENCH_DRIVER_ENABLED) {
     const { runPluginsBenchDriver } = await import("@/features/plugins/bench");
