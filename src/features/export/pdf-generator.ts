@@ -1,5 +1,5 @@
-import { createElement } from "react";
-import { pdf, Font } from "@react-pdf/renderer";
+import { createElement, type ReactElement } from "react";
+import { pdf, Font, type DocumentProps } from "@react-pdf/renderer";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { Book } from "@/features/books/types";
 import type { Chapter } from "@/features/chapters/types";
@@ -93,7 +93,7 @@ export async function generatePdf(
     fontFamilies,
   });
 
-  let blob = await pdf(element as any).toBlob();
+  let blob = await pdf(element as ReactElement<DocumentProps>).toBlob();
 
   if (options.includePageNumbers) {
     onProgress?.("Adding page numbers...");
