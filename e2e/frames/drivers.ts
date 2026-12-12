@@ -4,6 +4,7 @@ import {
   boundingBox,
   isFocused,
   isFocusWithin,
+  isVisible,
   pressUntilFocused,
   tabTo,
   waitAttribute,
@@ -291,18 +292,20 @@ const chapterListResize: FrameDriver = {
   },
 };
 
-const chapterGrid = (page: FramePage) =>
-  page
-    .locator('[data-focus-pane="chapter-list"]')
-    .visible()
-    .getByRole("grid", { name: "Chapters" });
+const chapterPane = (page: FramePage) => page.locator('[data-focus-pane="chapter-list"]').visible();
+const chapterGrid = (page: FramePage) => chapterPane(page).getByRole("grid", { name: "Chapters" });
 const chapterRow = (page: FramePage, title: string) =>
   chapterGrid(page).getByRole("row", { name: new RegExp(`^${title}\\b`) });
 
 async function focusFirstReorder(page: FramePage): Promise<FrameLocator> {
-  await chapterGrid(page).evaluate((grid) =>
-    (grid.querySelector('[role="row"]') as HTMLElement | null)?.focus()
-  );
+  if (await isVisible(chapterPane(page))) {
+    await cycleTo(page, "Shift+F6", chapterPane(page));
+  } else {
+    await page.keyboard.press("Escape");
+    await waitVisible(chapterPane(page));
+    await page.keyboard.press("ArrowDown");
+    await waitFocusWithin(chapterPane(page));
+  }
   await page.keyboard.press("Control+Home");
   await waitFocused(chapterRow(page, "Log 1"));
   const handle = chapterRow(page, "Log 1").getByRole("button", { name: "Reorder" });
@@ -314,7 +317,6 @@ const chapterReorder: FrameDriver = {
   async prepare(ctx) {
     await openPerfBook(ctx);
     const { page } = ctx;
-    await page.keyboard.press("Escape");
     await focusFirstReorder(page);
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowDown");
@@ -698,11 +700,7 @@ export const FRAME_DRIVERS: Record<string, FrameDriver> = {
     (page) => page.locator('[data-focus-pane="notes-sidebar"]'),
     noteText
   ),
-  "arrow-leave-chapters": arrowLeave(
-    openManyChaptersBook,
-    (page) => page.locator('[data-focus-pane="chapter-list"]').visible(),
-    manyChaptersText
-  ),
+  "arrow-leave-chapters": arrowLeave(openManyChaptersBook, chapterPane, manyChaptersText),
   "arrow-leave-notes-tree": arrowLeave(
     openFirstNoteInTree,
     (page) => page.locator('[data-focus-pane="notes-sidebar"]'),
