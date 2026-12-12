@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { benchmarkEntries } from "./bench-report.mjs";
 
 export const BUDGETS_MS = {
   "keystroke with highlights:": 16,
@@ -9,23 +10,19 @@ export const BUDGETS_MS = {
 
 export function checkBudgets(report) {
   const rows = [];
-  for (const file of report.files ?? []) {
-    for (const group of file.groups ?? []) {
-      for (const benchmark of group.benchmarks ?? []) {
-        const prefix = Object.keys(BUDGETS_MS).find((key) => benchmark.name.startsWith(key));
-        if (!prefix) continue;
-        const budget = BUDGETS_MS[prefix];
-        rows.push({
-          name: `${group.fullName.split(" > ").at(-1)} > ${benchmark.name}`,
-          prefix,
-          p99: benchmark.p99,
-          mean: benchmark.mean,
-          samples: benchmark.sampleCount,
-          budget,
-          ok: typeof benchmark.p99 === "number" && benchmark.p99 < budget,
-        });
-      }
-    }
+  for (const entry of benchmarkEntries(report)) {
+    const prefix = Object.keys(BUDGETS_MS).find((key) => entry.name.startsWith(key));
+    if (!prefix) continue;
+    const budget = BUDGETS_MS[prefix];
+    rows.push({
+      name: entry.displayName,
+      prefix,
+      p99: entry.p99,
+      mean: entry.mean,
+      samples: entry.samples,
+      budget,
+      ok: typeof entry.p99 === "number" && entry.p99 < budget,
+    });
   }
   const missing = Object.keys(BUDGETS_MS).filter((key) => !rows.some((row) => row.prefix === key));
   return { rows, missing, ok: missing.length === 0 && rows.every((row) => row.ok) };

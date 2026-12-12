@@ -1,6 +1,4 @@
 import type {} from "@testing-library/jest-dom/vitest";
-import { Blob as NodeBlob } from "node:buffer";
-import { createRequire } from "node:module";
 import { relative } from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { ASYNC_UTIL_TIMEOUT_MS, allowedTimeouts, TEST_TIMEOUT_MS } from "@/test/time-budget";
@@ -37,15 +35,6 @@ if (typeof window !== "undefined") {
         [Symbol.iterator]: function* () {},
       }) as unknown as DOMRectList;
   }
-
-  const { implForWrapper } = createRequire(import.meta.url)("jsdom/lib/generated/idl/utils.js");
-  const nodeCreateObjectURL: (blob: NodeBlob) => string =
-    Object.getPrototypeOf(URL).createObjectURL;
-  const createObjectURL = URL.createObjectURL;
-  URL.createObjectURL = (object) =>
-    object instanceof Blob
-      ? nodeCreateObjectURL(new NodeBlob([implForWrapper(object)._bytes], { type: object.type }))
-      : createObjectURL(object);
 
   if (typeof Element !== "undefined" && typeof Element.prototype.scrollIntoView !== "function") {
     Element.prototype.scrollIntoView = () => {};

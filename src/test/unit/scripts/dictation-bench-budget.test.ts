@@ -39,6 +39,48 @@ describe("dictation bench budget", () => {
     ]);
   });
 
+  it("reads the Vitest 5 json reporter shape", () => {
+    const result = checkBudgets({
+      testResults: [
+        {
+          assertionResults: [
+            {
+              benchmarks: [
+                {
+                  name: "dictation interpreter (en) > interpret: worst-case line",
+                  tasks: [
+                    {
+                      name: "interpret: worst-case line",
+                      latency: { mean: 0.025, p99: 0.05, samplesCount: 100 },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              benchmarks: [
+                {
+                  name: "dictation interpreter (en) > rebuild: phrase table",
+                  tasks: [
+                    {
+                      name: "rebuild: phrase table",
+                      latency: { mean: 2, p99: 4, samplesCount: 100 },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    expect(result.rows.map((row) => row.name)).toEqual([
+      "dictation interpreter (en) > interpret: worst-case line",
+      "dictation interpreter (en) > rebuild: phrase table",
+    ]);
+  });
+
   it("fails a benchmark at or over its budget", () => {
     const result = checkBudgets(
       report([

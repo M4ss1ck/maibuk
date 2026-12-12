@@ -1,5 +1,5 @@
 import { Editor } from "@tiptap/core";
-import { bench, describe } from "vitest";
+import { describe, test } from "vitest";
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { buildPlainTextMap } from "@/components/editor/plain-text-offsets";
 import { registerPluginEditor, setPluginEditorHighlights } from "@/features/plugins/editor-host";
@@ -24,12 +24,16 @@ setPluginEditorHighlights("echoes", {
 });
 
 describe("plugin editor highlights", () => {
-  bench("keystroke with highlights:", () => {
-    editor.commands.insertContentAt(1, "x");
-    editor.commands.deleteRange({ from: 1, to: 2 });
+  test("keystroke with highlights:", async ({ bench }) => {
+    await bench("keystroke with highlights:", () => {
+      editor.commands.insertContentAt(1, "x");
+      editor.commands.deleteRange({ from: 1, to: 2 });
+    }).run();
   });
 
-  bench("highlight update:", () => {
-    setPluginEditorHighlights("echoes", { kind: "info", ranges: highlightRanges });
+  test("highlight update:", async ({ bench }) => {
+    await bench("highlight update:", () => {
+      setPluginEditorHighlights("echoes", { kind: "info", ranges: highlightRanges });
+    }).run();
   });
 });

@@ -57,7 +57,7 @@ describe("CI workflow", () => {
     const coverage = job("coverage");
     expect(coverage).not.toContain("merge-multiple");
     expect(coverage).toContain(
-      "run: node scripts/latest-shard-reports.mjs .vitest-artifacts .vitest-reports"
+      "run: node scripts/latest-shard-reports.mjs .vitest-artifacts .vitest/blob"
     );
     expect(coverage.indexOf("latest-shard-reports")).toBeLessThan(
       coverage.indexOf("--mergeReports")

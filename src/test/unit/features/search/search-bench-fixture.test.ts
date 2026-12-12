@@ -219,6 +219,35 @@ describe("search bench budget", () => {
     expect(result.rows.map((row) => row.engine)).toContain("web");
   });
 
+  it("reads the Vitest 5 json reporter shape and its engine", () => {
+    const jsonReport = (engine: "desktop" | "web") => ({
+      testResults: [
+        {
+          assertionResults: rowsUnderBudget().map((benchmark) => ({
+            benchmarks: [
+              {
+                name: `Library Search (${engine}) > ${benchmark.name}`,
+                tasks: [
+                  {
+                    name: benchmark.name,
+                    latency: { mean: benchmark.p99 / 2, p99: benchmark.p99, samplesCount: 100 },
+                  },
+                ],
+              },
+            ],
+          })),
+        },
+      ],
+    });
+    const result = checkBudgets({
+      testResults: [...jsonReport("desktop").testResults, ...jsonReport("web").testResults],
+    });
+    expect(result.ok).toBe(true);
+    expect(result.rows).toHaveLength(8);
+    expect(result.rows.map((row) => row.engine)).toContain("web");
+    expect(result.rows[0]?.name).toBe("Library Search (desktop) > indexed query: rare word");
+  });
+
   it("fails a benchmark over its engine's budget", () => {
     const result = checkBudgets(
       reportFor("web", [{ name: "indexed query: common word", p99: 61 }])

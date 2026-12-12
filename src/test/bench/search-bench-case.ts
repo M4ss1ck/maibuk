@@ -1,4 +1,4 @@
-import { bench } from "vitest";
+import { test } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { searchLibrary } from "@/features/search/search";
 import {
@@ -9,19 +9,25 @@ import {
 
 export function registerSearchBenchmarks(db: DatabaseAdapter): void {
   for (const query of SEARCH_BENCH_INDEXED_QUERIES) {
-    bench(query.name, async () => {
-      await searchLibrary(db, { query: query.query });
+    test(query.name, async ({ bench }) => {
+      await bench(query.name, async () => {
+        await searchLibrary(db, { query: query.query });
+      }).run();
     });
   }
 
   for (const query of SEARCH_BENCH_SCAN_QUERIES) {
-    bench(query.name, async () => {
-      await searchLibrary(db, { query: query.query, regex: query.regex });
+    test(query.name, async ({ bench }) => {
+      await bench(query.name, async () => {
+        await searchLibrary(db, { query: query.query, regex: query.regex });
+      }).run();
     });
   }
 
   const saveStatements = searchBenchSaveStatements();
-  bench("added save cost: chapter index write", async () => {
-    await db.executeAtomic(saveStatements);
+  test("added save cost: chapter index write", async ({ bench }) => {
+    await bench("added save cost: chapter index write", async () => {
+      await db.executeAtomic(saveStatements);
+    }).run();
   });
 }

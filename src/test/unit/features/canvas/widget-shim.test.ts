@@ -855,7 +855,7 @@ describe("widgetShim() storage", () => {
     widgetShim(harness.win as unknown as Window, {}, { keep: "value" });
     const local = storage(harness, "localStorage");
 
-    expect(() => local.setItem("big", "x".repeat(65536))).toThrowError(DOMException);
+    expect(() => local.setItem("big", "x".repeat(65536))).toThrow(DOMException);
     expect(quotaName(() => local.setItem("big", "x".repeat(65536)))).toBe("QuotaExceededError");
     expect(local.getItem("big")).toBeNull();
     expect(local.getItem("keep")).toBe("value");

@@ -365,7 +365,7 @@ const CASES = SCREENS.flatMap((screen) =>
 );
 
 export function describeNavigatingCommands(kind: "flagged" | "unflagged") {
-  describe.sequential("navigating Commands (issue #319)", () => {
+  describe("navigating Commands (issue #319)", { concurrent: false }, () => {
     it.each(
       CASES.filter((testCase) => testCase.kind === kind)
     )("a run of a $kind Command on $name changes the route iff it is flagged navigates", async ({
