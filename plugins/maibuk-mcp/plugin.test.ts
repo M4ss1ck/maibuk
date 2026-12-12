@@ -420,6 +420,39 @@ describe("MCP Server Key", () => {
     }
   });
 
+  it("keeps the stored Key on launch", async () => {
+    const stored = "a".repeat(64);
+    const storage = new Map<string, unknown>([["key", stored]]);
+    const { host } = startHost({ storage, startReason: "launch" });
+    try {
+      const accepted = await mcpRequest(host, stored, initializeBody());
+      expect(accepted.status).toBe(200);
+      expect(storage.get("key")).toBe(stored);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("rotates the Key on enable when init arrives after ensureKey starts", async () => {
+    const oldKey = "b".repeat(64);
+    const storage = new Map<string, unknown>([["key", oldKey]]);
+    const { host, key } = await connect({
+      storage,
+      startReason: "enable",
+      changedFrom: oldKey,
+      initDelayMs: 400,
+    });
+    try {
+      expect(key).not.toBe(oldKey);
+      const refused = await mcpRequest(host, oldKey, initializeBody(11));
+      expect(refused.status).toBe(401);
+      const accepted = await mcpRequest(host, key, initializeBody(12));
+      expect(accepted.status).toBe(200);
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("makes a new Key on the newKey Command: the old Key fails and the new Key works", async () => {
     const { host, storage, key } = await connect();
     try {
