@@ -10,10 +10,82 @@ import {
   builtInFontsCanRender,
   documentPdfText,
   hyphenateWord,
+  sanitizePdfText,
 } from "@/features/export/pdf-text-support";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
 
 const winAnsi = new TextDecoder("windows-1252");
+const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+describe("sanitizePdfText()", () => {
+  it("returns normal text unchanged", () => {
+    expect(sanitizePdfText("Hello, world!")).toBe("Hello, world!");
+  });
+
+  it("preserves tabs, newlines, and carriage returns", () => {
+    expect(sanitizePdfText("line1\nline2\ttab\r")).toBe("line1\nline2\ttab\r");
+  });
+
+  it("strips C0 control characters (except \\t \\n \\r)", () => {
+    expect(sanitizePdfText("abc\x00\x01\x08\x0Bdef")).toBe("abcdef");
+  });
+
+  it("strips C1 control characters", () => {
+    expect(sanitizePdfText("abc\x80\x9Fdef")).toBe("abcdef");
+  });
+
+  it("strips unpaired high surrogates", () => {
+    expect(sanitizePdfText("abc\uD800def")).toBe("abcdef");
+  });
+
+  it("strips unpaired low surrogates", () => {
+    expect(sanitizePdfText("abc\uDC00def")).toBe("abcdef");
+  });
+
+  it("preserves valid surrogate pairs (emoji)", () => {
+    const emoji = "Hello 😊 World";
+    expect(sanitizePdfText(emoji)).toBe(emoji);
+  });
+});
+
+describe("PDF text extraction sanitization", () => {
+  it("strips controls and lone surrogates from the document title and body", () => {
+    const text = documentPdfText("<p>Bo\x00dy\uD800</p>", "Ti\x01tle\uDC00");
+
+    expect(text).toContain("Title");
+    expect(text).toContain("Body");
+    expect(text).not.toMatch(CONTROL_CHARS);
+    expect(text).not.toMatch(LONE_SURROGATE);
+  });
+
+  it("strips controls and lone surrogates from book metadata and chapter bodies", () => {
+    const book = buildBook({
+      title: "B\x00ook",
+      authorName: "Au\uD800thor",
+      subtitle: "Sub\x01title",
+    });
+    const chapter = buildChapter({
+      title: "Cha\x00pter",
+      content: "<p>Con\x00tent\uDC00</p>",
+      isIncludedInExport: true,
+    });
+
+    const text = bookPdfText(book, [chapter]);
+
+    expect(text).toContain("Book");
+    expect(text).toContain("Author");
+    expect(text).toContain("Subtitle");
+    expect(text).toContain("Chapter");
+    expect(text).toContain("Content");
+    expect(text).not.toMatch(CONTROL_CHARS);
+    expect(text).not.toMatch(LONE_SURROGATE);
+  });
+
+  it("keeps emoji pairs, tabs and newlines while sanitizing", () => {
+    expect(documentPdfText("<p>hi 😊\tthere</p>", "T\x00")).toBe("T\nhi 😊\tthere");
+  });
+});
 
 function readBackText(bytes: Uint8Array): string {
   const raw = Buffer.from(bytes).toString("latin1");

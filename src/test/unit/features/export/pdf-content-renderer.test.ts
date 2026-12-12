@@ -506,3 +506,33 @@ describe("renderHtmlContent() block line height", () => {
     expect(collectText(nodes).join("")).toBe("x");
   });
 });
+
+describe("renderHtmlContent() text sanitization", () => {
+  it("strips control characters and lone surrogates from paragraph text", () => {
+    const nodes = renderHtmlContent("<p>abc\x00\x01\x08\x80\uD800def\uDC00</p>", styles);
+    expect(collectText(nodes).join("")).toBe("abcdef");
+  });
+
+  it("keeps emoji pairs, tabs and newlines", () => {
+    const text = "Hello 😊\nworld\ttab";
+    const nodes = renderHtmlContent(`<p>${text}</p>`, styles);
+    expect(collectText(nodes).join("")).toBe(text);
+  });
+
+  it("strips controls from code blocks and scene breaks", () => {
+    const code = collectText(
+      renderHtmlContent("<pre><code>a\x00b\uD800</code></pre>", styles)
+    ).join("");
+    expect(code).toBe("ab");
+
+    const scene = collectText(
+      renderHtmlContent('<p class="scene-break">❧\x00\uDC00</p>', styles)
+    ).join("");
+    expect(scene).toBe("❧");
+  });
+
+  it("strips controls that only appear after entity decoding", () => {
+    const nodes = renderHtmlContent("<p>a&#1;b</p>", styles);
+    expect(collectText(nodes).join("")).toBe("ab");
+  });
+});

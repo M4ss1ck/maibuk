@@ -43,41 +43,8 @@ vi.mock("../../../../features/export/pdf-document", () => ({
   PdfDocument: () => null,
 }));
 
-import { generatePdf, getPdfFilename, sanitizePdfText } from "@/features/export/pdf-generator";
+import { generatePdf, getPdfFilename } from "@/features/export/pdf-generator";
 import { DEFAULT_PDF_OPTIONS } from "@/features/export/types";
-
-describe("sanitizePdfText()", () => {
-  it("returns normal text unchanged", () => {
-    expect(sanitizePdfText("Hello, world!")).toBe("Hello, world!");
-  });
-
-  it("preserves tabs, newlines, and carriage returns", () => {
-    expect(sanitizePdfText("line1\nline2\ttab\r")).toBe("line1\nline2\ttab\r");
-  });
-
-  it("strips C0 control characters (except \\t \\n \\r)", () => {
-    expect(sanitizePdfText("abc\x00\x01\x08\x0Bdef")).toBe("abcdef");
-  });
-
-  it("strips C1 control characters", () => {
-    expect(sanitizePdfText("abc\x80\x9Fdef")).toBe("abcdef");
-  });
-
-  it("strips unpaired high surrogates", () => {
-    const input = "abc\uD800def";
-    expect(sanitizePdfText(input)).toBe("abcdef");
-  });
-
-  it("strips unpaired low surrogates", () => {
-    const input = "abc\uDC00def";
-    expect(sanitizePdfText(input)).toBe("abcdef");
-  });
-
-  it("preserves valid surrogate pairs (emoji)", () => {
-    const emoji = "Hello 😊 World";
-    expect(sanitizePdfText(emoji)).toBe(emoji);
-  });
-});
 
 describe("generatePdf()", () => {
   beforeEach(() => {
@@ -155,16 +122,6 @@ describe("generatePdf()", () => {
 
     const element = mockPdf.mock.calls[0][0];
     expect(element.props.options.pageSize).toBe("A5");
-  });
-
-  it("sanitizes book title before passing to PdfDocument", async () => {
-    const book = buildBook({ title: "My\x00Book" });
-    const chapters = [buildChapter()];
-
-    await generatePdf(book, chapters, DEFAULT_PDF_OPTIONS);
-
-    const element = mockPdf.mock.calls[0][0];
-    expect(element.props.book.title).toBe("MyBook");
   });
 
   it("stamps page numbers via pdf-lib when includePageNumbers is true", async () => {

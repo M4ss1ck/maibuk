@@ -21,6 +21,19 @@ vi.mock("@react-pdf/renderer", () => ({
 
 import { generateDocumentPdf } from "@/features/export/document-pdf";
 
+function collectText(node: unknown, out: string[] = []): string[] {
+  if (typeof node === "string") {
+    out.push(node);
+  } else if (Array.isArray(node)) {
+    node.forEach((child) => {
+      collectText(child, out);
+    });
+  } else if (node && typeof node === "object" && "props" in node) {
+    collectText((node as { props?: { children?: unknown } }).props?.children, out);
+  }
+  return out;
+}
+
 describe("generateDocumentPdf()", () => {
   beforeEach(() => {
     mockPdf.mockClear();
@@ -38,5 +51,20 @@ describe("generateDocumentPdf()", () => {
   it("renders without throwing when the title is empty", async () => {
     await expect(generateDocumentPdf("<p>Body only</p>", "")).resolves.toBeInstanceOf(Blob);
     expect(mockPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it("sanitizes the title and the body text before rendering", async () => {
+    await generateDocumentPdf("<p>Bo\x00dy\uD800</p>", "My\x00 Title\uDC00");
+
+    const element = mockPdf.mock.calls[0][0] as { props?: { title?: string } };
+    expect(element.props?.title).toBe("My Title");
+
+    const text = collectText(element).join("");
+    expect(text).toContain("My Title");
+    expect(text).toContain("Body");
+    expect(text).not.toMatch(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/);
+    expect(text).not.toMatch(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+    );
   });
 });
