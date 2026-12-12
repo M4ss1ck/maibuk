@@ -56,6 +56,11 @@
         "contexts": ["global"]
       },
       {
+        "id": "releaseWriteChapter",
+        "label": "Release write chapter",
+        "contexts": ["global"]
+      },
+      {
         "id": "insertGreeting",
         "label": "Insert greeting",
         "contexts": ["global"]

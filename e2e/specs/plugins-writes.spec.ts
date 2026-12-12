@@ -76,7 +76,9 @@ test.describe("Plugin writes @wf:plugins-writes @sandbox", () => {
       await expect(text).toBeFocused();
       await page.keyboard.type(" The author typed on.");
 
-      await expect(text).toContainText("Plugin wrote this.");
+      await runPaletteCommand(page, "Release write chapter");
+
+      await expect(text).toContainText("Plugin wrote this.", { timeout: 10_000 });
       await expect(text).toContainText("The author wrote this first.");
       await expect(text).toContainText("The author kept writing.");
       await expect(text).toContainText("The author typed on.");
