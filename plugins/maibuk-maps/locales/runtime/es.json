@@ -224,6 +224,7 @@
   "place.failed": "No se pudo colocar el mapa. Inténtalo de nuevo.",
   "customFill.name": "Relleno personalizado {{number}}",
   "customFill.failed": "No se pudo guardar el relleno personalizado. Inténtalo de nuevo.",
+  "library.loadFailed": "No se pudo cargar la biblioteca. Inténtalo de nuevo.",
   "upload.tooLarge": "Esa imagen es demasiado grande. El límite es {{limit}} MB.",
   "upload.invalid": "Ese archivo no es una imagen que Mapas pueda usar.",
   "chrome.undo": "Deshacer",

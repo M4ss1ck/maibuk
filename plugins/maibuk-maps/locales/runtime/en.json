@@ -224,6 +224,7 @@
   "place.failed": "The Map could not be placed. Try again.",
   "customFill.name": "Custom Fill {{number}}",
   "customFill.failed": "The Custom Fill could not be saved. Try again.",
+  "library.loadFailed": "The Library could not be loaded. Try again.",
   "upload.tooLarge": "That image is too large. The limit is {{limit}} MB.",
   "upload.invalid": "That file is not an image Maps can use.",
   "chrome.undo": "Undo",

@@ -2033,6 +2033,8 @@ export function createMapPage(deps: MapPageDeps): ComponentType {
 
   return function MapPage() {
     const language = useLanguage(client);
+    const languageRef = useRef(language);
+    languageRef.current = language;
     const returnTarget = useReturnTarget(client);
     const editor = runtime.editor;
 
@@ -2047,7 +2049,18 @@ export function createMapPage(deps: MapPageDeps): ComponentType {
             load: (id) => assets.getAsset(id),
           });
         })
-        .catch(() => {});
+        .catch((error: unknown) => {
+          console.warn("Maps: the Library could not be loaded", error);
+          if (!live) return;
+          void client.notifications
+            .show({
+              variant: "error",
+              message: translate(languageRef.current, "library.loadFailed"),
+            })
+            .catch((notifyError: unknown) => {
+              console.warn("Maps: the Library failure notice could not be shown", notifyError);
+            });
+        });
       return () => {
         live = false;
       };
