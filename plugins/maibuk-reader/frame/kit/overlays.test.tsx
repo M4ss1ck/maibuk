@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { configure, getConfig, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentChild, RefObject } from "preact";
 import { createRef, render } from "preact";
@@ -13,7 +13,6 @@ import { Dialog, Menu, type MenuItem, Popover, ResponsiveLayer, Sheet } from "./
 
 const containers: HTMLElement[] = [];
 const nativeWidth = window.innerWidth;
-const baseConfig = getConfig();
 const sheetCss = readFileSync(join(__dirname, "..", "..", "assets", "ui", "kit.css"), "utf8");
 
 function setWidth(width: number) {
@@ -56,7 +55,6 @@ function rect(left: number, top: number, width: number, height: number): DOMRect
 
 beforeEach(() => {
   setWidth(nativeWidth);
-  configure({ asyncWrapper: async (callback) => callback() });
 });
 
 afterEach(async () => {
@@ -68,7 +66,6 @@ afterEach(async () => {
   });
   vi.restoreAllMocks();
   vi.useRealTimers();
-  configure({ asyncWrapper: baseConfig.asyncWrapper });
   setWidth(nativeWidth);
 });
 

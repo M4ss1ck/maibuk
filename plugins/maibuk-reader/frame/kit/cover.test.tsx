@@ -2,16 +2,15 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { configure, getConfig, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentChild } from "preact";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Cover, ProgressCard } from "./index";
 
 const containers: HTMLElement[] = [];
-const baseConfig = getConfig();
 
 const kitCss = readFileSync(join(__dirname, "..", "..", "assets", "ui", "kit.css"), "utf8");
 const coverSource = readFileSync(join(__dirname, "cover.tsx"), "utf8");
@@ -64,10 +63,6 @@ function generatedOf(cover: HTMLElement): HTMLElement {
   return element;
 }
 
-beforeEach(() => {
-  configure({ asyncWrapper: async (callback) => callback() });
-});
-
 afterEach(async () => {
   await act(() => {
     for (const container of containers.splice(0)) {
@@ -75,7 +70,6 @@ afterEach(async () => {
       container.remove();
     }
   });
-  configure({ asyncWrapper: baseConfig.asyncWrapper });
 });
 
 describe("Cover", () => {
