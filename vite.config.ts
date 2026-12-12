@@ -72,6 +72,10 @@ const isolation = {
   "Cross-Origin-Embedder-Policy": "credentialless",
 };
 
+const pathShim = process.env.VITEST
+  ? []
+  : [{ find: /^path$/, replacement: resolve(__dirname, "scripts/shims/path.ts") }];
+
 export default defineConfig(() => ({
   envPrefix: ["VITE_", "TAURI_ENV_"],
   plugins: [
@@ -91,6 +95,7 @@ export default defineConfig(() => ({
         find: /^moonshine-wasm\/(.*)$/,
         replacement: resolve(__dirname, "vendor/moonshine/wasm/dist/$1"),
       },
+      ...pathShim,
     ],
   },
   optimizeDeps: {
@@ -397,6 +402,7 @@ export default defineConfig(() => ({
         "src/components/editor/SelectionToolbar.tsx",
         "src/components/editor/extensions/SelectionKept.ts",
         "scripts/symbols-data/transform.ts",
+        "scripts/shims/path.ts",
         "scripts/build-builtin-plugins.ts",
         "scripts/build-cuba-template.ts",
         "scripts/plugin/cli.ts",
