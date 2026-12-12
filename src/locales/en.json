@@ -799,6 +799,7 @@
     "exportImage": "Export as Image",
     "exportImageSuccess": "Exported as image",
     "exportImageFailed": "Image export failed",
+    "saveFailed": "Your changes could not be saved. Try again.",
     "importMarkdownFailed": "Could not import Markdown file",
     "colorOptions": "{{label}} options"
   },
