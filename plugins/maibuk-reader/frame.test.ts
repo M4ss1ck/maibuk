@@ -1989,16 +1989,72 @@ describe("Bookmarks in a PDF (#958)", () => {
           .getAttribute("aria-selected")
       ).toBe("true")
     );
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(el("contents-tree").querySelector('[role="treeitem"]'))
+    );
     await user.keyboard("{Shift>}B{/Shift}");
     await vi.waitFor(() =>
       expect(within(document.body).getByText(LABELS.bookmarksEmpty)).not.toBeNull()
     );
+    await vi.waitFor(() => expect(document.activeElement).toBe(el("side-tab-bookmarks")));
     expect(el("contents").hidden).toBe(false);
     await user.keyboard("{Shift>}B{/Shift}");
     expect(el("contents").hidden).toBe(true);
     await user.keyboard("t");
     await user.keyboard("t");
     expect(el("contents").hidden).toBe(true);
+  });
+
+  it("a second request before the first tab is drawn lands focus for the second tab only", async () => {
+    await openPdf({
+      bookmarks: [
+        {
+          id: "b1",
+          position: { kind: "page", page: 0, zoom: "width" },
+          createdAt: 1,
+          where: "p. 1",
+          text: "",
+        },
+      ],
+      highlights: [
+        {
+          id: "h1",
+          section: 0,
+          start: 0,
+          end: 5,
+          color: "yellow",
+          text: "spice",
+          note: "",
+          where: "p. 1",
+          createdAt: 1,
+        },
+      ],
+    });
+    const landed: string[] = [];
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.getAttribute?.("role") === "treeitem") landed.push("contents");
+      else if (target.classList?.contains("bookmark__jump")) landed.push("bookmarks");
+      else if (target.classList?.contains("highlights__jump")) landed.push("highlights");
+    };
+    document.addEventListener("focusin", onFocusIn);
+    try {
+      frame?.port.deliver({ kind: "command", id: "showBookmarks" });
+      frame?.port.deliver({ kind: "command", id: "showHighlights" });
+      await vi.waitFor(() =>
+        expect(
+          within(document.body)
+            .getByRole("tab", { name: LABELS.highlights })
+            .getAttribute("aria-selected")
+        ).toBe("true")
+      );
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(document.querySelector(".highlights__jump"))
+      );
+    } finally {
+      document.removeEventListener("focusin", onFocusIn);
+    }
+    expect(landed).toEqual(["highlights"]);
   });
 
   it("says the Bookmarks could not be loaded, and B adds none, when the Worker sends null", async () => {
@@ -2176,6 +2232,7 @@ describe("Highlights in a PDF with a text layer (#960)", () => {
           .getAttribute("aria-selected")
       ).toBe("true");
       expect(jumps().map((row) => row.textContent)).toEqual(["spicep. 1", "theOpening.p. 3"]);
+      await vi.waitFor(() => expect(document.activeElement).toBe(jumps()[0]));
       expect(
         within(panel()).getByText(fill(LABELS.highlightsCountOther, { count: 2, notes: 1 }))
       ).not.toBeNull();

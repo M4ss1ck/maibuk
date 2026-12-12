@@ -94,8 +94,6 @@ export function createContents(deps: FrameContentsDeps): FrameContents {
     if (button) button.setAttribute("aria-expanded", String(next));
     if (next) {
       render();
-      const first = treeItems()[0];
-      if (first) first.focus();
     } else if (button) {
       button.focus();
     }

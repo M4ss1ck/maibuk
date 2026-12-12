@@ -7,6 +7,7 @@ import {
   type ChromeLabels,
   type ChromeState,
   type FrameBridge,
+  type SidePanelFocusRequest,
   type SidePanelTab,
 } from "./app";
 import { createArchive, DocumentError, FB2_MAX_BYTES, rangedFile } from "./archive";
@@ -749,6 +750,7 @@ let chrome: ChromeState = {
   message: { hidden: true, text: "", error: false },
   password: { visible: false, wrong: false },
   surfaces: { contentsOpen: false, findOpen: false, focus: null },
+  sidePanelFocusRequest: null,
   shelf: { status: "loading", entries: [] },
   shelfLabels: null,
   shelfNotice: null,
@@ -896,6 +898,12 @@ const bridge: FrameBridge = {
     setSidePanel: (tab) => {
       sidePanel = tab;
       publishReading();
+    },
+    sidePanelDrawn: (request) => {
+      if (chrome.sidePanelFocusRequest !== request) return;
+      if (request.token <= landedSidePanelFocusToken) return;
+      landedSidePanelFocusToken = request.token;
+      landSidePanelFocus(request.tab);
     },
     copyText: (text) => post({ kind: "copy-text", text }),
     highlightSelection: (color) => highlightSelection(color),
@@ -2827,6 +2835,8 @@ function onContextMenu(event: Event) {
 
 let bookmarks: Bookmark[] | null = [];
 let sidePanel: SidePanelTab = "contents";
+let sidePanelFocusToken = 0;
+let landedSidePanelFocusToken = 0;
 
 function bookmarkHere(): string | null {
   if (!hasDocument() || bookmarks === null) return null;
@@ -2907,35 +2917,32 @@ function jumpToBookmark(id: string) {
 function showSidePanel(tab: SidePanelTab) {
   const open = Boolean(contentsPanel && !contentsPanel.hidden);
   if (open && sidePanel === tab) {
+    cancelSidePanelFocus();
     contents.toggle(false);
     return;
   }
   sidePanel = tab;
+  const request: SidePanelFocusRequest = { tab, token: ++sidePanelFocusToken };
   publishReading();
+  publishChrome({ ...chrome, sidePanelFocusRequest: request });
   if (!open) contents.toggle(true);
-  cancelSidePanelFocus();
-  let tries = 0;
-  const land = () => {
-    sidePanelFocus = 0;
-    const tabButton = el(`side-tab-${tab}`) as HTMLElement | null;
-    const ready = tabButton?.getAttribute("aria-selected") === "true";
-    const first = !ready
-      ? null
-      : tab === "contents"
-        ? contentsTree?.querySelector<HTMLElement>('[role="treeitem"]')
-        : contentsPanel?.querySelector<HTMLElement>(".bookmark__jump");
-    if (ready) (first ?? tabButton)?.focus();
-    else if (++tries < 10) sidePanelFocus = -window.requestAnimationFrame(land);
-  };
-  sidePanelFocus = window.setTimeout(land, 0);
 }
 
-let sidePanelFocus = 0;
+function landSidePanelFocus(tab: SidePanelTab) {
+  const tabButton = el(`side-tab-${tab}`) as HTMLElement | null;
+  const first =
+    tab === "contents"
+      ? contentsTree?.querySelector<HTMLElement>('[role="treeitem"]')
+      : tab === "bookmarks"
+        ? contentsPanel?.querySelector<HTMLElement>(".bookmark__jump")
+        : contentsPanel?.querySelector<HTMLElement>(".highlights__jump");
+  (first ?? tabButton)?.focus();
+}
 
 function cancelSidePanelFocus() {
-  if (sidePanelFocus > 0) window.clearTimeout(sidePanelFocus);
-  else if (sidePanelFocus < 0) window.cancelAnimationFrame(-sidePanelFocus);
-  sidePanelFocus = 0;
+  if (chrome.sidePanelFocusRequest) {
+    publishChrome({ ...chrome, sidePanelFocusRequest: null });
+  }
 }
 
 let codeViewOpen = false;
