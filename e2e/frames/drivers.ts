@@ -4,6 +4,7 @@ import {
   boundingBox,
   isFocused,
   isFocusWithin,
+  isVisible,
   pressUntilFocused,
   tabTo,
   waitAttribute,
@@ -297,7 +298,14 @@ const chapterRow = (page: FramePage, title: string) =>
   chapterGrid(page).getByRole("row", { name: new RegExp(`^${title}\\b`) });
 
 async function focusFirstReorder(page: FramePage): Promise<FrameLocator> {
-  await cycleTo(page, "Shift+F6", chapterPane(page));
+  if (await isVisible(chapterPane(page))) {
+    await cycleTo(page, "Shift+F6", chapterPane(page));
+  } else {
+    await page.keyboard.press("Escape");
+    await waitVisible(chapterPane(page));
+    await page.keyboard.press("ArrowDown");
+    await waitFocusWithin(chapterPane(page));
+  }
   await page.keyboard.press("Control+Home");
   await waitFocused(chapterRow(page, "Log 1"));
   const handle = chapterRow(page, "Log 1").getByRole("button", { name: "Reorder" });
@@ -692,11 +700,7 @@ export const FRAME_DRIVERS: Record<string, FrameDriver> = {
     (page) => page.locator('[data-focus-pane="notes-sidebar"]'),
     noteText
   ),
-  "arrow-leave-chapters": arrowLeave(
-    openManyChaptersBook,
-    (page) => page.locator('[data-focus-pane="chapter-list"]').visible(),
-    manyChaptersText
-  ),
+  "arrow-leave-chapters": arrowLeave(openManyChaptersBook, chapterPane, manyChaptersText),
   "arrow-leave-notes-tree": arrowLeave(
     openFirstNoteInTree,
     (page) => page.locator('[data-focus-pane="notes-sidebar"]'),
