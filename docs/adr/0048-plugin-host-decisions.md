@@ -1018,11 +1018,11 @@ runPluginsBenchDriver in src/features/plugins/bench/driver.ts drives the real Ta
 
 Governs: `src/features/plugins/bench/driver.ts`
 
-### Stamp presses wait out the 5 second notification throttle
+### Stamp presses wait for the previous toast to leave the DOM
 
-STAMP_GAP_MS in src/features/plugins/bench/driver.ts is 5300 because the notification throttle admits one call every 5 seconds and the 2 second toast is gone before the next press. Shortening the gap to the toast lifetime makes later stamp presses throttled, so their notifications and samples never appear.
+In measureCommand in src/features/plugins/bench/driver.ts, every stamp press but the last is followed by waitForStampToastGone, which polls until stampEffectShown finds no role="status" element carrying STAMP_EFFECT. The press runs as the author's own Command run, which the command.run minIntervalMs exemption above covers, so notifications.show's 5 s rate limit does not apply and the 2 s toast lifetime bounds the wait. firstVisibleEffect matches the same text, so a lingering toast could be read as the next press's effect. The old fixed STAMP_GAP_MS of 5300 was both longer than needed and a hand-copied guess at the interval.
 
-Governs: `src/features/plugins/bench/driver.ts`
+Governs: `src/features/plugins/bench/driver.ts`, `src/features/plugins/bench/measure.ts`
 
 ### The bench driver dismisses overlays with Escape because a modal hides the Shortcut listeners it measures
 

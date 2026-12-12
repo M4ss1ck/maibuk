@@ -177,6 +177,16 @@ export function findEchoInput(root: ParentNode): HTMLInputElement | null {
   return root.querySelector<HTMLInputElement>('input[aria-label="Echo input"]');
 }
 
+export function stampEffectShown(
+  elements: Iterable<{ textContent: string | null }>,
+  effect: string
+): boolean {
+  for (const element of elements) {
+    if (element.textContent?.includes(effect)) return true;
+  }
+  return false;
+}
+
 export interface EchoMutation {
   t: number;
   text: string;

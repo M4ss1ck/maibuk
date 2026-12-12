@@ -344,9 +344,9 @@ e2e/plugins-bench/plugins.bench.ts leaves the Chapter list focused in openChapte
 
 Governs: `e2e/plugins-bench/plugins.bench.ts`
 
-### Each stamp sample waits out the notification rate limit before the next press
+### Each stamp sample waits for the previous toast to leave the DOM
 
-In measureCommand in e2e/plugins-bench/plugins.bench.ts, every stamp press is followed by a 5300 ms wait because the stamp notification admits one call every 5 s and the 2 s toast is gone well before that. Each press then has its own effect to observe. Pressing sooner overlaps the previous notification and the sample reads another press's effect. Issue #1284 tracks replacing the fixed wait with a wait on the observed toast and the rate-limit window.
+In measureCommand in e2e/plugins-bench/plugins.bench.ts, every stamp press but the last is followed by waitForStampToastGone, which waits until no role="status" element carries STAMP_EFFECT. The press runs as the author's own Command run, and ADR 0048 exempts notifications.show from its minIntervalMs while that run is in flight, so the 5 s rate limit does not apply and the 2 s toast lifetime bounds the wait. pressStamp's MutationObserver matches the same text, so a lingering toast could be read as the next press's effect; waiting for it to leave gives each sample its own effect. The old fixed 5300 ms wait was both longer than needed and a hand-copied guess at the interval.
 
 Governs: `e2e/plugins-bench/plugins.bench.ts`
 
