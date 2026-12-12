@@ -231,20 +231,25 @@ describe("generateEpub()", () => {
   });
 
   describe("cover handling", () => {
-    it("prepends a cover chapter when coverImagePath is set", async () => {
+    it("prepends a cover chapter with an empty title, excluded from the TOC", async () => {
       const book = buildBook({ coverImagePath: "https://example.com/cover.jpg" });
       const chapters = [buildChapter()];
 
       await generateEpub(book, chapters, defaultOptions);
 
       const epubChapters = mockEpub.mock.calls[0][1];
-      expect(epubChapters[0].title).toBe("");
-      expect(epubChapters[0].filename).toBe("cover.xhtml");
-      expect(epubChapters[0].excludeFromToc).toBe(true);
+      expect(epubChapters[0]).toMatchObject({
+        title: "",
+        filename: "cover.xhtml",
+        excludeFromToc: true,
+      });
       expect(epubChapters[0].content).toContain("<img");
+      expect(
+        epubChapters.filter((ch: { filename: string }) => ch.filename === "cover.xhtml")
+      ).toHaveLength(1);
     });
 
-    it("does not add cover chapter when coverImagePath is absent", async () => {
+    it("does not add a cover chapter when coverImagePath is absent", async () => {
       const book = buildBook({ coverImagePath: undefined });
       const chapters = [buildChapter({ title: "First" })];
 
@@ -252,7 +257,9 @@ describe("generateEpub()", () => {
 
       const epubChapters = mockEpub.mock.calls[0][1];
       expect(epubChapters[0].title).toBe("First");
-      expect(epubChapters[0].filename).not.toBe("cover.xhtml");
+      expect(epubChapters.some((ch: { filename: string }) => ch.filename === "cover.xhtml")).toBe(
+        false
+      );
     });
 
     it("passes external URL as cover to epub options", async () => {
