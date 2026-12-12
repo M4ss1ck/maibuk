@@ -2158,12 +2158,6 @@ In src-tauri/src/plugins/directory.rs, walk reads each Plugin file through a cap
 
 Governs: `src-tauri/src/plugins/directory.rs` symbol `walk`
 
-### read_folder returns a folder with no hash when the Go scheme cannot represent a filename
-
-In src-tauri/src/plugins/directory.rs, read_folder sets the hash to None when hash1 cannot represent a folder whose filename contains a newline. The folder files still reach the webview, which refuses the folder under the shared hash-fixture-newline contract. Refusing the folder in Rust would bypass that contract, and inventing a hash would pin the Plugin by bytes the scheme never produced.
-
-Governs: `src-tauri/src/plugins/directory.rs` symbol `read_folder`
-
 ### Built-in Plugin installs are copied to staging before the installed folder is replaced
 
 In src-tauri/src/plugins/directory.rs, copy_folder reads a Plugin folder with the same walk and refusal rules as a read, for a caller that writes into a staging folder. The caller replaces the installed copy only when the copy succeeded, as in Built-in installs (#444). Replacing the installed folder during the copy would leave a partial or failed Plugin in place of the working one.
@@ -2362,12 +2356,6 @@ In src-tauri/src/plugins/endpoint.rs, plugin_endpoint_sync is async on purpose. 
 
 Governs: `src-tauri/src/plugins/endpoint.rs` symbol `plugin_endpoint_sync`
 
-### held_port_in_range scans PORT_RANGE because port 0 falls outside it
-
-In src-tauri/src/plugins/endpoint.rs, held_port_in_range finds a bound port inside PORT_RANGE by scanning from a clock derived start. Binding port 0 hands out an ephemeral port outside the range, and KeptPort::load refuses ports outside the range. Using port 0 gives the tests a kept port the app itself rejects.
-
-Governs: `src-tauri/src/plugins/endpoint.rs` symbol `held_port_in_range`
-
 ### Cap one File Grant read below the Plugin message cap in MAX_READ_BYTES
 
 src-tauri/src/plugins/files.rs defines MAX_READ_BYTES as the Plugin message cap minus 64 KiB for the reply envelope, mirroring FILE_READ_MAX_BYTES in src/plugin-sdk/protocol.ts. The forcing constraint is the fixed Plugin message size limit on raw IPC replies. Raising the read to the full cap breaks reply delivery because the envelope no longer fits.
@@ -2386,9 +2374,9 @@ src-tauri/src/plugins/files.rs defines INVALID_PARAMS with the value invalid-par
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `INVALID_PARAMS`
 
-### Use internal-error only for failures of Maibuk's own File Grant record
+### Use internal-error for host failures, not Plugin arguments or missing files
 
-src-tauri/src/plugins/files.rs uses INTERNAL_ERROR for failures of the device-local grant record rather than for Plugin arguments or files. Attributing those failures to file-missing or invalid-params would make a Plugin retry or fix arguments for a host record it cannot influence.
+src-tauri/src/plugins/files.rs uses `internal_error` for failures in Maibuk's own machinery, such as an unwritable File Grant record in `GrantStore::save` and picker, folder-walk, read, or save-open failures. Plugin arguments use `invalid-params` and gone files use `file-missing`, so a Plugin does not retry or fix arguments for a host failure it cannot influence.
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `INTERNAL_ERROR`
 
@@ -2500,12 +2488,6 @@ src-tauri/src/plugins/files.rs LastDrop::grant_dropped in src-tauri/src/plugins/
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `grant_dropped`
 
-### Check the whole drop request before minting in grant_dropped
-
-src-tauri/src/plugins/files.rs The validation loop in LastDrop::grant_dropped in src-tauri/src/plugins/files.rs runs before any grant is minted so one path the drop never carried grants nothing of the ones it did. Minting during the scan would grant the valid prefix of a forged request. Checking whole first keeps refusal atomic.
-
-Governs: `src-tauri/src/plugins/files.rs` symbol `grant_dropped`
-
 ### Recover a poisoned LastDrop lock instead of panicking
 
 src-tauri/src/plugins/files.rs LastDrop::lock in src-tauri/src/plugins/files.rs recovers the inner drop list from a poisoned mutex because the list itself is still coherent and there is nothing to undo. Panicking on poison would make one earlier panic permanently disable drop grants. The recovery keeps the last-drop record usable for the rest of the run.
@@ -2565,12 +2547,6 @@ Governs: `src-tauri/src/plugins/files.rs` symbol `new_grant_id`
 src-tauri/src/plugins/files.rs matching_files in src-tauri/src/plugins/files.rs walks with an explicit stack and symlink_metadata so a symbolic link to a file or folder is neither followed nor returned and an ancestor link cannot loop. Folder picks must grant only regular files under the chosen folder. Following links would grant files outside the picked folder and loop on link cycles.
 
 Governs: `src-tauri/src/plugins/files.rs` symbol `matching_files`
-
-### Mint drop grants only for paths Rust saw in plugin_files_drop
-
-src-tauri/src/plugins/files.rs plugin_files_drop in src-tauri/src/plugins/files.rs delegates to LastDrop::grant_dropped, which mints a grant only for a path the Rust drop handler saw in the most recent drop. The webview naming a path is not evidence the author dropped it. Trusting named paths would let a Plugin read arbitrary files by inventing a path string.
-
-Governs: `src-tauri/src/plugins/files.rs` symbol `plugin_files_drop`
 
 ### Release Android permissions best-effort in Documents::release
 
@@ -2724,27 +2700,15 @@ Governs: `src-tauri/src/plugins/secrets.rs` symbol `PluginSecrets`
 
 ### The app launches without a Plugin secret service when the keychain cannot open
 
-src-tauri/src/plugins/secrets.rs defines SECRETS in secrets.rs as the one Plugin secret service registered at startup, left empty when the platform keychain could not be opened. Commands then report the unavailable store instead of panicking, so requiring the service at startup would fail the launch on a device with no usable keychain.
+src-tauri/src/plugins/secrets.rs defines SECRETS in secrets.rs as the one Plugin secret service registered at startup, left unset when the platform keychain could not be opened, which `init` only logs. `Available::from_store` then treats the missing service as empty for reads, lists, and clears, while `set` and `delete` report the store unavailable. Requiring the service at startup would fail the launch on a device with no usable keychain.
 
 Governs: `src-tauri/src/plugins/secrets.rs` symbol `SECRETS`
-
-### Opening the platform keychain at startup is best-effort
-
-src-tauri/src/plugins/secrets.rs defines init in secrets.rs to open the platform keychain and install the secret service, degrading to per-command unavailable errors when no keychain is available. Failing the launch instead would stop the app on such a device even though only Plugin secret commands need the store.
-
-Governs: `src-tauri/src/plugins/secrets.rs` symbol `init`
 
 ### A device without a keychain answers reads and clears as empty and refuses writes
 
 src-tauri/src/plugins/secrets.rs defines Available in secrets.rs to wrap the one secret service or its absence on a device whose keychain never opened. Such a machine stored nothing, so listing, reading, and clearing succeed against nothing while only saving and deleting report unavailable; treating writes as empty successes would silently drop secrets and treating reads as errors would break every Plugin secret read on that device.
 
 Governs: `src-tauri/src/plugins/secrets.rs` symbol `Available`
-
-### Tests that install a keychain store serialize through one lock
-
-src-tauri/src/plugins/secrets.rs defines store_lock in secrets.rs for tests because keyring-core holds its default store in one process-wide slot. Every test that installs a mock or real store takes turns through this one lock and keeps the guard while using the store, so installing stores without the lock would let parallel tests replace each other's store and could write test secrets to the developer's real keychain.
-
-Governs: `src-tauri/src/plugins/secrets.rs` symbol `store_lock`
 
 ### Debounce Plugin Directory writes in DEBOUNCE before notifying the webview
 
