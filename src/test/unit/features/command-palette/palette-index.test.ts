@@ -152,6 +152,34 @@ describe("palette-index ranking", () => {
   });
 });
 
+describe("palette-index query prefilter", () => {
+  it("matches a single-character query against label or terms, and rejects entries with neither", () => {
+    const index = preparePaletteIndex([
+      item("book", "label", "Zebra"),
+      item("book", "term", "Plain", { terms: ["zebra detail"] }),
+      item("book", "none", "Plain"),
+    ]);
+    const keys = searchPalette(index, query("library", "z")).flatMap((section) =>
+      section.results.map((result) => result.item.key)
+    );
+    expect(keys).toContain("book:label");
+    expect(keys).toContain("book:term");
+    expect(keys).not.toContain("book:none");
+  });
+
+  it("rejects a multi-character query that is not an ordered subsequence of label plus terms", () => {
+    const index = preparePaletteIndex([
+      item("book", "hit", "Buzz"),
+      item("book", "gap", "Alpha", { terms: ["Zebra"] }),
+    ]);
+    const keys = searchPalette(index, query("library", "bz")).flatMap((section) =>
+      section.results.map((result) => result.item.key)
+    );
+    expect(keys).toContain("book:hit");
+    expect(keys).not.toContain("book:gap");
+  });
+});
+
 describe("palette-index sections and caps", () => {
   it("caps every section at PALETTE_SECTION_CAP", () => {
     expect(PALETTE_SECTION_CAP).toBe(50);
