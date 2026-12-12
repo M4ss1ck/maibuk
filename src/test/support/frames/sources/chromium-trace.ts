@@ -15,6 +15,43 @@ export interface TraceEvent {
   args?: Record<string, any>;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+export function isTraceEvent(value: unknown): value is TraceEvent {
+  if (!isRecord(value)) return false;
+  if (typeof value.name !== "string" || typeof value.ph !== "string") return false;
+  if (!isFiniteNumber(value.pid) || !isFiniteNumber(value.ts)) return false;
+  if (value.tid !== undefined && !isFiniteNumber(value.tid)) return false;
+  if (value.id !== undefined && typeof value.id !== "string" && !isFiniteNumber(value.id)) {
+    return false;
+  }
+  if (value.id2 !== undefined) {
+    if (!isRecord(value.id2)) return false;
+    if (value.id2.local !== undefined && typeof value.id2.local !== "string") return false;
+    if (value.id2.global !== undefined && typeof value.id2.global !== "string") return false;
+  }
+  if (value.args !== undefined && !isRecord(value.args)) return false;
+  return true;
+}
+
+export function toTraceEvents(value: unknown): TraceEvent[] {
+  if (!Array.isArray(value)) {
+    throw new FrameReportRefused("trace payload is not an event array");
+  }
+  for (let i = 0; i < value.length; i++) {
+    if (!isTraceEvent(value[i])) {
+      throw new FrameReportRefused(`trace event at index ${i} does not match the TraceEvent shape`);
+    }
+  }
+  return value;
+}
+
 export interface ChromiumFrames {
   refreshIntervalMs: number;
   frames: FrameSample[];

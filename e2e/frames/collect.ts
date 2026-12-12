@@ -5,7 +5,11 @@ import {
   parseGfxinfoFramestats,
   parseSurfaceFlingerLatency,
 } from "@/test/support/frames/sources/android-gfxinfo";
-import { parseChromiumTrace, type TraceEvent } from "@/test/support/frames/sources/chromium-trace";
+import {
+  parseChromiumTrace,
+  toTraceEvents,
+  type TraceEvent,
+} from "@/test/support/frames/sources/chromium-trace";
 import {
   parseProbeDump,
   probeInputsAndLongFrames,
@@ -43,13 +47,19 @@ const FRAME_CATEGORIES = ["disabled-by-default-devtools.timeline.frame"];
 export function chromiumCollector(cpuThrottling: number): FrameCollector {
   let cdp: CDPSession | null = null;
   let events: TraceEvent[] = [];
+  let refusal: unknown = null;
   return {
     refreshSource: "trace",
     raw: () => ({ kind: "trace", events }),
     async prepare(_page, native) {
       cdp = await native!.context().newCDPSession(native!);
       cdp.on("Tracing.dataCollected", (data) => {
-        events.push(...(data.value as unknown as TraceEvent[]));
+        if (refusal !== null) return;
+        try {
+          events.push(...toTraceEvents(data.value));
+        } catch (error) {
+          refusal = error;
+        }
       });
       if (cpuThrottling > 1) {
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuThrottling });
@@ -57,6 +67,7 @@ export function chromiumCollector(cpuThrottling: number): FrameCollector {
     },
     async begin(page) {
       events = [];
+      refusal = null;
       await startProbe(page, true);
       await cdp!.send("Tracing.start", {
         traceConfig: { includedCategories: FRAME_CATEGORIES },
@@ -68,6 +79,7 @@ export function chromiumCollector(cpuThrottling: number): FrameCollector {
       const done = new Promise((resolve) => cdp!.once("Tracing.tracingComplete", resolve));
       await cdp!.send("Tracing.end");
       await done;
+      if (refusal !== null) throw refusal;
       const trace = parseChromiumTrace(events);
       return {
         refreshIntervalMs: trace.refreshIntervalMs,
