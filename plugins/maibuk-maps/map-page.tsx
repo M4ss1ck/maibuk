@@ -2049,13 +2049,18 @@ export function createMapPage(deps: MapPageDeps): ComponentType {
             load: (id) => assets.getAsset(id),
           });
         })
-        .catch((error: unknown) => {
+        .catch(async (error: unknown) => {
           console.warn("Maps: the Library could not be loaded", error);
+          if (!live) return;
+          const language = await client.language.get().then(
+            (value) => value.language,
+            () => languageRef.current
+          );
           if (!live) return;
           void client.notifications
             .show({
               variant: "error",
-              message: translate(languageRef.current, "library.loadFailed"),
+              message: translate(language, "library.loadFailed"),
             })
             .catch((notifyError: unknown) => {
               console.warn("Maps: the Library failure notice could not be shown", notifyError);

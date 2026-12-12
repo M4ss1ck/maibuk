@@ -99,6 +99,28 @@ describe("Map page Library load", () => {
     }
   });
 
+  it("shows the notice in Spanish when the load fails before the language state settles", async () => {
+    const storage = mapStorage([]);
+    stubGet(storage, ASSETS_KEY, () => {
+      throw new Error("library-boom");
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { host, page } = await openMapPage(storage, "es");
+    try {
+      await waitFor(() =>
+        expect(host.notifications).toEqual([
+          { variant: "error", message: es["library.loadFailed"] },
+        ])
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      await page.unmount();
+    } finally {
+      warn.mockRestore();
+      await host.stop();
+    }
+  });
+
   it("logs a load that fails after unmount without showing a notice", async () => {
     const storage = mapStorage([]);
     let rejectLoad: (error: Error) => void = () => {};
