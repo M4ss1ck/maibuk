@@ -1374,9 +1374,9 @@ Governs: `src/features/plugins/conformance/seam.ts`
 
 ### runCommand swallows the broker rejection of a terminal Command and waits for its report
 
-runCommand in src/features/plugins/conformance/seam.ts catches the broker request error. A terminal Command stops the Plugin before it can reply, so the rejection is not the outcome. observeCommand in src/features/plugins/conformance/command-report.ts registers the wait for the `hostile <command>` report before the request and reads the report only when the notifications.show handler records it, the Plugin stops, or COMMAND_REPORT_BUDGET_MS elapses, because a broker answer that settles before the report is recorded would otherwise read an empty report and misclassify the observation as escaped. A stop during the wait resolves it as stopped at once; a wait that times out with no report keeps the escaped outcome with "no refusal was reported".
+runCommand in src/features/plugins/conformance/seam.ts catches the broker request error. A terminal Command stops the Plugin before it can reply, so the rejection is not the outcome. observeCommand in src/features/plugins/conformance/command-report.ts registers the wait for the `hostile <command>` report before the request and reads the report only when the notifications.show handler records it, the Plugin stops, or COMMAND_REPORT_BUDGET_MS elapses after the request settles, because a broker answer that settles before the report is recorded would otherwise read an empty report and misclassify the observation as escaped, and a budget started before the request would drop a report a long request recorded before answering. A stop during the wait resolves it as stopped at once; a wait that times out with no report keeps the escaped outcome with "no refusal was reported". A broker request that never settles still waits; only the post-settle report wait is bounded.
 
-Governs: `src/features/plugins/conformance/seam.ts`
+Governs: `src/features/plugins/conformance/seam.ts`, `src/features/plugins/conformance/command-report.ts`
 
 ### UI conformance Commands mount over the real Remote UI host wiring
 

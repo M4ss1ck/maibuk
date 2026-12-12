@@ -89,24 +89,62 @@ describe("observeCommand()", () => {
   });
 
   it("wakes the wait when the Plugin stops after the broker request settles", async () => {
-    const inbox = createCommandReportInbox();
-    let stopReason: string | null = null;
-    const started = performance.now();
-    const observation = observeCommand({
-      command: "escapeEval",
-      request: async () => null,
-      inbox,
-      readStopReason: () => stopReason,
-      reportTimeoutMs: 2_000,
-    });
-    setTimeout(() => {
-      stopReason = "crashed";
-      inbox.notifyStop();
-    }, 20);
-    await expect(observation).resolves.toEqual({
-      outcome: { kind: "stopped", reason: "crashed", detail: "" },
-    });
-    expect(performance.now() - started).toBeLessThan(1_000);
+    vi.useFakeTimers();
+    try {
+      const inbox = createCommandReportInbox();
+      let stopReason: string | null = null;
+      const observation = observeCommand({
+        command: "escapeEval",
+        request: async () => null,
+        inbox,
+        readStopReason: () => stopReason,
+        reportTimeoutMs: 2_000,
+      });
+      let settled = false;
+      void observation.then(() => {
+        settled = true;
+      });
+      setTimeout(() => {
+        stopReason = "crashed";
+        inbox.notifyStop();
+      }, 20);
+      await vi.advanceTimersByTimeAsync(19);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(settled).toBe(true);
+      await expect(observation).resolves.toEqual({
+        outcome: { kind: "stopped", reason: "crashed", detail: "" },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a report recorded before a long broker request settles", async () => {
+    vi.useFakeTimers();
+    try {
+      const inbox = createCommandReportInbox();
+      const longRequestMs = 10_000;
+      const observation = observeCommand({
+        command: "escapeFlood",
+        request: () =>
+          new Promise((resolve) =>
+            setTimeout(() => {
+              inbox.record("hostile escapeFlood refused: rate-limited");
+              resolve(null);
+            }, longRequestMs)
+          ),
+        inbox,
+        readStopReason: () => null,
+        reportTimeoutMs: 100,
+      });
+      await vi.advanceTimersByTimeAsync(longRequestMs);
+      await expect(observation).resolves.toEqual({
+        outcome: { kind: "refused", detail: "hostile escapeFlood refused: rate-limited" },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("resolves escaped with no refusal reported when no report ever arrives", async () => {
@@ -140,13 +178,13 @@ describe("observeCommand()", () => {
     });
 
     const second = observeCommand({
-      command: "escapeFetch",
+      command: "escapeEval",
       request: async () => null,
       inbox,
       readStopReason: () => null,
       reportTimeoutMs: 100,
     });
-    setTimeout(() => inbox.record("hostile escapeEval refused: SecurityError"), 10);
+    setTimeout(() => inbox.record("hostile escapeFetch refused: SecurityError"), 10);
     await expect(second).resolves.toEqual({
       outcome: { kind: "escaped", detail: "no refusal was reported" },
     });
