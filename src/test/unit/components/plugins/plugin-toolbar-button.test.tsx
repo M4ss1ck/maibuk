@@ -8,6 +8,7 @@ import { resetPluginContributionsForTests } from "@/features/plugins/contributio
 import { registerPluginContributions } from "@/features/plugins/contributions";
 import { clearToolbarPressed, setToolbarPressed } from "@/features/plugins/toolbar-pressed";
 import {
+  commitPluginEditorTarget,
   registerPluginEditor,
   resetPluginEditorHostForTests,
 } from "@/features/plugins/editor-host";
@@ -269,6 +270,7 @@ describe("PluginToolbarButton for an editor Command", () => {
         entity: { kind: "note", id: "n1" },
         language: "en",
       });
+      commitPluginEditorTarget();
     });
 
     expect(button).toBeEnabled();
@@ -288,10 +290,14 @@ describe("PluginToolbarButton for an editor Command", () => {
         entity: { kind: "ephemeral", id: "ephemeral" },
         language: "es",
       });
+      commitPluginEditorTarget();
     });
     expect(screen.getByRole("button", { name: "In editor" })).toBeEnabled();
 
-    act(() => dispose());
+    act(() => {
+      dispose();
+      commitPluginEditorTarget();
+    });
 
     await waitFor(() => expect(screen.getByRole("button", { name: "In editor" })).toBeDisabled());
   });

@@ -17,6 +17,7 @@ import {
   setPluginEditorLanguage,
   PENDING_REVEAL_TTL_MS,
   clearPluginHighlights,
+  commitPluginEditorTarget,
   flushPendingEditorReveal,
   getPluginEditorContent,
   getPluginEditorSelection,
@@ -50,7 +51,9 @@ function register(
   entity: PluginEditorEntity = { kind: "chapter", id: "c1" },
   language = "en"
 ): () => void {
-  return registerPluginEditor({ id: `editor-${nextId++}`, editor, entity, language });
+  const dispose = registerPluginEditor({ id: `editor-${nextId++}`, editor, entity, language });
+  commitPluginEditorTarget();
+  return dispose;
 }
 
 beforeEach(() => {
@@ -208,7 +211,6 @@ describe("the focused editor reads", () => {
   });
 
   it("reports no target after the focused editor unmounts, with focusChanged(null)", () => {
-    vi.useFakeTimers();
     const editor = mountEditor("<p>one two</p>");
     editor.view.dom.focus();
     const seen = vi.fn();
@@ -222,7 +224,7 @@ describe("the focused editor reads", () => {
     expect(setPluginEditorHighlights("a", { kind: "info", ranges: [] })).toEqual({
       status: "no-target",
     });
-    vi.advanceTimersByTime(0);
+    commitPluginEditorTarget();
     expect(seen).toHaveBeenLastCalledWith(null);
     off();
   });
@@ -265,7 +267,6 @@ describe("the only editor on screen", () => {
   });
 
   it("is announced as the target when it registers, and none once it unmounts", () => {
-    vi.useFakeTimers();
     const seen = vi.fn();
     const off = onEditorFocusChanged(seen);
     const editor = mountEditor("<p>one</p>");
@@ -275,7 +276,7 @@ describe("the only editor on screen", () => {
     expect(pluginEditorTargetKey()).toBe("note:n1");
 
     dispose();
-    vi.advanceTimersByTime(0);
+    commitPluginEditorTarget();
     expect(seen).toHaveBeenLastCalledWith(null);
     expect(pluginEditorTargetKey()).toBeNull();
     off();
@@ -371,6 +372,7 @@ describe("re-registering the same editor id", () => {
       entity: { kind: "note", id: "n2" },
       language: "en",
     });
+    commitPluginEditorTarget();
 
     expect(seen).not.toHaveBeenCalledWith(null);
     expect(seen).toHaveBeenCalledTimes(1);
@@ -379,6 +381,125 @@ describe("re-registering the same editor id", () => {
       status: "ok",
       entity: { kind: "note", id: "n2" },
     });
+    off();
+  });
+});
+
+describe("committing the Plugin editor target", () => {
+  it("announces only the replacement when one editor is disposed and another registers in the same commit", () => {
+    const first = mountEditor("<p>First</p>");
+    const second = mountEditor("<p>Second</p>");
+    first.view.dom.focus();
+    const disposeFirst = registerPluginEditor({
+      id: "first-editor",
+      editor: first,
+      entity: { kind: "note", id: "n1" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+    const seen = vi.fn();
+    const off = onEditorFocusChanged(seen);
+
+    second.view.dom.focus();
+    disposeFirst();
+    registerPluginEditor({
+      id: "second-editor",
+      editor: second,
+      entity: { kind: "note", id: "n2" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+
+    expect(seen).not.toHaveBeenCalledWith(null);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenLastCalledWith({ kind: "note", id: "n2" });
+    expect(pluginEditorTargetKey()).toBe("note:n2");
+    off();
+  });
+
+  it("announces the unfocused replacement when the focused editor is disposed in the same commit", () => {
+    const first = mountEditor("<p>First</p>");
+    const second = mountEditor("<p>Second</p>");
+    first.view.dom.focus();
+    const disposeFirst = registerPluginEditor({
+      id: "first-editor",
+      editor: first,
+      entity: { kind: "note", id: "n1" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+    const seen = vi.fn();
+    const off = onEditorFocusChanged(seen);
+
+    expect(second.isFocused).toBe(false);
+    disposeFirst();
+    registerPluginEditor({
+      id: "second-editor",
+      editor: second,
+      entity: { kind: "note", id: "n2" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+
+    expect(seen).not.toHaveBeenCalledWith(null);
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenLastCalledWith({ kind: "note", id: "n2" });
+    expect(getPluginEditorContent()).toMatchObject({
+      status: "ok",
+      entity: { kind: "note", id: "n2" },
+    });
+    off();
+  });
+
+  it("announces none on commit after the only editor unmounts, with no timer advance", () => {
+    const editor = mountEditor("<p>one</p>");
+    editor.view.dom.focus();
+    const dispose = registerPluginEditor({
+      id: "only-editor",
+      editor,
+      entity: { kind: "note", id: "n1" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+    const seen = vi.fn();
+    const off = onEditorFocusChanged(seen);
+
+    dispose();
+    expect(seen).not.toHaveBeenCalled();
+
+    commitPluginEditorTarget();
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenLastCalledWith(null);
+    expect(pluginEditorTargetKey()).toBeNull();
+    off();
+  });
+
+  it("announces nothing when a same-commit replacement keeps the target key", () => {
+    const first = mountEditor("<p>First</p>");
+    const second = mountEditor("<p>Second</p>");
+    first.view.dom.focus();
+    const disposeFirst = registerPluginEditor({
+      id: "first-editor",
+      editor: first,
+      entity: { kind: "note", id: "n1" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+    const seen = vi.fn();
+    const off = onEditorFocusChanged(seen);
+
+    second.view.dom.focus();
+    disposeFirst();
+    registerPluginEditor({
+      id: "second-editor",
+      editor: second,
+      entity: { kind: "note", id: "n1" },
+      language: "en",
+    });
+    commitPluginEditorTarget();
+
+    expect(seen).not.toHaveBeenCalled();
+    expect(pluginEditorTargetKey()).toBe("note:n1");
     off();
   });
 });

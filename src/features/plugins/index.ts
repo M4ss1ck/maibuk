@@ -214,6 +214,7 @@ export {
 export {
   EDITOR_CONTENT_EVENT_MS,
   clearPluginHighlights,
+  commitPluginEditorTarget,
   getPluginEditorContent,
   getPluginEditorSelection,
   insertInFocusedEditor,

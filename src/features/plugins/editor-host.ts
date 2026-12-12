@@ -85,8 +85,7 @@ const focusListeners = new Set<(entity: PluginEditorEntity | null) => void>();
 
 let focusedId: string | null = null;
 let lastTargetKey: string | null = null;
-let focusClearTimer: ReturnType<typeof setTimeout> | null = null;
-let announceTimer: ReturnType<typeof setTimeout> | null = null;
+let targetAnnouncementPending = false;
 
 function entityKey(entity: PluginEditorEntity): string {
   return `${entity.kind}:${entity.id}`;
@@ -128,10 +127,7 @@ function findEditorForEntity(entity: PluginEditorEntity): EditorEntry | null {
 }
 
 function announceTarget(): void {
-  if (announceTimer !== null) {
-    clearTimeout(announceTimer);
-    announceTimer = null;
-  }
+  targetAnnouncementPending = false;
   const entity = resolveTargetEditor()?.entity ?? null;
   const key = entity === null ? null : entityKey(entity);
   if (lastTargetKey === key) return;
@@ -139,27 +135,15 @@ function announceTarget(): void {
   for (const listener of [...focusListeners]) listener(entity);
 }
 
-function scheduleAnnounce(): void {
-  if (announceTimer !== null) clearTimeout(announceTimer);
-  announceTimer = setTimeout(announceTarget, 0);
-}
-
-function setFocused(id: string | null): void {
-  if (focusClearTimer !== null) {
-    clearTimeout(focusClearTimer);
-    focusClearTimer = null;
-  }
-  focusedId = id;
+export function commitPluginEditorTarget(): void {
+  if (!targetAnnouncementPending) return;
+  if (focusedId !== null && !editors.has(focusedId)) focusedId = null;
   announceTarget();
 }
 
-function scheduleFocusClear(): void {
-  if (focusClearTimer !== null) clearTimeout(focusClearTimer);
-  focusClearTimer = setTimeout(() => {
-    focusClearTimer = null;
-    if (focusedId !== null && editors.has(focusedId)) return;
-    setFocused(null);
-  }, 0);
+function setFocused(id: string | null): void {
+  focusedId = id;
+  announceTarget();
 }
 
 function notifyContentChanged(entry: EditorEntry): void {
@@ -277,10 +261,6 @@ function consumePendingReveal(entry: EditorEntry): void {
 export function registerPluginEditor(input: PluginEditorRegistration): () => void {
   const hadFocus = focusedId === input.id;
   editors.get(input.id)?.dispose();
-  if (hadFocus && focusClearTimer !== null) {
-    clearTimeout(focusClearTimer);
-    focusClearTimer = null;
-  }
 
   const { key, plugin } = createHighlightsPlugin(input.id);
   const entry: EditorEntry = {
@@ -300,9 +280,8 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
   input.editor.on("focus", onFocus);
   input.editor.registerPlugin(plugin);
   editors.set(entry.id, entry);
-  if (hadFocus) setFocused(entry.id);
-  else if (input.editor.isFocused) onFocus();
-  else announceTarget();
+  if (hadFocus || input.editor.isFocused) focusedId = entry.id;
+  targetAnnouncementPending = true;
   consumePendingReveal(entry);
 
   entry.dispose = () => {
@@ -311,8 +290,7 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
     input.editor.off("focus", onFocus);
     if (!input.editor.isDestroyed) input.editor.unregisterPlugin(key);
     editors.delete(entry.id);
-    if (focusedId === entry.id) scheduleFocusClear();
-    else scheduleAnnounce();
+    targetAnnouncementPending = true;
   };
   return entry.dispose;
 }
@@ -568,12 +546,5 @@ export function resetPluginEditorHostForTests(): void {
   focusListeners.clear();
   focusedId = null;
   lastTargetKey = null;
-  if (focusClearTimer !== null) {
-    clearTimeout(focusClearTimer);
-    focusClearTimer = null;
-  }
-  if (announceTimer !== null) {
-    clearTimeout(announceTimer);
-    announceTimer = null;
-  }
+  targetAnnouncementPending = false;
 }

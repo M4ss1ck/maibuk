@@ -46,6 +46,7 @@ import { buildDropHtml } from "@/components/editor/file-drop-html";
 import { textDropExtension } from "@/features/markdown/dropped-file";
 import { dictationHub } from "@/features/dictation/hub";
 import {
+  commitPluginEditorTarget,
   flushPendingEditorReveal,
   registerPluginEditor,
   setPluginEditorLanguage,
@@ -457,7 +458,7 @@ export function Editor({
   const pluginReportedLanguage = pluginLanguage?.trim() || activeSpellCheckLanguage;
   const pluginLanguageRef = useRef(pluginReportedLanguage);
   pluginLanguageRef.current = pluginReportedLanguage;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editor || pluginEntityKind === null || pluginEntityId === null) return;
     pluginEditorIdRef.current ??= crypto.randomUUID();
     return registerPluginEditor({
@@ -466,6 +467,12 @@ export function Editor({
       entity: { kind: pluginEntityKind, id: pluginEntityId },
       language: pluginLanguageRef.current,
     });
+  }, [editor, pluginEntityKind, pluginEntityId]);
+  useEffect(() => {
+    commitPluginEditorTarget();
+    return () => {
+      queueMicrotask(commitPluginEditorTarget);
+    };
   }, [editor, pluginEntityKind, pluginEntityId]);
   useEffect(() => {
     if (pluginEditorIdRef.current) {
