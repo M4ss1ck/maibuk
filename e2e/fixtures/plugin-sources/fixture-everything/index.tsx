@@ -204,8 +204,48 @@ function errorLabel(error: unknown): string {
   return "unknown";
 }
 
+const WRITE_RELEASE_TIMEOUT_MS = 10_000;
+
+let writeReleased = false;
+let releaseWrite: (() => void) | null = null;
+
+function releaseWriteChapter(): void {
+  if (releaseWrite !== null) {
+    const release = releaseWrite;
+    releaseWrite = null;
+    release();
+    return;
+  }
+  writeReleased = true;
+}
+
+async function waitForWriteRelease(): Promise<void> {
+  if (writeReleased) {
+    writeReleased = false;
+    return;
+  }
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      releaseWrite = null;
+      reject(new Error("Fixture write chapter was never released"));
+    }, WRITE_RELEASE_TIMEOUT_MS);
+    releaseWrite = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+}
+
 async function writeChapter(client: PluginClient): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 1500));
+  try {
+    await waitForWriteRelease();
+  } catch {
+    await client.notifications.show({
+      variant: "error",
+      message: "Fixture write chapter refused: write release timed out",
+    });
+    return;
+  }
   const focused = await client.editor.getContent();
   if (focused.status !== "ok" || focused.entity.kind !== "chapter") {
     await client.notifications.show({
@@ -247,6 +287,10 @@ async function runCommand(client: PluginClient, params: unknown): Promise<null> 
   }
   if (id === "writeChapter") {
     await writeChapter(client);
+    return null;
+  }
+  if (id === "releaseWriteChapter") {
+    releaseWriteChapter();
     return null;
   }
   if (id === "insertGreeting") {

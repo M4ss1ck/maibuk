@@ -868,7 +868,7 @@ Governs: `e2e/specs/plugins-stopped.spec.ts`
 
 ### The Plugin Chapter write test keeps typing while the write runs instead of awaiting it
 
-In e2e/specs/plugins-writes.spec.ts, after runPaletteCommand for Write chapter the test types immediately and never awaits a write signal, because writeChapter in e2e/fixtures/plugin-sources/fixture-everything/index.tsx delays 1500 ms before it updates the Chapter. The delay is what makes the concurrent typing observable, and the test exists to prove the Plugin write reaches the live editor without blocking the author. Adding a wait for the Plugin paragraph first turns it into a sequential write and drops that proof.
+In e2e/specs/plugins-writes.spec.ts, after runPaletteCommand for Write chapter the test types immediately and only then sends the Release write chapter Command, because writeChapter in e2e/fixtures/plugin-sources/fixture-everything/index.tsx waits for that release before it updates the Chapter. The explicit release, sent after the typing it must catch in flight and not a wait for the Plugin paragraph, is what makes the concurrent typing observable, and the test exists to prove the Plugin write reaches the live editor without blocking the author. Adding a wait for the Plugin paragraph before typing turns it into a sequential write and drops that proof.
 
 Governs: `e2e/specs/plugins-writes.spec.ts`, `e2e/fixtures/plugin-sources/fixture-everything/index.ts`
 

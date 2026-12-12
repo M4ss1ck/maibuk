@@ -5,6 +5,7 @@
   "commands.stamp.label": "Stamp",
   "commands.englishOnly.label": "English only",
   "commands.writeChapter.label": "Write chapter",
+  "commands.releaseWriteChapter.label": "Release write chapter",
   "commands.insertGreeting.label": "Insert greeting",
   "pages.panel.title": "Everything fixture",
   "settingsRows.about.label": "Fixture row",
