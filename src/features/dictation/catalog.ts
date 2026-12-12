@@ -8,10 +8,17 @@ import type {
   ModelTier,
 } from "@/features/dictation/types";
 
-const ENGINES = ["moonshine", "sherpa"] as const satisfies readonly EngineId[];
-const TIERS = ["fast", "accurate"] as const satisfies readonly ModelTier[];
-const PLATFORMS = ["web", "tauri-linux"] as const satisfies readonly DictationPlatform[];
-const LANGUAGES = ["en", "es"] as const satisfies readonly DictationLanguage[];
+type Covers<Union, Tuple extends readonly Union[]> =
+  Exclude<Union, Tuple[number]> extends never ? Tuple : never;
+
+const ENGINE_NAMES = ["moonshine", "sherpa"] as const;
+const ENGINES: Covers<EngineId, typeof ENGINE_NAMES> = ENGINE_NAMES;
+const TIER_NAMES = ["fast", "accurate"] as const;
+const TIERS: Covers<ModelTier, typeof TIER_NAMES> = TIER_NAMES;
+const PLATFORM_NAMES = ["web", "tauri-linux"] as const;
+const PLATFORMS: Covers<DictationPlatform, typeof PLATFORM_NAMES> = PLATFORM_NAMES;
+const LANGUAGE_NAMES = ["en", "es"] as const;
+const LANGUAGES: Covers<DictationLanguage, typeof LANGUAGE_NAMES> = LANGUAGE_NAMES;
 
 const MODEL_SPEC_KEYS = [
   "id",

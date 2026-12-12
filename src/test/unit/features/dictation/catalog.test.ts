@@ -81,6 +81,8 @@ describe("MODEL_CATALOG", () => {
 });
 
 describe("parseModelCatalog()", () => {
+  const { capabilities: _capabilities, ...withoutCapabilities } = fixture;
+
   it("keeps every shipped entry in its order", () => {
     expect(parseModelCatalog(catalogData)).toEqual(catalogData);
     expect(MODEL_CATALOG).toEqual(catalogData);
@@ -95,10 +97,14 @@ describe("parseModelCatalog()", () => {
     expect(() => parseModelCatalog({})).toThrow("expected an array");
   });
 
+  it("rejects a non-object entry", () => {
+    expect(() => parseModelCatalog(["nope"])).toThrow("#0: entry: expected an object");
+  });
+
   it.each([
     ["unknown engine", { ...fixture, engine: "whisper" }, "engine"],
     ["unknown tier", { ...fixture, tier: "best" }, "tier"],
-    ["missing capabilities", { ...fixture, capabilities: undefined }, "capabilities"],
+    ["missing capabilities", withoutCapabilities, "capabilities"],
     [
       "non-string engineOptions value",
       { ...fixture, engineOptions: { arch: 1 } },
@@ -109,6 +115,24 @@ describe("parseModelCatalog()", () => {
       { ...fixture, files: [{ ...fixture.files[0], bytes: "9" }] },
       "files[0].bytes",
     ],
+    ["non-object file", { ...fixture, files: ["nope"] }, "files[0]"],
+    [
+      "unknown checksum algo",
+      {
+        ...fixture,
+        files: [{ ...fixture.files[0], checksum: { algo: "sha256", value: "4waSgw==" } }],
+      },
+      "files[0].checksum.algo",
+    ],
+    [
+      "non-boolean capability",
+      { ...fixture, capabilities: { ...fixture.capabilities, casing: "yes" } },
+      "capabilities.casing",
+    ],
+    ["wrong-typed installedBytes", { ...fixture, installedBytes: "big" }, "installedBytes"],
+    ["unknown platform", { ...fixture, platforms: ["android"] }, "platforms[0]"],
+    ["unknown language", { ...fixture, languages: ["fr"] }, "languages[0]"],
+    ["unknown key", { ...fixture, extra: true }, "extra"],
   ])("rejects %s", (_name, entry, field) => {
     expect(() => parseModelCatalog([entry])).toThrow(`${fixture.id}: ${field}`);
   });
