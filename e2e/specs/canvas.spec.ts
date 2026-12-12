@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import {
   expectFocusWithin,
   expectTabContained,
+  isFocusWithin,
   pressUntilFocused,
   tabTo,
   tabToEither,
@@ -74,9 +75,14 @@ async function selectEdge(page: Page, name: string | RegExp) {
   const edge = page.getByRole("group", { name });
   await expect(edge).toBeVisible();
   await tabTo(page, edge, { max: 60 });
-  await page.waitForTimeout(200);
-  await tabTo(page, edge, { max: 5 });
-  await expect(edge).toBeFocused();
+  let focusedReads = 0;
+  const countFocusedReads = async () => {
+    focusedReads = (await isFocusWithin(edge)) ? focusedReads + 1 : 0;
+    return focusedReads;
+  };
+  await expect
+    .poll(countFocusedReads, { message: `${edge} stays focused` })
+    .toBeGreaterThanOrEqual(3);
   await page.keyboard.press(" ");
   return edge;
 }
