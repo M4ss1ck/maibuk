@@ -97,6 +97,54 @@ class TestDirectory {
   }
 }
 
+const nativeStructuredClone = globalThis.structuredClone;
+
+function structuredClonePreservingTestHandles<T>(value: T): T {
+  const clonedBy = new Map<object, unknown>();
+
+  const clone = (current: unknown): unknown => {
+    if (current instanceof TestHandle || current instanceof TestDirectory) return current;
+    if (typeof current !== "object" || current === null) return current;
+    if (clonedBy.has(current)) return clonedBy.get(current);
+    if (
+      current instanceof Date ||
+      current instanceof RegExp ||
+      current instanceof Blob ||
+      current instanceof Error ||
+      current instanceof ArrayBuffer ||
+      ArrayBuffer.isView(current)
+    ) {
+      const copy = nativeStructuredClone(current);
+      clonedBy.set(current, copy);
+      return copy;
+    }
+    if (Array.isArray(current)) {
+      const copy: unknown[] = [];
+      clonedBy.set(current, copy);
+      for (const entry of current) copy.push(clone(entry));
+      return copy;
+    }
+    if (current instanceof Map) {
+      const copy = new Map<unknown, unknown>();
+      clonedBy.set(current, copy);
+      for (const [key, entry] of current) copy.set(clone(key), clone(entry));
+      return copy;
+    }
+    if (current instanceof Set) {
+      const copy = new Set<unknown>();
+      clonedBy.set(current, copy);
+      for (const entry of current) copy.add(clone(entry));
+      return copy;
+    }
+    const copy: Record<string, unknown> = {};
+    clonedBy.set(current, copy);
+    for (const [key, entry] of Object.entries(current)) copy[key] = clone(entry);
+    return copy;
+  };
+
+  return clone(value) as T;
+}
+
 function directoryPicker(root: TestDirectory): typeof showDirectoryPicker {
   return vi.fn(async () => root) as unknown as typeof showDirectoryPicker;
 }
@@ -119,7 +167,7 @@ async function pickGrant(
 }
 
 beforeEach(() => {
-  vi.stubGlobal("structuredClone", (value: unknown) => value);
+  vi.stubGlobal("structuredClone", structuredClonePreservingTestHandles);
 });
 
 afterEach(() => {
@@ -459,6 +507,39 @@ describe("createWebPluginFileGrantStore()", () => {
       refuse.mockRestore();
     }
     await expect(store.list("reader")).resolves.toEqual([picked]);
+  });
+
+  it("reads a picked handle back as the same instance through IndexedDB", async () => {
+    const indexedDB = new IDBFactory();
+    const handle = new TestHandle({ name: "book.pdf", bytes: "hello" });
+    const store = createWebPluginFileGrantStore({
+      indexedDB,
+      showOpenFilePicker: pickerFor([handle]),
+      randomId: sequentialIds(),
+    });
+    await pickGrant(store);
+
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("maibuk-plugin-file-grants", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error("Could not open IndexedDB"));
+    });
+    try {
+      const records = await new Promise<unknown[]>((resolve, reject) => {
+        const request = database.transaction("grants", "readonly").objectStore("grants").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () =>
+          reject(request.error ?? new Error("Could not read the stored File Grants"));
+      });
+      const [stored] = records as { handle: TestHandle }[];
+      if (!stored) throw new Error("The picked File Grant was not stored");
+      expect(stored.handle).toBe(handle);
+      await expect(stored.handle.getFile().then((file) => file.text())).resolves.toBe("hello");
+      await expect(stored.handle.queryPermission()).resolves.toBe("granted");
+      await expect(stored.handle.isSameEntry(handle)).resolves.toBe(true);
+    } finally {
+      database.close();
+    }
   });
 });
 
@@ -951,5 +1032,55 @@ describe("createWebPluginFileGrantStore(): picking several files", () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe("structuredClonePreservingTestHandles()", () => {
+  it("clones plain records, arrays, Dates and Files instead of sharing them by reference", async () => {
+    const handle = new TestHandle({ name: "book.pdf", bytes: "hello" });
+    const directory = new TestDirectory("Library", [handle]);
+    const record = {
+      pluginId: "reader",
+      grant: "grant-1",
+      name: "book.pdf",
+      handle,
+      directory,
+      tags: ["pdf"],
+      savedAt: new Date(42),
+      file: pickedFile("book.pdf", "hello"),
+    };
+
+    const cloned = structuredClone(record);
+    record.name = "changed.pdf";
+    record.tags.push("epub");
+    record.savedAt.setTime(7);
+
+    expect(cloned).not.toBe(record);
+    expect(cloned.name).toBe("book.pdf");
+    expect(cloned.tags).toEqual(["pdf"]);
+    expect(cloned.savedAt).toEqual(new Date(42));
+    expect(cloned.savedAt).not.toBe(record.savedAt);
+    expect(cloned.file).not.toBe(record.file);
+    expect(cloned.file.name).toBe("book.pdf");
+    expect(await cloned.file.text()).toBe("hello");
+    expect(cloned.handle).toBe(handle);
+    expect(cloned.directory).toBe(directory);
+    await expect(cloned.handle.getFile().then((file) => file.text())).resolves.toBe("hello");
+  });
+
+  it("keeps the methods of handles and directories cloned through it", async () => {
+    const handle = new TestHandle({ name: "book.pdf", bytes: "hello" });
+    const directory = new TestDirectory("Library", [handle]);
+
+    const cloned = structuredClone({ handle, directory, nested: [{ handle }] });
+
+    expect(cloned.handle).toBe(handle);
+    expect(cloned.nested[0]?.handle).toBe(handle);
+    expect(cloned.directory).toBe(directory);
+    await expect(cloned.handle.queryPermission()).resolves.toBe("granted");
+    await expect(cloned.handle.isSameEntry(handle)).resolves.toBe(true);
+    const entries: (TestHandle | TestDirectory)[] = [];
+    for await (const entry of cloned.directory.values()) entries.push(entry);
+    expect(entries).toEqual([handle]);
   });
 });
