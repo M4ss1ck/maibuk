@@ -1738,12 +1738,6 @@ Governs: `src/features/plugins/remote-ui/css-scope.ts`
 
 Governs: `src/features/plugins/remote-ui/css-scope.ts`
 
-### A backslash CRLF pair is one CSS string continuation
-
-`hasUnescapedLineBreak` in `src/features/plugins/remote-ui/css-scope.ts` skips the code point after a backslash and treats backslash plus CRLF as one continuation. Treating the LF separately would flag a valid browser continuation as a bad string.
-
-Governs: `src/features/plugins/remote-ui/css-scope.ts`
-
 ### Layer 1 refuses stylesheets whose PostCSS tokens disagree with the browser
 
 `tokenAgreementProblem` in `src/features/plugins/remote-ui/css-scope.ts` tokenizes with PostCSS tokenize before parsing and refuses a stylesheet with a string token holding an unescaped line break or an unclosed token. PostCSS parser accepts such a bad string, while the browser ends it at the newline and lets the rest escape unscoped.
@@ -1759,18 +1753,6 @@ Governs: `src/features/plugins/remote-ui/css-scope.ts`
 ### splitSelectorList splits only on top level commas
 
 `splitSelectorList` in `src/features/plugins/remote-ui/css-scope.ts` splits a selector list only on commas at depth zero and outside quoted strings. A comma inside `:is()`, `:not()`, `:where()`, `:has()`, an attribute selector, or a quoted string belongs to one selector, and a backslash escaped comma is a literal.
-
-Governs: `src/features/plugins/remote-ui/css-scope.ts`
-
-### Escaped code points are copied verbatim inside selector strings
-
-The quoted branch in `splitSelectorList` in `src/features/plugins/remote-ui/css-scope.ts` copies a backslash and the following code point verbatim. Copying the escaped code point keeps an escaped quote from ending the string early.
-
-Governs: `src/features/plugins/remote-ui/css-scope.ts`
-
-### ScopedRuleShape accepts real CSSRuleList values and test arrays
-
-`ScopedRuleShape` in `src/features/plugins/remote-ui/css-scope.ts` describes a style rule by `selectorText` and a grouping rule by nested `cssRules`. Any iterable or array-like of such objects satisfies it, so layer 2 walks a real `CSSRuleList` and a plain test array with the same code.
 
 Governs: `src/features/plugins/remote-ui/css-scope.ts`
 
@@ -1813,12 +1795,6 @@ Governs: `src/features/plugins/remote-ui/mount.ts`
 ### PluginUiMount unmount never rejects and settles without a live Plugin
 
 `unmount` in `PluginUiMount` in `src/features/plugins/remote-ui/mount.ts` is idempotent, sends no request once the Plugin stopped, resolves on the Plugin answer or at once when it cannot answer, and never rejects. A live broker whose Plugin never answers leaves it pending until the broker is stopped.
-
-Governs: `src/features/plugins/remote-ui/mount.ts`
-
-### A refused mount never becomes an unhandled rejection
-
-`openPluginUiMount` in `src/features/plugins/remote-ui/mount.ts` attaches an internal no-op catch to `mounted` while keeping the original promise rejecting for awaiters. A refused mount whose caller never observes it therefore does not become an unhandled rejection.
 
 Governs: `src/features/plugins/remote-ui/mount.ts`
 
