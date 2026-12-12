@@ -128,13 +128,15 @@ function tinyInsert(index: number): RemoteMutationRecord[] {
 }
 
 function floods(count: number) {
-  return (mount: PluginUiMountParams) => {
-    const thread = new ThreadMessagePort<HostUiImports>(mount.port);
+  const promises: Promise<void>[] = [];
+  const mount = (mountParams: PluginUiMountParams) => {
+    const thread = new ThreadMessagePort<HostUiImports>(mountParams.port);
     threads.push(thread);
     for (let i = 0; i < count; i++) {
-      void thread.imports.mutate(tinyInsert(i)).catch(() => {});
+      promises.push(thread.imports.mutate(tinyInsert(i)));
     }
   };
+  return Object.assign(mount, { promises });
 }
 
 interface FakeLifecycle {
@@ -329,7 +331,8 @@ describe("the Plugin page's Remote UI transport", () => {
   });
 
   it("stops the Plugin with remote-ui-limit when the mount floods the host", async () => {
-    const run = createRun(floods(121));
+    const flood = floods(121);
+    const run = createRun(flood);
     const lifecycle = fakeLifecycle({ runtime: runtimeOf(run.broker), status: "ready" });
     install(lifecycle);
 
@@ -337,5 +340,15 @@ describe("the Plugin page's Remote UI transport", () => {
     await vi.waitFor(() =>
       expect(lifecycle.stop).toHaveBeenCalledWith("sample", "remote-ui-limit")
     );
+
+    const settled = await Promise.allSettled(flood.promises);
+    expect(settled).toHaveLength(121);
+    for (const result of settled) {
+      if (result.status !== "rejected") continue;
+      expect(result.reason).toBeInstanceOf(Error);
+      expect((result.reason as Error).message).toBe(
+        "You attempted to call a function on a closed thread."
+      );
+    }
   });
 });
