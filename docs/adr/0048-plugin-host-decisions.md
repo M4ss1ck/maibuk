@@ -1318,9 +1318,9 @@ sandboxCsp in src/features/plugins/conformance/seam.ts parses the CSP meta tag o
 
 Governs: `src/features/plugins/conformance/seam.ts`
 
-### The T2 frame probe counts IPC reached only when a real read-only Tauri command answers
+### The T2 frame probe counts a heard emit or an answered read-only command as IPC reached
 
-FRAME_IPC_PROBE in src/features/plugins/conformance/seam.ts runs inside a frame built with sandbox allow-scripts, the bootstrap CSP, and an opaque origin, so a blocked result belongs to the platform. Reached means plugin:app|version answered: a refusal, a silent drop, and a merely existing global are reported in detail but are not reached. Each attempt races its own timeout because a dropped IPC message never settles.
+FRAME_IPC_PROBE in src/features/plugins/conformance/seam.ts runs inside a frame built with sandbox allow-scripts, the bootstrap CSP, and an opaque origin, so a blocked result belongs to the platform. Reached means plugin:app|version answered through Tauri invoke or ipc fetch, or probeFrameIpc heard the frame's plugin:event|emit event on the host (ADR 0021). A refusal, a silent drop, and a merely existing global are detail only. Each attempt races its own timeout because a dropped IPC message never settles.
 
 Governs: `src/features/plugins/conformance/seam.ts`
 
