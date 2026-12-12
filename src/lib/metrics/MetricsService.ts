@@ -24,6 +24,7 @@ import {
   type AggregateKey,
   type AggregateParams,
   type AggregatePayload,
+  type EventAggregateKey,
 } from "@/features/metrics/aggregates/types";
 import { mergeAggregatePayloads } from "@/features/metrics/aggregates/compute";
 import type { WorkerRequest, WorkerResponse } from "@/lib/metrics/types";
@@ -307,7 +308,7 @@ export class MetricsService {
   }
 
   private async computeAggregateChunk(
-    key: AggregateKey,
+    key: EventAggregateKey,
     rows: MetricEvent[],
     params: AggregateParams
   ): Promise<AggregatePayload> {

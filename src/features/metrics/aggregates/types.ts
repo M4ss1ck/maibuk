@@ -2,6 +2,7 @@ export const METRICS_AGGREGATE_VERSION = 1;
 export const METRICS_AGGREGATE_PAGE_SIZE = 10_000;
 
 export type AggregateKey = `heatmap:${number}` | "streak:current" | "dashboard:last30d";
+export type EventAggregateKey = Exclude<AggregateKey, "streak:current">;
 
 export interface HeatmapDay {
   date: string;

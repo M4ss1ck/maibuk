@@ -9,22 +9,16 @@ import type {
   AggregateParams,
   AggregatePayload,
   DashboardAggregate,
+  EventAggregateKey,
   HeatmapAggregate,
   StreakAggregate,
   TimeOfDayBucket,
   WorkTimeBucket,
 } from "@/features/metrics/aggregates/types";
 
-export function computeAggregate(
-  key: AggregateKey,
-  rows: MetricEvent[],
-  params: AggregateParams = {}
-): AggregatePayload {
+export function computeAggregate(key: EventAggregateKey, rows: MetricEvent[]): AggregatePayload {
   if (key.startsWith("heatmap:")) {
     return computeHeatmap(rows);
-  }
-  if (key === "streak:current") {
-    return computeStreak(rows, params);
   }
   return computeDashboard(rows);
 }
@@ -45,7 +39,9 @@ export function mergeAggregatePayloads(
   params: AggregateParams = {}
 ): AggregatePayload {
   if (payloads.length === 0) {
-    return computeAggregate(key, [], params);
+    return key === "streak:current"
+      ? computeStreakFromDayTotals([], params)
+      : computeAggregate(key, []);
   }
   if (payloads.length === 1) return payloads[0];
 
@@ -116,26 +112,6 @@ function computeHeatmap(rows: MetricEvent[]): HeatmapAggregate {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, value]) => ({ date, ...value })),
   };
-}
-
-function computeStreak(rows: MetricEvent[], params: AggregateParams): StreakAggregate {
-  const threshold = params.dailyWordThreshold ?? 50;
-  const today = params.today ?? formatLocalDate(new Date());
-  const byDate = new Map<string, number>();
-
-  for (const row of rows) {
-    if (row.eventType === "aggregate.daily") {
-      const payload = getDailyAggregatePayload(row);
-      if (payload) {
-        byDate.set(payload.date, (byDate.get(payload.date) ?? 0) + payload.typedWords);
-      }
-      continue;
-    }
-    if (row.eventType !== "writing.typed") continue;
-    byDate.set(row.localDate, (byDate.get(row.localDate) ?? 0) + getWords(row));
-  }
-
-  return computeStreakFromMap(byDate, threshold, today);
 }
 
 function computeStreakFromMap(
