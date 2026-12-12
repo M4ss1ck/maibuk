@@ -646,8 +646,10 @@ export function BookEditor() {
   const handleSaveNow = useCallback(async () => {
     try {
       await sessionRef.current?.save();
-    } catch {}
-  }, [sessionRef]);
+    } catch {
+      toast.error(t("editor.saveFailed"));
+    }
+  }, [sessionRef, t]);
 
   const handleContentUpdate = useCallback(
     (content: string) => {
