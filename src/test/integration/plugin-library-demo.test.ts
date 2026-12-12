@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PluginManifest, PluginPermissionId } from "@/features/plugins/types";
+import type { PluginManifest } from "@/features/plugins/types";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
@@ -139,10 +139,7 @@ describe("the #588 demo Plugin", () => {
     await seedChapter("ch-2", "book-1", 1);
     await seedNote("note-1");
 
-    const declared = [
-      ...DEMO_MANIFEST.permissions.required,
-      ...DEMO_MANIFEST.permissions.optional,
-    ] as PluginPermissionId[];
+    const declared = [...DEMO_MANIFEST.permissions.required, ...DEMO_MANIFEST.permissions.optional];
     const { client, close } = connectPluginBroker({
       manifest: DEMO_MANIFEST,
       declared,

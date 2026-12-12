@@ -4,7 +4,11 @@ import {
   diffPluginPermissions,
 } from "@/features/plugins/manifest-compat";
 import { validateManifestValue } from "@/features/plugins/manifest-validate";
-import type { PluginHostVersions, PluginManifest } from "@/features/plugins/types";
+import type {
+  PluginHostVersions,
+  PluginManifest,
+  PluginPermissions,
+} from "@/features/plugins/types";
 
 type Mutable = Record<string, any>;
 
@@ -96,7 +100,7 @@ describe("checkPluginCompatibility", () => {
 });
 
 describe("diffPluginPermissions", () => {
-  const next = {
+  const next: PluginPermissions = {
     required: ["library:read", "editor:write"],
     optional: ["network:api.example.com", "secrets"],
   };

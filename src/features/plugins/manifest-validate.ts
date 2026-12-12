@@ -2,7 +2,11 @@ import { z } from "zod";
 import { normalizeVoicePhraseList } from "@/features/dictation/voice-commands";
 import { PluginRenameError, collapseContributionRenames } from "@/features/plugins/ids";
 import LUCIDE_ICON_NAMES from "@/features/plugins/lucide-icon-names.json";
-import { localeField } from "@/features/plugins/manifest-constants";
+import {
+  NETWORK_PERMISSION_PREFIX,
+  isPluginPermissionId,
+  localeField,
+} from "@/features/plugins/manifest-constants";
 import {
   type PluginIconSpec,
   inlineIconProblem,
@@ -30,7 +34,7 @@ import {
   normalizeStep,
 } from "@/lib/shortcut-keys";
 
-export { applyPluginLocale } from "@/features/plugins/manifest-constants";
+export { PLUGIN_PERMISSION_NAMES, applyPluginLocale } from "@/features/plugins/manifest-constants";
 
 export const MAX_MANIFEST_BYTES = 64 * 1024;
 export const MAX_LOCALE_BYTES = 64 * 1024;
@@ -45,28 +49,6 @@ export const CONTRIBUTION_LIMITS = {
 } as const;
 
 const LUCIDE_ICON_NAMES_SET: ReadonlySet<string> = new Set(LUCIDE_ICON_NAMES);
-
-export const PLUGIN_PERMISSION_NAMES = [
-  "library:read",
-  "library:write",
-  "editor:read",
-  "editor:decorate",
-  "editor:write",
-  "secrets",
-  "clipboard",
-  "process",
-  "serve",
-  "files:pick",
-  "files:save",
-  "system-notifications",
-] as const;
-
-const PERMISSION_NAMES: ReadonlySet<string> = new Set(PLUGIN_PERMISSION_NAMES);
-const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
-const NETWORK_HOST_PATTERN = new RegExp(
-  `^(?:\\*\\.${HOST_LABEL}\\.${HOST_LABEL}(?:\\.${HOST_LABEL})*|${HOST_LABEL}(?:\\.${HOST_LABEL})*)$`
-);
-const NETWORK_PERMISSION_PREFIX = "network:";
 
 function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
@@ -100,10 +82,9 @@ function isHttpUrl(value: string): boolean {
 }
 
 function permissionProblem(permission: string): string | null {
-  if (PERMISSION_NAMES.has(permission)) return null;
+  if (isPluginPermissionId(permission)) return null;
   if (permission.startsWith(NETWORK_PERMISSION_PREFIX)) {
     const host = permission.slice(NETWORK_PERMISSION_PREFIX.length);
-    if (host !== "" && NETWORK_HOST_PATTERN.test(host)) return null;
     if (host.includes(":")) {
       return `"${permission}" must name a network host without a port, like "network:localhost"`;
     }
@@ -601,7 +582,7 @@ export function validateManifestValue(
   if (!parsed.success) {
     return { ok: false, problems: problemsFromZod(parsed.error) };
   }
-  const manifest: PluginManifest = parsed.data;
+  const manifest = parsed.data as PluginManifest;
   const problems = collectProblems(manifest, options);
   if (problems.length > 0) return { ok: false, problems };
   return { ok: true, manifest };

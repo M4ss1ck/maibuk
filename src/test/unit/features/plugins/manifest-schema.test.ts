@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { DICTATION_LANGUAGES } from "@/features/dictation/spoken-punctuation";
 import {
   MANIFEST_LANGUAGES,
@@ -7,6 +7,11 @@ import {
   buildPluginManifestJsonSchema,
   pluginManifestSchema,
 } from "@/features/plugins/manifest-schema";
+import type {
+  PluginManifest,
+  PluginPermissionId,
+  PluginPermissions,
+} from "@/features/plugins/types";
 import { PLUGIN_MANIFEST } from "@/test/support/plugin-fixtures";
 
 const committed = JSON.parse(
@@ -118,6 +123,20 @@ describe("frameEntry", () => {
         JSON.stringify(frameEntry)
       ).toBe(false);
     }
+  });
+});
+
+describe("PluginManifest permission types", () => {
+  it("types both manifest permission lists as PluginPermissionId[]", () => {
+    expectTypeOf<PluginManifest["permissions"]["required"]>().toEqualTypeOf<PluginPermissionId[]>();
+    expectTypeOf<PluginManifest["permissions"]["optional"]>().toEqualTypeOf<PluginPermissionId[]>();
+    expectTypeOf<PluginPermissions["required"]>().toEqualTypeOf<PluginPermissionId[]>();
+    expectTypeOf<PluginPermissions["optional"]>().toEqualTypeOf<PluginPermissionId[]>();
+  });
+
+  it("publishes only the required and optional permission fields in the JSON Schema", () => {
+    const properties = committed.properties as Record<string, any>;
+    expect(Object.keys(properties.permissions.properties)).toEqual(["required", "optional"]);
   });
 });
 

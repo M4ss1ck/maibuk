@@ -342,7 +342,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
   const declared = [
     ...options.manifest.permissions.required,
     ...options.manifest.permissions.optional,
-  ] as PluginPermissionId[];
+  ];
   let granted = new Set<PluginPermissionId>(options.permissions ?? declared);
 
   const secretStore: PluginSecretStore = {

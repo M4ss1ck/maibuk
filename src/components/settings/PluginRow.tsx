@@ -21,7 +21,7 @@ import {
   localizedPluginManifest,
   usePluginManagementStore,
 } from "@/features/plugins/management";
-import type { PluginManagementEntry, PluginPermissionId } from "@/features/plugins/types";
+import type { PluginManagementEntry } from "@/features/plugins/types";
 import {
   getPluginSettingsRows,
   pluginCardRowId,
@@ -319,29 +319,21 @@ export function PluginRow({
                       <PluginPermissionList
                         declared={declared}
                         required={required}
-                        checked={(permission) =>
-                          approval.granted.includes(permission as PluginPermissionId)
-                        }
+                        checked={(permission) => approval.granted.includes(permission)}
                         disabled={(permission) => required.includes(permission) || !reviewApproved}
                         onToggle={(permission, next) => {
                           if (next) {
-                            void store.approve(entry.pluginId, [
-                              ...optionalGranted,
-                              permission as PluginPermissionId,
-                            ]);
+                            void store.approve(entry.pluginId, [...optionalGranted, permission]);
                           } else {
-                            void store.revoke(entry.pluginId, permission as PluginPermissionId);
+                            void store.revoke(entry.pluginId, permission);
                           }
                         }}
                         renderAction={(permission) =>
-                          required.includes(permission) &&
-                          approval.granted.includes(permission as PluginPermissionId) ? (
+                          required.includes(permission) && approval.granted.includes(permission) ? (
                             <Button
                               variant="destructive"
                               size="sm"
-                              onClick={() =>
-                                void store.revoke(entry.pluginId, permission as PluginPermissionId)
-                              }
+                              onClick={() => void store.revoke(entry.pluginId, permission)}
                             >
                               {t("plugins.permissions.revokeRequired")}
                             </Button>

@@ -427,7 +427,7 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
       const digests = await pluginFileDigests(second.files);
       const locales = await readFolderLocales(second, read.manifest);
       const missing = read.manifest.permissions.required.filter(
-        (permission) => !approval.granted.includes(permission as PluginPermissionId)
+        (permission) => !approval.granted.includes(permission)
       );
       if (missing.length > 0) {
         const entry = await installedEntry(
@@ -767,9 +767,9 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
             ? approval.granted.filter((permission) =>
                 copy.manifest.permissions.optional.includes(permission)
               )
-            : (copy.manifest.permissions.optional.filter((permission) =>
-                optionalGranted.includes(permission as PluginPermissionId)
-              ) as PluginPermissionId[]);
+            : copy.manifest.permissions.optional.filter((permission) =>
+                optionalGranted.includes(permission)
+              );
         const next = approvePluginCopy(copy.manifest, copy.hash, copy.digests, keptOptional);
         const builtIn = (await listBuiltIns()).get(pluginId);
         if (builtIn) next.builtIn = approval.builtIn ?? { shippedHash: builtIn.hash };

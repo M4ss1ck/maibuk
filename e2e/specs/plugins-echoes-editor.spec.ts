@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { capture } from "../support/capture";
 import {
   caretText,
@@ -13,7 +14,11 @@ import { expect, test } from "../support/test";
 
 const ECHO_CHAPTER = "Arrival";
 const PLUGIN_NAME = "Echoes";
-const REQUIRED_PERMISSIONS = ["library:read", "editor:read", "editor:decorate"];
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
+  "library:read",
+  "editor:read",
+  "editor:decorate",
+];
 const ECHO_COUNT = 12;
 
 const primaryNav = (page: Page) => page.getByRole("listbox", { name: "Primary navigation" });

@@ -1,9 +1,10 @@
 import type { Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { SEED_BOOK, SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 import { longPress } from "../support/touch";
 
-const REQUIRED_PERMISSIONS = [
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",

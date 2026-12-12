@@ -79,6 +79,41 @@ describe("Plugin approvals", () => {
     expect(JSON.parse(raw as string).version).toBe(2);
   });
 
+  it("drops stored permission ids that are not current Permissions on read", () => {
+    localStorage.setItem(
+      PLUGIN_APPROVALS_STORAGE_KEY,
+      JSON.stringify({
+        version: 2,
+        approvals: [
+          {
+            pluginId: "tracer",
+            pinnedHash: "h1:abc",
+            granted: [
+              "library:read",
+              "retired:thing",
+              "network:api.example.com",
+              "network:BAD Host",
+            ],
+            enabled: true,
+            approvedVersion: "1.0.0",
+            approvedPermissions: {
+              required: ["library:read", "retired:thing"],
+              optional: ["network:*.example.com", "network:BAD Host"],
+            },
+            approvedFiles: {},
+          },
+        ],
+      })
+    );
+    const approval = getPluginApproval("tracer");
+    expect(approval?.granted).toEqual(["library:read", "network:api.example.com"]);
+    expect(approval?.approvedPermissions).toEqual({
+      required: ["library:read"],
+      optional: ["network:*.example.com"],
+    });
+    expect(listPluginApprovals()).toEqual([approval]);
+  });
+
   it("migrates a v1 payload on read", () => {
     localStorage.setItem(
       PLUGIN_APPROVALS_STORAGE_KEY,

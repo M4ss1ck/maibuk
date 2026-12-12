@@ -744,9 +744,15 @@ Governs: `src/features/plugins/management.ts`
 
 ### A wildcard network Permission must name at least two labels after `*.`
 
-`NETWORK_HOST_PATTERN` in src/features/plugins/manifest-validate.ts accepts `*.example.com` but refuses `*.com`: a leading `*.` must be followed by at least two host labels. A one-label wildcard would let a single `network:` Permission reach every host under a top-level domain. Loosening the pattern turns a narrow host grant into a near-open network grant that the author approves without seeing it.
+`NETWORK_HOST_PATTERN` in src/features/plugins/manifest-constants.ts accepts `*.example.com` but refuses `*.com`: a leading `*.` must be followed by at least two host labels. A one-label wildcard would let a single `network:` Permission reach every host under a top-level domain. Loosening the pattern turns a narrow host grant into a near-open network grant that the author approves without seeing it.
 
-Governs: `src/features/plugins/manifest-validate.ts`
+Governs: `src/features/plugins/manifest-constants.ts`
+
+### PluginManifest carries PluginPermissionId by type override, not by the Zod schema
+
+`PluginManifest` in src/features/plugins/types.ts is the output of pluginManifestSchema with `permissions` replaced: a homomorphic mapped type over the inferred output drops the `permissions` key (preserving the catchall index signatures and every other field), and the replacement field declares `required` and `optional` as `PluginPermissionId[]`. The schema in src/features/plugins/manifest-schema.ts keeps both lists as `string[]`, so the generated JSON Schema for Plugin authors and the Zod error reporting do not change; `validateManifestValue` in src/features/plugins/manifest-validate.ts casts the parsed data to `PluginManifest` once, and that cast is discarded with the manifest whenever `collectProblems` reports a problem, so no typed manifest escapes validation. Tightening the schema itself (an enum union plus a `network:` pattern) would move unknown-Permission failures into Zod with different messages and paths, publish the enum and pattern where `pluginManifestSchema` publishes plain `string`, and duplicate the per-entry messages the validator owns (#1208). The permission rules have one home: `PLUGIN_PERMISSION_NAMES`, the network host pattern, and the `isPluginPermissionId` predicate live in src/features/plugins/manifest-constants.ts, read by the validator's `permissionProblem`, by `PluginPermissionName` in types.ts, and by the approvals reader in src/features/plugins/approvals.ts, which filters stored strings through the predicate instead of asserting them, so a stored approval naming a retired Permission drops that entry rather than presenting it as validated to `diffPluginPermissions`.
+
+Governs: `src/features/plugins/types.ts`, `src/features/plugins/manifest-validate.ts`, `src/features/plugins/manifest-constants.ts`, `src/features/plugins/approvals.ts`
 
 ### A contribution's effective platforms must be a subset of the platforms of the Command or page it references
 

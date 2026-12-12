@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { resolve } from "node:path";
 import { expect, test } from "../support/test";
 import {
@@ -19,7 +20,7 @@ if (!existsSync(AUDIO)) {
   );
 }
 
-const REQUIRED_PERMISSIONS = [
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",

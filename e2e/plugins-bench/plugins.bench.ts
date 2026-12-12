@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { pluginHighlightsMeasureName } from "@/lib/bench-marks";
 import { ECHO_WARMUP_KEYS, echoWarmupText } from "@/features/plugins/bench/measure";
 import { isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
@@ -31,7 +32,7 @@ const PLUGIN_READY_MARK = "plugin.start:fixture-everything";
 
 const ON_DEMAND_FIXTURE = "fixture-everything-on-demand";
 
-const EVERYTHING_PERMISSIONS = [
+const EVERYTHING_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",
@@ -39,10 +40,10 @@ const EVERYTHING_PERMISSIONS = [
   "secrets",
   "network:api.fixture.test",
 ];
-const BENCH_PERMISSIONS = ["editor:read", "editor:decorate"];
+const BENCH_PERMISSIONS: PluginPermissionId[] = ["editor:read", "editor:decorate"];
 
 const ECHOES_PLUGIN = "maibuk-echoes";
-const ECHOES_PERMISSIONS = ["library:read", "editor:read", "editor:decorate"];
+const ECHOES_PERMISSIONS: PluginPermissionId[] = ["library:read", "editor:read", "editor:decorate"];
 
 function stampShortcut(): string {
   const path = resolve(REPO_ROOT, "e2e/.output/plugins/fixture-everything/manifest.json");

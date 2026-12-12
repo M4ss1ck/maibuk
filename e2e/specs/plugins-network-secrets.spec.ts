@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { capture } from "../support/capture";
 import { isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
 const PLUGIN_NAME = "Fixture Everything";
-const REQUIRED_PERMISSIONS = [
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",
@@ -13,7 +14,7 @@ const REQUIRED_PERMISSIONS = [
   "secrets",
   "network:api.fixture.test",
 ];
-const GRANTED_PERMISSIONS = [...REQUIRED_PERMISSIONS, "clipboard"];
+const GRANTED_PERMISSIONS: PluginPermissionId[] = [...REQUIRED_PERMISSIONS, "clipboard"];
 
 const GRANTED_ROUTE = "https://api.fixture.test/**";
 const UNGRANTED_ROUTE = "https://evil.fixture.test/**";

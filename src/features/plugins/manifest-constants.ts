@@ -1,10 +1,39 @@
 import { LOCAL_ID_PATTERN } from "@/features/plugins/ids";
-import type { PluginLocale, PluginManifest } from "@/features/plugins/types";
+import type { PluginLocale, PluginManifest, PluginPermissionId } from "@/features/plugins/types";
 import type { Language } from "@/features/settings/types";
 
 export const MANIFEST_LANGUAGES = ["en", "es"] as const satisfies readonly Language[];
 
 export const PLUGIN_TARGETS = ["book", "chapter", "note", "canvas", "canvasNode"] as const;
+
+export const PLUGIN_PERMISSION_NAMES = [
+  "library:read",
+  "library:write",
+  "editor:read",
+  "editor:decorate",
+  "editor:write",
+  "secrets",
+  "clipboard",
+  "process",
+  "serve",
+  "files:pick",
+  "files:save",
+  "system-notifications",
+] as const;
+
+export const NETWORK_PERMISSION_PREFIX = "network:";
+
+const PERMISSION_NAMES: ReadonlySet<string> = new Set(PLUGIN_PERMISSION_NAMES);
+const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
+const NETWORK_HOST_PATTERN = new RegExp(
+  `^(?:\\*\\.${HOST_LABEL}\\.${HOST_LABEL}(?:\\.${HOST_LABEL})*|${HOST_LABEL}(?:\\.${HOST_LABEL})*)$`
+);
+
+export function isPluginPermissionId(permission: string): permission is PluginPermissionId {
+  if (PERMISSION_NAMES.has(permission)) return true;
+  if (!permission.startsWith(NETWORK_PERMISSION_PREFIX)) return false;
+  return NETWORK_HOST_PATTERN.test(permission.slice(NETWORK_PERMISSION_PREFIX.length));
+}
 
 type LocaleFieldKind = "string" | "list";
 
