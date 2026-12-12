@@ -121,6 +121,44 @@ async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
   };
 }
 
+function stopCanvasPointerHandlingAtWidgetRoot(root: HTMLElement) {
+  root.addEventListener(
+    "mousedown",
+    (event) => {
+      event.stopPropagation();
+    },
+    true
+  );
+  root.addEventListener(
+    "click",
+    (event) => {
+      event.stopPropagation();
+    },
+    true
+  );
+}
+
+function restoreTouchTapClickAtWidgetRoot(root: HTMLElement) {
+  root.addEventListener(
+    "mousedown",
+    (event) => {
+      event.stopPropagation();
+    },
+    true
+  );
+  root.addEventListener(
+    "click",
+    (event) => {
+      if ((event as PointerEvent).pointerType === "touch") return;
+      event.stopPropagation();
+      root.dispatchEvent(
+        new PointerEvent("click", { bubbles: true, cancelable: true, pointerType: "touch" })
+      );
+    },
+    true
+  );
+}
+
 async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Shift>}{F10}{/Shift}");
   return screen.findByRole("menu", { name: "canvas.nodeActions" });
@@ -271,22 +309,24 @@ describe("a Canvas Widget in a real React Flow", () => {
   });
 
   it("activates on a double-click without asking the Canvas to place a Text Box", async () => {
+    const user = userEvent.setup();
     const { frame, onNodesChange } = await renderWidgetFlow();
     const root = frame.parentElement as HTMLElement;
 
-    fireEvent.dblClick(root);
+    stopCanvasPointerHandlingAtWidgetRoot(root);
+    await user.dblClick(root);
 
     await waitFor(() => expect(frame).toHaveFocus());
     expect(onNodesChange).not.toHaveBeenCalled();
   });
 
   it("activates on a touch tap", async () => {
+    const user = userEvent.setup();
     const { frame } = await renderWidgetFlow();
     const root = frame.parentElement as HTMLElement;
 
-    const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
-    Object.defineProperty(tap, "pointerType", { value: "touch" });
-    fireEvent(root, tap);
+    restoreTouchTapClickAtWidgetRoot(root);
+    await user.pointer({ keys: "[TouchA]", target: root });
 
     await waitFor(() => expect(frame).toHaveFocus());
   });
