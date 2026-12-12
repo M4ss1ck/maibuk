@@ -21,8 +21,11 @@ interface SyncFixtures {
   openDevice: (options?: { library?: LibrarySeed }) => Promise<Page>;
 }
 
-async function api(url: string, init: RequestInit & { token?: string } = {}): Promise<Response> {
-  const { token, ...rest } = init;
+async function api(
+  url: string,
+  init: RequestInit & { token?: string; ignoreStatus?: number } = {}
+): Promise<Response> {
+  const { token, ignoreStatus, ...rest } = init;
   const res = await fetch(url, {
     ...rest,
     headers: {
@@ -30,12 +33,24 @@ async function api(url: string, init: RequestInit & { token?: string } = {}): Pr
       ...(token ? { Authorization: token } : {}),
     },
   });
-  if (!res.ok) {
+  if (!res.ok && res.status !== ignoreStatus) {
     throw new Error(
       `sync server: ${rest.method ?? "GET"} ${new URL(url).pathname} -> ${res.status}`
     );
   }
   return res;
+}
+
+export async function deleteSyncAccount(
+  syncServerUrl: string,
+  superuserToken: string,
+  accountId: string
+): Promise<void> {
+  await api(`${syncServerUrl}/api/collections/users/records/${accountId}`, {
+    method: "DELETE",
+    token: superuserToken,
+    ignoreStatus: 404,
+  });
 }
 
 export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
@@ -87,10 +102,7 @@ export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
     });
     const { id } = (await res.json()) as { id: string };
     await use(account);
-    await api(`${syncServer.url}/api/collections/users/records/${id}`, {
-      method: "DELETE",
-      token: syncServer.superuserToken,
-    }).catch(() => {});
+    await deleteSyncAccount(syncServer.url, syncServer.superuserToken, id);
   },
 
   openDevice: async (
