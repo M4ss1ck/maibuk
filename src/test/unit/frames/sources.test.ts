@@ -7,7 +7,12 @@ import {
   parseGfxinfoFramestats,
   parseSurfaceFlingerLatency,
 } from "@/test/support/frames/sources/android-gfxinfo";
-import { parseChromiumTrace, type TraceEvent } from "@/test/support/frames/sources/chromium-trace";
+import {
+  isTraceEvent,
+  parseChromiumTrace,
+  toTraceEvents,
+  type TraceEvent,
+} from "@/test/support/frames/sources/chromium-trace";
 import {
   parseProbeDump,
   refreshIntervalFromCadence,
@@ -113,6 +118,81 @@ describe("Chromium trace", () => {
       1,
     ]);
     expect(frames[12].startMs).toBeCloseTo(at(30) / 1000, 3);
+  });
+
+  it("accepts the existing chromium trace fixtures unchanged at the boundary", () => {
+    for (const name of ["chromium-trace-blocking-page.json", "chromium-trace-typing-180hz.json"]) {
+      const raw: unknown = JSON.parse(fixture(name));
+      expect(Array.isArray(raw) && raw.every((event) => isTraceEvent(event))).toBe(true);
+      expect(toTraceEvents(raw)).toEqual(raw);
+      expect(parseChromiumTrace(toTraceEvents(raw))).toEqual(
+        parseChromiumTrace(raw as TraceEvent[])
+      );
+    }
+  });
+
+  it("accepts a minimal event and one with every optional field at its declared type", () => {
+    expect(isTraceEvent({ name: "PipelineReporter", ph: "b", pid: 7, ts: 0 })).toBe(true);
+    expect(
+      isTraceEvent({
+        name: "PipelineReporter",
+        ph: "b",
+        pid: 7,
+        tid: 3,
+        ts: 0,
+        id: 9,
+        id2: { local: "0x1", global: "0x2" },
+        args: { name: "Renderer" },
+      })
+    ).toBe(true);
+    expect(
+      isTraceEvent({ name: "PipelineReporter", ph: "b", pid: 7, ts: 0, id: "0x1", id2: {} })
+    ).toBe(true);
+  });
+
+  it("refuses records missing name, ph, pid or ts, and records with wrong field types", () => {
+    const valid = { name: "PipelineReporter", ph: "b", pid: 7, ts: 0 };
+    const malformed: unknown[] = [
+      null,
+      "PipelineReporter",
+      7,
+      [],
+      {},
+      { ph: "b", pid: 7, ts: 0 },
+      { name: "PipelineReporter", pid: 7, ts: 0 },
+      { name: "PipelineReporter", ph: "b", ts: 0 },
+      { name: "PipelineReporter", ph: "b", pid: 7 },
+      { ...valid, name: 7 },
+      { ...valid, name: null },
+      { ...valid, ph: 98 },
+      { ...valid, pid: "7" },
+      { ...valid, pid: Number.NaN },
+      { ...valid, pid: Number.POSITIVE_INFINITY },
+      { ...valid, ts: "0" },
+      { ...valid, ts: Number.NaN },
+      { ...valid, tid: "3" },
+      { ...valid, tid: null },
+      { ...valid, id: {} },
+      { ...valid, id: null },
+      { ...valid, id2: "0x1" },
+      { ...valid, id2: [] },
+      { ...valid, id2: { local: 1 } },
+      { ...valid, id2: { global: 2 } },
+      { ...valid, args: "Renderer" },
+      { ...valid, args: [] },
+      { ...valid, args: null },
+    ];
+    for (const record of malformed) {
+      expect(isTraceEvent(record), JSON.stringify(record)).toBe(false);
+      expect(() => toTraceEvents([record]), JSON.stringify(record)).toThrow(FrameReportRefused);
+    }
+  });
+
+  it("refuses a non-array payload at the boundary instead of dropping records", () => {
+    for (const payload of [null, undefined, "nope", 7, { name: "PipelineReporter" }]) {
+      expect(() => toTraceEvents(payload)).toThrow(FrameReportRefused);
+    }
+    expect(toTraceEvents([])).toEqual([]);
   });
 
   it("refuses a trace without the frame category or with too few slots", () => {
