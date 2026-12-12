@@ -38,7 +38,7 @@ endBooting();
 
 const BENCH_DRIVER_ENABLED = import.meta.env.VITE_PLUGIN_BENCH_DRIVER === "1";
 
-const ENDPOINT_SEAM_ENABLED = import.meta.env.VITE_E2E_BUILTIN_SEED === "1";
+const ENDPOINT_SEAM_ENABLED = import.meta.env.VITE_E2E_ENDPOINT_SEAM === "1";
 
 const UPDATE_SEAM_ENABLED = import.meta.env.VITE_E2E_UPDATE_SEAM === "1";
 

@@ -31,8 +31,9 @@ describe("the Plugin launch seam is absent from a shipped build", () => {
   it("only dynamically imports the seam inside the endpoint seam gate", () => {
     const main = readMain();
     expect(main).toMatch(
-      /const ENDPOINT_SEAM_ENABLED = import\.meta\.env\.VITE_E2E_BUILTIN_SEED === "1";/
+      /const ENDPOINT_SEAM_ENABLED = import\.meta\.env\.VITE_E2E_ENDPOINT_SEAM === "1";/
     );
+    expect(main).not.toMatch(/ENDPOINT_SEAM_ENABLED[^;]*VITE_E2E_BUILTIN_SEED/);
     expect(main.match(/import\(\s*"@\/features\/plugins\/launch-seam"\s*\)/g)).toHaveLength(1);
     expect(main).toMatch(
       /if \(ENDPOINT_SEAM_ENABLED\) \{\s*const \{ installPluginLaunchSeam, trackPluginLaunch \} = await import\(\s*"@\/features\/plugins\/launch-seam"\s*\);\s*installPluginLaunchSeam\(\);\s*await trackPluginLaunch\(loadPluginsBody\);\s*\}/
