@@ -20,6 +20,7 @@ function sanitizeBookText(book: Book): Book {
     title: sanitizePdfText(book.title),
     authorName: sanitizePdfText(book.authorName),
     subtitle: book.subtitle ? sanitizePdfText(book.subtitle) : book.subtitle,
+    language: book.language ? sanitizePdfText(book.language) : book.language,
   };
 }
 

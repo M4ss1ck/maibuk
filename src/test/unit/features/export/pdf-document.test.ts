@@ -14,19 +14,7 @@ vi.mock("@react-pdf/renderer", () => ({
 import { PdfDocument } from "@/features/export/pdf-document";
 import { DEFAULT_PDF_OPTIONS } from "@/features/export/types";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
-
-function collectText(node: unknown, out: string[] = []): string[] {
-  if (typeof node === "string") {
-    out.push(node);
-  } else if (Array.isArray(node)) {
-    node.forEach((child) => {
-      collectText(child, out);
-    });
-  } else if (node && typeof node === "object" && "props" in node) {
-    collectText((node as { props?: { children?: unknown } }).props?.children, out);
-  }
-  return out;
-}
+import { collectText } from "@/test/support/react-text";
 
 const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/;
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -37,13 +25,16 @@ describe("PdfDocument() text sanitization", () => {
       title: "My\x00Book",
       authorName: "Au\uD800thor",
       subtitle: "Sub\x01title",
+      language: "en\x00",
     });
 
     const tree = PdfDocument({ book, chapters: [], options: DEFAULT_PDF_OPTIONS });
-    const props = (tree as { props?: { title?: string; author?: string } }).props;
+    const props = (tree as { props?: { title?: string; author?: string; language?: string } })
+      .props;
 
     expect(props?.title).toBe("MyBook");
     expect(props?.author).toBe("Author");
+    expect(props?.language).toBe("en");
 
     const text = collectText(tree).join("");
     expect(text).toContain("MyBook");

@@ -14,6 +14,7 @@ import { renderHtmlContent } from "@/features/export/pdf-content-renderer";
 import { mapCssFontToPdf } from "@/features/export/pdf-content-renderer";
 import { createPdfStyles } from "@/features/export/pdf-styles";
 import { DEFAULT_PDF_OPTIONS } from "@/features/export/types";
+import { collectText } from "@/test/support/react-text";
 
 function extractKeys(nodes: unknown[]): (string | number | null)[] {
   return nodes
@@ -21,19 +22,6 @@ function extractKeys(nodes: unknown[]): (string | number | null)[] {
       (n): n is { key: string | number | null } => n !== null && typeof n === "object" && "key" in n
     )
     .map((n) => n.key);
-}
-
-function collectText(node: unknown, out: string[] = []): string[] {
-  if (typeof node === "string") {
-    out.push(node);
-  } else if (Array.isArray(node)) {
-    node.forEach((child) => {
-      collectText(child, out);
-    });
-  } else if (node && typeof node === "object" && "props" in node) {
-    collectText((node as { props?: { children?: unknown } }).props?.children, out);
-  }
-  return out;
 }
 
 function collectImages(

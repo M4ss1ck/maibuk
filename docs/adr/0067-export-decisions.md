@@ -37,3 +37,9 @@ Governs: `src/test/unit/features/export/pdf-text-support.test.ts`
 In src/test/unit/features/export/pdf-text-support.test.ts, the character sweep for builtInFontsCanRender skips code point 0xad when it builds the accepted set. The soft hyphen crashes the real renderer layout, so including it breaks the round-trip sweep against a real render. Removing the exclusion feeds the soft hyphen to the real renderer and crashes that layout.
 
 Governs: `src/test/unit/features/export/pdf-text-support.test.ts`
+
+### PDF text is sanitized before and after HTML parsing
+
+In src/features/export/pdf-content-renderer.tsx, renderHtmlContent runs sanitizePdfText on the HTML string before DOMParser parses it, then sanitizeTextNodes applies sanitizePdfText to every parsed text node. In src/features/export/pdf-text-support.ts, processPdfHtml sanitizes before processChapterHtml for the same reason, and chapterText sanitizes the extracted body text. The pre-parse call keeps the HTML parser from turning C0 controls and lone surrogates into replacement glyphs that sanitizing could no longer remove; the post-parse call catches characters that only appear after entity decoding. Either call alone leaves one of those paths unsanitized.
+
+Governs: `src/features/export/pdf-content-renderer.tsx`, `src/features/export/pdf-text-support.ts`
