@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import fuzzysort from "fuzzysort";
+import { describe, expect, it, vi } from "vitest";
 import {
   PALETTE_EMPTY_ROOT_LIMIT,
   PALETTE_SECTION_CAP,
@@ -167,16 +168,23 @@ describe("palette-index query prefilter", () => {
     expect(keys).not.toContain("book:none");
   });
 
-  it("rejects a multi-character query that is not an ordered subsequence of label plus terms", () => {
-    const index = preparePaletteIndex([
-      item("book", "hit", "Buzz"),
-      item("book", "gap", "Alpha", { terms: ["Zebra"] }),
-    ]);
-    const keys = searchPalette(index, query("library", "bz")).flatMap((section) =>
-      section.results.map((result) => result.item.key)
-    );
-    expect(keys).toContain("book:hit");
-    expect(keys).not.toContain("book:gap");
+  it("rejects a multi-character query that is not an ordered subsequence of label plus terms before fuzzysort runs", () => {
+    const single = vi.spyOn(fuzzysort, "single");
+    try {
+      const index = preparePaletteIndex([
+        item("book", "hit", "Buzz"),
+        item("book", "gap", "Alpha", { terms: ["Zebra"] }),
+      ]);
+      single.mockClear();
+      const keys = searchPalette(index, query("library", "bz")).flatMap((section) =>
+        section.results.map((result) => result.item.key)
+      );
+      expect(keys).toContain("book:hit");
+      expect(keys).not.toContain("book:gap");
+      expect(single).toHaveBeenCalledTimes(1);
+    } finally {
+      single.mockRestore();
+    }
   });
 });
 
