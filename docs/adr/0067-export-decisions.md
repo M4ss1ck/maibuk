@@ -8,6 +8,12 @@ Decisions in the export feature (src/features/export/): its PDF styles and stand
 
 ## Decisions
 
+### The cover chapter keeps an empty title because the EPUB library has no per-chapter title-page switch
+
+In src/features/export/epub-generator.ts, the cover entry unshifted onto the EPUB chapter list has an empty title and excludeFromToc. epub-gen-memory renders a title heading for a chapter when chapter titles are prepended, and its per-chapter options are only title, author, content, excludeFromToc, beforeToc, filename and url: there is no per-chapter way to skip that heading. The empty title is what suppresses the cover's title page, so a non-empty title brings the page back. The cover entry stays in the body so the cover image is still part of the book.
+
+Governs: `src/features/export/epub-generator.ts`
+
 ### Code styles keep Courier first so ASCII stays monospace
 
 In src/features/export/pdf-styles.ts, createPdfStyles puts Courier before the embedded font families for code styles. react-pdf picks the first family that can draw each code point, so Courier first keeps ASCII monospace while the embedded font draws the rest. Reversing the order puts ASCII code in the embedded proportional font.
