@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ItemActionsMenu, ItemActionsPopover } from "@/components/ui/ItemActionsMenu";
 import type { ItemAction } from "@/components/ui/ItemActionsMenu";
 import { useItemContextMenu, useTouchDragFromHandle } from "@/hooks/useItemContextMenu";
@@ -279,17 +279,15 @@ describe("ItemActionsMenu pointer gestures", () => {
 });
 
 describe("useTouchDragFromHandle", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
   it("blocks a touch drag that starts on the row body", () => {
     const onDragStart = vi.fn();
     render(<Row actions={buildActions()} onSelect={vi.fn()} onDragStart={onDragStart} />);
 
     const row = screen.getByTestId("row");
-    fireEvent.pointerDown(screen.getByTestId("title"), { pointerType: "touch" });
+    const title = screen.getByTestId("title");
+    fireEvent.pointerDown(title, { pointerType: "touch" });
     const notPrevented = fireEvent.dragStart(row);
+    fireEvent.pointerCancel(title, { pointerType: "touch" });
 
     expect(notPrevented).toBe(false);
     expect(onDragStart).not.toHaveBeenCalled();
@@ -299,8 +297,10 @@ describe("useTouchDragFromHandle", () => {
     const onDragStart = vi.fn();
     render(<Row actions={buildActions()} onSelect={vi.fn()} onDragStart={onDragStart} />);
 
-    fireEvent.pointerDown(screen.getByTestId("handle"), { pointerType: "touch" });
+    const handle = screen.getByTestId("handle");
+    fireEvent.pointerDown(handle, { pointerType: "touch" });
     fireEvent.dragStart(screen.getByTestId("row"));
+    fireEvent.pointerCancel(handle, { pointerType: "touch" });
 
     expect(onDragStart).toHaveBeenCalledTimes(1);
   });
@@ -309,8 +309,10 @@ describe("useTouchDragFromHandle", () => {
     const onDragStart = vi.fn();
     render(<Row actions={buildActions()} onSelect={vi.fn()} onDragStart={onDragStart} />);
 
-    fireEvent.pointerDown(screen.getByTestId("title"), { pointerType: "mouse" });
+    const title = screen.getByTestId("title");
+    fireEvent.pointerDown(title, { pointerType: "mouse" });
     fireEvent.dragStart(screen.getByTestId("row"));
+    fireEvent.pointerUp(title, { pointerType: "mouse" });
 
     expect(onDragStart).toHaveBeenCalledTimes(1);
   });
