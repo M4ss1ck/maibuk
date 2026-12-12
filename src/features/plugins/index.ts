@@ -23,6 +23,7 @@ export {
   builtInPluginManifestSchema,
   pluginManifestSchema,
 } from "@/features/plugins/manifest-schema";
+export { isPluginPermissionId } from "@/features/plugins/manifest-constants";
 export {
   CONTRIBUTION_LIMITS,
   MAX_LOCALE_BYTES,

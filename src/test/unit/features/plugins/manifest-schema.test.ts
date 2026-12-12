@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import type { z } from "zod";
 import { DICTATION_LANGUAGES } from "@/features/dictation/spoken-punctuation";
 import {
   MANIFEST_LANGUAGES,
@@ -132,6 +133,9 @@ describe("PluginManifest permission types", () => {
     expectTypeOf<PluginManifest["permissions"]["optional"]>().toEqualTypeOf<PluginPermissionId[]>();
     expectTypeOf<PluginPermissions["required"]>().toEqualTypeOf<PluginPermissionId[]>();
     expectTypeOf<PluginPermissions["optional"]>().toEqualTypeOf<PluginPermissionId[]>();
+    expectTypeOf<keyof z.infer<typeof pluginManifestSchema>["permissions"]>().toEqualTypeOf<
+      keyof PluginManifest["permissions"]
+    >();
   });
 });
 

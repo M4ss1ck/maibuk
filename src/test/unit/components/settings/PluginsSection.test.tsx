@@ -256,10 +256,7 @@ describe("PluginsSection", () => {
             [pluginId]: {
               ...current,
               approval: approval({
-                granted: [
-                  ...current.manifest.permissions.required,
-                  ...optionalGranted,
-                ] as PluginPermissionId[],
+                granted: [...current.manifest.permissions.required, ...optionalGranted],
                 enabled: true,
                 approvedPermissions: {
                   required: [...current.manifest.permissions.required],

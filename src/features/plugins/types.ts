@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { PLUGIN_API_EVENTS, PLUGIN_API_TABLE } from "@/features/plugins/api-table";
 import type { pluginManifestSchema } from "@/features/plugins/manifest-schema";
-import type { PLUGIN_PERMISSION_NAMES } from "@/features/plugins/manifest-validate";
+import type { PLUGIN_PERMISSION_NAMES } from "@/features/plugins/manifest-constants";
 import type { BookStatus } from "@/features/books/types";
 import type { ChapterStatus, ChapterType } from "@/features/chapters/types";
 import type { Language } from "@/features/settings/types";

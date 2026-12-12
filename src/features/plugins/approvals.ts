@@ -1,3 +1,4 @@
+import { isPluginPermissionId } from "@/features/plugins/manifest-constants";
 import { startupErrorValue } from "@/features/plugins/startup-error";
 import type {
   PluginActivationRefusal,
@@ -29,6 +30,14 @@ function hasBaseFields(value: unknown): value is Record<string, unknown> {
   );
 }
 
+function permissionIdList(value: unknown): PluginPermissionId[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (permission): permission is PluginPermissionId =>
+      typeof permission === "string" && isPluginPermissionId(permission)
+  );
+}
+
 function readApprovedPermissions(
   value: unknown,
   granted: PluginPermissionId[]
@@ -37,8 +46,8 @@ function readApprovedPermissions(
     const record = value as Record<string, unknown>;
     if (isPermissionList(record.required) && isPermissionList(record.optional)) {
       return {
-        required: record.required as PluginPermissionId[],
-        optional: record.optional as PluginPermissionId[],
+        required: permissionIdList(record.required),
+        optional: permissionIdList(record.optional),
       };
     }
   }
@@ -67,7 +76,7 @@ function readBuiltIn(value: unknown): PluginApproval["builtIn"] {
 }
 
 function normalizeApproval(record: Record<string, unknown>): PluginApproval {
-  const granted = record.granted as PluginPermissionId[];
+  const granted = permissionIdList(record.granted);
   const approval: PluginApproval = {
     pluginId: record.pluginId as string,
     pinnedHash: record.pinnedHash as string,
