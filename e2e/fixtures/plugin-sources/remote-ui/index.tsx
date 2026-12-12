@@ -1,13 +1,11 @@
 import { servePluginUi } from "@/plugin-sdk/worker-ui";
 import { createRemoteElement } from "@remote-dom/core/elements";
-import { type ComponentType, useState } from "react";
+import { createElement, useState } from "react";
 import { createPluginClient, ui } from "@/plugin-sdk";
 
 if (typeof customElements !== "undefined" && customElements.get("maibuk-evil") === undefined) {
   customElements.define("maibuk-evil", createRemoteElement({}));
 }
-
-const Evil = "maibuk-evil" as unknown as ComponentType<Record<string, unknown>>;
 
 function Panel() {
   const [value, setValue] = useState("");
@@ -45,7 +43,7 @@ function Panel() {
       />
       <ui.Text>{`Strength: ${strength.toFixed(1)}`}</ui.Text>
       <ui.Button onPress={() => setBroken(true)}>Break</ui.Button>
-      {broken ? <Evil /> : null}
+      {broken ? createElement("maibuk-evil") : null}
     </ui.View>
   );
 }
