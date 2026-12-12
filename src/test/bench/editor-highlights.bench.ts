@@ -2,7 +2,11 @@ import { Editor } from "@tiptap/core";
 import { bench, describe } from "vitest";
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
 import { buildPlainTextMap } from "@/components/editor/plain-text-offsets";
-import { registerPluginEditor, setPluginEditorHighlights } from "@/features/plugins/editor-host";
+import {
+  commitPluginEditorTarget,
+  registerPluginEditor,
+  setPluginEditorHighlights,
+} from "@/features/plugins/editor-host";
 import { longChapterHtml, spreadHighlightRanges } from "@/test/support/long-chapter";
 
 const editor = new Editor({
@@ -17,6 +21,7 @@ registerPluginEditor({
   entity: { kind: "chapter", id: "bench" },
   language: "en",
 });
+commitPluginEditorTarget();
 const highlightRanges = spreadHighlightRanges(buildPlainTextMap(editor.state.doc).text);
 setPluginEditorHighlights("echoes", {
   kind: "info",

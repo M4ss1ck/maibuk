@@ -20,6 +20,7 @@ import {
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import {
   EDITOR_CONTENT_EVENT_MS,
+  commitPluginEditorTarget,
   registerPluginEditor,
   requestEditorReveal,
   resetPluginEditorHostForTests,
@@ -1738,6 +1739,7 @@ describe("Plugin lifecycle: library and language events", () => {
       entity: { kind: "chapter", id: "c1" },
       language: "en",
     });
+    commitPluginEditorTarget();
     await advance(0);
 
     editor.commands.insertContentAt(4, " two");
@@ -1788,6 +1790,7 @@ describe("Plugin lifecycle: library and language events", () => {
       entity: { kind: "chapter", id: "c1" },
       language: "en",
     });
+    commitPluginEditorTarget();
     await advance(0);
     editor.commands.insertContentAt(4, " two");
     await advance(EDITOR_CONTENT_EVENT_MS);
@@ -1811,6 +1814,7 @@ describe("Plugin lifecycle: library and language events", () => {
       entity: { kind: "chapter", id: "c1" },
       language: "en",
     });
+    commitPluginEditorTarget();
 
     setPluginEditorHighlights("alpha", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     setPluginEditorHighlights("beta", { kind: "warning", ranges: [{ from: 4, to: 7 }] });
@@ -2045,6 +2049,7 @@ describe("Plugin lifecycle: Tutorial entry/exit boundary", () => {
       entity: { kind: "chapter", id: "c1" },
       language: "en",
     });
+    commitPluginEditorTarget();
     setPluginEditorHighlights("alpha", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(1);
 
@@ -2113,6 +2118,7 @@ describe("Plugin lifecycle: bulk Library replacement", () => {
       entity: { kind: "chapter", id: "c1" },
       language: "en",
     });
+    commitPluginEditorTarget();
     setPluginEditorHighlights("alpha", { kind: "info", ranges: [{ from: 0, to: 3 }] });
     expect(editor.view.dom.querySelectorAll(".plugin-highlight--info")).toHaveLength(1);
 
