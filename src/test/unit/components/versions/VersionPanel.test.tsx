@@ -17,9 +17,9 @@ const {
   setPageSpy,
   testStore,
   PAGE_SIZE,
-} = vi.hoisted(() => {
+} = await vi.hoisted(async () => {
+  const { create } = await import("zustand");
   const PAGE_SIZE = 10;
-  const zustand: typeof import("zustand") = require("zustand");
 
   const deleteFn = vi.fn();
   const flushFn = vi.fn();
@@ -52,7 +52,7 @@ const {
     });
   });
 
-  const store = zustand.create<{
+  const store = create<{
     versions: BookVersion[];
     totalCount: number;
     currentPage: number;
