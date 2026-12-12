@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { configure, fireEvent, getConfig, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentChild } from "preact";
 import { render } from "preact";
@@ -26,7 +26,6 @@ import type {
 
 const containers: HTMLElement[] = [];
 const nativeWidth = window.innerWidth;
-const baseConfig = getConfig();
 const shelfCss = readFileSync(join(__dirname, "..", "assets", "ui", "shelf.css"), "utf8");
 
 const LABELS: FrameShelfLabels = {
@@ -336,7 +335,6 @@ async function press(action: () => Promise<unknown>): Promise<void> {
 
 beforeEach(() => {
   setWidth(nativeWidth);
-  configure({ asyncWrapper: async (callback) => callback() });
 });
 
 afterEach(async () => {
@@ -347,7 +345,6 @@ afterEach(async () => {
     }
   });
   vi.restoreAllMocks();
-  configure({ asyncWrapper: baseConfig.asyncWrapper });
   setWidth(nativeWidth);
 });
 

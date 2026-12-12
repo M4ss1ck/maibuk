@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, sep } from "node:path";
 import { TextDecoder, TextEncoder } from "node:util";
-import { configure, getConfig, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentChild } from "preact";
 import { render } from "preact";
@@ -18,7 +18,6 @@ import { ICON_NAMES } from "./kit";
 const PLUGIN_ROOT = join(__dirname, "..");
 const containers: HTMLElement[] = [];
 const nativeWidth = window.innerWidth;
-const baseConfig = getConfig();
 
 const SECTION_TITLES = [
   "Icons",
@@ -110,7 +109,6 @@ async function press(action: () => Promise<unknown>): Promise<void> {
 
 beforeEach(() => {
   setWidth(nativeWidth);
-  configure({ asyncWrapper: async (callback) => callback() });
 });
 
 afterEach(async () => {
@@ -120,7 +118,6 @@ afterEach(async () => {
       container.remove();
     }
   });
-  configure({ asyncWrapper: baseConfig.asyncWrapper });
   setWidth(nativeWidth);
   const root = document.documentElement;
   for (const name of ["data-color-scheme", "data-eink", "data-motion", "data-reading-theme"]) {
