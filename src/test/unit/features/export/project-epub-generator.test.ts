@@ -114,6 +114,26 @@ describe("buildProjectEpubPackage()", () => {
     );
   });
 
+  it("strips font-family and font-size from chapter content", () => {
+    const pkg = buildProjectEpubPackage({
+      book: buildBook({ id: "book-1" }),
+      chapters: [
+        buildChapter({
+          bookId: "book-1",
+          content: '<p style="font-family: Georgia; font-size: 14px; color: red">Styled</p>',
+        }),
+      ],
+      metadata: [],
+      styles: [],
+      assets: [],
+      options: { includeImportedStyles: false, useMaibukStyles: true, generateMaibukToc: true },
+    });
+
+    expect(pkg.chapters[0].content).toContain('<p style="color: red">Styled</p>');
+    expect(pkg.chapters[0].content).not.toContain("font-family");
+    expect(pkg.chapters[0].content).not.toContain("font-size");
+  });
+
   it("can generate TOC entries from Maibuk chapter order", () => {
     const pkg = buildProjectEpubPackage({
       book: buildBook({ id: "book-1" }),
