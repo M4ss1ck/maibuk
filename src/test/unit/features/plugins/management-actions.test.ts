@@ -309,6 +309,7 @@ describe("Plugin management actions: remove", () => {
     const entry = store.getState().plugins.tracer;
     expect(entry.installed).toBe(false);
     expect(entry.removed).toBe(true);
+    expect(entry.running).toBe(false);
     expect(entry.approval).toBeNull();
     expect(fake.uninstalled).toContain("tracer");
     expect(clearPluginStorage).not.toHaveBeenCalled();
