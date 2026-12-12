@@ -187,6 +187,15 @@ describe("checkConformanceGate() Windows record (#454 D6)", () => {
     expect(report).toContain("malformed check");
   });
 
+  it("fails a Windows record with a non-string device", () => {
+    const { ok, problems } = checkConformanceGate(
+      cargoLock,
+      withWindowsRecord(windowsRecord({ device: 42 }))
+    );
+    expect(ok).toBe(false);
+    expect(problems.join("\n")).toContain("platforms.windows.device");
+  });
+
   it("reports the slot itself when it is not an object", () => {
     expect(checkWindowsFrameRecord(null)).toEqual(["platforms.windows must be an object"]);
     const { ok, problems } = checkConformanceGate(cargoLock, withWindowsRecord("nope"));
