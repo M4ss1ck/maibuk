@@ -94,6 +94,29 @@ test.describe("Tutorial offer @wf:tutorial-offer", () => {
     await expect(card(page).getByRole("button", { name: "Next" })).toBeFocused();
   });
 
+  test("Start keeps the boundary inert as the offer closes and the run begins", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const offer = page.getByRole("dialog", { name: OFFER });
+    await expect(offer).toBeVisible({ timeout: 15_000 });
+    const boundary = page.locator(BOUNDARY);
+    await expect(boundary).not.toHaveAttribute("inert", "");
+
+    await tabTo(page, offer.getByRole("button", { name: "Start", exact: true }));
+    await page.keyboard.press("Enter");
+
+    await expect(offer).toBeHidden();
+    expect(await boundary.getAttribute("inert")).toBe("");
+    const deadline = Date.now() + 20_000;
+    while ((await card(page).count()) === 0 && Date.now() < deadline) {
+      expect(await boundary.getAttribute("inert")).toBe("");
+    }
+    await expect(card(page)).toBeVisible({ timeout: 20_000 });
+    await expect(boundary).toHaveAttribute("inert", "");
+    await expect(card(page).getByRole("button", { name: "Next" })).toBeFocused();
+  });
+
   test("Not now dismisses the offer for good and says where to start it again", async ({
     page,
   }) => {
