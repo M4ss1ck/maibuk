@@ -1,6 +1,9 @@
 import type { DatabaseAdapter } from "@/lib/platform/types";
+import { addMissingColumns } from "@/lib/db/columns";
 import { createMemoryDatabase } from "@/lib/db/memory-database";
 import { ensureSearchSchema } from "@/features/search/schema";
+
+export const BOOK_VERSION_FORMAT_COLUMN_DEFINITION = "TEXT NOT NULL DEFAULT 'inline'";
 
 export async function createTestDatabase(): Promise<DatabaseAdapter> {
   const adapter = await createMemoryDatabase();
@@ -65,9 +68,9 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
     )
   `);
 
-  await adapter
-    .execute(`ALTER TABLE book_versions ADD COLUMN format TEXT NOT NULL DEFAULT 'inline'`)
-    .catch(() => {});
+  await addMissingColumns(adapter, "book_versions", {
+    format: BOOK_VERSION_FORMAT_COLUMN_DEFINITION,
+  });
 
   await adapter.execute(`
     CREATE TABLE IF NOT EXISTS version_blobs (
