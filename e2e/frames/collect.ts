@@ -57,7 +57,7 @@ export function chromiumCollector(cpuThrottling: number): FrameCollector {
     },
     async begin(page) {
       events = [];
-      await startProbe(page, false);
+      await startProbe(page, true);
       await cdp!.send("Tracing.start", {
         traceConfig: { includedCategories: FRAME_CATEGORIES },
         transferMode: "ReportEvents",
@@ -123,7 +123,7 @@ export function androidCollector(device: AndroidDevice): FrameCollector {
       dumps = [];
       stop = false;
       await device.shell(["dumpsys", "gfxinfo", device.packageName, "reset"]);
-      await startProbe(page, false);
+      await startProbe(page, true);
       polling = (async () => {
         while (!stop) {
           dumps.push(await device.shell(["dumpsys", "gfxinfo", device.packageName, "framestats"]));

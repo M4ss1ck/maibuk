@@ -44,6 +44,10 @@ export function installFrameProbe(): void {
   let pendingInputs = 0;
   let loafObserver: PerformanceObserver | null = null;
 
+  const evidenceMs = 50;
+  const pollIntervalMs = 5;
+  const pollTimeoutMs = 300;
+
   const recordLongAnimationFrames = (entries: LoafEntry[]) => {
     for (const entry of entries) {
       longAnimationFrames.push({
@@ -120,20 +124,20 @@ export function installFrameProbe(): void {
       for (let i = 0; i < 5 && pendingInputs > 0; i++) await nextFrame();
       await nextFrame();
       const longFrameEvidenced =
-        rafTimestamps.some((stamp, i) => i > 0 && stamp - rafTimestamps[i - 1] > 50) ||
-        inputs.some((input) => input.nextFrameMs - input.atMs > 50);
+        rafTimestamps.some((stamp, i) => i > 0 && stamp - rafTimestamps[i - 1] > evidenceMs) ||
+        inputs.some((input) => input.nextFrameMs - input.atMs > evidenceMs);
       if (loafSupported && loafObserver !== null && longFrameEvidenced) {
         const observer = loafObserver;
-        const deadlineMs = performance.now() + 300;
+        const deadlineMs = performance.now() + pollTimeoutMs;
         let waitedMs = 0;
         while (true) {
           if (typeof observer.takeRecords === "function") {
             recordLongAnimationFrames(observer.takeRecords() as unknown as LoafEntry[]);
           }
           if (longAnimationFrames.length > 0) break;
-          if (waitedMs >= 300 || performance.now() >= deadlineMs) break;
-          await delay(5);
-          waitedMs += 5;
+          if (waitedMs >= pollTimeoutMs || performance.now() >= deadlineMs) break;
+          await delay(pollIntervalMs);
+          waitedMs += pollIntervalMs;
         }
       }
       recording = false;

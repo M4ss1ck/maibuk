@@ -512,6 +512,12 @@ In src/test/support/frames/probe.ts, frameProbeScript prepends a no-op __name he
 
 Governs: `src/test/support/frames/probe.ts`
 
+### The frame probe stop waits for long animation frame delivery only when a long frame is evidenced
+
+In src/test/support/frames/probe.ts, installFrameProbe.stop polls the observer with takeRecords only when its own recordings evidence a long frame (an rAF timestamp gap over 50 ms, or a recorded input whose next frame came over 50 ms later) and the engine supports long animation frames. The poll runs every 5 ms for at most 300 ms, stops at the first collected entry, and then returns whatever it has. Entry start times are not matched against the evidenced timestamps because rAF timestamps, input times, and long animation frame start times are not the same clock reading, so a matching test would need a tolerance the probe cannot justify. The collectors in e2e/frames/collect.ts start the probe with raf: true on every source, so pointer-only scenarios still evidence a long frame from rAF gaps; with raf: false only keydown evidence exists and those scenarios would never poll. A fixed wait would waste time when nothing is long and still miss an entry queued after it expires on a slower engine.
+
+Governs: `src/test/support/frames/probe.ts`, `e2e/frames/collect.ts`
+
 ### Every frame scenario id has a budget entry and a driver
 
 In src/test/support/frames/scenarios.ts, FRAME_SCENARIOS is data only, with drivers in e2e/frames/drivers.ts, and every id has a budget entry in src/test/support/frames/budget.ts and a driver there. frame-scenarios.test.ts enforces the pairing. Adding a scenario without its budget or driver would leave it unmeasured or unrunnable while appearing in the lane.
