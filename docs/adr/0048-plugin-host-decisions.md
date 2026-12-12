@@ -1372,9 +1372,9 @@ readStopReason in src/features/plugins/conformance/seam.ts returns the recorded 
 
 Governs: `src/features/plugins/conformance/seam.ts`
 
-### runCommand swallows the broker rejection of a terminal Command because its report already arrived
+### runCommand swallows the broker rejection of a terminal Command and waits for its report
 
-runCommand in src/features/plugins/conformance/seam.ts catches the broker request error. A terminal Command stops the Plugin before it can reply, and the report, if any, already arrived over the broker through notifications.show.
+runCommand in src/features/plugins/conformance/seam.ts catches the broker request error. A terminal Command stops the Plugin before it can reply, so the rejection is not the outcome. observeCommand in src/features/plugins/conformance/command-report.ts registers the wait for the `hostile <command>` report before the request and reads the report only when the notifications.show handler records it, the Plugin stops, or COMMAND_REPORT_BUDGET_MS elapses, because a broker answer that settles before the report is recorded would otherwise read an empty report and misclassify the observation as escaped. A stop during the wait resolves it as stopped at once; a wait that times out with no report keeps the escaped outcome with "no refusal was reported".
 
 Governs: `src/features/plugins/conformance/seam.ts`
 
