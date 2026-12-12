@@ -6,6 +6,12 @@ import { promisify } from "node:util";
 import { ANDROID_PACKAGE, type AndroidDevice, PrerequisiteMissing } from "../frames/android";
 import { tauriAndroidTarget } from "@/test/support/plugin-conformance";
 import { parseResumedActivity } from "./android-activity";
+import {
+  errorMessage,
+  isRendererKillInfrastructureError,
+  sandboxRendererPids,
+  waitForRendererGone,
+} from "./android-renderer";
 import { CONFORMANCE_COLLECTOR_PORT } from "./collector";
 import type { RunningApp, RunDir } from "./types";
 
@@ -16,6 +22,9 @@ const ANDROID_ACTIVITY = `${ANDROID_PACKAGE}/.MainActivity`;
 const WEBVIEW_PACKAGE = "com.google.android.webview";
 
 const APK_OUTPUT = "src-tauri/gen/android/app/build/outputs/apk";
+
+const RENDERER_RECHECK_ATTEMPTS = 10;
+const RENDERER_RECHECK_DELAY_MS = 200;
 
 async function adb(serial: string | undefined, args: string[]): Promise<string> {
   const full = serial ? ["-s", serial, ...args] : args;
@@ -164,17 +173,35 @@ export async function backgroundAndKillRenderer(device: AndroidDevice): Promise<
   await device.shell(["input", "keyevent", "KEYCODE_HOME"]);
   await waitForActivityNotResumed(device);
 
-  const pids = (await device.shell(["ps", "-A", "-o", "PID,NAME"]))
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/))
-    .filter(([pid, name]) => /^\d+$/.test(pid ?? "") && (name ?? "").includes(":sandbox"))
-    .map(([pid]) => pid);
+  const listRendererPids = async () =>
+    sandboxRendererPids(await device.shell(["ps", "-A", "-o", "PID,NAME"]));
+
+  const pids = await listRendererPids();
   if (pids.length === 0) {
     throw new Error(
       "no WebView renderer process (:sandbox) found after sending the app to the background"
     );
   }
-  await device.shell(["su", "0", "kill", "-9", ...pids]).catch(() => "");
+  let killError: unknown;
+  let killFailed = false;
+  try {
+    await device.shell(["su", "0", "kill", "-9", ...pids]);
+  } catch (error) {
+    if (isRendererKillInfrastructureError(error)) throw error;
+    killError = error;
+    killFailed = true;
+  }
+  try {
+    await waitForRendererGone(pids, listRendererPids, {
+      attempts: RENDERER_RECHECK_ATTEMPTS,
+      delayMs: RENDERER_RECHECK_DELAY_MS,
+    });
+  } catch (error) {
+    if (!killFailed) throw error;
+    throw new Error(`${errorMessage(error)}; the kill failed: ${errorMessage(killError)}`, {
+      cause: killError,
+    });
+  }
 }
 
 export async function relaunchAndroidApp(device: AndroidDevice): Promise<void> {

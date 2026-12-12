@@ -19,9 +19,14 @@ function activityDump(component: string): string {
 
 function fakeDevice(dumps: string[], ps = SANDBOX_PROCESS) {
   const pending = [...dumps];
+  let rendererAlive = true;
   const shell = vi.fn(async (args: string[]) => {
     if (args[0] === "dumpsys") return pending.length > 1 ? (pending.shift() as string) : pending[0];
-    if (args[0] === "ps") return ps;
+    if (args[0] === "ps") return rendererAlive ? ps : "  PID NAME\n";
+    if (args[0] === "su") {
+      rendererAlive = false;
+      return "";
+    }
     return "";
   });
   return { shell } as unknown as Parameters<typeof backgroundAndKillRenderer>[0];
@@ -73,7 +78,7 @@ describe("backgroundAndKillRenderer()", () => {
     await vi.advanceTimersByTimeAsync(100);
     await done;
 
-    expect(device.shell).toHaveBeenCalledTimes(5);
+    expect(device.shell).toHaveBeenCalledTimes(6);
     expect(device.shell).toHaveBeenCalledWith(["su", "0", "kill", "-9", SANDBOX_PID]);
   });
 
