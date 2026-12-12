@@ -39,8 +39,11 @@ export interface FrameComicDeps {
   schedulePosition(): void;
   showZoom(scale: number): void;
   fail(error: unknown): void;
+  reportPrefetchFailure?(error: unknown, index: number): void;
   maxCachedPages: number;
 }
+
+export const MAX_PREFETCH_FAILURE_REPORTS = 3;
 
 export interface FrameComic {
   load(): ComicDocument;
@@ -65,6 +68,7 @@ export function comicPages(entries: readonly FrameZipEntry[]): string[] {
 export function createComic(deps: FrameComicDeps): FrameComic {
   const comicCache: Map<number, string> = new Map();
   let comicFiles: string[] = [];
+  let prefetchFailureReports = 0;
 
   function load(): ComicDocument {
     comicFiles = comicPages(deps.archive.entries());
@@ -153,10 +157,17 @@ export function createComic(deps: FrameComicDeps): FrameComic {
 
   function prefetch() {
     const pageIndex = deps.pageIndex();
+    const generation = deps.generation();
     for (const offset of [1, -1]) {
       const index = pageIndex + offset;
       if (index < 0 || index >= comicFiles.length || comicCache.has(index)) continue;
-      void comicUrl(index).catch(() => {});
+      void comicUrl(index).catch((error: unknown) => {
+        if (deps.destroyed() || generation !== deps.generation()) return;
+        if (!deps.reportPrefetchFailure) return;
+        if (prefetchFailureReports >= MAX_PREFETCH_FAILURE_REPORTS) return;
+        prefetchFailureReports += 1;
+        deps.reportPrefetchFailure(error, index);
+      });
     }
   }
 
@@ -183,6 +194,7 @@ export function createComic(deps: FrameComicDeps): FrameComic {
 
   function reset() {
     comicFiles = [];
+    prefetchFailureReports = 0;
   }
 
   return { load, files, render, clearCache, reset };
