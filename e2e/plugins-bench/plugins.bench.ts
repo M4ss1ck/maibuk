@@ -203,6 +203,17 @@ async function pressStamp(page: Page): Promise<number> {
   );
 }
 
+async function waitForStampToastGone(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (effect) =>
+      ![...document.querySelectorAll('[role="status"]')].some((element) =>
+        element.textContent?.includes(effect)
+      ),
+    STAMP_EFFECT,
+    { timeout: 15_000 }
+  );
+}
+
 async function measureCommand(page: Page): Promise<number[]> {
   await seedSettings(page, { lastPath: null });
   await page.goto("/");
@@ -215,7 +226,7 @@ async function measureCommand(page: Page): Promise<number[]> {
   const samples: number[] = [];
   for (let i = 0; i < SAMPLES; i++) {
     samples.push(await pressStamp(page));
-    await page.waitForTimeout(5_300);
+    if (i < SAMPLES - 1) await waitForStampToastGone(page);
   }
   return samples;
 }

@@ -16,6 +16,7 @@ import {
   pollFor,
   readMarkStart,
   readMeasureDuration,
+  stampEffectShown,
 } from "@/features/plugins/bench/measure";
 import { getPluginsBenchSeed } from "@/features/plugins/bench/seed";
 import type { PluginsBenchSeed } from "@/features/plugins/bench/types";
@@ -24,7 +25,6 @@ const MEASURE_TIMEOUT_MS = 45_000;
 const READY_TIMEOUT_MS = 30_000;
 const ROW_SENTINEL = "Row 1000";
 const ECHO_PACE_MS = 120;
-const STAMP_GAP_MS = 5_300;
 const STAMP_EFFECT = "Fixture stamped";
 
 function sleep(ms: number): Promise<void> {
@@ -89,10 +89,8 @@ async function diagnosePlugins(seed: PluginsBenchSeed): Promise<string> {
 function firstVisibleEffect(effect: string, arm: () => void): Promise<number> {
   return new Promise<number>((resolve, reject) => {
     const observer = new MutationObserver(() => {
-      const toast = [...document.querySelectorAll('[role="status"]')].find((element) =>
-        element.textContent?.includes(effect)
-      );
-      if (!toast) return;
+      const shown = stampEffectShown(document.querySelectorAll('[role="status"]'), effect);
+      if (!shown) return;
       observer.disconnect();
       clearTimeout(timer);
       requestAnimationFrame(() => resolve(performance.now()));
@@ -111,6 +109,14 @@ async function pressStamp(chord: ReturnType<typeof parseChord>): Promise<number>
   const started = performance.now();
   const effectAt = await firstVisibleEffect(STAMP_EFFECT, () => dispatchShortcut(target, chord));
   return effectAt - started;
+}
+
+async function waitForStampToastGone(): Promise<void> {
+  await pollFor(
+    () =>
+      stampEffectShown(document.querySelectorAll('[role="status"]'), STAMP_EFFECT) ? null : true,
+    { timeoutMs: 15_000, sleep }
+  );
 }
 
 function stampChordOf(seed: PluginsBenchSeed): ReturnType<typeof parseChord> {
@@ -216,7 +222,7 @@ async function measureCommand(seed: PluginsBenchSeed): Promise<number[]> {
   const samples: number[] = [];
   for (let i = 0; i < seed.samples; i += 1) {
     samples.push(await pressStamp(chord));
-    if (i < seed.samples - 1) await sleep(STAMP_GAP_MS);
+    if (i < seed.samples - 1) await waitForStampToastGone();
   }
   return samples;
 }
