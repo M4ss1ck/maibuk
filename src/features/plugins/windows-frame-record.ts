@@ -42,10 +42,63 @@ export function windowsFrameRecordPasses(record: WindowsFrameRecord | null | und
   return record.checks.every((check) => check.status === "pass");
 }
 
-function readWindowsSlot(file: unknown): WindowsFrameRecord | null {
-  const platforms = (file as { platforms?: Record<string, unknown> } | null)?.platforms;
-  const slot = platforms?.windows;
-  return slot == null ? null : (slot as WindowsFrameRecord);
+const WINDOWS_FRAME_CHECK_STATUSES: ReadonlySet<string> = new Set(["pass", "fail", "unmeasured"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isWindowsFrameCheck(value: unknown): value is WindowsFrameCheck {
+  if (!isRecord(value)) return false;
+  return (
+    isString(value.id) &&
+    isString(value.detail) &&
+    typeof value.status === "string" &&
+    WINDOWS_FRAME_CHECK_STATUSES.has(value.status)
+  );
+}
+
+function isWindowsFrameCheckArray(value: unknown): value is WindowsFrameCheck[] {
+  return Array.isArray(value) && value.every(isWindowsFrameCheck);
+}
+
+function isWindowsFrameEngine(value: unknown): value is WindowsFrameEngine {
+  if (!isRecord(value)) return false;
+  return isString(value.name) && isString(value.version) && isString(value.userAgent);
+}
+
+function isWindowsFrameRecord(value: unknown): value is WindowsFrameRecord {
+  if (!isRecord(value)) return false;
+  if (
+    !isNonEmptyString(value.ranAt) ||
+    !isNonEmptyString(value.appVersion) ||
+    !isNonEmptyString(value.commit) ||
+    !isNonEmptyString(value.ranBy)
+  ) {
+    return false;
+  }
+  if (!isWindowsFrameEngine(value.engine)) return false;
+  if (value.device !== undefined && !isString(value.device)) return false;
+  if (value.exit !== 0 && value.exit !== 1) return false;
+  const checks: unknown = value.checks;
+  if (!isWindowsFrameCheckArray(checks)) return false;
+  const ids = new Set(checks.map((check) => check.id));
+  return WINDOWS_FRAME_CHECK_IDS.every((id) => ids.has(id));
+}
+
+export function readWindowsSlot(file: unknown): WindowsFrameRecord | null {
+  if (!isRecord(file)) return null;
+  if (!isRecord(file.platforms)) return null;
+  const slot: unknown = file.platforms.windows;
+  return isWindowsFrameRecord(slot) ? slot : null;
 }
 
 export const WINDOWS_FRAME_RECORD: WindowsFrameRecord | null = readWindowsSlot(results);

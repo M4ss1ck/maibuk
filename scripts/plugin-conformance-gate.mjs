@@ -36,6 +36,10 @@ export function checkWindowsFrameRecord(record) {
     }
   }
 
+  if (record.device !== undefined && typeof record.device !== "string") {
+    problems.push(`${where}.device must be a string`);
+  }
+
   const engine = record.engine;
   if (engine === null || typeof engine !== "object" || Array.isArray(engine)) {
     problems.push(`${where}.engine must be an object`);
