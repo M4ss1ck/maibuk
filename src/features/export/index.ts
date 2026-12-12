@@ -5,6 +5,7 @@ export type {
   ProjectEpubPackage,
 } from "@/features/export/project-epub-generator";
 export { processChapterHtml, sanitizeHtmlForEpub } from "@/features/export/html-sanitizer";
+export type { SanitizeOptions } from "@/features/export/html-sanitizer";
 export {
   bookPdfText,
   builtInFontsCanRender,

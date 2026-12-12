@@ -138,6 +138,56 @@ describe("sanitizeHtmlForEpub()", () => {
     expect(result.html).toContain('<p style="color: red; font-size: 12px">Text</p>');
     expect(result.html).not.toContain("--x");
   });
+
+  it("keeps font-family and font-size inline styles by default", () => {
+    const result = sanitizeHtmlForEpub(
+      '<span style="font-family: Georgia, serif; font-size: 14px">Text</span>'
+    );
+
+    expect(result.html).toContain('style="font-family: Georgia, serif; font-size: 14px"');
+  });
+
+  it("strips font-family and font-size when stripFontStyles is on", () => {
+    const result = sanitizeHtmlForEpub(
+      '<span style="font-family: Georgia, serif; font-size: 14px; color: red">Text</span>',
+      { stripFontStyles: true }
+    );
+
+    expect(result.html).toContain('<span style="color: red">Text</span>');
+  });
+
+  it("removes the style attribute when only font declarations remain and stripFontStyles is on", () => {
+    const result = sanitizeHtmlForEpub(
+      '<p style="font-family: Georgia; font-size: 14px">Text</p>',
+      {
+        stripFontStyles: true,
+      }
+    );
+
+    expect(result.html).toContain("<p>Text</p>");
+    expect(result.html).not.toContain("style=");
+  });
+
+  it("matches font properties case-insensitively without touching similar properties", () => {
+    const result = sanitizeHtmlForEpub(
+      '<p style="FONT-FAMILY: Georgia; Font-Size: 14px; font-size-adjust: 0.5; line-height: 1.4">Text</p>',
+      { stripFontStyles: true }
+    );
+
+    expect(result.html).toContain('<p style="font-size-adjust: 0.5; line-height: 1.4">Text</p>');
+  });
+
+  it("still strips custom properties and keeps image width when stripFontStyles is on", () => {
+    const html =
+      '<figure data-image="" data-width="40%"><img src="cat.png" style="font-family: Georgia; --x: 1"></figure>';
+
+    const result = sanitizeHtmlForEpub(html, { stripFontStyles: true });
+
+    expect(result.html).toContain('class="image-figure align-left"');
+    expect(result.html).toContain('style="width: 40%"');
+    expect(result.html).not.toContain("font-family");
+    expect(result.html).not.toContain("--x");
+  });
 });
 
 describe("sanitizeHtmlForEpub() image figures", () => {
@@ -218,5 +268,16 @@ describe("processChapterHtml()", () => {
     const result = processChapterHtml(html);
 
     expect(result).toContain("<ul><li>Item</li></ul>");
+  });
+
+  it("passes stripFontStyles through to sanitization", () => {
+    const html = '<p style="font-family: Georgia; font-size: 12px; color: blue">Text</p>';
+
+    expect(processChapterHtml(html, { stripFontStyles: true })).toContain(
+      '<p style="color: blue">Text</p>'
+    );
+    expect(processChapterHtml(html)).toContain(
+      'style="font-family: Georgia; font-size: 12px; color: blue"'
+    );
   });
 });

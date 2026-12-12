@@ -111,13 +111,15 @@ describe("generateEpub()", () => {
   });
 
   describe("chapter content processing", () => {
-    it("processes chapter HTML through processChapterHtml", async () => {
+    it("processes chapter HTML through processChapterHtml with EPUB font stripping", async () => {
       const book = buildBook();
       const chapters = [buildChapter({ content: "<p>Raw content</p>" })];
 
       await generateEpub(book, chapters, defaultOptions);
 
-      expect(mockProcessChapterHtml).toHaveBeenCalledWith("<p>Raw content</p>");
+      expect(mockProcessChapterHtml).toHaveBeenCalledWith("<p>Raw content</p>", {
+        stripFontStyles: true,
+      });
     });
 
     it("uses empty paragraph for null content", async () => {

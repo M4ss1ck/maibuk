@@ -13,6 +13,12 @@ interface SanitizeResult {
   footnotes: Footnote[];
 }
 
+export interface SanitizeOptions {
+  stripFontStyles?: boolean;
+}
+
+const EPUB_FONT_PROPERTIES = new Set(["font-family", "font-size"]);
+
 function carryImageFigureLayout(html: string): string {
   if (!html.includes("<figure")) return html;
 
@@ -82,7 +88,7 @@ function convertSceneBreaks(html: string): string {
   return doc.body.innerHTML;
 }
 
-export function sanitizeHtmlForEpub(html: string): SanitizeResult {
+export function sanitizeHtmlForEpub(html: string, options: SanitizeOptions = {}): SanitizeResult {
   if (!html) {
     return { html: "", footnotes: [] };
   }
@@ -155,7 +161,9 @@ export function sanitizeHtmlForEpub(html: string): SanitizeResult {
         .filter((declaration) => {
           const colonIdx = declaration.indexOf(":");
           if (colonIdx < 0) return true;
-          return !declaration.substring(0, colonIdx).trim().startsWith("--");
+          const property = declaration.substring(0, colonIdx).trim();
+          if (property.startsWith("--")) return false;
+          return !(options.stripFontStyles && EPUB_FONT_PROPERTIES.has(property.toLowerCase()));
         });
 
       if (kept.length === 0) return "";
@@ -196,8 +204,8 @@ function decodeHtmlEntities(text: string): string {
   return textarea.value;
 }
 
-export function processChapterHtml(html: string): string {
-  const { html: sanitizedHtml, footnotes } = sanitizeHtmlForEpub(html);
+export function processChapterHtml(html: string, options: SanitizeOptions = {}): string {
+  const { html: sanitizedHtml, footnotes } = sanitizeHtmlForEpub(html, options);
   const endnotesHtml = generateEndnotesHtml(footnotes);
   return cleanupListHtml(sanitizedHtml + endnotesHtml);
 }

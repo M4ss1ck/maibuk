@@ -35,7 +35,7 @@ export async function generateEpub(
     const rawContent = chapter.content
       ? rewriteInternalLinksForExport(chapter.content, { chapterHref, firstChapterHref })
       : "";
-    const content = processChapterHtml(rawContent);
+    const content = processChapterHtml(rawContent, { stripFontStyles: true });
 
     const beforeToc = chapter.chapterType === "frontmatter";
 

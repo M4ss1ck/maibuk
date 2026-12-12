@@ -62,7 +62,10 @@ export function buildProjectEpubPackage(input: BuildProjectEpubPackageInput): Pr
     return {
       title: chapter.title,
       href,
-      content: rewriteAssetReferences(processChapterHtml(rawContent), assetPathById),
+      content: rewriteAssetReferences(
+        processChapterHtml(rawContent, { stripFontStyles: true }),
+        assetPathById
+      ),
     };
   });
   const cssParts = [];
