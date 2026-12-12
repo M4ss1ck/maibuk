@@ -18,6 +18,7 @@ export interface UseEditSessionOptions<T> {
 export interface UseEditSessionResult<T> {
   sessionRef: RefObject<EditSession<T> | null>;
   status: EditSessionStatus;
+  hasUnsavedChanges: boolean;
   editorContent: T;
 }
 
@@ -39,6 +40,7 @@ export function useEditSession<T>({
   contentRef.current = content;
 
   const [status, setStatus] = useState<EditSessionStatus>("idle");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [shown, setShown] = useState({ key: sessionKey, content });
   if (shown.key !== sessionKey) setShown({ key: sessionKey, content });
 
@@ -53,7 +55,9 @@ export function useEditSession<T>({
     });
     sessionRef.current = session;
     setStatus(session.getStatus());
+    setHasUnsavedChanges(session.hasUnsavedChanges());
     const stopStatus = session.subscribe(setStatus);
+    const stopPending = session.subscribePending(setHasUnsavedChanges);
 
     const unregister = registerPendingEditsFlush(() => session.flush());
     const releaseIfSaved = () => {
@@ -66,6 +70,7 @@ export function useEditSession<T>({
 
     return () => {
       stopStatus();
+      stopPending();
       session.dispose().then(releaseIfSaved, ignore);
     };
   }, [sessionKey, queue]);
@@ -77,6 +82,7 @@ export function useEditSession<T>({
   return {
     sessionRef,
     status,
+    hasUnsavedChanges,
     editorContent: shown.key === sessionKey ? shown.content : content,
   };
 }

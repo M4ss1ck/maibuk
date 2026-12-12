@@ -153,6 +153,55 @@ describe("createEditSession", () => {
     });
   });
 
+  describe("pending changes", () => {
+    it("reports pending from typing until its save lands", async () => {
+      const { session } = setup();
+      const pending: boolean[] = [];
+      session.subscribePending((value) => pending.push(value));
+
+      session.update("<p>a</p>");
+      expect(pending).toEqual([true]);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pending).toEqual([true, false]);
+      expect(session.hasUnsavedChanges()).toBe(false);
+    });
+
+    it("stays pending when a keystroke lands during a save", async () => {
+      const pendingSave = deferred<string>();
+      const save = vi
+        .fn<Save>()
+        .mockReturnValueOnce(pendingSave.promise)
+        .mockResolvedValue("<p>ab</p>");
+      const { session } = setup({ save });
+      const pending: boolean[] = [];
+      session.subscribePending((value) => pending.push(value));
+
+      session.update("<p>a</p>");
+      await vi.advanceTimersByTimeAsync(1000);
+      session.update("<p>ab</p>");
+      pendingSave.resolve("<p>a</p>");
+      await settle();
+
+      expect(pending).toEqual([true]);
+      expect(session.hasUnsavedChanges()).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(pending).toEqual([true, false]);
+    });
+
+    it("stops reporting pending to an unsubscribed listener", () => {
+      const { session } = setup();
+      const pending: boolean[] = [];
+      const unsubscribe = session.subscribePending((value) => pending.push(value));
+
+      unsubscribe();
+      session.update("<p>a</p>");
+
+      expect(pending).toEqual([]);
+    });
+  });
+
   describe("when a save fails", () => {
     it("shows the error until the next save and keeps the text unsaved", async () => {
       const save = vi.fn<Save>().mockRejectedValueOnce(new Error("disk full"));

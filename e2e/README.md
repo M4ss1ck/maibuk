@@ -547,6 +547,20 @@ types the same burst with spell check and Echoes highlights on (toggled with
 its Default Shortcut), so Echoes' at most 2,000 painted ranges are judged the
 same way.
 
+The `typing` driver's `arrange` waits for the previous burst's save to land
+before the measured window opens. It cannot read the visible Saving/Saved
+words: the editor coalesces emits for 300 ms and the session debounces saves
+for 1 s, so keystrokes reach the session late, and `SaveStatus` keeps showing
+`saved` for 2 s after a save even with new edits pending. Instead,
+`SaveStatus` renders `data-save-state` (`pending` while a save is debounced
+or running, `error` after a failure, otherwise the session status
+`idle`/`saved`; the session's pending flag comes from
+`createEditSession`'s `subscribePending`), and the frame probe armed by
+`trackSaveSettled` records each keydown and each transition of that attribute
+to `idle`/`saved` on the save-status host. `arrange` returns only once a
+settled transition is newer than the last keystroke, so un-emitted typing
+cannot leak its emit or its save into the measured window.
+
 **Comparing runs.** The report records the source, engine and version, mode
 (headed, new-headless, headless, device), device, refresh rate, CPU
 throttling, app version, and commit (`-dirty` with local changes). Compare two

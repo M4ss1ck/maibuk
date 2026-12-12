@@ -55,6 +55,48 @@ describe("SaveStatus", () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
+  it("exposes pending while a save is debounced, before any status change", () => {
+    const { container } = render(<SaveStatus status="idle" pending onSave={vi.fn()} />);
+
+    expect(container.querySelector("[data-save-state]")?.getAttribute("data-save-state")).toBe(
+      "pending"
+    );
+  });
+
+  it("exposes idle when nothing is pending and no save is running", () => {
+    const { container } = render(<SaveStatus status="idle" onSave={vi.fn()} />);
+
+    expect(container.querySelector("[data-save-state]")?.getAttribute("data-save-state")).toBe(
+      "idle"
+    );
+  });
+
+  it("exposes a running save as pending and a failed save as error", () => {
+    const saving = render(<SaveStatus status="saving" onSave={vi.fn()} />);
+    expect(
+      saving.container.querySelector("[data-save-state]")?.getAttribute("data-save-state")
+    ).toBe("pending");
+    saving.unmount();
+
+    const error = render(<SaveStatus status="error" pending onSave={vi.fn()} />);
+    expect(
+      error.container.querySelector("[data-save-state]")?.getAttribute("data-save-state")
+    ).toBe("error");
+  });
+
+  it("exposes saved only when nothing is pending", () => {
+    const pending = render(<SaveStatus status="saved" pending onSave={vi.fn()} />);
+    expect(
+      pending.container.querySelector("[data-save-state]")?.getAttribute("data-save-state")
+    ).toBe("pending");
+    pending.unmount();
+
+    const saved = render(<SaveStatus status="saved" onSave={vi.fn()} />);
+    expect(
+      saved.container.querySelector("[data-save-state]")?.getAttribute("data-save-state")
+    ).toBe("saved");
+  });
+
   it("shows the saved indicator when saved", () => {
     render(<SaveStatus status="saved" onSave={vi.fn()} />);
 
