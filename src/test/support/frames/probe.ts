@@ -33,36 +33,47 @@ declare global {
 
 export function installFrameProbe(): void {
   type Loaf = ProbeLongAnimationFrame;
+  type LoafEntry = Loaf & {
+    scripts: (Loaf["scripts"][number] & Record<string, unknown>)[];
+  };
   let recording = false;
   let rafLoop = false;
   let rafTimestamps: number[] = [];
   let inputs: { atMs: number; nextFrameMs: number; key: string }[] = [];
   let longAnimationFrames: Loaf[] = [];
   let pendingInputs = 0;
+  let loafObserver: PerformanceObserver | null = null;
+
+  const evidenceMs = 50;
+  const pollIntervalMs = 5;
+  const pollTimeoutMs = 300;
+
+  const recordLongAnimationFrames = (entries: LoafEntry[]) => {
+    for (const entry of entries) {
+      longAnimationFrames.push({
+        startTime: entry.startTime,
+        duration: entry.duration,
+        blockingDuration: entry.blockingDuration,
+        scripts: entry.scripts.map((script) => ({
+          invoker: String(script.invoker ?? ""),
+          sourceURL: String(script.sourceURL ?? ""),
+          sourceFunctionName: String(script.sourceFunctionName ?? ""),
+          sourceCharPosition: Number(script.sourceCharPosition ?? -1),
+          duration: Number(script.duration ?? 0),
+        })),
+      });
+    }
+  };
 
   const loafSupported =
     typeof PerformanceObserver !== "undefined" &&
     (PerformanceObserver.supportedEntryTypes ?? []).includes("long-animation-frame");
   if (loafSupported) {
-    new PerformanceObserver((list) => {
+    loafObserver = new PerformanceObserver((list) => {
       if (!recording) return;
-      for (const entry of list.getEntries() as unknown as (Loaf & {
-        scripts: (Loaf["scripts"][number] & Record<string, unknown>)[];
-      })[]) {
-        longAnimationFrames.push({
-          startTime: entry.startTime,
-          duration: entry.duration,
-          blockingDuration: entry.blockingDuration,
-          scripts: entry.scripts.map((script) => ({
-            invoker: String(script.invoker ?? ""),
-            sourceURL: String(script.sourceURL ?? ""),
-            sourceFunctionName: String(script.sourceFunctionName ?? ""),
-            sourceCharPosition: Number(script.sourceCharPosition ?? -1),
-            duration: Number(script.duration ?? 0),
-          })),
-        });
-      }
-    }).observe({ type: "long-animation-frame", buffered: false });
+      recordLongAnimationFrames(list.getEntries() as unknown as LoafEntry[]);
+    });
+    loafObserver.observe({ type: "long-animation-frame", buffered: false });
   }
 
   window.addEventListener(
@@ -88,6 +99,11 @@ export function installFrameProbe(): void {
 
   const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
+  const delay = (ms: number) =>
+    new Promise<void>((resolve) => {
+      setTimeout(() => resolve(), ms);
+    });
+
   window.__maibukFrameProbe = {
     async calibrate(durationMs) {
       const stamps: number[] = [];
@@ -107,7 +123,23 @@ export function installFrameProbe(): void {
       rafLoop = false;
       for (let i = 0; i < 5 && pendingInputs > 0; i++) await nextFrame();
       await nextFrame();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      const longFrameEvidenced =
+        rafTimestamps.some((stamp, i) => i > 0 && stamp - rafTimestamps[i - 1] > evidenceMs) ||
+        inputs.some((input) => input.nextFrameMs - input.atMs > evidenceMs);
+      if (loafSupported && loafObserver !== null && longFrameEvidenced) {
+        const observer = loafObserver;
+        const deadlineMs = performance.now() + pollTimeoutMs;
+        let waitedMs = 0;
+        while (true) {
+          if (typeof observer.takeRecords === "function") {
+            recordLongAnimationFrames(observer.takeRecords() as unknown as LoafEntry[]);
+          }
+          if (longAnimationFrames.length > 0) break;
+          if (waitedMs >= pollTimeoutMs || performance.now() >= deadlineMs) break;
+          await delay(pollIntervalMs);
+          waitedMs += pollIntervalMs;
+        }
+      }
       recording = false;
       return {
         userAgent: navigator.userAgent,
