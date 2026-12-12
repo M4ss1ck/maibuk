@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import type {
@@ -90,13 +91,12 @@ export interface ConnectOptions {
   library?: TestLibrary;
 }
 
-async function waitForKey(storage: Map<string, unknown>, changedFrom?: string): Promise<string> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
+function waitForKey(storage: Map<string, unknown>, changedFrom?: string): Promise<string> {
+  return vi.waitFor(() => {
     const value = storage.get("key");
     if (typeof value === "string" && value !== "" && value !== changedFrom) return value;
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error("The MCP Key was not stored");
+    throw new Error("The MCP Key was not stored");
+  });
 }
 
 export function waitForStoredKey(storage: Map<string, unknown>): Promise<string> {
