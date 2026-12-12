@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { capture } from "../support/capture";
 import { installFilePicker } from "../support/file-picker";
 import { isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
@@ -7,7 +8,7 @@ import { expect, test } from "../support/test";
 
 const PLUGIN_NAME = "Fixture Everything";
 const SOURCE_LABEL = "Fixture items";
-const REQUIRED_PERMISSIONS = [
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",

@@ -1,10 +1,12 @@
+import type { PluginPermissionId } from "@/features/plugins/types";
+
 export type FrameSource = "chromium" | "probe" | "android" | "desktop";
 
 export const FRAME_SOURCES: readonly FrameSource[] = ["chromium", "probe", "android", "desktop"];
 
 export interface FrameScenarioPlugin {
   id: string;
-  granted: readonly string[];
+  granted: readonly PluginPermissionId[];
   builtIn?: boolean;
 }
 

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { capture } from "../support/capture";
 import { isFocusWithin, expectFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
 import { selectPaletteCommand } from "../support/palette";
@@ -7,7 +8,7 @@ import { SEED_BOOK, SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
 const PLUGIN_NAME = "Fixture Everything";
-const REQUIRED_PERMISSIONS = [
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",

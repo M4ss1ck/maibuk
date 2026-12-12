@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
+import type { PluginPermissionId } from "@/features/plugins/types";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { runPaletteCommand } from "../support/palette";
 import { seedSettings } from "../support/storage";
 import { SEED_BOOK, SEED_CHAPTERS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
-const REQUIRED_PERMISSIONS = [
+const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
   "library:read",
   "library:write",
   "editor:read",
