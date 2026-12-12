@@ -22,8 +22,6 @@ vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
-document.elementFromPoint ??= () => null;
-
 const editors: Editor[] = [];
 const LONG_TEXT = Array.from({ length: 80 }, (_, n) => `word${n}`).join(" ");
 

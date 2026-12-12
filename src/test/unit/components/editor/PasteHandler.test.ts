@@ -25,6 +25,7 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 }));
 
 const editors: Editor[] = [];
+const defaultElementFromPoint = document.elementFromPoint;
 
 function makeEditor(onMarkdownPaste: ((text: string) => void) | null = null) {
   const element = document.createElement("div");
@@ -134,6 +135,7 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
   document.body.replaceChildren();
   Reflect.deleteProperty(document, "elementFromPoint");
+  document.elementFromPoint = defaultElementFromPoint;
 });
 
 describe("PasteHandler image paste", () => {

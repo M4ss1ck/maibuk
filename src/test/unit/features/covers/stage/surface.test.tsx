@@ -1278,6 +1278,7 @@ describe("a double click on a Cover Label with the Select tool (#800)", () => {
     frame.scene({ tool: "select", elements: [sceneElement({ id: "label1", label: labelLayout })] });
 
     const elementFromPoint = vi.fn(() => drawn("label1"));
+    const originalElementFromPoint = document.elementFromPoint;
     Object.defineProperty(document, "elementFromPoint", {
       configurable: true,
       value: elementFromPoint,
@@ -1286,6 +1287,7 @@ describe("a double click on a Cover Label with the Select tool (#800)", () => {
       pointer(svg(), "dblclick", 120, 52);
     } finally {
       delete (document as unknown as { elementFromPoint?: unknown }).elementFromPoint;
+      document.elementFromPoint = originalElementFromPoint;
     }
 
     expect(elementFromPoint).toHaveBeenCalledWith(120, 52);

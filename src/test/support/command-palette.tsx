@@ -168,7 +168,6 @@ for (const prototype of [Range.prototype, Text.prototype, Comment.prototype]) {
 }
 
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
-(document as Document & { elementFromPoint?: () => null }).elementFromPoint ??= () => null;
 
 const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 let restoreLayout: () => void;

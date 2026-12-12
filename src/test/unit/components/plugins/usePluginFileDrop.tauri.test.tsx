@@ -25,6 +25,7 @@ import type { PluginFileGrantStore } from "@/lib/platform/types";
 
 const PLUGIN = "maibuk-reader";
 const PAGE = "reader";
+const defaultElementFromPoint = document.elementFromPoint;
 
 function mount(accepts: boolean) {
   const broker = { accepts: vi.fn(() => accepts), emit: vi.fn(() => true) };
@@ -55,6 +56,7 @@ function osDrop(x: number, y: number, paths: string[]) {
 afterEach(() => {
   registerPluginFileGrantStore(null);
   document.body.replaceChildren();
+  document.elementFromPoint = defaultElementFromPoint;
 });
 
 describe("usePluginFileDrop() on desktop", () => {
