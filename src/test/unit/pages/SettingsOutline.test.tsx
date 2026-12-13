@@ -257,8 +257,8 @@ describe("Settings outline", () => {
     expect(outlineNav()).not.toHaveAttribute("data-settled");
     act(() => {
       scroller.dispatchEvent(new Event("scroll"));
+      vi.advanceTimersByTime(JUMP_SETTLE_MS - 1);
     });
-    await act(() => vi.advanceTimersByTimeAsync(JUMP_SETTLE_MS - 1));
     expect(outlineNav()).toHaveAttribute("data-jumping", "true");
     expect(
       within(outlineTree()).getByRole("row", { name: "sync.title, settings.outline.current" })
