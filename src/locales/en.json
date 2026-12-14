@@ -1552,6 +1552,7 @@
     "entityBook": "book",
     "entityNote": "note",
     "entityCanvas": "canvas",
+    "untitledItem": "Untitled {{entity}}",
     "conflictTitle": "Sync Conflict",
     "conflictDescription": "The {{entity}} \"{{title}}\" has different versions locally and on the server.",
     "localLastModified": "Local last modified: {{date}}",

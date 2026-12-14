@@ -48,6 +48,7 @@ interface ModalProps {
   restoreFocusTarget?: () => HTMLElement | null;
   placement?: "center" | "top";
   role?: "dialog" | "alertdialog";
+  isDismissable?: boolean;
 }
 
 export function Modal({
@@ -67,6 +68,7 @@ export function Modal({
   restoreFocusTarget,
   placement = "center",
   role = "dialog",
+  isDismissable = true,
 }: ModalProps) {
   const { t } = useTranslation();
   const sizeClass = {
@@ -102,6 +104,7 @@ export function Modal({
     isOpen: state.isOpen,
     onClose: state.close,
     ref: modalRef,
+    isDismissable,
     isKeyboardDismissDisabled: true,
   });
 
@@ -110,10 +113,11 @@ export function Modal({
   useEffect(() => {
     if (!isOpen) return;
     return registerBackDismiss(() => {
+      if (!isDismissable) return true;
       onCloseRef.current();
       return true;
     });
-  }, [isOpen]);
+  }, [isOpen, isDismissable]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -121,6 +125,7 @@ export function Modal({
     const handleEscape = (event: KeyboardEvent) => {
       const modalIds = useModalStore.getState().modalIds;
       if (
+        isDismissable &&
         event.key === "Escape" &&
         !event.defaultPrevented &&
         modalIds[modalIds.length - 1] === modalId
@@ -131,7 +136,7 @@ export function Modal({
 
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [isOpen, modalId, onClose]);
+  }, [isOpen, modalId, onClose, isDismissable]);
 
   if (!isOpen) return null;
 

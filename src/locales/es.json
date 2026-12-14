@@ -1558,6 +1558,7 @@
     "entityBook": "libro",
     "entityNote": "nota",
     "entityCanvas": "lienzo",
+    "untitledItem": "{{entity}} sin título",
     "conflictTitle": "Conflicto de sincronización",
     "conflictDescription": "El {{entity}} \"{{title}}\" tiene versiones diferentes localmente y en el servidor.",
     "localLastModified": "Última modificación local: {{date}}",

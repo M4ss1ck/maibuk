@@ -38,7 +38,13 @@ export function normalizeBookSnapshotJson(json: string): string {
 
 export function normalizeCanvasSnapshotJson(json: string): string {
   const snapshot = JSON.parse(json) as CanvasSnapshot;
-  const { contentUpdatedAt: _contentUpdatedAt, ...canvas } = snapshot.canvas;
+  const {
+    updatedAt: _updatedAt,
+    contentUpdatedAt: _contentUpdatedAt,
+    pinned: _pinned,
+    order: _order,
+    ...canvas
+  } = snapshot.canvas;
   return JSON.stringify({ ...snapshot, canvas });
 }
 

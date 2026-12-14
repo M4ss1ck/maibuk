@@ -16,7 +16,6 @@ import { useSyncFlow } from "@/features/sync/useSyncFlow";
 import { AuthDialog } from "@/components/sync/AuthDialog";
 import { SyncPanel } from "@/components/sync/SyncPanel";
 import { PassphraseDialog } from "@/components/sync/PassphraseDialog";
-import { ConflictDialog } from "@/components/sync/ConflictDialog";
 import type { SyncOptions, SyncScope } from "@/features/sync/types";
 
 export function SyncStatusButton({ defaultScope = "all" }: { defaultScope?: SyncScope }) {
@@ -35,8 +34,6 @@ export function SyncStatusButton({ defaultScope = "all" }: { defaultScope?: Sync
     closePassphraseDialog,
     syncAllWithSessionPassphrase,
     completePassphraseFlow,
-    activeConflict,
-    resolveConflict,
   } = useSyncFlow();
 
   const handleOpenChange = (isOpen: boolean) => {
@@ -141,8 +138,6 @@ export function SyncStatusButton({ defaultScope = "all" }: { defaultScope?: Sync
           }
         }}
       />
-
-      {activeConflict && <ConflictDialog conflict={activeConflict} onResolve={resolveConflict} />}
     </>
   );
 }

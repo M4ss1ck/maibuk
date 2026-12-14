@@ -28,7 +28,9 @@ const {
   computeChecksumAsync,
 } = await import("@/features/sync/sync-codec");
 const { getSyncBase } = await import("@/features/sync/sync-state");
-const { recordTombstone, listPendingTombstones } = await import("@/features/sync/tombstones");
+const { recordTombstone, listPendingTombstones, markTombstonePushed, getTombstone } = await import(
+  "@/features/sync/tombstones"
+);
 const { isEntityChange, onChange, resetChangeFeedForTests } = await import(
   "@/features/sync/change-feed"
 );
@@ -376,6 +378,43 @@ describe.each([
     expect(await getSyncBase(world.kind, id)).toBeNull();
   });
 
+  it("carries the local last-modified time on a queued remote-deletion review", async () => {
+    const remote = new InMemoryRemote();
+    const holder = makeCtx(remote);
+    const id = await world.seedLocal("Doomed");
+    await syncEntityBatch(world.adapter, holder.ctx);
+    await remote.deleteRemote(world.kind, id);
+    const expectedUpdatedAt = await world.adapter.getLocalUpdatedAt(id);
+
+    const seen = await seenFor(remote, world.kind, [id]);
+    await syncEntity(world.adapter, id, holder.ctx, seen);
+
+    expect(holder.reviews).toHaveLength(1);
+    expect(holder.reviews[0].localUpdatedAt).toBe(expectedUpdatedAt);
+  });
+
+  it("logs '(untitled)' when removing an item with a blank title", async () => {
+    const remote = new InMemoryRemote();
+    const holder = makeCtx(remote);
+    const id = await world.seedLocal("");
+    await syncEntityBatch(world.adapter, holder.ctx);
+    await remote.deleteRemote(world.kind, id);
+
+    const seen = await seenFor(remote, world.kind, [id]);
+    await syncEntity(world.adapter, id, holder.ctx, seen);
+    const reviewId = holder.reviews[0].id;
+
+    const confirmer = makeCtx(remote, { options: { confirmedDeletionIds: [reviewId] } });
+    const seenAgain = await seenFor(remote, world.kind, [id]);
+    await syncEntity(world.adapter, id, confirmer.ctx, seenAgain);
+
+    expect(
+      confirmer.logs.some(
+        (l) => l.message === `Removed ${world.kind} (untitled), deleted on another device`
+      )
+    ).toBe(true);
+  });
+
   it("asks when a remotely deleted item was also edited here", async () => {
     const remote = new InMemoryRemote();
     const id = await world.seedLocal("Shared");
@@ -409,6 +448,41 @@ describe.each([
     expect(batch.actions).toEqual(["skipped"]);
     expect(logs.some((l) => l.message.includes("tombstoned"))).toBe(true);
     expect(await world.exists(id)).toBe(false);
+  });
+
+  it("pulls a remote item revived after a pushed tombstone", async () => {
+    const remote = new InMemoryRemote();
+    const { ctx, logs } = makeCtx(remote);
+    const id = await world.seedLocal("Revived");
+    await syncEntityBatch(world.adapter, ctx);
+    await seedRemoteFromLocal(world, remote, id, Date.now() + 1000);
+    await world.deleteLocal(id);
+    await recordTombstone({ entityType: world.kind, entityId: id, title: "Revived" });
+    await markTombstonePushed(world.kind, id);
+
+    const batch = await syncEntityBatch(world.adapter, ctx);
+
+    expect(batch.actions).toEqual(["pulled"]);
+    expect(await world.exists(id)).toBe(true);
+    expect(await world.readTitle(id)).toBe("Revived");
+    expect(await getTombstone(world.kind, id)).toBeNull();
+    expect(logs.some((l) => l.message.includes("tombstoned"))).toBe(false);
+  });
+
+  it("keeps skipping and keeps the tombstone when the deletion is not yet pushed", async () => {
+    const remote = new InMemoryRemote();
+    const { ctx } = makeCtx(remote);
+    const id = await world.seedLocal("Held");
+    await syncEntityBatch(world.adapter, ctx);
+    await seedRemoteFromLocal(world, remote, id, Date.now() + 1000);
+    await world.deleteLocal(id);
+    await recordTombstone({ entityType: world.kind, entityId: id, title: "Held" });
+
+    const batch = await syncEntityBatch(world.adapter, ctx);
+
+    expect(batch.actions).toEqual(["skipped"]);
+    expect(await world.exists(id)).toBe(false);
+    expect(await getTombstone(world.kind, id)).not.toBeNull();
   });
 });
 

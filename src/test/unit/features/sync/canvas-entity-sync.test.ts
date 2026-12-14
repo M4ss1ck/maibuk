@@ -650,7 +650,7 @@ describe("entity sync — newer canvas schema is stored verbatim and never pushe
       strokes: [],
     });
 
-    await updateCanvasRow(id, { pinned: true }, "local");
+    await updateCanvasRow(id, { title: "Renamed here" }, "local");
     const putsBefore = remote.pushed.filter((p) => p.entityId === id).length;
     const secondRun = makeCtx(remote);
     const second = await syncEntityBatch(canvasAdapter, secondRun.ctx);

@@ -13,13 +13,14 @@ export function ConflictDialog({ conflict, onResolve }: ConflictDialogProps) {
 
   const localDate = new Date(conflict.localUpdatedAt * 1000).toLocaleString();
   const remoteDate = new Date(conflict.remoteUpdatedAt * 1000).toLocaleString();
-  const title = conflict.entityTitle ?? conflict.bookTitle;
   const entityLabel =
     conflict.entityType === "note"
       ? t("sync.entityNote")
       : conflict.entityType === "canvas"
         ? t("sync.entityCanvas")
         : t("sync.entityBook");
+  const rawTitle = conflict.entityTitle ?? conflict.bookTitle;
+  const title = rawTitle?.trim() ? rawTitle : t("sync.untitledItem", { entity: entityLabel });
   const deleted = conflict.remoteDeleted === true;
 
   return (
@@ -27,6 +28,8 @@ export function ConflictDialog({ conflict, onResolve }: ConflictDialogProps) {
       isOpen={true}
       onClose={() => onResolve("cancel")}
       title={deleted ? t("sync.deletedConflictTitle") : t("sync.conflictTitle")}
+      role="alertdialog"
+      isDismissable={false}
       footer={
         <div className="flex gap-2">
           <Button variant="primary" onClick={() => onResolve("push")}>
