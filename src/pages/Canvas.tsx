@@ -917,14 +917,14 @@ function CanvasEditor() {
           : t("canvas.saved");
 
   return (
-    <div className="flex h-full flex-col bg-background text-foreground">
+    <div className="flex h-full flex-col bg-background text-foreground @container">
       <h1 data-route-heading className="sr-only">
         {current?.title || t("canvas.untitled")}
       </h1>
-      <header className="z-10 flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2">
-        <Button variant="ghost" size="sm" onClick={backToGallery}>
+      <header className="z-10 flex flex-wrap items-center gap-0 @sm:gap-2 border-b border-border bg-card px-3 py-2">
+        <Button variant="ghost" size="sm" onClick={backToGallery} title={backLabel} aria-label={backLabel}>
           <ArrowLeft className="size-4" aria-hidden="true" />
-          {backLabel}
+          <span className="hidden @sm:inline">{backLabel}</span>
         </Button>
         <input
           aria-label={t("canvas.renameCanvas")}
@@ -944,7 +944,7 @@ function CanvasEditor() {
             }
           }}
         />
-        <span className="ml-auto min-w-28 text-right text-xs text-muted-foreground" role="status">
+        <span className="ml-auto min-w-10 text-right text-xs text-muted-foreground" role="status">
           {saveLabel}
         </span>
         <Button
