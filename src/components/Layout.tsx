@@ -165,9 +165,9 @@ export function Layout() {
           aria-label={
             stopped
               ? t("plugins.stoppedPanel.sidebarName", {
-                  title: item.label,
-                  reason: item.stoppedReason,
-                })
+                title: item.label,
+                reason: item.stoppedReason,
+              })
               : undefined
           }
           data-tutorial={mobile ? undefined : NAV_TUTORIAL_ANCHORS[item.id]}
@@ -176,8 +176,7 @@ export function Layout() {
           onFocus={item.onIntent ? () => item.onIntent?.() : undefined}
           onPressStart={item.onIntent ? () => item.onIntent?.() : undefined}
           className={({ isFocusVisible }) =>
-            `flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-              isCurrent ? "bg-primary text-primary-foreground" : "hover:bg-muted text-foreground"
+            `flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${isCurrent ? "bg-primary text-primary-foreground" : "hover:bg-muted text-foreground"
             } ${isFocusVisible ? "outline-2 outline-offset-2 outline-primary" : "outline-none"}`
           }
         >
@@ -268,7 +267,7 @@ export function Layout() {
 
   return (
     <div className="fixed inset-0 flex overflow-hidden bg-background text-foreground">
-      <div className="md:hidden fixed top-0 left-0 right-0 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-background border-b border-border flex items-center z-40">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] pl-[calc(0.5rem+env(safe-area-inset-left))] pr-[calc(0.5rem+env(safe-area-inset-right))] bg-background border-b border-border flex items-center z-40">
         <button
           type="button"
           onClick={() => setIsMobileMenuOpen(true)}
