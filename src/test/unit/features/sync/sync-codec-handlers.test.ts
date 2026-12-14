@@ -4,6 +4,7 @@ import {
   parseJsonValue,
   normalizeNoteSnapshotJson,
   normalizeBookSnapshotJson,
+  normalizeCanvasSnapshotJson,
   dumpHasDataSql,
   toOwnedBuffer,
   uint8ArrayToBase64,
@@ -147,5 +148,43 @@ describe("normalizeBookSnapshotJson", () => {
     const legacy = normalizeBookSnapshotJson(JSON.stringify({ book, chapters }));
 
     expect(current).toBe(legacy);
+  });
+});
+
+describe("normalizeCanvasSnapshotJson", () => {
+  const canvas = {
+    id: "canvas-1",
+    title: "Map",
+    pinned: false,
+    order: 0,
+    doc: { schemaVersion: 1, nodes: [], edges: [], strokes: [] },
+    createdAt: 1,
+    updatedAt: 10,
+    contentUpdatedAt: 10,
+  };
+
+  it("ignores pinning, ordering, and timestamps", () => {
+    const repositioned = JSON.stringify({
+      canvas: { ...canvas, pinned: true, order: 3, updatedAt: 99, contentUpdatedAt: 99 },
+    });
+
+    expect(normalizeCanvasSnapshotJson(repositioned)).toBe(
+      normalizeCanvasSnapshotJson(JSON.stringify({ canvas }))
+    );
+  });
+
+  it("still changes when title or doc change", () => {
+    const base = normalizeCanvasSnapshotJson(JSON.stringify({ canvas }));
+
+    expect(
+      normalizeCanvasSnapshotJson(JSON.stringify({ canvas: { ...canvas, title: "New" } }))
+    ).not.toBe(base);
+    expect(
+      normalizeCanvasSnapshotJson(
+        JSON.stringify({
+          canvas: { ...canvas, doc: { ...canvas.doc, nodes: [{ id: "n1" }] } },
+        })
+      )
+    ).not.toBe(base);
   });
 });
