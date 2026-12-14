@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -171,6 +171,53 @@ describe("CanvasToolPanel", () => {
       "aria-pressed",
       "false"
     );
+  });
+
+  it("turns into a horizontal toolbar that ArrowRight moves through on a narrow canvas", async () => {
+    const user = userEvent.setup();
+    let emitWidth: ((width: number) => void) | null = null;
+    class FakeResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        emitWidth = (width: number) =>
+          callback(
+            [{ contentRect: { width } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver
+          );
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+
+    try {
+      render(
+        <main>
+          <CanvasToolPanel {...callbacks()} />
+        </main>
+      );
+      const toolbar = screen.getByRole("toolbar", { name: "canvas.tools" });
+      expect(toolbar).toHaveAttribute("aria-orientation", "vertical");
+
+      act(() => emitWidth!(500));
+
+      expect(toolbar).toHaveAttribute("aria-orientation", "horizontal");
+      expect(toolbar).toHaveClass(
+        "@max-[640px]:flex-row",
+        "@max-[640px]:w-full",
+        "@max-[640px]:overflow-x-auto"
+      );
+
+      const select = screen.getByRole("button", { name: "canvas.toolSelect" });
+      const pen = screen.getByRole("button", { name: "canvas.toolPen" });
+      select.focus();
+      await user.keyboard("{ArrowRight}");
+      expect(pen).toHaveFocus();
+      await user.keyboard("{ArrowLeft}");
+      expect(select).toHaveFocus();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("moves focus vertically and activates the focused canvas tool", async () => {

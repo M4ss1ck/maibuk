@@ -1560,10 +1560,16 @@ describe("Canvas page", () => {
   it("keeps the floating tool column and the edge inspector each scrollable in short heights", () => {
     const { rerender } = renderCanvas();
     const toolbar = screen.getByRole("toolbar", { name: "canvas.tools" });
-    const toolArea = toolbar.parentElement?.parentElement;
+    const beltSlot = toolbar.parentElement;
+    const toolArea = beltSlot?.parentElement?.parentElement;
     const column = toolArea?.parentElement;
+    expect(toolbar.closest("main")?.className).toContain("@container");
+    expect(beltSlot?.className).toContain("@max-[640px]:absolute");
+    expect(beltSlot?.className).toContain("@max-[640px]:bottom-0");
+    expect(beltSlot?.className).toContain("@max-[640px]:left-0");
     expect(column?.className).toContain("inset-y-4");
     expect(column?.className).toContain("flex-col");
+    expect(column?.className).toContain("@max-[640px]:pb-16");
     expect(toolArea?.className).toContain("min-h-24");
     expect(toolArea?.className).toContain("flex-1");
     expect(toolArea?.className).toContain("overflow-y-auto");

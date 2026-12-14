@@ -980,7 +980,7 @@ function CanvasEditor() {
       <div className="relative flex min-h-0 flex-1 flex-row">
         <main
           ref={surfaceRef}
-          className="relative min-h-0 flex-1 overflow-hidden"
+          className="relative min-h-0 flex-1 overflow-hidden @container"
           data-canvas-moving={viewportMoving || nodeDragging ? "" : undefined}
           data-tutorial="canvas.surface"
           onPointerMove={(event) => {
@@ -1034,16 +1034,18 @@ function CanvasEditor() {
             data-canvas-find-slot
             className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
           />
-          <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
-            <div className="min-h-24 flex-1 overflow-y-auto">
+          <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end @max-[640px]:top-auto @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:right-0 @max-[640px]:max-h-full @max-[640px]:pb-16">
+            <div className="min-h-24 flex-1 overflow-y-auto @max-[640px]:min-h-0">
               <div className="flex flex-col items-end gap-2">
-                <CanvasToolPanel
-                  onPlaceAtCenter={placeAtViewportCenter}
-                  onZoomIn={() => reactFlow.zoomIn()}
-                  onZoomOut={() => reactFlow.zoomOut()}
-                  onFitView={() => reactFlow.fitView()}
-                  trailing={<CommandPaletteButton variant="toolColumn" />}
-                />
+                <div className="@max-[640px]:absolute @max-[640px]:right-0 @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:z-20">
+                  <CanvasToolPanel
+                    onPlaceAtCenter={placeAtViewportCenter}
+                    onZoomIn={() => reactFlow.zoomIn()}
+                    onZoomOut={() => reactFlow.zoomOut()}
+                    onFitView={() => reactFlow.fitView()}
+                    trailing={<CommandPaletteButton variant="toolColumn" />}
+                  />
+                </div>
                 {toolMode === "pen" && <PenSettingsPanel />}
                 {selectedNode && !interactivityLocked && !editorReadOnly && <NodeConnectButton />}
                 {selectedNode?.kind === "text" && <NodeColorPanel />}
