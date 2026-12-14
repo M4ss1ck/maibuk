@@ -38,8 +38,6 @@ export function normalizeBookSnapshotJson(json: string): string {
 
 export function normalizeCanvasSnapshotJson(json: string): string {
   const snapshot = JSON.parse(json) as CanvasSnapshot;
-  // Pinning and reordering are not edits: keep them (and timestamps) out of the
-  // checksum so they never push a payload or mask a remote deletion.
   const {
     updatedAt: _updatedAt,
     contentUpdatedAt: _contentUpdatedAt,

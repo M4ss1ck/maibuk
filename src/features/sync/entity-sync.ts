@@ -496,8 +496,6 @@ export async function syncEntityBatch<TSnapshot>(
           actions.push("skipped");
           continue;
         }
-        // The local deletion was pushed, so a live remote record means another
-        // device revived it: drop the tombstone and pull it back.
         await deleteTombstone(adapter.entityType, remote.entityId);
       }
 

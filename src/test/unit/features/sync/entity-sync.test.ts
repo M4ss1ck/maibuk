@@ -455,7 +455,6 @@ describe.each([
     const { ctx, logs } = makeCtx(remote);
     const id = await world.seedLocal("Revived");
     await syncEntityBatch(world.adapter, ctx);
-    // Another device keeps its edit and rewrites the remote record as live.
     await seedRemoteFromLocal(world, remote, id, Date.now() + 1000);
     await world.deleteLocal(id);
     await recordTombstone({ entityType: world.kind, entityId: id, title: "Revived" });

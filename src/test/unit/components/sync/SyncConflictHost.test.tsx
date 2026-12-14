@@ -62,7 +62,7 @@ describe("SyncConflictHost", () => {
     render(<SyncConflictHost />);
     const trigger = render(<ConflictTrigger />);
 
-    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    await screen.findByRole("alertdialog");
 
     trigger.unmount();
 
