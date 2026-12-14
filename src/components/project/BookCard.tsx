@@ -116,7 +116,6 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
   const { itemProps, setOwnerRef } = useItemContextMenu({
     onOpen: () => setIsMenuOpen(true),
     isDisabled: !hasActions,
-    anchorRef: menuAnchorRef,
   });
   useItemCommands(cardRef, actions);
   const StatusIcon = statusIcons[book.status];
@@ -232,14 +231,21 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
         />
       </div>
       {hasActions && (
-        <ItemActionsMenu
-          anchorRef={menuAnchorRef}
-          label={t("common.moreActionsFor", { title: book.title })}
-          actions={actions}
-          isOpen={isMenuOpen}
-          onOpenChange={setIsMenuOpen}
-          className="absolute right-2 top-2 z-10 hidden bg-card/80 backdrop-blur-sm pointer-coarse:inline-flex"
-        />
+        <>
+          <div
+            ref={menuAnchorRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 top-0.5 h-10 w-10"
+          />
+          <ItemActionsMenu
+            anchorRef={menuAnchorRef}
+            label={t("common.moreActionsFor", { title: book.title })}
+            actions={actions}
+            isOpen={isMenuOpen}
+            onOpenChange={setIsMenuOpen}
+            className="absolute right-2 top-0.5 z-10 hidden bg-card/80 backdrop-blur-sm pointer-coarse:inline-flex"
+          />
+        </>
       )}
     </GridListItem>
   );
