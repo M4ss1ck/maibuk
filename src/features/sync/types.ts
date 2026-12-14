@@ -56,6 +56,7 @@ export interface SyncDeletionReviewItem {
   title: string;
   deletedAt: number;
   deletedRemotely?: boolean;
+  localUpdatedAt?: number;
 }
 
 export interface SyncTombstone {

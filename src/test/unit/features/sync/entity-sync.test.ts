@@ -378,6 +378,43 @@ describe.each([
     expect(await getSyncBase(world.kind, id)).toBeNull();
   });
 
+  it("carries the local last-modified time on a queued remote-deletion review", async () => {
+    const remote = new InMemoryRemote();
+    const holder = makeCtx(remote);
+    const id = await world.seedLocal("Doomed");
+    await syncEntityBatch(world.adapter, holder.ctx);
+    await remote.deleteRemote(world.kind, id);
+    const expectedUpdatedAt = await world.adapter.getLocalUpdatedAt(id);
+
+    const seen = await seenFor(remote, world.kind, [id]);
+    await syncEntity(world.adapter, id, holder.ctx, seen);
+
+    expect(holder.reviews).toHaveLength(1);
+    expect(holder.reviews[0].localUpdatedAt).toBe(expectedUpdatedAt);
+  });
+
+  it("logs '(untitled)' when removing an item with a blank title", async () => {
+    const remote = new InMemoryRemote();
+    const holder = makeCtx(remote);
+    const id = await world.seedLocal("");
+    await syncEntityBatch(world.adapter, holder.ctx);
+    await remote.deleteRemote(world.kind, id);
+
+    const seen = await seenFor(remote, world.kind, [id]);
+    await syncEntity(world.adapter, id, holder.ctx, seen);
+    const reviewId = holder.reviews[0].id;
+
+    const confirmer = makeCtx(remote, { options: { confirmedDeletionIds: [reviewId] } });
+    const seenAgain = await seenFor(remote, world.kind, [id]);
+    await syncEntity(world.adapter, id, confirmer.ctx, seenAgain);
+
+    expect(
+      confirmer.logs.some(
+        (l) => l.message === `Removed ${world.kind} (untitled), deleted on another device`
+      )
+    ).toBe(true);
+  });
+
   it("asks when a remotely deleted item was also edited here", async () => {
     const remote = new InMemoryRemote();
     const id = await world.seedLocal("Shared");

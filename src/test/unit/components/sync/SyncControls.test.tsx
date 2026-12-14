@@ -4,14 +4,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncControls } from "@/components/sync/SyncControls";
 import { useSyncStore } from "@/features/sync/store";
 
+const { t } = vi.hoisted(() => {
+  const translations: Record<string, string> = {
+    "sync.entityBook": "book",
+    "sync.entityNote": "note",
+    "sync.entityCanvas": "canvas",
+    "sync.untitledItem": "Untitled {{entity}}",
+    "sync.localLastModified": "Local last modified: {{date}}",
+  };
+  const t = (key: string, vars?: Record<string, unknown>) => {
+    const template = translations[key] ?? key;
+    if (!vars) return template;
+    return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars[name] ?? ""));
+  };
+  return { t };
+});
+
 vi.mock("react-i18next", () => ({
   initReactI18next: {
     type: "3rdParty",
     init: vi.fn(),
   },
-  useTranslation: () => ({
-    t: (key: string) => key,
-  }),
+  useTranslation: () => ({ t }),
 }));
 
 describe("SyncControls", () => {
@@ -178,5 +192,26 @@ describe("SyncControls deletion review", () => {
       direction: "bidirectional",
       confirmedDeletionIds: ["book:book-1", "note:note-1"],
     });
+  });
+
+  it("names an untitled canvas and shows when it was last modified here", () => {
+    useSyncStore.setState({
+      pendingDeletions: [
+        {
+          id: "canvas:canvas-1",
+          entityType: "canvas",
+          entityId: "canvas-1",
+          title: "",
+          deletedAt: 300,
+          deletedRemotely: true,
+          localUpdatedAt: 1700000000,
+        },
+      ],
+    });
+
+    render(<SyncControls onSync={vi.fn()} />);
+
+    expect(screen.getByText("Untitled canvas")).toBeInTheDocument();
+    expect(screen.getByText(/Local last modified: /)).toBeInTheDocument();
   });
 });

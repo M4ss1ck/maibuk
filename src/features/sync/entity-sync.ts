@@ -67,6 +67,10 @@ function assertOnline(): void {
   }
 }
 
+function displayTitle(title: string): string {
+  return title.trim() ? title : "(untitled)";
+}
+
 async function listDeletionsIfNeeded(
   localIds: string[],
   liveIds: string[],
@@ -109,7 +113,7 @@ export async function pullEntity<TSnapshot>(
   ctx.emitLog({
     level: "success",
     event: "pull",
-    message: `Pulled ${opts.remoteOnly ? "remote-only " : ""}${adapter.entityType} ${opts.title ?? adapter.titleOfSnapshot(snapshot)}`,
+    message: `Pulled ${opts.remoteOnly ? "remote-only " : ""}${adapter.entityType} ${displayTitle(opts.title ?? adapter.titleOfSnapshot(snapshot))}`,
     entityType: adapter.entityType,
     entityId: id,
   });
@@ -136,7 +140,7 @@ async function removeDeletedElsewhere<TSnapshot>(
   ctx.emitLog({
     level: "success",
     event: "pull",
-    message: `Removed ${adapter.entityType} ${title}, deleted on another device`,
+    message: `Removed ${adapter.entityType} ${displayTitle(title)}, deleted on another device`,
     entityType: adapter.entityType,
     entityId,
   });
@@ -160,7 +164,7 @@ async function resolveRemoteDeletion<TSnapshot>(
       ctx.emitLog({
         level: "warning",
         event: "skip",
-        message: `${label} ${title} was deleted on another device; run a two-way or pull sync to review it`,
+        message: `${label} ${displayTitle(title)} was deleted on another device; run a two-way or pull sync to review it`,
         entityType: adapter.entityType,
         entityId,
       });
@@ -176,11 +180,12 @@ async function resolveRemoteDeletion<TSnapshot>(
         title,
         deletedAt: deletion.updatedAt,
         deletedRemotely: true,
+        localUpdatedAt,
       });
       ctx.emitLog({
         level: "warning",
         event: "delete-pending",
-        message: `Deleted on another device, needs confirmation: ${title}`,
+        message: `Deleted on another device, needs confirmation: ${displayTitle(title)}`,
         entityType: adapter.entityType,
         entityId,
       });
@@ -192,7 +197,7 @@ async function resolveRemoteDeletion<TSnapshot>(
       ctx.emitLog({
         level: "warning",
         event: "skip",
-        message: `${label} ${title} changed during sync; it will sync next time`,
+        message: `${label} ${displayTitle(title)} changed during sync; it will sync next time`,
         entityType: adapter.entityType,
         entityId,
       });
@@ -205,7 +210,7 @@ async function resolveRemoteDeletion<TSnapshot>(
     ctx.emitLog({
       level: "warning",
       event: "skip",
-      message: `${label} ${title} was deleted on another device and cannot be uploaded from this device; removing the local copy`,
+      message: `${label} ${displayTitle(title)} was deleted on another device and cannot be uploaded from this device; removing the local copy`,
       entityType: adapter.entityType,
       entityId,
     });
@@ -215,7 +220,7 @@ async function resolveRemoteDeletion<TSnapshot>(
   ctx.emitLog({
     level: "warning",
     event: "conflict",
-    message: `${label} ${title} was deleted on another device but changed here`,
+    message: `${label} ${displayTitle(title)} was deleted on another device but changed here`,
     entityType: adapter.entityType,
     entityId,
   });
@@ -235,7 +240,7 @@ async function resolveRemoteDeletion<TSnapshot>(
     ctx.emitLog({
       level: "warning",
       event: "skip",
-      message: `${label} ${title} was deleted on another device but changed here; run a manual sync to choose`,
+      message: `${label} ${displayTitle(title)} was deleted on another device but changed here; run a manual sync to choose`,
       entityType: adapter.entityType,
       entityId,
     });
@@ -271,7 +276,7 @@ export async function syncEntity<TSnapshot>(
     ctx.emitLog({
       level: "warning",
       event: "skip",
-      message: `Skipped ${adapter.entityType} ${title}: it uses a newer format than this device understands and will not be uploaded`,
+      message: `Skipped ${adapter.entityType} ${displayTitle(title)}: it uses a newer format than this device understands and will not be uploaded`,
       entityType: adapter.entityType,
       entityId: id,
     });
@@ -291,7 +296,7 @@ export async function syncEntity<TSnapshot>(
         ctx.emitLog({
           level: "error",
           event: "error",
-          message: `${adapter.label} "${title}" exceeds the sync server's 50 MB limit and was not uploaded`,
+          message: `${adapter.label} "${displayTitle(title)}" exceeds the sync server's 50 MB limit and was not uploaded`,
           entityType: adapter.entityType,
           entityId: id,
         });
@@ -306,7 +311,7 @@ export async function syncEntity<TSnapshot>(
     ctx.emitLog({
       level: "success",
       event: "push",
-      message: `Pushed ${adapter.entityType} ${title}`,
+      message: `Pushed ${adapter.entityType} ${displayTitle(title)}`,
       entityType: adapter.entityType,
       entityId: id,
     });
@@ -327,7 +332,7 @@ export async function syncEntity<TSnapshot>(
       ctx.emitLog({
         level: "info",
         event: "skip",
-        message: `Skipped local-only ${adapter.entityType} ${title} in pull-only sync`,
+        message: `Skipped local-only ${adapter.entityType} ${displayTitle(title)} in pull-only sync`,
         entityType: adapter.entityType,
         entityId: id,
       });
@@ -350,7 +355,7 @@ export async function syncEntity<TSnapshot>(
     ctx.emitLog({
       level: "info",
       event: "skip",
-      message: `Skipped unchanged ${adapter.entityType} ${title}`,
+      message: `Skipped unchanged ${adapter.entityType} ${displayTitle(title)}`,
       entityType: adapter.entityType,
       entityId: id,
     });
@@ -379,7 +384,7 @@ export async function syncEntity<TSnapshot>(
     ctx.emitLog({
       level: "info",
       event: "skip",
-      message: `Skipped unchanged ${adapter.entityType} ${title}`,
+      message: `Skipped unchanged ${adapter.entityType} ${displayTitle(title)}`,
       entityType: adapter.entityType,
       entityId: id,
     });
@@ -395,7 +400,7 @@ export async function syncEntity<TSnapshot>(
         ctx.emitLog({
           level: "warning",
           event: "skip",
-          message: `${adapter.label} ${title} changed during sync; it will sync next time`,
+          message: `${adapter.label} ${displayTitle(title)} changed during sync; it will sync next time`,
           entityType: adapter.entityType,
           entityId: id,
         });
@@ -412,7 +417,7 @@ export async function syncEntity<TSnapshot>(
   ctx.emitLog({
     level: "warning",
     event: "conflict",
-    message: `${adapter.label} conflict: ${title}`,
+    message: `${adapter.label} conflict: ${displayTitle(title)}`,
     entityType: adapter.entityType,
     entityId: id,
   });
@@ -433,7 +438,7 @@ export async function syncEntity<TSnapshot>(
     ctx.emitLog({
       level: "warning",
       event: "skip",
-      message: `${adapter.label} ${title} changed here and on another device; run a manual sync to choose`,
+      message: `${adapter.label} ${displayTitle(title)} changed here and on another device; run a manual sync to choose`,
       entityType: adapter.entityType,
       entityId: id,
     });
@@ -484,7 +489,7 @@ export async function syncEntityBatch<TSnapshot>(
           ctx.emitLog({
             level: "warning",
             event: "skip",
-            message: `Skipped tombstoned remote ${adapter.entityType} ${tombstone.title}`,
+            message: `Skipped tombstoned remote ${adapter.entityType} ${displayTitle(tombstone.title)}`,
             entityType: adapter.entityType,
             entityId: remote.entityId,
           });
@@ -554,7 +559,7 @@ export async function processPendingDeletions(
       emitLog({
         level: "info",
         event: "skip",
-        message: `Skipping deletion for ${tombstone.entityType} ${tombstone.title}: no sync adapter`,
+        message: `Skipping deletion for ${tombstone.entityType} ${displayTitle(tombstone.title)}: no sync adapter`,
         entityType: tombstone.entityType,
         entityId: tombstone.entityId,
       });
@@ -566,7 +571,7 @@ export async function processPendingDeletions(
       emitLog({
         level: "warning",
         event: "delete-pending",
-        message: `Deletion needs confirmation: ${tombstone.title}`,
+        message: `Deletion needs confirmation: ${displayTitle(tombstone.title)}`,
         entityType: tombstone.entityType,
         entityId: tombstone.entityId,
       });
@@ -580,7 +585,7 @@ export async function processPendingDeletions(
     emitLog({
       level: "success",
       event: "delete-pushed",
-      message: `Deleted remote ${tombstone.entityType}: ${tombstone.title}`,
+      message: `Deleted remote ${tombstone.entityType}: ${displayTitle(tombstone.title)}`,
       entityType: tombstone.entityType,
       entityId: tombstone.entityId,
     });

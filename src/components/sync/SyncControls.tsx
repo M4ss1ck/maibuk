@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useSyncStore } from "@/features/sync/store";
-import type { SyncDirection, SyncOptions, SyncScope } from "@/features/sync/types";
+import type { SyncDirection, SyncEntityType, SyncOptions, SyncScope } from "@/features/sync/types";
 
 interface SyncControlsProps {
   onSync: (options?: Partial<SyncOptions>) => Promise<void>;
@@ -32,6 +32,13 @@ export function SyncControls({
   const [direction, setDirection] = useState<SyncDirection>("bidirectional");
   const [isLogOpen, setIsLogOpen] = useState(true);
   const isSettingsLayout = layout === "settings";
+
+  const entityLabel = (entityType: SyncEntityType) =>
+    entityType === "note"
+      ? t("sync.entityNote")
+      : entityType === "canvas"
+        ? t("sync.entityCanvas")
+        : t("sync.entityBook");
 
   const scopeOptions = useMemo(
     () => [
@@ -151,8 +158,19 @@ export function SyncControls({
                 <p className="mt-0.5 text-xs">{t(group.descriptionKey)}</p>
                 <ul className="mt-2 space-y-1">
                   {group.items.map((item) => (
-                    <li key={item.id} className="truncate text-xs">
-                      {item.title}
+                    <li key={item.id} className="text-xs">
+                      <span className="block truncate">
+                        {item.title.trim()
+                          ? item.title
+                          : t("sync.untitledItem", { entity: entityLabel(item.entityType) })}
+                      </span>
+                      {item.localUpdatedAt != null && (
+                        <span className="block truncate text-muted-foreground">
+                          {t("sync.localLastModified", {
+                            date: new Date(item.localUpdatedAt * 1000).toLocaleString(),
+                          })}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
