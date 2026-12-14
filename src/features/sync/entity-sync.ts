@@ -67,8 +67,8 @@ function assertOnline(): void {
   }
 }
 
-function displayTitle(title: string): string {
-  return title.trim() ? title : "(untitled)";
+function displayTitle(title: string | undefined): string {
+  return title?.trim() ? title : "(untitled)";
 }
 
 async function listDeletionsIfNeeded(

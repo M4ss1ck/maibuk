@@ -160,7 +160,7 @@ export function SyncControls({
                   {group.items.map((item) => (
                     <li key={item.id} className="text-xs">
                       <span className="block truncate">
-                        {item.title.trim()
+                        {item.title?.trim()
                           ? item.title
                           : t("sync.untitledItem", { entity: entityLabel(item.entityType) })}
                       </span>

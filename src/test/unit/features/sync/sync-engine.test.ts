@@ -2014,6 +2014,7 @@ describe("items deleted on another device keep their server identity instead of 
     title: "My Note",
     deletedAt: 7000,
     deletedRemotely: true,
+    localUpdatedAt: 5000,
   };
 
   beforeEach(() => {
@@ -2241,6 +2242,7 @@ describe("items deleted on another device keep their server identity instead of 
         title: "Novel",
         deletedAt: 7100,
         deletedRemotely: true,
+        localUpdatedAt: 5000,
       },
     ]);
   });
