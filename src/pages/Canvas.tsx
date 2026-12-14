@@ -303,6 +303,9 @@ function CanvasEditor() {
   const [connecting, setConnecting] = useState(false);
   const [viewportMoving, setViewportMoving] = useState(false);
   const [nodeDragging, setNodeDragging] = useState(false);
+  const [titleFocused, setTitleFocused] = useState(false);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const [titleOverflows, setTitleOverflows] = useState(false);
 
   useResolveCanvasReferences(doc.nodes);
 
@@ -365,6 +368,17 @@ function CanvasEditor() {
   useEffect(() => {
     setTitleDraft(current?.title ?? "");
   }, [current?.id, current?.title]);
+
+  useLayoutEffect(() => {
+    const el = titleInputRef.current;
+    if (!el) return;
+    const update = () => setTitleOverflows(el.scrollWidth > el.clientWidth);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [titleDraft]);
 
   const returnState = location.state as { returnTo?: string; returnLabel?: string } | null;
   const activeReturnTarget = returnState?.returnTo
@@ -922,28 +936,49 @@ function CanvasEditor() {
         {current?.title || t("canvas.untitled")}
       </h1>
       <header className="z-10 flex flex-wrap items-center gap-0 @sm:gap-2 border-b border-border bg-card px-3 py-2">
-        <Button variant="ghost" size="sm" onClick={backToGallery} title={backLabel} aria-label={backLabel}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={backToGallery}
+          title={backLabel}
+          aria-label={backLabel}
+        >
           <ArrowLeft className="size-4" aria-hidden="true" />
           <span className="hidden @sm:inline">{backLabel}</span>
         </Button>
-        <input
-          aria-label={t("canvas.renameCanvas")}
-          className="min-w-32 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 font-semibold outline-none focus:border-primary"
-          value={titleDraft}
-          placeholder={t("canvas.untitled")}
-          onChange={(event) => setTitleDraft(event.target.value)}
-          onBlur={() =>
-            current && titleDraft !== current.title && void renameCanvas(current.id, titleDraft)
-          }
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent))
-              event.currentTarget.blur();
-            if (event.key === "Escape") {
-              setTitleDraft(current?.title ?? "");
-              event.currentTarget.blur();
-            }
-          }}
-        />
+        <div className="relative min-w-32 flex-1">
+          <input
+            ref={titleInputRef}
+            aria-label={t("canvas.renameCanvas")}
+            className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 font-semibold outline-none focus:border-primary"
+            value={titleDraft}
+            title={titleDraft || undefined}
+            placeholder={t("canvas.untitled")}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onFocus={() => setTitleFocused(true)}
+            onBlur={(e) => {
+              e.currentTarget.scrollLeft = 0;
+              setTitleFocused(false);
+              current && titleDraft !== current.title && void renameCanvas(current.id, titleDraft);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent))
+                event.currentTarget.blur();
+              if (event.key === "Escape") {
+                setTitleDraft(current?.title ?? "");
+                event.currentTarget.blur();
+              }
+            }}
+          />
+          {titleOverflows && !titleFocused && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-linear-to-l from-card from-60% to-transparent pl-4 pr-2 text-muted-foreground"
+            >
+              …
+            </span>
+          )}
+        </div>
         <span className="ml-auto min-w-10 text-right text-xs text-muted-foreground" role="status">
           {saveLabel}
         </span>
