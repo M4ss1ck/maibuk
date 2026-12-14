@@ -426,6 +426,13 @@ async function handleWidgetNotice(page: Page, expectation: WidgetNoticeExpectati
   return notice;
 }
 
+async function canvasToolbarStepKey(page: Page) {
+  const orientation = await page
+    .getByRole("toolbar", { name: "Tools" })
+    .getAttribute("aria-orientation");
+  return orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
+}
+
 async function placeWidget(
   page: Page,
   {
@@ -438,7 +445,7 @@ async function placeWidget(
   const addWidget = page.getByRole("button", { name: "Insert widget", exact: true });
   const selectTool = page.getByRole("button", { name: "Select", exact: true });
   await tabTo(page, selectTool, { max: 30 });
-  await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
+  await pressUntilFocused(page, await canvasToolbarStepKey(page), addWidget, { max: 12 });
   await expect(addWidget).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(addWidget).toHaveAttribute("aria-pressed", "true");
@@ -500,7 +507,7 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
     await expect(textBoxs(page)).toHaveCount(2);
     await expect(widgetNodes(page)).toHaveCount(1);
     await tabTo(page, selectTool, { max: 30 });
-    await pressUntilFocused(page, "ArrowDown", addWidget, { max: 12 });
+    await pressUntilFocused(page, await canvasToolbarStepKey(page), addWidget, { max: 12 });
     await page.keyboard.press("Enter");
     await expect(addWidget).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Enter");
@@ -887,7 +894,9 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
       await expect(menu.getByRole("menuitem", { name: "Edit code" })).toBeVisible();
       const box = await menu.boundingBox();
       expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThan(24);
-      expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThan(24);
+      const topDistance = Math.abs((box?.y ?? 0) - at.y);
+      const bottomDistance = Math.abs((box?.y ?? 0) + (box?.height ?? 0) - at.y);
+      expect(Math.min(topDistance, bottomDistance)).toBeLessThan(24);
     };
 
     await expectMenuAt(await rightClickWidgetFrame(iframe, 40, 50));

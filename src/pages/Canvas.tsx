@@ -303,6 +303,9 @@ function CanvasEditor() {
   const [connecting, setConnecting] = useState(false);
   const [viewportMoving, setViewportMoving] = useState(false);
   const [nodeDragging, setNodeDragging] = useState(false);
+  const [titleFocused, setTitleFocused] = useState(false);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const [titleOverflows, setTitleOverflows] = useState(false);
 
   useResolveCanvasReferences(doc.nodes);
 
@@ -365,6 +368,17 @@ function CanvasEditor() {
   useEffect(() => {
     setTitleDraft(current?.title ?? "");
   }, [current?.id, current?.title]);
+
+  useLayoutEffect(() => {
+    const el = titleInputRef.current;
+    if (!el) return;
+    const update = () => setTitleOverflows(el.scrollWidth > el.clientWidth);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [titleDraft]);
 
   const returnState = location.state as { returnTo?: string; returnLabel?: string } | null;
   const activeReturnTarget = returnState?.returnTo
@@ -917,34 +931,55 @@ function CanvasEditor() {
           : t("canvas.saved");
 
   return (
-    <div className="flex h-full flex-col bg-background text-foreground">
+    <div className="flex h-full flex-col bg-background text-foreground @container">
       <h1 data-route-heading className="sr-only">
         {current?.title || t("canvas.untitled")}
       </h1>
-      <header className="z-10 flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2">
-        <Button variant="ghost" size="sm" onClick={backToGallery}>
+      <header className="z-10 flex flex-wrap items-center gap-0 @sm:gap-2 border-b border-border bg-card px-3 py-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={backToGallery}
+          title={backLabel}
+          aria-label={backLabel}
+        >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          {backLabel}
+          <span className="hidden @sm:inline">{backLabel}</span>
         </Button>
-        <input
-          aria-label={t("canvas.renameCanvas")}
-          className="min-w-32 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 font-semibold outline-none focus:border-primary"
-          value={titleDraft}
-          placeholder={t("canvas.untitled")}
-          onChange={(event) => setTitleDraft(event.target.value)}
-          onBlur={() =>
-            current && titleDraft !== current.title && void renameCanvas(current.id, titleDraft)
-          }
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent))
-              event.currentTarget.blur();
-            if (event.key === "Escape") {
-              setTitleDraft(current?.title ?? "");
-              event.currentTarget.blur();
-            }
-          }}
-        />
-        <span className="ml-auto min-w-28 text-right text-xs text-muted-foreground" role="status">
+        <div className="relative min-w-32 flex-1">
+          <input
+            ref={titleInputRef}
+            aria-label={t("canvas.renameCanvas")}
+            className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 font-semibold outline-none focus:border-primary"
+            value={titleDraft}
+            title={titleDraft || undefined}
+            placeholder={t("canvas.untitled")}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            onFocus={() => setTitleFocused(true)}
+            onBlur={(e) => {
+              e.currentTarget.scrollLeft = 0;
+              setTitleFocused(false);
+              current && titleDraft !== current.title && void renameCanvas(current.id, titleDraft);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent))
+                event.currentTarget.blur();
+              if (event.key === "Escape") {
+                setTitleDraft(current?.title ?? "");
+                event.currentTarget.blur();
+              }
+            }}
+          />
+          {titleOverflows && !titleFocused && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-linear-to-l from-card from-60% to-transparent pl-4 pr-2 text-muted-foreground"
+            >
+              …
+            </span>
+          )}
+        </div>
+        <span className="ml-auto min-w-10 text-right text-xs text-muted-foreground" role="status">
           {saveLabel}
         </span>
         <Button
@@ -980,7 +1015,7 @@ function CanvasEditor() {
       <div className="relative flex min-h-0 flex-1 flex-row">
         <main
           ref={surfaceRef}
-          className="relative min-h-0 flex-1 overflow-hidden"
+          className="relative min-h-0 flex-1 overflow-hidden @container"
           data-canvas-moving={viewportMoving || nodeDragging ? "" : undefined}
           data-tutorial="canvas.surface"
           onPointerMove={(event) => {
@@ -1034,16 +1069,18 @@ function CanvasEditor() {
             data-canvas-find-slot
             className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
           />
-          <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end">
-            <div className="min-h-24 flex-1 overflow-y-auto">
+          <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end @max-[640px]:top-auto @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:right-0 @max-[640px]:max-h-full @max-[640px]:pb-16">
+            <div className="min-h-24 flex-1 overflow-y-auto @max-[640px]:min-h-0">
               <div className="flex flex-col items-end gap-2">
-                <CanvasToolPanel
-                  onPlaceAtCenter={placeAtViewportCenter}
-                  onZoomIn={() => reactFlow.zoomIn()}
-                  onZoomOut={() => reactFlow.zoomOut()}
-                  onFitView={() => reactFlow.fitView()}
-                  trailing={<CommandPaletteButton variant="toolColumn" />}
-                />
+                <div className="@max-[640px]:absolute @max-[640px]:right-0 @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:z-20">
+                  <CanvasToolPanel
+                    onPlaceAtCenter={placeAtViewportCenter}
+                    onZoomIn={() => reactFlow.zoomIn()}
+                    onZoomOut={() => reactFlow.zoomOut()}
+                    onFitView={() => reactFlow.fitView()}
+                    trailing={<CommandPaletteButton variant="toolColumn" />}
+                  />
+                </div>
                 {toolMode === "pen" && <PenSettingsPanel />}
                 {selectedNode && !interactivityLocked && !editorReadOnly && <NodeConnectButton />}
                 {selectedNode?.kind === "text" && <NodeColorPanel />}

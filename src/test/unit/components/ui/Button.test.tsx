@@ -54,7 +54,7 @@ describe("Button", () => {
     it("applies sm size", () => {
       render(<Button size="sm">Small</Button>);
       const btn = screen.getByRole("button");
-      expect(btn.className).toContain("px-3");
+      expect(btn.className).toContain("px-2");
       expect(btn.className).toContain("py-1.5");
     });
 

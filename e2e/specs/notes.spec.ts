@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { capCenterOffset, coveredTopEdge, stacksAbove } from "../support/layout";
-import { expectRowFieldKeepsArrows, pressUntilFocused, tabTo } from "../support/keyboard";
+import {
+  expectFocusWithin,
+  expectRowFieldKeepsArrows,
+  isFocusWithin,
+  pressUntilFocused,
+  tabTo,
+} from "../support/keyboard";
 import { SEED_BOOK, SEED_NOTES, SEED_NOTE_TAGS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
@@ -12,6 +18,7 @@ const galleryCard = (page: Page, title: string) =>
   galleryGrid(page).getByRole("row", { name: title, exact: true });
 const countText = (page: Page) => page.locator("h1 + p");
 const noteText = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
+const notesListPane = (page: Page) => page.getByRole("region", { name: "Notes list" });
 const notesListRow = (page: Page, title: string) =>
   page.getByRole("row", { name: title, exact: true }).first();
 const menu = (page: Page) => page.getByRole("menu");
@@ -31,6 +38,14 @@ async function openNote(page: Page, title: string) {
 async function focusNoteEditor(page: Page) {
   await tabTo(page, noteText(page), { max: 80 });
   await expect(noteText(page)).toBeFocused();
+}
+
+async function focusNotesListRow(page: Page, title: string) {
+  for (let i = 0; i < 6 && !(await isFocusWithin(notesListPane(page))); i++) {
+    await page.keyboard.press("F6");
+  }
+  await expectFocusWithin(notesListPane(page));
+  await pressUntilFocused(page, "ArrowDown", notesListRow(page, title), { max: 10 });
 }
 
 async function chooseFromItemMenu(page: Page, item: string) {
@@ -604,7 +619,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
     page,
   }) => {
     await openNote(page, SEED_NOTES.keeperLog);
-    await tabTo(page, notesListRow(page, SEED_NOTES.keeperLog), { max: 60 });
+    await focusNotesListRow(page, SEED_NOTES.keeperLog);
     await chooseFromItemMenu(page, "Rename");
     const field = page.getByRole("textbox", { name: "Rename" });
 
@@ -621,7 +636,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
   }) => {
     await openNote(page, SEED_NOTES.keeperLog);
 
-    await tabTo(page, notesListRow(page, SEED_NOTES.keeperLog), { max: 60 });
+    await focusNotesListRow(page, SEED_NOTES.keeperLog);
     await chooseFromItemMenu(page, "Rename");
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("Night Watch Log");
@@ -631,7 +646,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
     await page.reload();
     await expect(notesListRow(page, "Night Watch Log")).toBeVisible();
 
-    await tabTo(page, notesListRow(page, "Night Watch Log"), { max: 60 });
+    await focusNotesListRow(page, "Night Watch Log");
     await pressUntilFocused(page, "ArrowDown", notesListRow(page, SEED_NOTES.harborNotes));
     await chooseFromItemMenu(page, "Pin");
     await expect(page.getByText("2 pinned")).toBeVisible();
@@ -643,7 +658,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
 
   test("the Notes list Item Menu moves a Note to a Book and duplicates it", async ({ page }) => {
     await openNote(page, SEED_NOTES.tideTables);
-    await tabTo(page, notesListRow(page, SEED_NOTES.tideTables), { max: 60 });
+    await focusNotesListRow(page, SEED_NOTES.tideTables);
 
     await page.keyboard.press("Shift+F10");
     await expect(menu(page)).toBeVisible();
@@ -660,7 +675,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
     );
     await page.keyboard.press("Enter");
 
-    await tabTo(page, notesListRow(page, SEED_NOTES.tideTables), { max: 60 });
+    await focusNotesListRow(page, SEED_NOTES.tideTables);
     await chooseFromItemMenu(page, "Duplicate note");
     await expect(notesListRow(page, `${SEED_NOTES.tideTables} (copy)`)).toBeVisible();
 
@@ -679,7 +694,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
     const row = notesListRow(page, SEED_NOTES.harborNotes);
     const rowButton = (name: string) => row.getByRole("button", { name, exact: true });
 
-    await tabTo(page, notesListRow(page, SEED_NOTES.keeperLog), { max: 60 });
+    await focusNotesListRow(page, SEED_NOTES.keeperLog);
     await pressUntilFocused(page, "ArrowDown", row);
     await pressUntilFocused(page, "ArrowRight", rowButton("Edit"), { max: 3 });
     await page.keyboard.press("Enter");
@@ -703,7 +718,7 @@ test.describe("Note Item Menu @wf:notes-item-menu", () => {
   test("Deleting from the Item Menu can be cancelled @wf:notes-item-menu", async ({ page }) => {
     await openNote(page, SEED_NOTES.keeperLog);
     const row = notesListRow(page, SEED_NOTES.keeperLog);
-    await tabTo(page, row, { max: 60 });
+    await focusNotesListRow(page, SEED_NOTES.keeperLog);
     await chooseFromItemMenu(page, "Delete");
 
     await expect(deleteDialog(page)).toBeVisible();

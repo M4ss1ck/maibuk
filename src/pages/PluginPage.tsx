@@ -127,8 +127,8 @@ export function PluginPage() {
       ref={setPageElement}
       className={[
         isFrame
-          ? "flex h-full min-h-0 flex-col overflow-hidden px-4 sm:px-6"
-          : "flex h-full min-h-0 flex-col overflow-y-auto px-4 sm:px-6",
+          ? "flex h-full min-h-0 flex-col overflow-hidden px-1 sm:px-2"
+          : "flex h-full min-h-0 flex-col overflow-y-auto px-1 sm:px-2",
         hideTitle ? "py-4" : "py-6",
         acceptsFileDrop ? "[&_iframe]:pointer-events-none" : "",
       ]

@@ -50,7 +50,7 @@ export function SettingsSection({
   const showHeader = !titleHidden || description;
 
   return (
-    <section {...rest} className="mb-6 @lg:mb-8 rounded-xl border border-border p-4 @lg:p-5">
+    <section {...rest} className="mb-6 @lg:mb-8 rounded-xl border border-border p-3 @lg:p-5">
       {showHeader ? (
         <div className={hasRows ? "mb-3" : undefined}>
           {renderTitle ? renderTitle(heading) : heading}

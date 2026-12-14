@@ -1,4 +1,11 @@
-import { ButtonHTMLAttributes, forwardRef, type MouseEvent } from "react";
+import {
+  ButtonHTMLAttributes,
+  forwardRef,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Toolbar } from "react-aria-components/Toolbar";
 import {
@@ -47,12 +54,18 @@ const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
 ToolbarButton.displayName = "ToolbarButton";
 
 function ToolbarGroup({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-col gap-1">{children}</div>;
+  return (
+    <div className="flex flex-col gap-1 @max-[640px]:flex-row @max-[640px]:shrink-0">
+      {children}
+    </div>
+  );
 }
 
 function ToolbarDivider() {
-  return <div className="h-px w-full bg-border" />;
+  return <div className="h-px w-full shrink-0 bg-border @max-[640px]:h-auto @max-[640px]:w-px" />;
 }
+
+const CANVAS_TOOLBAR_NARROW_WIDTH = 640;
 
 function CapitalAIcon({ className }: { className?: string }) {
   return (
@@ -91,6 +104,19 @@ export function CanvasToolPanel({
   const setToolMode = useCanvasStore((state) => state.setToolMode);
   const interactivityLocked = useCanvasStore((state) => state.interactivityLocked);
   const toggleInteractivityLocked = useCanvasStore((state) => state.toggleInteractivityLocked);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [isNarrow, setIsNarrow] = useState(false);
+
+  useEffect(() => {
+    const surface = toolbarRef.current?.closest("main");
+    if (!surface || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      if (width > 0) setIsNarrow(width < CANVAS_TOOLBAR_NARROW_WIDTH);
+    });
+    observer.observe(surface);
+    return () => observer.disconnect();
+  }, []);
 
   const handlePlacementToolClick = (mode: CanvasToolMode) => (event: MouseEvent) => {
     if (toolMode !== mode) setToolMode(mode);
@@ -122,9 +148,10 @@ export function CanvasToolPanel({
   return (
     <TooltipGroup>
       <Toolbar
-        orientation="vertical"
+        ref={toolbarRef}
+        orientation={isNarrow ? "horizontal" : "vertical"}
         aria-label={t("canvas.tools")}
-        className="flex w-11 md:w-9 flex-col gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-lg backdrop-blur"
+        className="flex w-11 md:w-9 flex-col gap-1 rounded-lg border border-border bg-card/95 p-1 shadow-lg backdrop-blur @max-[640px]:w-full @max-[640px]:flex-row @max-[640px]:overflow-x-auto @max-[640px]:overflow-y-hidden @max-[640px]:rounded-none @max-[640px]:border-x-0 @max-[640px]:border-b-0 @max-[640px]:p-2 @max-[640px]:shadow-none"
       >
         <ToolbarGroup>
           {tools.map(({ mode, icon: Icon, label, shortcutId }) => (

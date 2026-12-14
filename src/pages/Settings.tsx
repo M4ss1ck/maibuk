@@ -148,7 +148,7 @@ export function Settings() {
       <PendingSettingsRow />
       <AsciiFieldBackground color={primaryColor} />
       <SettingsOutlineLayout scrollerRef={scrollerRef}>
-        <div className="relative z-10 p-4 sm:p-8 w-full max-w-2xl bg-background @container">
+        <div className="relative z-10 p-2 sm:p-8 w-full max-w-2xl bg-background @container">
           <h1 data-route-heading className="text-xl @lg:text-2xl font-semibold mb-6 @lg:mb-8">
             {t("settings.title")}
           </h1>
