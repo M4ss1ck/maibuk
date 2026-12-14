@@ -329,6 +329,69 @@ describe("Modal", () => {
     });
   });
 
+  describe("non-dismissable modal", () => {
+    it("ignores a backdrop press", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+
+      render(
+        <Modal isOpen={true} onClose={onClose} title="Locked" isDismissable={false}>
+          <p>Content</p>
+        </Modal>
+      );
+
+      const backdrop = document.querySelector(".bg-black\\/50") as HTMLElement;
+      expect(backdrop).not.toBeNull();
+      await user.click(backdrop);
+
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("ignores Escape", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+
+      render(
+        <Modal isOpen={true} onClose={onClose} title="Locked" isDismissable={false}>
+          <p>Content</p>
+        </Modal>
+      );
+
+      await user.keyboard("{Escape}");
+
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("consumes the hardware back gesture without closing", () => {
+      const onClose = vi.fn();
+
+      render(
+        <Modal isOpen={true} onClose={onClose} title="Locked" isDismissable={false}>
+          <p>Content</p>
+        </Modal>
+      );
+
+      expect(runTopBackDismiss()).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: "Locked" })).toBeInTheDocument();
+    });
+
+    it("still closes from the header close button", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+
+      render(
+        <Modal isOpen={true} onClose={onClose} title="Locked" isDismissable={false}>
+          <p>Content</p>
+        </Modal>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Close" }));
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("footer", () => {
     it("renders footer when provided", () => {
       render(
