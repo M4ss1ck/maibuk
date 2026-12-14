@@ -105,6 +105,14 @@ export async function markTombstonePushed(
   );
 }
 
+export async function deleteTombstone(entityType: SyncEntityType, entityId: string): Promise<void> {
+  const db = await getDatabase();
+  await db.execute("DELETE FROM sync_tombstones WHERE entity_type = ? AND entity_id = ?", [
+    entityType,
+    entityId,
+  ]);
+}
+
 export async function hasTombstone(entityType: SyncEntityType, entityId: string): Promise<boolean> {
   const db = await getDatabase();
   const rows = await db.select<{ id: string }[]>(

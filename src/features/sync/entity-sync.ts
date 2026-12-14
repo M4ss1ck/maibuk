@@ -3,6 +3,7 @@ import { clearSyncBase, getSyncBase, setSyncBase } from "@/features/sync/sync-st
 import { flushPendingEdits } from "@/features/sync/pending-edits";
 import { isContentSizeLimitError } from "@/features/sync/client";
 import {
+  deleteTombstone,
   getTombstone,
   listPendingTombstones,
   markTombstonePushed,
@@ -479,15 +480,20 @@ export async function syncEntityBatch<TSnapshot>(
       if (localIds.has(remote.entityId)) continue;
       const tombstone = await getTombstone(adapter.entityType, remote.entityId);
       if (tombstone) {
-        ctx.emitLog({
-          level: "warning",
-          event: "skip",
-          message: `Skipped tombstoned remote ${adapter.entityType} ${tombstone.title}`,
-          entityType: adapter.entityType,
-          entityId: remote.entityId,
-        });
-        actions.push("skipped");
-        continue;
+        if (tombstone.pushedAt == null) {
+          ctx.emitLog({
+            level: "warning",
+            event: "skip",
+            message: `Skipped tombstoned remote ${adapter.entityType} ${tombstone.title}`,
+            entityType: adapter.entityType,
+            entityId: remote.entityId,
+          });
+          actions.push("skipped");
+          continue;
+        }
+        // The local deletion was pushed, so a live remote record means another
+        // device revived it: drop the tombstone and pull it back.
+        await deleteTombstone(adapter.entityType, remote.entityId);
       }
 
       const action = await pullEntity(adapter, remote.entityId, remote, ctx, {
