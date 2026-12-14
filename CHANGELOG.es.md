@@ -5,6 +5,43 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.3] - 2026-12-14
+
+### Added
+- API de Plugin: `client.activated` se resuelve una vez gestionado el inicio, con o sin un motivo, o cuando el Plugin se detiene primero
+
+### Changed
+- Los diseños móviles son más compactos: las páginas de ajustes y de Plugin usan menos relleno, y las barras superiores son más compactas
+- Las herramientas de Canvas ahora se sitúan en la parte inferior en pantallas estrechas, y los títulos largos de Canvas muestran puntos suspensivos mientras no tienen el foco
+- La ventana de la aplicación ahora se puede estrechar hasta 360 px de ancho y 640 px de alto
+- Las exportaciones EPUB ahora eliminan la configuración de fuentes del autor para que los lectores de libros electrónicos puedan aplicar su propia tipografía
+- API de Plugin: `navigation.openEntity` ahora se resuelve una vez que el editor de destino está listo, o tras 5 segundos si no aparece ninguno
+
+### Fixed
+- La sincronización ahora recupera un elemento eliminado en este dispositivo después de que otro dispositivo eligió Mantener y enviar
+- El diálogo de Conflicto de sincronización ahora permanece abierto hasta que eliges una opción, y un conflicto pendiente ya no bloquea las ejecuciones posteriores de sincronización
+- Fijar o reordenar un Canvas ya no se trata como un cambio de contenido durante la sincronización
+- La revisión y los diálogos de sincronización ahora distinguen entre elementos con el mismo título y elementos sin título, y las instantáneas sin título ya no detienen una recepción
+- Guardar un capítulo explícitamente ahora muestra un error si falla, en lugar de no hacer nada en silencio
+- La búsqueda de palabras ahora usa la selección ya asentada, por lo que se abre con el texto que seleccionaste
+- Abrir la aplicación desde un enlace ahora respeta los enlaces de inicio lentos en lugar de descartarlos tras una espera fija
+- La importación y el reinicio ahora se detienen con un error si no se puede crear la copia de seguridad de salvaguarda
+- Las imágenes cuyo enlace temporal ha caducado ahora muestran un marcador de posición de imagen no disponible en lugar de una imagen rota
+- Las imágenes pegadas ahora informan de fallos de lectura y se capturan de forma fiable incluso cuando llegan lentamente
+- Copiar un bloque de código ahora muestra un error si falla la escritura en el portapapeles
+- Elegir archivos o carpetas en la aplicación web ahora funciona de forma fiable cuando cambias o cancelas
+- Instalar un Plugin web ahora verifica los archivos y se recupera de una actualización interrumpida
+- Abrir una biblioteca ahora informa de fallos de configuración o actualización en lugar de continuar en silencio
+- Saltar a una nota al pie en otro capítulo ahora se desplaza hasta ella una vez que ese capítulo está listo
+- La exportación de imágenes ahora captura desde una copia fuera de pantalla, dejando la página sin cambios mientras se guarda
+- Las acciones de selección ahora siguen el texto seleccionado inmediatamente
+- Plugin Clock: las alertas de Pomodoro ahora se rearman correctamente para cada fase
+- Plugin Maps: ahora aparece una advertencia cuando fallan los recursos del mapa, para que los sellos personalizados, las imágenes y los rellenos no desaparezcan en silencio
+- Plugin Reader: la vista Código ahora muestra un mensaje de no disponible cuando no se puede leer la fuente de una sección
+- Plugin Reader: los informes de importación ahora separan los fallos de almacenamiento y acceso a archivos de los archivos ilegibles, y ocultan Ver informe cuando hay un fallo
+- Plugin Reader: los guardados fallidos y las eliminaciones de documentos ahora muestran errores en lugar de ser silenciosos
+- Plugin Reader: las importaciones de carpetas ahora advierten cuando los documentos llegan a la Estantería pero no pueden unirse a su Colección
+
 ## [0.29.2] - 2026-12-08
 
 ### Added

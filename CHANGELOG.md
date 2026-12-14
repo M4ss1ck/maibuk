@@ -5,6 +5,43 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.3] - 2026-12-14
+
+### Added
+- Plugin API: `client.activated` resolves once startup is handled, with or without a reason, or when the Plugin stops first
+
+### Changed
+- Mobile layouts are tighter: settings and Plugin pages use less padding, and top bars are more compact
+- Canvas tools now sit along the bottom on narrow screens, and long Canvas titles show an ellipsis while unfocused
+- The app window can now be narrowed to 360 px wide and 640 px high
+- EPUB exports now remove author font settings so e-readers can apply their own typography
+- Plugin API: `navigation.openEntity` now resolves once the target editor is ready, or after 5 seconds if none appears
+
+### Fixed
+- Sync now brings back an item deleted on this device after another device chose Keep & Push
+- The Sync conflict dialog now stays open until you choose an option, and a pending conflict no longer stalls later Sync runs
+- Pinning or reordering a Canvas is no longer treated as a content change during Sync
+- Sync review and dialogs now tell same-title and untitled items apart, and snapshots without a title no longer stop a pull
+- Saving a chapter explicitly now shows an error if it fails, instead of silently doing nothing
+- Word Lookup now uses the settled selection, so it opens with the text you selected
+- Opening the app from a link now honors slow startup links instead of dropping them after a fixed wait
+- Import and reset now stop with an error if the safety backup cannot be created
+- Pictures whose temporary link has expired now show a missing-image placeholder instead of a broken picture
+- Pasted pictures now report read failures and are captured reliably even when they arrive slowly
+- Copying a code block now shows an error if the clipboard write fails
+- Choosing files or folders in the web app now works reliably when you change or cancel
+- Installing a web Plugin now verifies files and recovers from an interrupted update
+- Opening a Library now reports setup or upgrade failures instead of continuing silently
+- Jumping to a footnote in another chapter now scrolls to it once that chapter is ready
+- Image export now captures from an off-screen copy, leaving the page unchanged while it saves
+- Selection actions now follow the selected text immediately
+- Clock Plugin: Pomodoro alerts now re-arm correctly for each phase
+- Maps Plugin: a warning now appears when map assets fail to load, so custom stamps, images, and fills do not silently disappear
+- Reader Plugin: Code view now shows an unavailable message when a section's source cannot be read
+- Reader Plugin: Import reports now separate storage and file-access failures from unreadable files, and hide View report on failure
+- Reader Plugin: failed saves and document deletes now show errors instead of being silent
+- Reader Plugin: folder imports now warn when documents reach the Shelf but cannot join their Collection
+
 ## [0.29.2] - 2026-12-08
 
 ### Added
