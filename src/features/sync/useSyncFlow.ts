@@ -1,32 +1,16 @@
-import { useCallback, useState, useRef } from "react";
+import { useCallback, useState } from "react";
 import { getPassphrase } from "@/features/sync/crypto";
 import { useSyncStore } from "@/features/sync/store";
-import type { SyncConflict, ConflictResolver, SyncOptions } from "@/features/sync/types";
+import { useConflictStore } from "@/features/sync/conflict-store";
+import type { ConflictResolver, SyncOptions } from "@/features/sync/types";
 
 export function useSyncFlow() {
   const { syncAll } = useSyncStore();
   const [showPassphraseDialog, setShowPassphraseDialog] = useState(false);
   const [pendingSyncAfterPassphrase, setPendingSyncAfterPassphrase] = useState(false);
   const [pendingSyncOptions, setPendingSyncOptions] = useState<Partial<SyncOptions> | undefined>();
-  const [activeConflict, setActiveConflict] = useState<SyncConflict | null>(null);
-  const conflictResolverRef = useRef<((choice: "push" | "pull" | "cancel") => void) | null>(null);
 
-  const onConflict: ConflictResolver = useCallback((conflict) => {
-    return new Promise((resolve) => {
-      setActiveConflict(conflict);
-      conflictResolverRef.current = resolve;
-      useSyncStore.setState({ syncStatus: "awaiting-confirmation" });
-    });
-  }, []);
-
-  const resolveConflict = useCallback((choice: "push" | "pull" | "cancel") => {
-    conflictResolverRef.current?.(choice);
-    conflictResolverRef.current = null;
-    setActiveConflict(null);
-    if (choice !== "cancel") {
-      useSyncStore.setState({ syncStatus: "syncing" });
-    }
-  }, []);
+  const onConflict: ConflictResolver = useConflictStore((state) => state.requestConflict);
 
   const closePassphraseDialog = useCallback(() => {
     setShowPassphraseDialog(false);
@@ -82,7 +66,6 @@ export function useSyncFlow() {
     requestPassphraseForSync,
     syncAllWithSessionPassphrase,
     completePassphraseFlow,
-    activeConflict,
-    resolveConflict,
+    onConflict,
   };
 }

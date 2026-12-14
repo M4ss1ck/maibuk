@@ -21,8 +21,6 @@ const { i18nState, syncState, syncFlow } = vi.hoisted(() => ({
     closePassphraseDialog: vi.fn(),
     syncAllWithSessionPassphrase: vi.fn(async () => true),
     completePassphraseFlow: vi.fn(),
-    activeConflict: null,
-    resolveConflict: vi.fn(),
   },
 }));
 

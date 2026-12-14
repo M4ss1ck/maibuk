@@ -7,7 +7,6 @@ import { normalizeServerUrl } from "@/features/sync/client";
 import { useSyncFlow } from "@/features/sync/useSyncFlow";
 import { AuthDialog } from "@/components/sync/AuthDialog";
 import { PassphraseDialog } from "@/components/sync/PassphraseDialog";
-import { ConflictDialog } from "@/components/sync/ConflictDialog";
 import { SyncControls } from "@/components/sync/SyncControls";
 import { SettingRow } from "@/components/settings/SettingRow";
 import { SettingsSection, SETTINGS_ROW_CLASS } from "@/components/settings/SettingsSection";
@@ -21,8 +20,6 @@ export function SyncSection() {
     closePassphraseDialog,
     syncAllWithSessionPassphrase,
     completePassphraseFlow,
-    activeConflict,
-    resolveConflict,
   } = useSyncFlow();
   const [syncServerUrl, setSyncServerUrl] = useState(apiUrl);
   useEffect(() => {
@@ -106,8 +103,6 @@ export function SyncSection() {
           void completePassphraseFlow();
         }}
       />
-
-      {activeConflict && <ConflictDialog conflict={activeConflict} onResolve={resolveConflict} />}
     </SettingsSection>
   );
 }

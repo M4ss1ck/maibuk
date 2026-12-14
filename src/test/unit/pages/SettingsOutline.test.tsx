@@ -75,8 +75,6 @@ vi.mock("../../../features/sync/useSyncFlow", () => ({
     closePassphraseDialog: vi.fn(),
     syncAllWithSessionPassphrase: vi.fn(),
     completePassphraseFlow: vi.fn(),
-    activeConflict: null,
-    resolveConflict: vi.fn(),
   }),
 }));
 

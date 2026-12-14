@@ -15,6 +15,7 @@ import { ClickBadges, DictationLiveRegion } from "@/components/dictation";
 import { PaneFocusFrame } from "@/components/PaneFocusFrame";
 import { GlobalShortcuts } from "@/components/GlobalShortcuts";
 import { CommandPalette } from "@/components/command-palette/CommandPalette";
+import { SyncConflictHost } from "@/components/sync/SyncConflictHost";
 import { DeepLinkHandler } from "@/components/DeepLinkHandler";
 import { AndroidBackNavigator } from "@/components/AndroidBackNavigator";
 import { TutorialBoundary, TutorialRunner } from "@/components/tutorial/TutorialRunner";
@@ -117,6 +118,7 @@ function App() {
         <PluginCommands />
         <PaneFocusFrame />
         <CommandPalette />
+        <SyncConflictHost />
         <TutorialBoundary>
           <Suspense fallback={null}>
             <Routes>
