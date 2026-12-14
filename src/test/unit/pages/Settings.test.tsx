@@ -126,7 +126,7 @@ describe("Settings page — container-aware layout", () => {
     const wrapper = document.querySelector(".max-w-2xl");
     expect(wrapper).not.toBeNull();
     expect(wrapper).toHaveClass("@container");
-    expect(wrapper).toHaveClass("p-4", "sm:p-8");
+    expect(wrapper).toHaveClass("p-2", "sm:p-8");
     expect(document.querySelector(".overflow-auto")).toHaveClass("@container");
   });
 
@@ -165,7 +165,7 @@ describe("Settings page — container-aware layout", () => {
 
     const section = screen.getByRole("heading", { name: "settings.appearance" }).closest("section");
     expect(section).not.toBeNull();
-    expect(section).toHaveClass("p-4", "@lg:p-5", "mb-6", "@lg:mb-8");
+    expect(section).toHaveClass("p-3", "@lg:p-5", "mb-6", "@lg:mb-8");
     expect(section).not.toHaveClass("sm:p-5");
   });
 
