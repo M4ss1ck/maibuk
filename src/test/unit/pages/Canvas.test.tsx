@@ -161,7 +161,7 @@ vi.mock("@xyflow/react", () => ({
     getZoom: () => 1,
   }),
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
-  useUpdateNodeInternals: () => () => { },
+  useUpdateNodeInternals: () => () => {},
   useStoreApi: () => ({ getState: () => mocks.flowState }),
   useStore: (selector: (state: typeof mocks.flowState) => unknown) => selector(mocks.flowState),
 }));
@@ -827,8 +827,8 @@ describe("Canvas page", () => {
         { id: "note-1", title: "Chapter notes" },
       ]);
       vi.spyOn(noteReferenceSource, "resolve").mockResolvedValue({});
-      vi.spyOn(noteReferenceSource, "subscribe").mockReturnValue(() => { });
-      const debug = vi.spyOn(console, "debug").mockImplementation(() => { });
+      vi.spyOn(noteReferenceSource, "subscribe").mockReturnValue(() => {});
+      const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
       armTool("reference");
       renderCanvas();
 
@@ -867,7 +867,7 @@ describe("Canvas page", () => {
         { id: "note-1", title: "Chapter notes" },
       ]);
       vi.spyOn(noteReferenceSource, "resolve").mockResolvedValue({});
-      vi.spyOn(noteReferenceSource, "subscribe").mockReturnValue(() => { });
+      vi.spyOn(noteReferenceSource, "subscribe").mockReturnValue(() => {});
       armTool("reference");
       renderCanvas();
 
@@ -1142,7 +1142,7 @@ describe("Canvas page", () => {
       act(() => {
         trailingBreak.dispatchEvent(event);
       });
-      await act(async () => { });
+      await act(async () => {});
 
       expect(mockReadCopiedImageFile).not.toHaveBeenCalled();
       expect(mocks.actions.addNode).not.toHaveBeenCalled();
@@ -1313,7 +1313,7 @@ describe("Canvas page", () => {
       renderCanvas();
 
       dropOnSurface(dragEvent("drop", [imageFile("one.png")]));
-      await act(async () => { });
+      await act(async () => {});
 
       expect(mockEncode).not.toHaveBeenCalled();
       expect(mocks.actions.addNodes).not.toHaveBeenCalled();

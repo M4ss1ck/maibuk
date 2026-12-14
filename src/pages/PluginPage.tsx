@@ -70,8 +70,8 @@ export function PluginPage() {
   const savedEntry =
     page === undefined && stopped !== null
       ? getPluginSidebarEntries().find(
-        (entry) => entry.pluginId === pluginId && entry.pageId === pageId
-      )
+          (entry) => entry.pluginId === pluginId && entry.pageId === pageId
+        )
       : undefined;
   const returnState = location.state as { returnTo?: string; returnLabel?: string } | null;
   const returnTo = returnState?.returnTo;

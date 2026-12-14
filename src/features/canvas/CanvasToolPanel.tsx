@@ -42,8 +42,9 @@ const ToolbarButton = forwardRef<HTMLButtonElement, ToolbarButtonProps>(
       ref={ref}
       type="button"
       aria-pressed={active}
-      className={`${CANVAS_TOOL_BUTTON_BASE_CLASS} ${active ? CANVAS_TOOL_BUTTON_ACTIVE_CLASS : CANVAS_TOOL_BUTTON_INACTIVE_CLASS
-        } ${className}`}
+      className={`${CANVAS_TOOL_BUTTON_BASE_CLASS} ${
+        active ? CANVAS_TOOL_BUTTON_ACTIVE_CLASS : CANVAS_TOOL_BUTTON_INACTIVE_CLASS
+      } ${className}`}
       {...props}
     >
       {children}
@@ -129,20 +130,20 @@ export function CanvasToolPanel({
     label: string;
     shortcutId: CommandId;
   }> = [
-      {
-        mode: "select",
-        icon: MousePointer2,
-        label: t("canvas.toolSelect"),
-        shortcutId: "canvas.toolSelect",
-      },
-      { mode: "pen", icon: Pencil, label: t("canvas.toolPen"), shortcutId: "canvas.toolPen" },
-      {
-        mode: "eraser",
-        icon: Eraser,
-        label: t("canvas.toolEraser"),
-        shortcutId: "canvas.toolEraser",
-      },
-    ];
+    {
+      mode: "select",
+      icon: MousePointer2,
+      label: t("canvas.toolSelect"),
+      shortcutId: "canvas.toolSelect",
+    },
+    { mode: "pen", icon: Pencil, label: t("canvas.toolPen"), shortcutId: "canvas.toolPen" },
+    {
+      mode: "eraser",
+      icon: Eraser,
+      label: t("canvas.toolEraser"),
+      shortcutId: "canvas.toolEraser",
+    },
+  ];
 
   return (
     <TooltipGroup>
