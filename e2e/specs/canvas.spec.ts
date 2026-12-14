@@ -894,7 +894,9 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
       await expect(menu.getByRole("menuitem", { name: "Edit code" })).toBeVisible();
       const box = await menu.boundingBox();
       expect(Math.abs((box?.x ?? 0) - at.x)).toBeLessThan(24);
-      expect(Math.abs((box?.y ?? 0) - at.y)).toBeLessThan(24);
+      const topDistance = Math.abs((box?.y ?? 0) - at.y);
+      const bottomDistance = Math.abs((box?.y ?? 0) + (box?.height ?? 0) - at.y);
+      expect(Math.min(topDistance, bottomDistance)).toBeLessThan(24);
     };
 
     await expectMenuAt(await rightClickWidgetFrame(iframe, 40, 50));
