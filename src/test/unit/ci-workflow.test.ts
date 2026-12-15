@@ -115,7 +115,7 @@ describe("CI workflow", () => {
 
   it("runs the Plugin tooling lane once, beside the tests, only for Plugin changes", () => {
     expect(packageJson.scripts["test:plugin-tooling"]).toBe(
-      "MAIBUK_PLUGIN_TOOLING=1 vitest run src/test/integration/plugin-tooling.test.ts"
+      "node scripts/run-with-env.mjs MAIBUK_PLUGIN_TOOLING=1 vitest run src/test/integration/plugin-tooling.test.ts"
     );
     const tooling = job("plugin-tooling");
     expect(tooling).toContain("needs: changes");
