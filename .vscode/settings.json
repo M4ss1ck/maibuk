@@ -1,11 +1,4 @@
 {
-  "chat.tools.terminal.autoApprove": {
-    "npx vitest": true,
-    "/^pnpm exec tsc --noEmit$/": {
-      "approve": true,
-      "matchCommandLine": true
-    }
-  },
   "editor.formatOnSave": true,
   "[javascript]": {
     "editor.defaultFormatter": "biomejs.biome"
