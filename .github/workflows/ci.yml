@@ -55,10 +55,10 @@ jobs:
 
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
-  # Everything that fails in seconds runs apart from the tests, so a type error
-  # or lint error reports in about a minute instead of after the whole suite.
-  checks:
-    name: Lint, typecheck, build
+  # The fast gates run as parallel jobs, apart from the tests and each other,
+  # so one failure does not hide the rest.
+  lint:
+    name: Lint
     needs: gate
     if: ${{ needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
@@ -86,22 +86,97 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Test the release changelog generator
+        run: pnpm test:release
+
+  typecheck:
+    name: Typecheck
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch dictation runtime
+        run: pnpm fetch:dictation
+
       # Vitest strips types without checking them: test files only meet tsc here.
       - name: Typecheck
         run: pnpm typecheck
-
-      # A use of an @deprecated symbol fails here, so a dependency bump that
-      # deprecates something we call migrates it in the same PR (issue #670).
-      - name: No deprecated APIs
-        run: pnpm check:deprecated
 
       # Playwright never runs in CI, but a broken e2e config or spec should
       # fail here, not in a local run (issue #472).
       - name: Typecheck e2e suite
         run: pnpm exec tsc --noEmit -p e2e
 
-      - name: Test the release changelog generator
-        run: pnpm test:release
+  deprecated:
+    name: No deprecated APIs
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch dictation runtime
+        run: pnpm fetch:dictation
+
+      # A use of an @deprecated symbol fails here, so a dependency bump that
+      # deprecates something we call migrates it in the same PR (issue #670).
+      - name: No deprecated APIs
+        run: pnpm check:deprecated
+
+  build:
+    name: Build web target
+    needs: gate
+    if: ${{ needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch dictation runtime
+        run: pnpm fetch:dictation
 
       - name: Build web target
         run: pnpm build:web
@@ -359,7 +434,7 @@ jobs:
   # Nobody watches the Actions tab, so a red main opens or updates one issue.
   report-failure:
     name: Report a red main
-    needs: [gate, checks, agents-budget, changes, tests, coverage, plugin-tooling]
+    needs: [gate, lint, typecheck, deprecated, build, agents-budget, changes, tests, coverage, plugin-tooling]
     if: ${{ failure() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
