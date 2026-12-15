@@ -15,6 +15,15 @@ export function isGatedFile(file) {
   return !path.split("/").some((part) => part === "node_modules" || part === "vendor");
 }
 
+export function gatedFilesByProject({ root, projects }) {
+  const seen = new Set();
+  return projects.map((project) => {
+    const gated = project.filter((file) => !seen.has(file) && isGatedFile(relative(root, file)));
+    for (const file of gated) seen.add(file);
+    return gated;
+  });
+}
+
 function lineStarts(source) {
   const starts = [0];
   for (let i = 0; i < source.length; i++) if (source[i] === "\n") starts.push(i + 1);
@@ -98,11 +107,17 @@ async function main() {
     const snapshot = api.updateSnapshot({
       openProjects: PROJECTS.map((project) => resolve(root, project)),
     });
-    for (const project of snapshot.getProjects()) {
-      const program = project.program;
-      for (const file of program.getSourceFileNames()) files.add(file);
-      diagnostics.push(...program.getSuggestionDiagnostics());
+    const programs = [...snapshot.getProjects()].map((project) => project.program);
+    const projectFiles = programs.map((program) => [...program.getSourceFileNames()]);
+    for (const filesOfProject of projectFiles) {
+      for (const file of filesOfProject) files.add(file);
     }
+    const gatedByProject = gatedFilesByProject({ root, projects: projectFiles });
+    programs.forEach((program, index) => {
+      for (const file of gatedByProject[index]) {
+        diagnostics.push(...program.getSuggestionDiagnostics(file));
+      }
+    });
   } finally {
     api.close();
   }
