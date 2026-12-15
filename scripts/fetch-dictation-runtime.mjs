@@ -33,6 +33,19 @@ export const RUNTIMES = [
 const CATALOG_PATH = "src/features/dictation/catalog.json";
 const AUDIO_DIR = "vendor/moonshine/audio";
 
+export function tarExtractArgs({ archive, destDir, stripComponents, platform = process.platform }) {
+  const args = [
+    "xzf",
+    archive,
+    "-C",
+    destDir,
+    `--strip-components=${stripComponents}`,
+    "--exclude=._*",
+  ];
+  if (platform === "linux") args.push("--warning=no-unknown-keyword");
+  return args;
+}
+
 const TWO_CITIES_URL =
   "https://raw.githubusercontent.com/moonshine-ai/moonshine/v0.1.5/test-assets/two_cities_16k.wav";
 const QUIJOTE_URL =
@@ -52,15 +65,10 @@ async function fetchRuntime(root, runtime) {
   mkdirSync(dir, { recursive: true });
   const tgz = join(dir, "runtime.tar.gz");
   writeFileSync(tgz, bytes);
-  execFileSync("tar", [
-    "xzf",
-    tgz,
-    "-C",
-    dir,
-    `--strip-components=${runtime.stripComponents}`,
-    "--exclude=._*",
-    "--warning=no-unknown-keyword",
-  ]);
+  execFileSync(
+    "tar",
+    tarExtractArgs({ archive: tgz, destDir: dir, stripComponents: runtime.stripComponents })
+  );
   rmSync(tgz);
   writeFileSync(stamp, runtime.sha256);
   console.log(`vendor/moonshine/${runtime.name}`);
