@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -120,6 +121,54 @@ describe("linkSkill()", () => {
       expect(realpathSync(target), link).toBe(realpathSync(source));
     }
     expect(readFileSync(skillFile, "utf8")).toBe("# skill\n");
+  });
+
+  it("leaves a real directory at a skill link target untouched and warns", () => {
+    const checkout = tempRoot("maibuk checkout ");
+    mkdirSync(join(checkout, "skills/maibuk-plugin"), { recursive: true });
+    writeFileSync(join(checkout, "skills/maibuk-plugin/SKILL.md"), "# skill\n");
+    const pluginRoot = tempRoot("maibuk plugin root ");
+    const target = join(pluginRoot, ".claude/skills/maibuk-plugin");
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, "SKILL.md"), "# customized\n");
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    linkSkill(checkout, pluginRoot);
+    const calls = warn.mock.calls.map((call) => String(call[0]));
+    warn.mockRestore();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(target);
+    expect(lstatSync(target).isDirectory()).toBe(true);
+    expect(lstatSync(target).isSymbolicLink()).toBe(false);
+    expect(readFileSync(join(target, "SKILL.md"), "utf8")).toBe("# customized\n");
+
+    const other = join(pluginRoot, ".agents/skills/maibuk-plugin");
+    expect(realpathSync(other)).toBe(realpathSync(join(checkout, "skills/maibuk-plugin")));
+  });
+
+  it("leaves a real file at a skill link target untouched and warns", () => {
+    const checkout = tempRoot("maibuk checkout ");
+    mkdirSync(join(checkout, "skills/maibuk-plugin"), { recursive: true });
+    writeFileSync(join(checkout, "skills/maibuk-plugin/SKILL.md"), "# skill\n");
+    const pluginRoot = tempRoot("maibuk plugin root ");
+    const target = join(pluginRoot, ".agents/skills/maibuk-plugin");
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, "customized file\n");
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    linkSkill(checkout, pluginRoot);
+    const calls = warn.mock.calls.map((call) => String(call[0]));
+    warn.mockRestore();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(target);
+    expect(lstatSync(target).isFile()).toBe(true);
+    expect(lstatSync(target).isSymbolicLink()).toBe(false);
+    expect(readFileSync(target, "utf8")).toBe("customized file\n");
+
+    const other = join(pluginRoot, ".claude/skills/maibuk-plugin");
+    expect(realpathSync(other)).toBe(realpathSync(join(checkout, "skills/maibuk-plugin")));
   });
 
   it("warns and does not throw when a skill link cannot be created", () => {
