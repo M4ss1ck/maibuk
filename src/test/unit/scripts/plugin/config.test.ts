@@ -12,6 +12,8 @@ import {
 
 const MAIBUK_ROOT = "/home/author/maibuk checkout";
 const PLUGIN_ROOT = "/home/author/my plugin";
+const WINDOWS_MAIBUK_ROOT = "C:\\Users\\test\\Maibuk";
+const WINDOWS_PLUGIN_ROOT = "C:\\Users\\test\\my plugin";
 const REAL_MAIBUK_ROOT = resolve(import.meta.dirname, "../../../../..");
 
 const roots: string[] = [];
@@ -30,6 +32,22 @@ function aliasMap(maibukRoot: string): Map<string | RegExp, string> {
   return new Map(
     externalAliases(maibukRoot).map((entry) => [entry.find, entry.replacement] as const)
   );
+}
+
+function generatedPathStrings(config: {
+  compilerOptions: { paths: Record<string, string[]> };
+  include?: string[];
+  files?: string[];
+}): string[] {
+  return [
+    ...(config.include ?? []),
+    ...(config.files ?? []),
+    ...Object.values(config.compilerOptions.paths).flat(),
+  ];
+}
+
+function joinedPathWithForwardSlashes(...parts: string[]): string {
+  return join(...parts).replaceAll("\\", "/");
 }
 
 describe("externalAliases()", () => {
@@ -117,8 +135,11 @@ describe("tsconfigForCheck()", () => {
     expect(config.include).toEqual([
       "../**/*.ts",
       "../**/*.tsx",
-      join(MAIBUK_ROOT, "src/**/*.d.ts"),
-      join(MAIBUK_ROOT, "node_modules/@testing-library/jest-dom/types/vitest.d.ts"),
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "src/**/*.d.ts"),
+      joinedPathWithForwardSlashes(
+        MAIBUK_ROOT,
+        "node_modules/@testing-library/jest-dom/types/vitest.d.ts"
+      ),
     ]);
   });
 
@@ -129,17 +150,42 @@ describe("tsconfigForCheck()", () => {
       }
     ).compilerOptions.paths;
 
-    expect(paths["@maibuk/plugin-sdk"]).toEqual([join(MAIBUK_ROOT, "src/plugin-sdk/index.ts")]);
-    expect(paths["@maibuk/plugin-sdk/ui"]).toEqual([join(MAIBUK_ROOT, "src/plugin-sdk/ui.tsx")]);
+    expect(paths["@maibuk/plugin-sdk"]).toEqual([
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "src/plugin-sdk/index.ts"),
+    ]);
+    expect(paths["@maibuk/plugin-sdk/ui"]).toEqual([
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "src/plugin-sdk/ui.tsx"),
+    ]);
     expect(paths["@maibuk/plugin-test-kit"]).toEqual([
-      join(MAIBUK_ROOT, "src/features/plugins/test-kit.ts"),
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "src/features/plugins/test-kit.ts"),
     ]);
-    expect(paths["@/*"]).toEqual([join(MAIBUK_ROOT, "src/*")]);
-    expect(paths.react).toEqual([join(MAIBUK_ROOT, "node_modules/@types/react")]);
+    expect(paths["@/*"]).toEqual([joinedPathWithForwardSlashes(MAIBUK_ROOT, "src/*")]);
+    expect(paths.react).toEqual([
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "node_modules/@types/react"),
+    ]);
     expect(paths["react/jsx-runtime"]).toEqual([
-      join(MAIBUK_ROOT, "node_modules/@types/react/jsx-runtime"),
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "node_modules/@types/react/jsx-runtime"),
     ]);
-    expect(paths["*"]).toEqual([join(PLUGIN_ROOT, "node_modules/*")]);
+    expect(paths["*"]).toEqual([joinedPathWithForwardSlashes(PLUGIN_ROOT, "node_modules/*")]);
+  });
+
+  it("emits forward slashes in include and paths for Windows-style roots with a space in the plugin root", () => {
+    const config = tsconfigForCheck(WINDOWS_PLUGIN_ROOT, WINDOWS_MAIBUK_ROOT) as {
+      compilerOptions: { paths: Record<string, string[]> };
+      include: string[];
+    };
+
+    for (const value of generatedPathStrings(config)) {
+      expect(value).not.toContain("\\");
+    }
+    expect(config.include).toContain("C:/Users/test/Maibuk/src/**/*.d.ts");
+    expect(config.include).toContain(
+      "C:/Users/test/Maibuk/node_modules/@testing-library/jest-dom/types/vitest.d.ts"
+    );
+    expect(config.compilerOptions.paths["*"]).toEqual(["C:/Users/test/my plugin/node_modules/*"]);
+    expect(config.compilerOptions.paths["@maibuk/plugin-sdk"]).toEqual([
+      "C:/Users/test/Maibuk/src/plugin-sdk/index.ts",
+    ]);
   });
 });
 
@@ -154,11 +200,30 @@ describe("tsconfigPaths()", () => {
     expect(Object.keys(config.compilerOptions)).toEqual(["paths", "types"]);
     expect(config.compilerOptions.types).toEqual(["node", "react", "react-dom"]);
     expect((config.compilerOptions.paths as Record<string, string[]>)["@/*"]).toEqual([
-      join(MAIBUK_ROOT, "src/*"),
+      joinedPathWithForwardSlashes(MAIBUK_ROOT, "src/*"),
     ]);
     expect(config.files).toEqual([
-      join(MAIBUK_ROOT, "node_modules/@testing-library/jest-dom/types/vitest.d.ts"),
+      joinedPathWithForwardSlashes(
+        MAIBUK_ROOT,
+        "node_modules/@testing-library/jest-dom/types/vitest.d.ts"
+      ),
     ]);
+  });
+
+  it("emits forward slashes in files and paths for Windows-style roots with a space in the plugin root", () => {
+    const config = tsconfigPaths(WINDOWS_PLUGIN_ROOT, WINDOWS_MAIBUK_ROOT) as {
+      compilerOptions: { paths: Record<string, string[]> };
+      files: string[];
+    };
+
+    for (const value of generatedPathStrings(config)) {
+      expect(value).not.toContain("\\");
+    }
+    expect(config.files).toEqual([
+      "C:/Users/test/Maibuk/node_modules/@testing-library/jest-dom/types/vitest.d.ts",
+    ]);
+    expect(config.compilerOptions.paths["*"]).toEqual(["C:/Users/test/my plugin/node_modules/*"]);
+    expect(config.compilerOptions.paths["@/*"]).toEqual(["C:/Users/test/Maibuk/src/*"]);
   });
 });
 
