@@ -10,7 +10,7 @@
 // checkout resolution and the CLI launch live in `maibuk.mjs`, the single
 // source of truth both scripts share.
 
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -42,9 +42,10 @@ function maibukArg(argv) {
  * ships with the checkout (#457); when an older checkout lacks it, this prints
  * one warning naming the expected path and links nothing, so setup still
  * succeeds. A link that cannot be created warns the same way and setup
- * continues without it. On Windows the link is a junction, which needs no
- * administrator privilege or Developer Mode; elsewhere it is a "dir" symlink.
- * `root` is the Plugin repo the links are created under.
+ * continues without it. A target that is a real directory or file is left
+ * untouched with a warning rather than replaced. On Windows the link is a
+ * junction, which needs no administrator privilege or Developer Mode; elsewhere
+ * it is a "dir" symlink. `root` is the Plugin repo the links are created under.
  */
 export function linkSkill(checkout, root = process.cwd()) {
   const source = join(checkout, SKILL_PATH, "SKILL.md");
@@ -58,7 +59,14 @@ export function linkSkill(checkout, root = process.cwd()) {
     const target = resolve(root, link);
     try {
       mkdirSync(dirname(target), { recursive: true });
-      rmSync(target, { recursive: true, force: true });
+      const existing = lstatSync(target, { throwIfNoEntry: false });
+      if (existing && !existing.isSymbolicLink()) {
+        console.warn(
+          `warning: ${target} exists and is not a symlink or junction; left it untouched and skipped this skill link.`
+        );
+        continue;
+      }
+      if (existing) rmSync(target, { recursive: true, force: true });
       symlinkSync(skillDir, target, linkType);
     } catch (error) {
       const cause = error instanceof Error ? error.message : String(error);
