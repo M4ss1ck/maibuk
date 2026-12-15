@@ -69,6 +69,10 @@ export function testFallbackResolver(maibukRoot: string): Plugin {
   };
 }
 
+function toForwardSlashes(value: string): string {
+  return value.replaceAll("\\", "/");
+}
+
 function pluginPaths(pluginRoot: string, maibukRoot: string): Record<string, string[]> {
   const src = join(maibukRoot, "src");
   const modules = join(maibukRoot, "node_modules");
@@ -87,6 +91,9 @@ function pluginPaths(pluginRoot: string, maibukRoot: string): Record<string, str
   paths.vitest = [join(modules, "vitest")];
   paths["@testing-library/*"] = [join(modules, "@testing-library", "*")];
   paths["*"] = [join(pluginRoot, "node_modules", "*")];
+  for (const key of Object.keys(paths)) {
+    paths[key] = paths[key].map((value) => toForwardSlashes(value));
+  }
   return paths;
 }
 
@@ -117,8 +124,8 @@ export function tsconfigForCheck(pluginRoot: string, maibukRoot: string): Record
     include: [
       "../**/*.ts",
       "../**/*.tsx",
-      join(maibukRoot, "src", "**/*.d.ts"),
-      join(maibukRoot, JEST_DOM_VITEST_TYPES),
+      toForwardSlashes(join(maibukRoot, "src", "**/*.d.ts")),
+      toForwardSlashes(join(maibukRoot, JEST_DOM_VITEST_TYPES)),
     ],
   };
 }
@@ -129,7 +136,7 @@ export function tsconfigPaths(pluginRoot: string, maibukRoot: string): Record<st
       paths: pluginPaths(pluginRoot, maibukRoot),
       types: [...PLUGIN_TYPES],
     },
-    files: [join(maibukRoot, JEST_DOM_VITEST_TYPES)],
+    files: [toForwardSlashes(join(maibukRoot, JEST_DOM_VITEST_TYPES))],
   };
 }
 
