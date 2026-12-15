@@ -8,6 +8,7 @@ import {
   fetchTestAssets,
   postinstall,
   runtimesFor,
+  tarExtractArgs,
 } from "../../../../scripts/fetch-dictation-runtime.mjs";
 import { crc32cBase64 as appCrc32cBase64 } from "@/features/dictation/crc32c";
 
@@ -36,6 +37,56 @@ describe("fetch-dictation-runtime pins", () => {
   it("fetches every runtime without --web", () => {
     expect(runtimesFor(["node", "script"])).toEqual(RUNTIMES);
     expect(runtimesFor(["node", "script", "--test-assets"])).toEqual(RUNTIMES);
+  });
+});
+
+describe("tarExtractArgs()", () => {
+  it("omits --warning=no-unknown-keyword on win32 and darwin, whose bsdtar rejects it", () => {
+    for (const platform of ["win32", "darwin"]) {
+      expect(
+        tarExtractArgs({
+          archive: "/vendor/runtime.tar.gz",
+          destDir: "/vendor/wasm",
+          stripComponents: 1,
+          platform,
+        })
+      ).toEqual([
+        "xzf",
+        "/vendor/runtime.tar.gz",
+        "-C",
+        "/vendor/wasm",
+        "--strip-components=1",
+        "--exclude=._*",
+      ]);
+    }
+  });
+
+  it("keeps --warning=no-unknown-keyword once after --exclude=._* on linux", () => {
+    expect(
+      tarExtractArgs({
+        archive: "/vendor/runtime.tar.gz",
+        destDir: "/vendor/wasm",
+        stripComponents: 0,
+        platform: "linux",
+      })
+    ).toEqual([
+      "xzf",
+      "/vendor/runtime.tar.gz",
+      "-C",
+      "/vendor/wasm",
+      "--strip-components=0",
+      "--exclude=._*",
+      "--warning=no-unknown-keyword",
+    ]);
+  });
+
+  it("defaults platform to process.platform", () => {
+    const args = tarExtractArgs({
+      archive: "/vendor/runtime.tar.gz",
+      destDir: "/vendor/wasm",
+      stripComponents: 0,
+    });
+    expect(args.includes("--warning=no-unknown-keyword")).toBe(process.platform === "linux");
   });
 });
 

@@ -33,6 +33,13 @@ export interface FetchTestAssetsOptions {
   run?: (file: string, args: string[], options?: unknown) => unknown;
 }
 
+export interface TarExtractArgsOptions {
+  archive: string;
+  destDir: string;
+  stripComponents: number;
+  platform?: string;
+}
+
 export const RUNTIMES: DictationRuntime[];
 
 export function runtimesFor(argv: string[]): DictationRuntime[];
@@ -40,6 +47,8 @@ export function runtimesFor(argv: string[]): DictationRuntime[];
 export function createCrc32c(): Crc32c;
 
 export function crc32cBase64(bytes: Uint8Array): string;
+
+export function tarExtractArgs(options: TarExtractArgsOptions): string[];
 
 export function fetchTestAssets(root: string, options?: FetchTestAssetsOptions): Promise<void>;
 
