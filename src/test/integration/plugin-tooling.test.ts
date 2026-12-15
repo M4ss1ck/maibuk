@@ -102,6 +102,46 @@ describe("linkSkill()", () => {
     }
   });
 
+  it("relinks both skill paths when called again over the existing links", () => {
+    const checkout = tempRoot("maibuk checkout ");
+    mkdirSync(join(checkout, "skills/maibuk-plugin"), { recursive: true });
+    const skillFile = join(checkout, "skills/maibuk-plugin/SKILL.md");
+    writeFileSync(skillFile, "# skill\n");
+    const pluginRoot = tempRoot("maibuk plugin root ");
+
+    linkSkill(checkout, pluginRoot);
+    linkSkill(checkout, pluginRoot);
+
+    const source = join(checkout, "skills/maibuk-plugin");
+    for (const link of [".agents/skills/maibuk-plugin", ".claude/skills/maibuk-plugin"]) {
+      const target = join(pluginRoot, link);
+      expect(existsSync(target), link).toBe(true);
+      expect(existsSync(join(target, "SKILL.md")), link).toBe(true);
+      expect(realpathSync(target), link).toBe(realpathSync(source));
+    }
+    expect(readFileSync(skillFile, "utf8")).toBe("# skill\n");
+  });
+
+  it("warns and does not throw when a skill link cannot be created", () => {
+    const checkout = tempRoot("maibuk checkout ");
+    mkdirSync(join(checkout, "skills/maibuk-plugin"), { recursive: true });
+    writeFileSync(join(checkout, "skills/maibuk-plugin/SKILL.md"), "# skill\n");
+    const pluginRoot = tempRoot("maibuk plugin root ");
+    writeFileSync(join(pluginRoot, ".agents"), "not a directory\n");
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => linkSkill(checkout, pluginRoot)).not.toThrow();
+    const calls = warn.mock.calls.map((call) => String(call[0]));
+    warn.mockRestore();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(join(pluginRoot, ".agents/skills/maibuk-plugin"));
+    expect(calls[0]).toContain("setup continues");
+    const target = join(pluginRoot, ".claude/skills/maibuk-plugin");
+    expect(existsSync(join(target, "SKILL.md"))).toBe(true);
+    expect(realpathSync(target)).toBe(realpathSync(join(checkout, "skills/maibuk-plugin")));
+  });
+
   it("warns and links nothing when the checkout does not carry the skill", () => {
     const checkout = tempRoot("maibuk checkout without skill ");
     const pluginRoot = tempRoot("maibuk plugin root without skill ");

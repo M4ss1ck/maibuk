@@ -41,7 +41,10 @@ function maibukArg(argv) {
  * Links the Plugin authoring skill from the checkout into this repo. The skill
  * ships with the checkout (#457); when an older checkout lacks it, this prints
  * one warning naming the expected path and links nothing, so setup still
- * succeeds. `root` is the Plugin repo the links are created under.
+ * succeeds. A link that cannot be created warns the same way and setup
+ * continues without it. On Windows the link is a junction, which needs no
+ * administrator privilege or Developer Mode; elsewhere it is a "dir" symlink.
+ * `root` is the Plugin repo the links are created under.
  */
 export function linkSkill(checkout, root = process.cwd()) {
   const source = join(checkout, SKILL_PATH, "SKILL.md");
@@ -50,11 +53,20 @@ export function linkSkill(checkout, root = process.cwd()) {
     console.warn(`warning: ${skillDir} is missing; the Plugin authoring skill was not linked.`);
     return;
   }
+  const linkType = process.platform === "win32" ? "junction" : "dir";
   for (const link of SKILL_LINKS) {
     const target = resolve(root, link);
-    mkdirSync(dirname(target), { recursive: true });
-    rmSync(target, { recursive: true, force: true });
-    symlinkSync(skillDir, target, "dir");
+    try {
+      mkdirSync(dirname(target), { recursive: true });
+      rmSync(target, { recursive: true, force: true });
+      symlinkSync(skillDir, target, linkType);
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      console.warn(
+        `warning: could not link ${target} -> ${skillDir}: ${cause}; setup continues without this skill link.`
+      );
+      continue;
+    }
     console.log(`linked ${link} -> ${skillDir}`);
   }
 }
