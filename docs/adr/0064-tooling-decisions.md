@@ -292,7 +292,7 @@ Governs: `scripts/clear-bundle-type.mjs`
 
 ### The deprecation gate asks the TypeScript compiler API for suggestion diagnostics because tsc never prints them
 
-scripts/deprecated-apis.mjs fails when code in src, plugins, scripts, or e2e uses a symbol a dependency or the DOM lib marks @deprecated. TypeScript reports those uses as suggestion diagnostics 6385-6387 with reportsDeprecated, and tsc never prints suggestions, so the gate asks the compiler through its API instead. It takes seconds, so it runs in the CI checks job rather than pnpm test:guards, and a use with no documented alternative stays only under a deprecated-api marker on the line directly above it giving the reason, with a reasonless or covering-nothing marker failing.
+scripts/deprecated-apis.mjs fails when code in src, plugins, scripts, or e2e uses a symbol a dependency or the DOM lib marks @deprecated. TypeScript reports those uses as suggestion diagnostics 6385-6387 with reportsDeprecated, and tsc never prints suggestions, so the gate asks the compiler through its API instead. It takes minutes, so it runs in its own CI job, deprecated, rather than pnpm test:guards, and a use with no documented alternative stays only under a deprecated-api marker on the line directly above it giving the reason, with a reasonless or covering-nothing marker failing.
 
 Governs: `scripts/deprecated-apis.mjs`
 
@@ -1228,7 +1228,7 @@ Governs: `.github/workflows/ci.yml`
 
 ### Typecheck in the fast CI job apart from the test shards
 
-In `.github/workflows/ci.yml`, the `checks` job runs `pnpm typecheck` from `package.json`, which runs `tsc` over the root project and `tsc -p tsconfig.node.json --noEmit` for `vite.config.ts`. Vitest strips types without checking them, and plain `tsc` skips referenced projects, so a typecheck that runs only late in a test job or only on the root project lets test-file and Vite config type errors reach main. The `checks` job therefore needs only the gate job and runs the full typecheck apart from the test shards.
+In `.github/workflows/ci.yml`, the `typecheck` job runs `pnpm typecheck` from `package.json`, which runs `tsc` over the root project and `tsc -p tsconfig.node.json --noEmit` for `vite.config.ts`. Vitest strips types without checking them, and plain `tsc` skips referenced projects, so a typecheck that runs only late in a test job or only on the root project lets test-file and Vite config type errors reach main. The `typecheck` job therefore needs only the gate job and runs the full typecheck apart from the test shards.
 
 Governs: `.github/workflows/ci.yml`
 

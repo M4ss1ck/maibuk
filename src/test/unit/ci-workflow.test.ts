@@ -15,24 +15,34 @@ function job(name: string): string {
 }
 
 describe("CI workflow", () => {
-  it("typechecks in the fast job, apart from the test shards", () => {
-    expect(packageJson.scripts.typecheck).toBe("tsc && tsc -p tsconfig.node.json --noEmit");
-    const checks = job("checks");
-    expect(checks).toContain("run: pnpm typecheck");
-    expect(checks).toContain("run: pnpm lint");
-    expect(checks).not.toContain("vitest");
-    expect(checks.match(/needs: .*/g)).toEqual(["needs: gate"]);
-  });
-
-  it("runs the strict lint and the deprecation gate in the fast job", () => {
-    const checks = job("checks");
-    expect(checks).toContain("run: pnpm lint");
-    expect(checks).toContain("run: pnpm check:deprecated");
+  it("lints and tests the release changelog generator in the lint job", () => {
     expect(packageJson.scripts.lint).toBe("node scripts/lint.mjs");
+    const lint = job("lint");
+    expect(lint).toContain("run: pnpm lint");
+    expect(lint).toContain("run: pnpm test:release");
   });
 
-  it("typechecks the e2e project in the fast job", () => {
-    expect(job("checks")).toContain("run: pnpm exec tsc --noEmit -p e2e");
+  it("typechecks in the typecheck job, apart from the test shards", () => {
+    expect(packageJson.scripts.typecheck).toBe("tsc && tsc -p tsconfig.node.json --noEmit");
+    const typecheck = job("typecheck");
+    expect(typecheck).toContain("run: pnpm typecheck");
+    expect(typecheck).toContain("run: pnpm exec tsc --noEmit -p e2e");
+  });
+
+  it("runs the deprecation gate in the deprecated job", () => {
+    expect(job("deprecated")).toContain("run: pnpm check:deprecated");
+  });
+
+  it("builds the web target in the build job", () => {
+    expect(job("build")).toContain("run: pnpm build:web");
+  });
+
+  it("runs each fast gate in parallel, apart from the tests and each other", () => {
+    for (const name of ["lint", "typecheck", "deprecated", "build"]) {
+      expect(job(name)).not.toContain("vitest");
+      expect(job(name).match(/needs: .*/g)).toEqual(["needs: gate"]);
+    }
+    expect(() => job("checks")).toThrow();
   });
 
   it("shards the suite and enforces the coverage thresholds only on the merged report", () => {
@@ -97,7 +107,7 @@ describe("CI workflow", () => {
     expect(gate).toContain("|| earlier=0");
 
     const gated = ["if: $", "{{ needs.gate.outputs.run == 'true' }}"].join("");
-    for (const name of ["checks", "agents-budget", "changes"]) {
+    for (const name of ["lint", "typecheck", "deprecated", "build", "agents-budget", "changes"]) {
       expect(job(name)).toContain("needs: gate");
       expect(job(name)).toContain(gated);
     }
@@ -171,7 +181,7 @@ describe("CI workflow", () => {
       ["if: $", "{{ failure() && github.event_name != 'pull_request' }}"].join("")
     );
     expect(report).toContain(
-      "needs: [gate, checks, agents-budget, changes, tests, coverage, plugin-tooling]"
+      "needs: [gate, lint, typecheck, deprecated, build, agents-budget, changes, tests, coverage, plugin-tooling]"
     );
     expect(report).toContain("issues: write");
     expect(report).toContain("--label bug");
