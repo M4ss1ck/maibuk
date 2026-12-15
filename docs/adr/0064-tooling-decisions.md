@@ -292,13 +292,19 @@ Governs: `scripts/clear-bundle-type.mjs`
 
 ### The deprecation gate asks the TypeScript compiler API for suggestion diagnostics because tsc never prints them
 
-scripts/deprecated-apis.mjs fails when code in src, plugins, scripts, or e2e uses a symbol a dependency or the DOM lib marks @deprecated. TypeScript reports those uses as suggestion diagnostics 6385-6387 with reportsDeprecated, and tsc never prints suggestions, so the gate asks the compiler through its API instead. It takes minutes, so it runs in its own CI job, deprecated, rather than pnpm test:guards, and a use with no documented alternative stays only under a deprecated-api marker on the line directly above it giving the reason, with a reasonless or covering-nothing marker failing.
+scripts/deprecated-apis.mjs fails when code in src, plugins, scripts, or e2e uses a symbol a dependency or the DOM lib marks @deprecated. TypeScript reports those uses as suggestion diagnostics 6385-6387 with reportsDeprecated, and tsc never prints suggestions, so the gate asks the compiler through its API instead. It takes tens of seconds, so it runs in its own CI job, deprecated, rather than pnpm test:guards, and a use with no documented alternative stays only under a deprecated-api marker on the line directly above it giving the reason, with a reasonless or covering-nothing marker failing.
 
 Governs: `scripts/deprecated-apis.mjs`
 
 ### The deprecation gate opens exactly the projects that together cover its four gated roots
 
 scripts/deprecated-apis.mjs PROJECTS lists tsconfig.json, e2e/tsconfig.json, and scripts/tsconfig.deprecations.json, which together cover the four roots in GATED_ROOTS: src and plugins through tsconfig.json, e2e through e2e/tsconfig.json, and scripts through scripts/tsconfig.deprecations.json. The gate collects files and diagnostics from the programs those projects open, so coverage holds only while the project list and the gated roots stay in step. Dropping a project, or adding a root without a covering project, would silently stop scanning that root for deprecated APIs.
+
+Governs: `scripts/deprecated-apis.mjs`
+
+### The deprecation gate asks each project only for the gated files no earlier project covered
+
+scripts/deprecated-apis.mjs main asks each project for suggestion diagnostics file by file, on the files gatedFilesByProject assigns to it: the gated files the project includes that no earlier project in PROJECTS already did. Whole-program suggestions also checked library files and the src files that e2e and scripts import, which took 98 of the gate's seconds against 38 per file, for the same findings after deduplication. Going back to whole-program diagnostics brings that time back.
 
 Governs: `scripts/deprecated-apis.mjs`
 

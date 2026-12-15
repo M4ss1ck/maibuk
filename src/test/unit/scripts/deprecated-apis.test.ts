@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deprecationProblems, isGatedFile } from "../../../../scripts/deprecated-apis.mjs";
+import {
+  deprecationProblems,
+  gatedFilesByProject,
+  isGatedFile,
+} from "../../../../scripts/deprecated-apis.mjs";
 
 const root = "/repo";
 
@@ -38,6 +42,29 @@ describe("isGatedFile()", () => {
     ]) {
       expect(isGatedFile(file), file).toBe(false);
     }
+  });
+});
+
+describe("gatedFilesByProject()", () => {
+  it("scans a gated file once, in the first project that includes it", () => {
+    expect(
+      gatedFilesByProject({
+        root,
+        projects: [
+          ["/repo/src/a.ts", "/repo/src/b.ts"],
+          ["/repo/src/a.ts", "/repo/e2e/c.ts"],
+        ],
+      })
+    ).toEqual([["/repo/src/a.ts", "/repo/src/b.ts"], ["/repo/e2e/c.ts"]]);
+  });
+
+  it("leaves out files outside the gated roots", () => {
+    expect(
+      gatedFilesByProject({
+        root,
+        projects: [["/repo/node_modules/x/index.d.ts", "/repo/src/a.ts", "/repo/vite.config.ts"]],
+      })
+    ).toEqual([["/repo/src/a.ts"]]);
   });
 });
 
