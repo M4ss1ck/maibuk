@@ -5,6 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.4] - 2026-12-15
+
+### Fixed
+- La configuración de la habilidad de creación de Plugin ya no elimina una carpeta o archivo real existente allí, y en su lugar advierte
+- La configuración de la habilidad de creación de Plugin ahora funciona de forma fiable en Windows
+
 ## [0.29.3] - 2026-12-14
 
 ### Added

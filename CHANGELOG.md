@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.4] - 2026-12-15
+
+### Fixed
+- Setting up the plugin authoring skill no longer deletes an existing real folder or file there, and warns instead
+- Setting up the plugin authoring skill now works reliably on Windows
+
 ## [0.29.3] - 2026-12-14
 
 ### Added
