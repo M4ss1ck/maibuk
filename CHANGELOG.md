@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-16
+
+### Added
+- Desktop sidebar now has Full, Compact, and Hidden modes, with a narrow icon rail and a temporary drawer for Hidden
+- Canvas widgets can now be shown full screen within the current window
+
+### Changed
+- Resource Usage in Window settings now shows CPU and memory bars and a storage breakdown by app, data, backups, and plugins
+
 ## [0.29.4] - 2026-12-15
 
 ### Fixed
