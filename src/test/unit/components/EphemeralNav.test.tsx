@@ -19,6 +19,8 @@ vi.mock("@/features/settings/store", async () => {
   const state = {
     mainSidebarWidth: 280,
     setMainSidebarWidth: () => {},
+    mainSidebarMode: "full",
+    setMainSidebarMode: () => {},
     hideKeyboardHints: false,
     setHideKeyboardHints: vi.fn(),
     alwaysOnTop: false,

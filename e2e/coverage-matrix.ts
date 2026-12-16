@@ -157,6 +157,27 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "shell-nav-sidebar-modes",
+    area: "shell",
+    workflow:
+      "The Sidebar display menu switches Full, Compact, and Hidden by keyboard; Compact is a 64px icon rail with tooltips and no resize handle, Hidden removes the nav pane and shows a focused Show sidebar button, restoring returns the last visible mode and focuses the current destination, the default shortcut toggles Hidden, the explicit mode Commands run from the Command Palette, and the stored mode and width persist across reloads and the mobile breakpoint; asserts: menu radio state, sidebar width, accessible destinations, tooltip text, focus, Show sidebar button, mobile drawer full labels; persists: yes",
+    edges: [
+      "Hiding from Compact moves focus to Show sidebar; restoring via the shortcut returns Compact and focuses the current destination",
+      "The mobile drawer stays full below md without changing the stored desktop mode",
+    ],
+    terms: [],
+    shortcuts: [
+      "global.toggleMainSidebar",
+      "global.setMainSidebarFull",
+      "global.setMainSidebarCompact",
+      "global.setMainSidebarHidden",
+    ],
+    routes: ["/"],
+    fixture: "empty",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "shell-goto-sequences",
     area: "shell",
     workflow: "g b, g n, g c, g e, g m, g s from Home; asserts: URL + heading per route",

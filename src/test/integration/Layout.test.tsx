@@ -22,9 +22,17 @@ const translations = {
     "panes.navSidebar": "Navigation sidebar",
     "panes.mainContent": "Main content",
     "nav.resizeSidebar": "Resize sidebar",
+    "nav.sidebarDisplay": "Sidebar display",
+    "nav.sidebarDisplayWithMode": "Sidebar display: {{mode}}",
+    "nav.sidebarModes.full": "Full",
+    "nav.sidebarModes.compact": "Compact",
+    "nav.sidebarModes.hidden": "Hidden",
+    "nav.showSidebar": "Show sidebar",
+    "shortcuts.openCommandPalette": "Open command palette",
     "settings.light": "Light",
     "settings.dark": "Dark",
     "settings.system": "System",
+    "settings.themeDropdown": "Theme: {{theme}}",
   },
   es: {
     "app.title": "Maibuk",
@@ -40,15 +48,26 @@ const translations = {
     "panes.navSidebar": "Barra lateral de navegación",
     "panes.mainContent": "Contenido principal",
     "nav.resizeSidebar": "Redimensionar barra lateral",
+    "nav.sidebarDisplay": "Visualización de la barra lateral",
+    "nav.sidebarDisplayWithMode": "Visualización de la barra lateral: {{mode}}",
+    "nav.sidebarModes.full": "Completa",
+    "nav.sidebarModes.compact": "Compacta",
+    "nav.sidebarModes.hidden": "Oculta",
+    "nav.showSidebar": "Mostrar barra lateral",
+    "shortcuts.openCommandPalette": "Abrir paleta de comandos",
     "settings.light": "Claro",
     "settings.dark": "Oscuro",
     "settings.system": "Sistema",
+    "settings.themeDropdown": "Tema: {{theme}}",
   },
 } as const;
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { release?: string; width?: number }) => {
+    t: (
+      key: string,
+      options?: { release?: string; width?: number; mode?: string; theme?: string }
+    ) => {
       if (key === "nav.sidebarWidthValue")
         return i18nState.language === "es"
           ? `${options?.width} píxeles`
@@ -56,11 +75,13 @@ vi.mock("react-i18next", () => ({
       if (key === "releases.badge") return `Maibuk ${options?.release}, What's new`;
       if (key === "releases.badgeWithUpdate")
         return `Maibuk ${options?.release}, What's new, an update is available`;
-      return (
+      const raw =
         translations[i18nState.language as keyof typeof translations][
           key as keyof (typeof translations)["en"]
-        ] ?? key
-      );
+        ] ?? key;
+      if (options?.mode) return raw.replace("{{mode}}", options.mode);
+      if (options?.theme) return raw.replace("{{theme}}", options.theme);
+      return raw;
     },
     i18n: { language: i18nState.language, resolvedLanguage: i18nState.language },
   }),
@@ -74,10 +95,16 @@ import {
   resetPluginContributionsForTests,
   setRegisteredContributions,
 } from "@/features/plugins/contributions-registry";
+import { useCommandPaletteStore } from "@/features/command-palette";
 import { useReleaseStore } from "@/features/releases/store";
 import { useThemeStore } from "@/features/theme/store";
+import { TOOLTIP_OPEN_DELAY } from "@/components/ui/Tooltip";
 import { useSettingsStore } from "@/features/settings/store";
+import { setPluginLifecycleInstance } from "@/features/plugins/lifecycle-instance";
+import type { PluginLifecycle } from "@/features/plugins/types";
+import { useTutorialStore } from "@/features/tutorial/store";
 import { installArrowNavigation } from "@/lib/arrow-navigation";
+import { runCommand } from "@/lib/command-runner";
 import { runTopBackDismiss } from "@/lib/platform/backDismiss";
 import { registerPluginCommands } from "@/lib/shortcut-registry";
 
@@ -145,7 +172,13 @@ describe("Layout", () => {
     localStorage.clear();
     i18nState.language = "en";
     useThemeStore.setState({ theme: "system" });
-    useSettingsStore.setState({ mainSidebarWidth: 280 });
+    useTutorialStore.setState({ status: "idle", run: null });
+    useReleaseStore.setState({ newerReleases: [], isNotesOpen: false });
+    useCommandPaletteStore.setState({ isOpen: false, opener: null, snapshot: new Map() });
+    useSettingsStore.setState({
+      mainSidebarWidth: 280,
+      mainSidebarMode: "full",
+    });
     document.documentElement.classList.remove("dark");
   });
 
@@ -153,6 +186,7 @@ describe("Layout", () => {
     resetPluginContributionsForTests();
     unregisterPluginCommands?.();
     unregisterPluginCommands = null;
+    setPluginLifecycleInstance(null);
   });
 
   function renderLayout(route = "/") {
@@ -608,5 +642,366 @@ describe("Layout", () => {
   it("keeps the Tutorial anchor on the resize handle", () => {
     renderLayout();
     expect(getResizeHandle()).toHaveAttribute("data-tutorial", "books.remember");
+  });
+
+  it("switches to Compact from the sidebar display menu, keeps every destination, and removes the resize handle", async () => {
+    const user = userEvent.setup();
+    const { container } = renderLayout();
+    const trigger = screen.getByRole("button", { name: "Sidebar display: Full" });
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: /Sidebar display/ });
+    expect(screen.getByRole("menuitemradio", { name: "Full" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    await waitFor(() => expect(useSettingsStore.getState().mainSidebarMode).toBe("compact"));
+    const sidebar = screen.getByRole("complementary", { name: "Navigation sidebar" });
+    expect(sidebar).toHaveStyle({ width: "64px" });
+    expect(screen.queryByRole("separator", { name: "Resize sidebar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Primary navigation" })).toBeInTheDocument();
+    for (const name of ["Projects", "Notes", "Canvas", "Ephemeral", "Metrics", "Settings"]) {
+      expect(screen.getByRole("option", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("button", { name: "Sidebar display: Compact" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sidebar display: Compact" })).toHaveFocus();
+    expect(container.querySelector('[data-focus-pane="nav-sidebar"]')).toBe(sidebar);
+    expect(screen.getByRole("button", { name: "Theme: System" })).toBeInTheDocument();
+  });
+
+  it("shows compact tooltips with labels and shortcuts on focus", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({
+      mainSidebarMode: "compact",
+    });
+    renderLayout();
+
+    const notes = screen.getByRole("option", { name: /^Notes/ });
+    notes.focus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Notes");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("GN");
+
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { name: /^Canvas/ })).toHaveFocus();
+  });
+
+  it("waits for the tooltip delay on compact hover and does not flash on a quick sweep", () => {
+    useSettingsStore.setState({
+      mainSidebarMode: "compact",
+    });
+    renderLayout();
+    const notes = screen.getByRole("option", { name: /^Notes/ });
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerEnter(notes);
+      act(() => vi.advanceTimersByTime(TOOLTIP_OPEN_DELAY - 1));
+      expect(screen.queryByRole("tooltip", { name: /^Notes/ })).not.toBeInTheDocument();
+      fireEvent.pointerLeave(notes);
+      act(() => vi.advanceTimersByTime(TOOLTIP_OPEN_DELAY + 100));
+      expect(screen.queryByRole("tooltip", { name: /^Notes/ })).not.toBeInTheDocument();
+
+      fireEvent.pointerEnter(notes);
+      act(() => vi.advanceTimersByTime(TOOLTIP_OPEN_DELAY));
+      expect(screen.getByRole("tooltip", { name: /^Notes/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the focused compact tooltip when a neighbor is hovered and cleared", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({
+      mainSidebarMode: "compact",
+    });
+    renderLayout();
+    const notes = screen.getByRole("option", { name: /^Notes/ });
+    const canvas = screen.getByRole("option", { name: /^Canvas/ });
+
+    notes.focus();
+    await screen.findByRole("tooltip", { name: /^Notes/ });
+    await user.hover(canvas);
+    await user.unhover(canvas);
+
+    expect(screen.getByRole("tooltip", { name: /^Notes/ })).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip", { name: /^Canvas/ })).not.toBeInTheDocument();
+  });
+
+  it("does not steal focus to Show sidebar when the page loads already hidden", () => {
+    useSettingsStore.setState({
+      mainSidebarMode: "hidden",
+    });
+    renderLayout();
+
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+    expect(restore).toBeInTheDocument();
+    expect(restore).not.toHaveFocus();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("orders compact footer actions by their visual and tab order and opens them", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({
+      mainSidebarMode: "compact",
+    });
+    renderLayout();
+    const theme = screen.getByRole("button", { name: "Theme: System" });
+    const display = screen.getByRole("button", { name: "Sidebar display: Compact" });
+    const palette = screen.getByRole("button", { name: "Open command palette" });
+    const release = screen.getByRole("button", {
+      name: `Maibuk ${APP_VERSION}, What's new`,
+    });
+
+    theme.focus();
+    await user.tab();
+    expect(display).toHaveFocus();
+    await user.tab();
+    expect(palette).toHaveFocus();
+    await user.tab();
+    expect(release).toHaveFocus();
+
+    theme.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: /Theme:/ });
+    await user.keyboard("{Escape}");
+
+    palette.focus();
+    await user.keyboard("{Enter}");
+    expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+    useCommandPaletteStore.setState({ isOpen: false });
+
+    release.focus();
+    await user.keyboard("{Enter}");
+    expect(useReleaseStore.getState().isNotesOpen).toBe(true);
+  });
+
+  it("hides the sidebar from the menu, focuses main content instead of Show sidebar, and clears the nav pane", async () => {
+    const user = userEvent.setup();
+    renderLayout("/settings");
+    const trigger = screen.getByRole("button", { name: "Sidebar display: Full" });
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: /Sidebar display/ });
+    await user.keyboard("{End}{Enter}");
+
+    await waitFor(() => expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden"));
+    expect(
+      screen.queryByRole("complementary", { name: "Navigation sidebar" })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "Resize sidebar" })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-focus-pane="nav-sidebar"]')).toBeNull();
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+    expect(restore).not.toHaveFocus();
+    const main = screen.getByRole("main", { name: "Main content" });
+    expect(main).toHaveFocus();
+    expect(main).toHaveClass("md:pl-10", "md:pt-10");
+  });
+
+  it("opens the Hidden sidebar as a temporary drawer without changing the stored mode", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout("/settings");
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+
+    restore.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(
+      within(dialog).getByRole("button", { name: "Sidebar display: Hidden" })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(dialog).getByRole("option", { name: /^Settings/ })).toHaveFocus()
+    );
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
+  });
+
+  it("closes the Hidden sidebar drawer from its close button, backdrop, back dismiss, and a destination", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout("/settings");
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+
+    await user.click(restore);
+    let dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    await user.click(within(dialog).getByRole("button", { name: "Close navigation menu" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
+
+    await user.click(restore);
+    dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    await user.click(screen.getByTestId("sidebar-peek-backdrop"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
+
+    restore.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Primary navigation" });
+    act(() => {
+      expect(runTopBackDismiss()).toBe(true);
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
+
+    await user.click(restore);
+    dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    const notes = within(dialog).getByRole("option", { name: /^Notes/ });
+    notes.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+  });
+
+  it("persists a mode chosen from the Hidden sidebar drawer and closes the drawer", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout();
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+
+    await user.click(restore);
+    const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    const trigger = within(dialog).getByRole("button", { name: "Sidebar display: Hidden" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: /Sidebar display/ });
+    expect(screen.getByRole("menuitemradio", { name: "Hidden" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await user.keyboard("{ArrowUp}{Enter}");
+
+    await waitFor(() => expect(useSettingsStore.getState().mainSidebarMode).toBe("compact"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sidebar display: Compact" })).toHaveFocus();
+  });
+
+  it("focuses main content instead of Show sidebar when the shortcut hides it from inside the sidebar", () => {
+    renderLayout();
+    screen.getByRole("option", { name: /^Notes/ }).focus();
+
+    fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(screen.getByRole("button", { name: "Show sidebar" })).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
+  });
+
+  it("toggles the Hidden sidebar with the default shortcut and returns focus to the workspace", async () => {
+    renderLayout();
+    const background = screen.getByRole("button", { name: "Background action" });
+    background.focus();
+
+    fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
+    expect(background).toHaveFocus();
+
+    fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    await screen.findByRole("dialog", { name: "Primary navigation" });
+
+    fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(background).toHaveFocus();
+  });
+
+  it("binds the explicit sidebar mode Commands for the Command Palette", async () => {
+    renderLayout();
+
+    await act(async () => {
+      expect(await runCommand("global.setMainSidebarCompact", { source: "palette" })).toBe("ran");
+    });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("compact");
+
+    await act(async () => {
+      expect(await runCommand("global.setMainSidebarHidden", { source: "palette" })).toBe("ran");
+    });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+
+    await act(async () => {
+      expect(await runCommand("global.setMainSidebarFull", { source: "palette" })).toBe("ran");
+    });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("full");
+  });
+
+  it("tracks Plugin sidebar surfaces only while the sidebar is visible", async () => {
+    const user = userEvent.setup();
+    const surfaceReached = vi.fn();
+    const surfaceLeft = vi.fn();
+    const lifecycle = {
+      launchScanned: () => true,
+      onLaunchScanned: () => () => {},
+      state: () => null,
+      launchRefusal: () => null,
+      subscribe: () => () => {},
+      surfaceReached,
+      surfaceLeft,
+      intend: vi.fn(),
+    } as unknown as PluginLifecycle;
+    setPluginLifecycleInstance(lifecycle);
+    registerPluginSidebarEntry();
+    renderLayout();
+
+    expect(surfaceReached).toHaveBeenCalledWith("sample", "sidebar:report");
+
+    act(() => useSettingsStore.getState().setMainSidebarMode("compact"));
+    expect(surfaceLeft).not.toHaveBeenCalled();
+
+    act(() => useSettingsStore.getState().setMainSidebarMode("hidden"));
+    expect(surfaceLeft).toHaveBeenCalledWith("sample", "sidebar:report");
+
+    surfaceReached.mockClear();
+    surfaceLeft.mockClear();
+    act(() => useSettingsStore.getState().setMainSidebarMode("full"));
+    expect(surfaceReached).toHaveBeenCalledWith("sample", "sidebar:report");
+
+    surfaceReached.mockClear();
+    surfaceLeft.mockClear();
+    act(() => useSettingsStore.getState().setMainSidebarMode("hidden"));
+    expect(surfaceLeft).toHaveBeenCalledWith("sample", "sidebar:report");
+    surfaceReached.mockClear();
+    surfaceLeft.mockClear();
+    await user.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(surfaceReached).toHaveBeenCalledWith("sample", "sidebar:report");
+    await user.click(screen.getByTestId("sidebar-peek-backdrop"));
+    await waitFor(() => expect(surfaceLeft).toHaveBeenCalledWith("sample", "sidebar:report"));
+  });
+
+  it("temporarily shows the Full sidebar during a Tutorial without changing the stored mode", () => {
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout();
+    expect(
+      screen.queryByRole("complementary", { name: "Navigation sidebar" })
+    ).not.toBeInTheDocument();
+
+    act(() => useTutorialStore.setState({ status: "running" }));
+    expect(screen.getByRole("complementary", { name: "Navigation sidebar" })).toHaveStyle({
+      width: "280px",
+    });
+    expect(screen.getByRole("separator", { name: "Resize sidebar" })).toHaveAttribute(
+      "data-tutorial",
+      "books.remember"
+    );
+    expect(screen.queryByRole("button", { name: "Show sidebar" })).not.toBeInTheDocument();
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+
+    act(() => useTutorialStore.setState({ status: "idle" }));
+    expect(
+      screen.queryByRole("complementary", { name: "Navigation sidebar" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
   });
 });

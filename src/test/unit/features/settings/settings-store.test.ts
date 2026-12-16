@@ -56,6 +56,7 @@ describe("useSettingsStore", () => {
       backupDirectory: null,
       backupListPage: 1,
       backupListPageSize: 10,
+      mainSidebarMode: "full",
       sidebarWidth: 256,
       notesSidebarWidth: 256,
       toolbarExpanded: false,
@@ -120,6 +121,47 @@ describe("useSettingsStore", () => {
       expect(state.lastNoteId).toBeNull();
       expect(state.editorAutoClose).toBe(false);
       expect(state.editorOpeningMarks).toBe(false);
+      expect(state.mainSidebarMode).toBe("full");
+    });
+  });
+
+  describe("main sidebar display mode", () => {
+    it("switches between full, compact, and hidden", () => {
+      const store = useSettingsStore.getState();
+      store.setMainSidebarMode("compact");
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("compact");
+
+      store.setMainSidebarMode("hidden");
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+
+      store.setMainSidebarMode("full");
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("full");
+    });
+
+    it("normalizes unknown persisted sidebar modes to full", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { mainSidebarMode: "floating" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+      const state = useSettingsStore.getState();
+      expect(state.mainSidebarMode).toBe("full");
+    });
+
+    it("keeps a valid hidden mode on rehydrate", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { mainSidebarMode: "hidden" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+      const state = useSettingsStore.getState();
+      expect(state.mainSidebarMode).toBe("hidden");
     });
   });
 

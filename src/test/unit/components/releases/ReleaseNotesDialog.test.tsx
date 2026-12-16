@@ -161,4 +161,27 @@ describe("Release Notes dialog", () => {
     expect(within(dialog).getAllByRole("heading", { level: 3 })[0]).toHaveTextContent("99.1.0");
     expect(within(dialog).getByRole("button", { name: "releases.downloadPage" })).toBeVisible();
   });
+
+  it("renders the compact badge as an icon button with a tooltip and update dot", async () => {
+    const user = userEvent.setup();
+    useReleaseStore.setState({ newerReleases: NEWER });
+    render(
+      <>
+        <ReleaseBadge variant="compact" />
+        <ReleaseNotesDialog />
+      </>
+    );
+    const compact = screen.getByRole("button", {
+      name: `releases.badgeWithUpdate:${APP_VERSION}`,
+    });
+    expect(compact).not.toHaveTextContent(APP_VERSION);
+    expect(compact.querySelector("[data-release-update-dot]")).not.toBeNull();
+
+    compact.focus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      `releases.badgeWithUpdate:${APP_VERSION}`
+    );
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "releases.title" })).toBeInTheDocument();
+  });
 });

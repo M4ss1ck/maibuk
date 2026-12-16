@@ -139,6 +139,26 @@ export const COMMANDS = {
       },
     },
   },
+  "global.toggleMainSidebar": {
+    labelKey: "shortcuts.toggleMainSidebar",
+    contexts: ["global"],
+    defaults: [["Mod+Shift+\\"]],
+  },
+  "global.setMainSidebarFull": {
+    labelKey: "shortcuts.setMainSidebarFull",
+    contexts: ["global"],
+    defaults: [],
+  },
+  "global.setMainSidebarCompact": {
+    labelKey: "shortcuts.setMainSidebarCompact",
+    contexts: ["global"],
+    defaults: [],
+  },
+  "global.setMainSidebarHidden": {
+    labelKey: "shortcuts.setMainSidebarHidden",
+    contexts: ["global"],
+    defaults: [],
+  },
   "global.gotoMetrics": {
     labelKey: "shortcuts.gotoMetrics",
     contexts: ["global"],

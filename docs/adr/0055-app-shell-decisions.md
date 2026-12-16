@@ -174,3 +174,27 @@ Governs: `src/components/Layout.tsx`, `e2e/specs/shell.spec.ts`
 In e2e/specs/shell.spec.ts, the Plugin sidebar test requires Books through Ephemeral, then Echoes, then Metrics and Settings, with arrows following that visual order. src/components/Layout.tsx builds scrollNavItems from the core destinations and Plugin entries, then renders pinnedNavigationItems in a separate section after them. Moving a Plugin entry into or past the pinned section displaces Metrics and Settings and breaks the pin.
 
 Governs: `e2e/specs/shell.spec.ts`, `src/components/Layout.tsx`
+
+### The main sidebar has Full, Compact, and Hidden desktop modes, and mobile ignores them
+
+In src/components/Layout.tsx the main sidebar renders Full, a fixed 64px icon-only Compact rail, or Hidden, all from one navigation list. The mode is device-local. Below md the existing mobile drawer stays full and never reads the desktop mode. Full keeps its resize handle and saved width; Compact omits the handle and shows controlled tooltips. Hidden unmounts the navigation sidebar and Plugin sidebar surfaces, and reserves a 40px top-left workspace clearance so the Show sidebar button never covers Ephemeral or Plugin page controls.
+
+Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
+
+### Show sidebar opens a temporary desktop drawer without changing Hidden
+
+In src/components/Layout.tsx Show sidebar and the toggle Command open a desktop drawer with the Full sidebar while mainSidebarMode stays hidden. Its close button, Escape, backdrop, back dismiss, or choosing a destination closes it; choosing Full or Compact from its display menu persists that mode. Writing the last visible mode from Show sidebar turned a temporary reveal into a preference change, so mainSidebarLastVisibleMode is gone.
+
+Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
+
+### A Tutorial temporarily shows the Full sidebar without changing the stored mode
+
+In src/components/Layout.tsx an active Tutorial status overrides the effective sidebar mode to Full, so the Books steps keep their navigation and resize-handle anchors. The stored mode returns when the Tutorial ends. Letting Hidden or Compact hide those anchors leaves Tutorial steps with no target, and writing Full to the store changes a preference the author chose.
+
+Governs: `src/components/Layout.tsx`
+
+### Compact navigation tooltips live inside the ListBoxItem with controlled open state
+
+In src/components/Layout.tsx compact rows render their Tooltip inside the ListBoxItem around the icon with Tooltip's own reference interactions off. Row focus opens it immediately and owns it over hover; hover waits the shared 500ms delay. Wrapping a ListBoxItem in Tooltip breaks the React Aria collection's arrow navigation, and letting Tooltip watch the icon span closes it while the pointer is still over the row.
+
+Governs: `src/components/Layout.tsx`, `src/components/ui/Tooltip.tsx`

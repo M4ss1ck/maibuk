@@ -33,5 +33,11 @@ export const APPEARANCE_SECTION = {
       descriptionKey: "settings.primaryColorDescription",
       keywordsKey: "settings.keywords.primaryColor",
     },
+    {
+      id: "mainSidebarMode",
+      labelKey: "settings.mainSidebarMode",
+      descriptionKey: "settings.mainSidebarModeDescription",
+      keywordsKey: "settings.keywords.mainSidebarMode",
+    },
   ],
 } as const satisfies SettingsSectionDef;

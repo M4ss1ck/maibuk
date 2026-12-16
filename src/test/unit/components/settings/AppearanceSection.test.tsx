@@ -9,6 +9,10 @@ import { useThemeStore } from "@/features/theme/store";
 const { strings } = vi.hoisted(() => ({
   strings: {
     "settings.einkMode": "E-ink mode",
+    "settings.mainSidebarMode": "Sidebar display",
+    "nav.sidebarModes.full": "Full",
+    "nav.sidebarModes.compact": "Compact",
+    "nav.sidebarModes.hidden": "Hidden",
     "settings.primaryColorEinkNote":
       "E-ink mode uses ink instead of the primary color. Your color returns when you turn it off.",
   } as Record<string, string>,
@@ -48,6 +52,7 @@ describe("AppearanceSection — E-ink mode", () => {
       appFontSize: 16,
       appFont: "sans",
       primaryColor: CUSTOM_PRIMARY_COLOR,
+      mainSidebarMode: "full",
     });
   });
 
@@ -82,5 +87,25 @@ describe("AppearanceSection — E-ink mode", () => {
     expect(screen.queryByText(strings["settings.primaryColorEinkNote"])).toBeNull();
     expect(useSettingsStore.getState().primaryColor).toBe(CUSTOM_PRIMARY_COLOR);
     expect(useSettingsStore.getState().primaryColor).not.toBe(DEFAULT_PRIMARY_COLOR);
+  });
+
+  it("switches the sidebar display mode from the radio group with the arrow keys", async () => {
+    const user = userEvent.setup();
+    render(<AppearanceSection />);
+
+    const group = screen.getByRole("radiogroup", { name: "Sidebar display" });
+    const full = within(group).getByRole("radio", { name: "Full" });
+    const compact = within(group).getByRole("radio", { name: "Compact" });
+    const hidden = within(group).getByRole("radio", { name: "Hidden" });
+
+    expect(full).toBeChecked();
+    full.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(compact).toBeChecked();
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("compact");
+
+    await user.keyboard("{ArrowRight}");
+    expect(hidden).toBeChecked();
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
   });
 });

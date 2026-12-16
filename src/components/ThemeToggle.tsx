@@ -7,6 +7,7 @@ import { Tooltip } from "@/components/ui";
 
 interface ThemeToggleProps {
   variant?: "inline" | "dropdown";
+  menuPlacement?: "bottom end" | "right";
 }
 
 const THEME_COMMAND_IDS = {
@@ -15,7 +16,10 @@ const THEME_COMMAND_IDS = {
   system: "global.themeSystem",
 } as const;
 
-export function ThemeToggle({ variant = "inline" }: ThemeToggleProps) {
+export function ThemeToggle({
+  variant = "inline",
+  menuPlacement = "bottom end",
+}: ThemeToggleProps) {
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
 
@@ -45,7 +49,7 @@ export function ThemeToggle({ variant = "inline" }: ThemeToggleProps) {
           </Button>
         </Tooltip>
         <Popover
-          placement="bottom end"
+          placement={menuPlacement}
           className="bg-background border border-border rounded-lg shadow-lg py-1 min-w-30 z-50 dropdown-enter outline-none"
         >
           <Menu

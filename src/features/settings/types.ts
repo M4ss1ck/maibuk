@@ -41,8 +41,18 @@ export function clampEditorZoom(percent: number): number {
   return Math.max(EDITOR_ZOOM_MIN, Math.min(EDITOR_ZOOM_MAX, snapped));
 }
 
+export const MAIN_SIDEBAR_MODES = ["full", "compact", "hidden"] as const;
+export type MainSidebarMode = (typeof MAIN_SIDEBAR_MODES)[number];
+
+export function normalizeMainSidebarMode(value: unknown): MainSidebarMode {
+  return typeof value === "string" && (MAIN_SIDEBAR_MODES as readonly string[]).includes(value)
+    ? (value as MainSidebarMode)
+    : "full";
+}
+
 export const MAIN_SIDEBAR_MIN_WIDTH = 200;
 export const MAIN_SIDEBAR_MAX_WIDTH = 480;
+export const MAIN_SIDEBAR_COMPACT_WIDTH = 64;
 
 export const SIDE_PANEL_MIN_WIDTH = 200;
 export const SIDE_PANEL_MAX_WIDTH = 480;
@@ -178,6 +188,7 @@ export interface Settings {
   backupListPageSize: BackupListPageSize;
 
   mainSidebarWidth: number;
+  mainSidebarMode: MainSidebarMode;
   sidebarWidth: number;
   notesSidebarWidth: number;
   toolbarExpanded: boolean;
