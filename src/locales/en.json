@@ -1040,6 +1040,18 @@
     "closeToTrayDescription": "Hide to the system tray instead of quitting when you close the window",
     "trayResourceUsage": "Show resource usage in tray",
     "trayResourceUsageDescription": "List the processor time, memory, and disk space Maibuk itself uses in the system tray menu",
+    "resourceUsage": {
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Storage",
+      "app": "App",
+      "data": "Data",
+      "backups": "Backups",
+      "plugins": "Plugins",
+      "cpuUsage": "CPU usage",
+      "ramUsage": "RAM usage",
+      "storageBreakdown": "Storage breakdown by category"
+    },
     "editor": "Editor",
     "spellCheck": "Spell check",
     "spellCheckDescription": "Underline misspellings as you type",

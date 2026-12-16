@@ -86,6 +86,12 @@ In src-tauri/src/resource_usage/mod.rs, Resource Usage settings live in the fron
 
 Governs: `src-tauri/src/resource_usage/mod.rs` symbol `configure_tray`
 
+### Send numeric Resource Usage values to Settings, not tray wording
+
+In src-tauri/src/resource_usage/mod.rs, Summary carries raw shares and byte counts: cpu share, ram bytes and share, and storage total with App, Data, Backups, and Plugins sizes. Settings formats them in the author's locale to draw bars, while the tray keeps formatting its own lines from Labels. Preformatted strings would make the panel parse display text to size bars. Keep the Summary fields in sync with ResourceUsageSummary in src/lib/platform/types.ts.
+
+Governs: `src-tauri/src/resource_usage/mod.rs` symbol `Summary`
+
 ### Take the first CPU sample pair 500 ms apart in FIRST_PROCESS_INTERVAL
 
 In src-tauri/src/resource_usage/mod.rs, FIRST_PROCESS_INTERVAL spaces the first two CPU samples 500 ms apart because computing a share needs two samples. That fills the CPU line well inside a second of the toggle turning on. Using the normal 2 s interval first would leave the CPU line blank for that longer span.

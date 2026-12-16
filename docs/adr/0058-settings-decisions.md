@@ -38,15 +38,21 @@ SyncSection in src/components/settings/SyncSection.tsx copies apiUrl into the sy
 
 Governs: `src/components/settings/SyncSection.tsx`
 
-### The Resource Usage line in Settings is not a live region
+### The Resource Usage panel in Settings is not a live region
 
-ResourceUsageLine in src/components/settings/WindowSection.tsx renders the CPU, RAM, and storage summary that Rust words and pushes, without role status or aria-live. The Rust side pushes every 2 s (PROCESS_INTERVAL in src-tauri/src/resource_usage/mod.rs), so a live region would make screen readers announce it continuously over everything else.
+ResourceUsagePanel in src/components/settings/WindowSection.tsx renders the CPU and RAM progress bars, the storage composition bar, and its legend without role status or aria-live. The Rust side pushes every 2 s (PROCESS_INTERVAL in src-tauri/src/resource_usage/mod.rs), so a live region would make screen readers announce it continuously over everything else.
 
 Governs: `src/components/settings/WindowSection.tsx`
 
-### ResourceUsageLine subscribes to Resource Usage pushes before its first read and never lets the read overwrite a push
+### ResourceUsagePanel subscribes to Resource Usage pushes before its first read and never lets the read overwrite a push
 
-ResourceUsageLine in src/components/settings/WindowSection.tsx calls onResourceUsageSummary before getResourceUsageSummary and applies the read only when no summary is shown yet. Reading first would lose a push that lands while the read is in flight, and letting the read overwrite would replace a newer pushed summary with an older one.
+ResourceUsagePanel in src/components/settings/WindowSection.tsx calls onResourceUsageSummary before getResourceUsageSummary and applies the read only when no summary is shown yet. Reading first would lose a push that lands while the read is in flight, and letting the read overwrite would replace a newer pushed summary with an older one.
+
+Governs: `src/components/settings/WindowSection.tsx`
+
+### The Resource Usage panel waits for CPU, RAM, and the storage total
+
+ResourceUsagePanel in src/components/settings/WindowSection.tsx renders nothing until the pushed summary has CPU, RAM, and a storage total. A partial summary would draw bars for values the author cannot compare yet. Individual storage categories may still be unreadable after the walk; those show a dash in the legend and no bar segment, so one denied folder never hides the panel.
 
 Governs: `src/components/settings/WindowSection.tsx`
 

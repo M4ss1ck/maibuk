@@ -231,10 +231,23 @@ export interface TrayLabels {
   decimalSeparator: string;
 }
 
+export interface ResourceUsageRam {
+  bytes: number;
+  share: number;
+}
+
+export interface ResourceUsageStorage {
+  total: number | null;
+  app: number | null;
+  data: number | null;
+  backups: number | null;
+  plugins: number | null;
+}
+
 export interface ResourceUsageSummary {
-  cpu: string;
-  ram: string;
-  storage: string;
+  cpu: number | null;
+  ram: ResourceUsageRam | null;
+  storage: ResourceUsageStorage;
 }
 
 export interface TrayConfig {

@@ -1040,6 +1040,18 @@
     "closeToTrayDescription": "Ocultar en la bandeja del sistema en lugar de cerrar la aplicación",
     "trayResourceUsage": "Mostrar uso de recursos en la bandeja",
     "trayResourceUsageDescription": "Muestra en el menú de la bandeja del sistema el tiempo de procesador, la memoria y el espacio en disco que usa Maibuk",
+    "resourceUsage": {
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Almacenamiento",
+      "app": "Aplicación",
+      "data": "Datos",
+      "backups": "Copias de seguridad",
+      "plugins": "Plugins",
+      "cpuUsage": "Uso de CPU",
+      "ramUsage": "Uso de RAM",
+      "storageBreakdown": "Desglose del almacenamiento por categoría"
+    },
     "editor": "Editor",
     "spellCheck": "Corrector ortográfico",
     "spellCheckDescription": "Subraya errores mientras escribes",

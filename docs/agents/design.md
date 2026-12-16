@@ -49,6 +49,10 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 | `--color-card`        | `#ffffff` | `#292524` | `bg-card`                    |
 | `--color-destructive` | `#ef4444` | `#f87171` | `bg-destructive`             |
 | `--color-success`     | `#22c55e` | `#4ade80` | `text-success`               |
+| `--color-chart-1`     | `#2563eb` | `#60a5fa` | Resource Usage storage: App      |
+| `--color-chart-2`     | `#16a34a` | `#4ade80` | Resource Usage storage: Data     |
+| `--color-chart-3`     | `#d97706` | `#fbbf24` | Resource Usage storage: Backups  |
+| `--color-chart-4`     | `#7c3aed` | `#a78bfa` | Resource Usage storage: Plugins  |
 
 ### Rules
 
@@ -61,6 +65,7 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 - **Border radius**: Consistently `rounded-lg` across the codebase
 - **Clickable cards show the pointer**: put `cursor-pointer` on the card's `GridListItem`. A `<button>` inside the card does not inherit it (the browser sets `cursor: default` on buttons), so a button that opens the card also needs `cursor-pointer`, and an `<input>` inside needs `cursor-text`. See `src/components/canvas/CanvasCard.tsx`
 - **Update download bars**: a `<progress>` for an Update takes `progress-update` (`src/index.css`): the New chip's amber, a fill that clears 3:1 in both themes, and a moving band when the size is unknown, which `appearance: none` would otherwise leave blank in WebKit
+- **Resource Usage bars**: CPU and RAM horizontal bars use `bg-primary` with a `bg-muted` track and a subtle motion-safe width transition. The Storage composition bar uses `bg-chart-1` to `bg-chart-4` in App, Data, Backups, Plugins order, with 2px gaps and a 2px minimum width for nonzero segments. E-ink mode adds monochrome patterns through `.eink [data-resource-segment="..."]` so color never carries meaning alone, and the always-visible legend names each segment
 - **Scrollbars follow the theme by themselves**: `src/index.css` sets `color-scheme` on `:root` and `.dark` and styles every scroll container's scrollbar globally, so a new scroll box needs no class. Do not set `scrollbar-color` or `scrollbar-width` on a box: Chromium then drops the `::-webkit-scrollbar` styling and draws its default bar
 - **Panel layout responds to its container, not the viewport**: content sits beside a resizable sidebar, so a viewport breakpoint (`md:`) does not describe the space a panel actually has. Mark the wrapper `@container` and use container variants (`@md:`, `@3xl:`) for anything laid out inside the main content area — see the notes filter panel in `src/pages/NotesGallery.tsx`. Viewport breakpoints stay correct for the outermost page shell. Exception: the Book editor's `<main>` is not a container, because the Chapter pane drag resizes it every frame and a size container there misses the WebKit frame budget (`CODING_STANDARDS.md`, "Known footguns", "Resizing a pane beside the editor")
 - **Touch compatibility**: No hover-only controls (`CODING_STANDARDS.md`, "Keyboard and accessibility", item 7). Use `pointer-coarse:` for touch-only visibility and larger touch targets, never a viewport breakpoint; desktop hover affordances stay as they are
