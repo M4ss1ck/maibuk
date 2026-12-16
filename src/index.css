@@ -20,6 +20,11 @@
   --color-destructive-hover: #dc2626;
   --color-success: #22c55e;
 
+  --color-chart-1: #2563eb;
+  --color-chart-2: #16a34a;
+  --color-chart-3: #d97706;
+  --color-chart-4: #7c3aed;
+
   --color-status-draft-bg: #e7e5e4;
   --color-status-draft-text: #78716c;
   --color-status-progress-bg: #dbeafe;
@@ -76,6 +81,11 @@
   --color-destructive: #f87171;
   --color-destructive-hover: #ef4444;
   --color-success: #4ade80;
+
+  --color-chart-1: #60a5fa;
+  --color-chart-2: #4ade80;
+  --color-chart-3: #fbbf24;
+  --color-chart-4: #a78bfa;
 
   --color-table-border: #36312d;
   --color-table-header: #2f2a26;
@@ -1823,6 +1833,10 @@ li.footnote-item,
   --color-destructive: #000;
   --color-destructive-hover: #000;
   --color-success: #000;
+  --color-chart-1: #000;
+  --color-chart-2: #000;
+  --color-chart-3: #000;
+  --color-chart-4: #000;
   --color-border: #000;
   --color-table-border: #000;
   --color-info-link: #000;
@@ -1869,6 +1883,10 @@ li.footnote-item,
   --color-destructive: #fff;
   --color-destructive-hover: #fff;
   --color-success: #fff;
+  --color-chart-1: #fff;
+  --color-chart-2: #fff;
+  --color-chart-3: #fff;
+  --color-chart-4: #fff;
   --color-border: #fff;
   --color-table-border: #fff;
   --color-info-link: #fff;
@@ -1891,6 +1909,25 @@ li.footnote-item,
   --color-primary-foreground: #000 !important;
   /* biome-ignore lint/complexity/noImportantStyles: the stored accent color is applied as an inline style on <html>, and only !important outranks it. */
   --color-primary-hover-foreground: #000 !important;
+}
+
+.eink [data-resource-segment="data"] {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 2px,
+    var(--color-background) 2px 4px
+  );
+}
+
+.eink [data-resource-segment="backups"] {
+  background-image: radial-gradient(circle, var(--color-background) 1px, transparent 1.25px);
+  background-size: 4px 4px;
+}
+
+.eink [data-resource-segment="plugins"] {
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 3px, var(--color-background) 3px 4px),
+    repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-background) 3px 4px);
 }
 
 .eink .editor-content mark {

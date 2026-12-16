@@ -153,6 +153,19 @@ describe("E-ink palette", () => {
     expect([...missing]).toEqual([]);
   });
 
+  it("patterns the storage segments in e-ink mode so their colors do not carry meaning alone", () => {
+    const bodies = (["data", "backups", "plugins"] as const).map((segment) => {
+      const rule = rules.find((candidate) =>
+        candidate.selectors.includes(`.eink [data-resource-segment="${segment}"]`)
+      );
+      expect(rule?.body, segment).toMatch(/background-image:/);
+      return (rule?.body ?? "").replace(/\s+/g, " ").trim();
+    });
+    expect(new Set(bodies).size).toBe(3);
+    const chartTokens = themeTokens.filter((token) => token.startsWith("--color-chart-"));
+    expect(chartTokens).toHaveLength(4);
+  });
+
   it("draws the Switch thumb and pressed toggles in ink, with an ink edge because a white thumb and a shadow-drawn pressed state vanish on paper", () => {
     const switchSource = readFileSync(join(process.cwd(), "src/components/ui/Switch.tsx"), "utf8");
     expect(switchSource).toContain("switch-thumb");

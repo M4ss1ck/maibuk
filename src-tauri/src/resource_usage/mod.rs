@@ -115,9 +115,24 @@ impl Run {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Summary {
-    pub cpu: String,
-    pub ram: String,
-    pub storage: String,
+    pub cpu: Option<f64>,
+    pub ram: Option<RamSummary>,
+    pub storage: StorageSummary,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RamSummary {
+    pub bytes: u64,
+    pub share: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StorageSummary {
+    pub total: Option<u64>,
+    pub app: Option<u64>,
+    pub data: Option<u64>,
+    pub backups: Option<u64>,
+    pub plugins: Option<u64>,
 }
 
 #[derive(Default)]
@@ -241,7 +256,7 @@ impl ResourceUsage {
             return None;
         }
         let values = *self.0.values.lock().unwrap();
-        Some(texts(&self.0.labels.lock().unwrap(), &values).summary())
+        Some(summary_of(&values))
     }
 
     pub fn refresh_storage(&self) {
@@ -333,7 +348,7 @@ impl ResourceUsage {
         let text = texts(&self.0.labels.lock().unwrap(), values);
         let app = self.0.app.lock().unwrap().clone();
         if let Some(app) = app {
-            let _ = app.emit(SUMMARY_EVENT, text.summary());
+            let _ = app.emit(SUMMARY_EVENT, summary_of(values));
         }
         let Some(lines) = self.0.lines.lock().unwrap().clone() else {
             return;
@@ -445,13 +460,17 @@ struct Texts {
     storage: [String; 4],
 }
 
-impl Texts {
-    fn summary(&self) -> Summary {
-        Summary {
-            cpu: self.cpu.clone(),
-            ram: self.ram.clone(),
-            storage: self.total.clone(),
-        }
+fn summary_of(values: &Values) -> Summary {
+    Summary {
+        cpu: values.cpu,
+        ram: values.ram.map(|(bytes, share)| RamSummary { bytes, share }),
+        storage: StorageSummary {
+            total: values.total,
+            app: values.storage[0],
+            data: values.storage[1],
+            backups: values.storage[2],
+            plugins: values.storage[3],
+        },
     }
 }
 
@@ -659,6 +678,40 @@ mod tests {
             accepted_backup_directory("/mnt/backups", default, None),
             None
         );
+    }
+
+    #[test]
+    fn the_summary_carries_raw_values_for_bars() {
+        const MB: u64 = 1024 * 1024;
+        let values = Values {
+            cpu: Some(0.034),
+            ram: Some((412 * MB, 0.026)),
+            storage: [Some(98 * MB), Some(1_200 * MB), None, Some(4 * MB)],
+            total: Some(1_302 * MB),
+            run: 1,
+        };
+        assert_eq!(
+            summary_of(&values),
+            Summary {
+                cpu: Some(0.034),
+                ram: Some(RamSummary {
+                    bytes: 412 * MB,
+                    share: 0.026,
+                }),
+                storage: StorageSummary {
+                    total: Some(1_302 * MB),
+                    app: Some(98 * MB),
+                    data: Some(1_200 * MB),
+                    backups: None,
+                    plugins: Some(4 * MB),
+                },
+            }
+        );
+        let mid_walk = Values {
+            total: None,
+            ..values
+        };
+        assert_eq!(summary_of(&mid_walk).storage.total, None);
     }
 
     #[test]
