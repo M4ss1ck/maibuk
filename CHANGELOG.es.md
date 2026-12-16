@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-16
+
+### Added
+- La barra lateral de escritorio ahora tiene los modos Completo, Compacto y Oculto, con una barra estrecha de iconos y un cajón temporal para el modo Oculto
+- Los widgets del lienzo ahora se pueden mostrar a pantalla completa dentro de la ventana actual
+
+### Changed
+- Uso de recursos en los ajustes de Ventana ahora muestra barras de CPU y memoria y un desglose del almacenamiento por aplicación, datos, copias de seguridad y plugins
+
 ## [0.29.4] - 2026-12-15
 
 ### Fixed
