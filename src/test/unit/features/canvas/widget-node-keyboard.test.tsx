@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { ReactFlow, ReactFlowProvider, type NodeChange } from "@xyflow/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
+import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
 import { nodeTypes } from "@/features/canvas/nodes";
 import { toFlowNodes } from "@/features/canvas/reactFlowAdapter";
 import { useCanvasStore } from "@/features/canvas/store";
@@ -56,6 +58,7 @@ beforeEach(() => {
     colorPreview: null,
     imageDialog: null,
     widgetCodeNodeId: null,
+    widgetFullscreenNodeId: null,
     widgetCodeTab: null,
     widgetHtmlPreview: null,
   });
@@ -143,14 +146,18 @@ function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
   return init?.[2][0];
 }
 
-async function chooseActivateWidget(user: ReturnType<typeof userEvent.setup>) {
+async function chooseMenuItem(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
   await openItemMenu(user);
-  const item = screen.getByRole("menuitem", { name: /canvas\.activateWidget/ });
-  for (let step = 0; step < 8 && document.activeElement !== item; step += 1) {
+  const item = screen.getByRole("menuitem", { name });
+  for (let step = 0; step < 12 && document.activeElement !== item; step += 1) {
     await user.keyboard("{ArrowDown}");
   }
   expect(item).toHaveFocus();
   await user.keyboard("{Enter}");
+}
+
+async function chooseActivateWidget(user: ReturnType<typeof userEvent.setup>) {
+  await chooseMenuItem(user, /canvas\.activateWidget/);
 }
 
 describe("a Canvas Widget in a real React Flow", () => {
@@ -484,5 +491,123 @@ describe("a Canvas Widget in a real React Flow", () => {
   it("ignores the pointer while the Canvas viewport moves", async () => {
     const { frame } = await renderWidgetFlow();
     expect(frame).toHaveClass("in-data-canvas-moving:pointer-events-none");
+  });
+});
+
+describe("a full screen Canvas Widget", () => {
+  it("opens from the node menu, keeps the same frame mounted, and labels the dialog", async () => {
+    const user = userEvent.setup();
+    const { node, frame } = await renderWidgetFlow();
+
+    await user.tab();
+    expect(node).toHaveFocus();
+    await chooseMenuItem(user, /canvas\.fullscreenWidget/);
+
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBe(widget.id));
+    await waitFor(() => expect(frame).toHaveFocus());
+    expect(screen.getByTitle("Novel map")).toBe(frame);
+    expect(frame).toHaveClass("pointer-events-auto");
+    expect(frame).toHaveAttribute("tabindex", "0");
+
+    const root = frame.parentElement as HTMLElement;
+    expect(root).toHaveAttribute("data-widget-fullscreen");
+    expect(root).toHaveAttribute("role", "dialog");
+    expect(root).toHaveAttribute("aria-label", "Novel map");
+    expect(root.querySelector("[data-widget-drag-strip]")).toBeNull();
+    expect(screen.queryByText("Novel map")).toBeNull();
+    expect(screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" })).toBeInTheDocument();
+  });
+
+  it("exits when the Widget document relays Escape and returns focus to the node", async () => {
+    const user = userEvent.setup();
+    const { node, frame } = await renderWidgetFlow();
+    const port = captureWidgetPort(frame);
+
+    await user.tab();
+    await chooseMenuItem(user, /canvas\.fullscreenWidget/);
+    await waitFor(() => expect(frame).toHaveFocus());
+
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_ESCAPE_MESSAGE });
+    });
+
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
+    await waitFor(() => expect(node).toHaveFocus());
+    expect(screen.getByTitle("Novel map")).toBe(frame);
+    expect(frame).toHaveClass("pointer-events-none");
+    expect(frame).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("traps Tab between the frame and the exit button and exits from the button", async () => {
+    const user = userEvent.setup();
+    const { node, frame } = await renderWidgetFlow();
+    const outside = document.createElement("button");
+    outside.textContent = "Outside";
+    document.body.append(outside);
+
+    await user.tab();
+    await chooseMenuItem(user, /canvas\.fullscreenWidget/);
+    await waitFor(() => expect(frame).toHaveFocus());
+
+    await user.tab();
+    const exit = screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" });
+    expect(exit).toHaveFocus();
+    await user.tab();
+    expect(frame).toHaveFocus();
+    expect(outside).not.toHaveFocus();
+
+    await user.tab();
+    expect(exit).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
+    await waitFor(() => expect(node).toHaveFocus());
+    expect(frame).toHaveAttribute("tabindex", "-1");
+    outside.remove();
+  });
+
+  it("binds Full screen as a Command on a focused Widget and runs its custom shortcut", async () => {
+    useShortcutSettingsStore
+      .getState()
+      .setCommandShortcuts("canvasNode.fullscreenWidget", [["Mod+Shift+f"]]);
+    try {
+      const user = userEvent.setup();
+      const { node } = await renderWidgetFlow();
+
+      await user.tab();
+      expect(node).toHaveFocus();
+      expect(
+        useBoundShortcutStore.getState().counts["canvasNode.fullscreenWidget"]
+      ).toBeGreaterThan(0);
+
+      await user.keyboard("{Control>}{Shift>}F{/Shift}{/Control}");
+
+      await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBe(widget.id));
+    } finally {
+      useShortcutSettingsStore.getState().resetCommandShortcuts("canvasNode.fullscreenWidget");
+    }
+  });
+
+  it("closes full screen before opening Edit code from the Widget context menu", async () => {
+    const { frame } = await renderWidgetFlow();
+    const port = captureWidgetPort(frame);
+
+    act(() => useCanvasStore.getState().openWidgetFullscreen(widget.id));
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBe(widget.id));
+
+    await act(async () => {
+      port?.postMessage({
+        kind: WIDGET_CONTEXT_MENU_MESSAGE,
+        clientX: 12,
+        clientY: 34,
+      });
+    });
+    const menu = await screen.findByRole("menu", { name: "canvas.nodeActions" });
+    const item = within(menu).getByRole("menuitem", { name: /canvas\.editWidgetCode/ });
+    item.focus();
+    await userEvent.keyboard("{Enter}");
+
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBe(widget.id);
   });
 });

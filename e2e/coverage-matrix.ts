@@ -1883,6 +1883,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-widget-fullscreen",
+    area: "canvas",
+    workflow:
+      "Shift+F10 on a widget then Full screen fills the window with the same live frame and keeps its state; Tab moves between the frame and Exit full screen; Escape and Enter on Exit leave full screen and return focus to the node; asserts: full window frame geometry, kept input state, exit button; persists: no",
+    edges: [
+      "Focus containment, the same frame staying mounted, and background nodes hiding are owned by the Vitest widget-node-keyboard and react-flow-adapter suites",
+      "Staying inside the current window and restoring the Canvas viewport are owned by the Vitest Canvas page suite",
+      "Android hardware back is checked by hand on a device",
+    ],
+    terms: ["Canvas Widget"],
+    shortcuts: ["canvasNode.fullscreenWidget"],
+    routes: ["/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "canvas-widget-code",
     area: "canvas",
     workflow:

@@ -67,6 +67,7 @@ export type ToFlowNodesOptions = {
   canvasTitle: string;
   edges: CanvasEdge[];
   widgetAriaLabel: (node: WidgetCanvasNode) => string;
+  fullscreenNodeId?: string | null;
 };
 
 export type ToFlowEdgesOptions = {
@@ -80,6 +81,19 @@ function nodeStyle(node: CanvasNode): CSSProperties | undefined {
     return { width: node.width, height: node.height };
   }
   return undefined;
+}
+
+function flowNodeStyle(
+  node: CanvasNode,
+  fullscreen: boolean,
+  anotherFullscreen: boolean
+): CSSProperties | undefined {
+  if (fullscreen) {
+    return { width: "100vw", height: "100dvh", visibility: "visible", zIndex: 1000 };
+  }
+  const base = nodeStyle(node);
+  if (!anotherFullscreen) return base;
+  return { ...base, visibility: "hidden" };
 }
 
 function initialNodeSize(node: CanvasNode): { initialWidth?: number; initialHeight?: number } {
@@ -105,22 +119,28 @@ export function toFlowNodes(
   nodes: CanvasNode[],
   options: ToFlowNodesOptions
 ): Node<CanvasFlowNodeData>[] {
-  return nodes.map((node) => ({
-    id: node.id,
-    type: node.kind,
-    position: node.position,
-    selected: node.id === options.selectedNodeId,
-    draggable: node.locked ? false : undefined,
-    ariaLabel: node.kind === "widget" ? options.widgetAriaLabel(node) : undefined,
-    style: nodeStyle(node),
-    ...initialNodeSize(node),
-    data: {
-      node,
-      canvasId: options.canvasId,
-      canvasTitle: options.canvasTitle,
-      connectedSides: computeConnectedSides(node.id, options.edges),
-    },
-  }));
+  const fullscreenNodeId = options.fullscreenNodeId ?? null;
+  const anyFullscreen = fullscreenNodeId !== null;
+  return nodes.map((node) => {
+    const fullscreen = node.id === fullscreenNodeId;
+    return {
+      id: node.id,
+      type: node.kind,
+      position: fullscreen ? { x: 0, y: 0 } : node.position,
+      selected: !fullscreen && node.id === options.selectedNodeId,
+      draggable: fullscreen ? false : node.locked ? false : undefined,
+      selectable: fullscreen ? false : undefined,
+      ariaLabel: node.kind === "widget" ? options.widgetAriaLabel(node) : undefined,
+      style: flowNodeStyle(node, fullscreen, anyFullscreen),
+      ...initialNodeSize(node),
+      data: {
+        node,
+        canvasId: options.canvasId,
+        canvasTitle: options.canvasTitle,
+        connectedSides: computeConnectedSides(node.id, options.edges),
+      },
+    };
+  });
 }
 
 export function connectionDash(

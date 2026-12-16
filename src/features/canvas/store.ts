@@ -270,6 +270,7 @@ function editorResetState() {
     selectedNodeId: null,
     colorPreview: null,
     widgetCodeNodeId: null as string | null,
+    widgetFullscreenNodeId: null as string | null,
     widgetCodeTab: null as "settings" | null,
     widgetHtmlPreview: null as { nodeId: string; html: string } | null,
     widgetConsole: {} as Record<string, { entries: WidgetConsoleEntry[]; unseen: boolean }>,
@@ -311,6 +312,7 @@ export interface CanvasStoreState {
     | ({ nodeId: string } & Pick<UpdateTextBoxPatch, "textColor" | "backgroundColor">)
     | null;
   widgetCodeNodeId: string | null;
+  widgetFullscreenNodeId: string | null;
   widgetCodeTab: "settings" | null;
   widgetHtmlPreview: { nodeId: string; html: string } | null;
   widgetConsole: Record<string, { entries: WidgetConsoleEntry[]; unseen: boolean }>;
@@ -321,6 +323,8 @@ export interface CanvasStoreState {
   ) => void;
   openWidgetCode: (id: string, tab?: "settings") => void;
   closeWidgetCode: () => void;
+  openWidgetFullscreen: (id: string) => void;
+  closeWidgetFullscreen: () => void;
   previewWidgetHtml: (nodeId: string, html: string | null) => void;
   logWidgetConsole: (
     nodeId: string,
@@ -450,6 +454,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
       const existing = state.widgetConsole[id];
       return {
         widgetCodeNodeId: id,
+        widgetFullscreenNodeId: null,
         widgetCodeTab: tab ?? null,
         widgetHtmlPreview: null,
         ...(existing && existing.unseen
@@ -464,6 +469,19 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     }),
   closeWidgetCode: () =>
     set({ widgetCodeNodeId: null, widgetCodeTab: null, widgetHtmlPreview: null }),
+  openWidgetFullscreen: (id) =>
+    set((state) => {
+      const node = state.doc.nodes.find((candidate) => candidate.id === id);
+      if (!node || node.kind !== "widget") return {};
+      return {
+        widgetFullscreenNodeId: id,
+        widgetCodeNodeId: null,
+        widgetCodeTab: null,
+        widgetHtmlPreview: null,
+      };
+    }),
+  closeWidgetFullscreen: () =>
+    set((state) => (state.widgetFullscreenNodeId === null ? {} : { widgetFullscreenNodeId: null })),
   previewWidgetHtml: (nodeId, html) =>
     set({ widgetHtmlPreview: html === null ? null : { nodeId, html } }),
   logWidgetConsole: (nodeId, source, entry) =>
@@ -1148,6 +1166,8 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     set({
       selectedNodeId: state.selectedNodeId === id ? null : state.selectedNodeId,
       editingNodeId: state.editingNodeId === id ? null : state.editingNodeId,
+      widgetFullscreenNodeId:
+        state.widgetFullscreenNodeId === id ? null : state.widgetFullscreenNodeId,
       selectedEdgeId:
         state.selectedEdgeId && removedEdgeIds.has(state.selectedEdgeId)
           ? null

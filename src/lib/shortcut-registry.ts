@@ -1090,6 +1090,17 @@ export const COMMANDS = {
     contexts: ["canvasNode"],
     defaults: [],
   },
+  "canvasNode.fullscreenWidget": {
+    labelKey: "canvas.fullscreenWidget",
+    contexts: ["canvasNode"],
+    defaults: [],
+    voice: {
+      phrases: {
+        en: ["fullscreen widget", "maximize widget"],
+        es: ["pantalla completa widget", "maximizar widget"],
+      },
+    },
+  },
   "canvasNode.widgetSettings": {
     labelKey: "canvas.widgetCodeSettings",
     contexts: ["canvasNode"],

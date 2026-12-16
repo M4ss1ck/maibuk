@@ -60,9 +60,9 @@ export function useDelayedFalse(value: boolean, delayMs: number): boolean {
   return value || delayed;
 }
 
-export function useWidgetFrameMounted(rect: WidgetRect): boolean {
+export function useWidgetFrameMounted(rect: WidgetRect, stayMounted = false): boolean {
   const wantsFrame = useStore((s) =>
     widgetWantsFrame(rect, s.transform, { width: s.width, height: s.height })
   );
-  return useDelayedFalse(wantsFrame, WIDGET_UNMOUNT_DELAY_MS);
+  return useDelayedFalse(stayMounted || wantsFrame, WIDGET_UNMOUNT_DELAY_MS);
 }
