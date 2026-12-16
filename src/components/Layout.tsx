@@ -4,12 +4,14 @@ import { Dialog, RouterProvider } from "react-aria-components";
 import { ListBox, ListBoxItem, ListBoxSection } from "react-aria-components/ListBox";
 import { Outlet, useHref, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BarChart3, Feather, Menu, NotebookPen, Workflow } from "lucide-react";
+import { BarChart3, Feather, Menu, NotebookPen, PanelLeftOpen, Workflow } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { ReleaseBadge } from "@/components/releases/ReleaseBadge";
+import { SidebarDisplayMenu } from "@/components/SidebarDisplayMenu";
 import { CloseIcon, MaibukLogo, ProjectsIcon, SettingsIcon } from "@/components/icons";
 import { KeyboardShortcut, ResizeHandle, Tooltip } from "@/components/ui";
+import { TOOLTIP_OPEN_DELAY } from "@/components/ui/Tooltip";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { pluginStoppedReasonText } from "@/components/plugins/plugin-startup-error";
 import { asPluginTranslate } from "@/components/settings/plugin-translate";
@@ -27,9 +29,16 @@ import {
   onPluginContributionsChange,
 } from "@/features/plugins/contributions-registry";
 import { readStoppedPlugin } from "@/features/plugins/stopped";
-import { MAIN_SIDEBAR_MAX_WIDTH, MAIN_SIDEBAR_MIN_WIDTH } from "@/features/settings/types";
+import {
+  MAIN_SIDEBAR_COMPACT_WIDTH,
+  MAIN_SIDEBAR_MAX_WIDTH,
+  MAIN_SIDEBAR_MIN_WIDTH,
+  type MainSidebarMode,
+} from "@/features/settings/types";
+import { useTutorialStore } from "@/features/tutorial/store";
 import { registerBackDismiss } from "@/lib/platform/backDismiss";
 import { useCommandHint } from "@/lib/command-keys";
+import { useShortcuts } from "@/lib/shortcuts";
 import type { CommandId } from "@/lib/shortcut-registry";
 
 const NAV_TUTORIAL_ANCHORS: Record<string, string | undefined> = {
@@ -48,9 +57,23 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [compactFocusTooltipId, setCompactFocusTooltipId] = useState<string | null>(null);
+  const [compactHoverTooltipId, setCompactHoverTooltipId] = useState<string | null>(null);
   const mainSidebarWidth = useSettingsStore((s) => s.mainSidebarWidth);
   const setMainSidebarWidth = useSettingsStore((s) => s.setMainSidebarWidth);
+  const mainSidebarMode = useSettingsStore((s) => s.mainSidebarMode);
+  const tutorialActive = useTutorialStore((state) => state.status !== "idle");
+  const desktopMode: MainSidebarMode = tutorialActive ? "full" : mainSidebarMode;
+  const compact = desktopMode === "compact";
+  const desktopHidden = desktopMode === "hidden";
   const mobileDialogRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const restoreButtonRef = useRef<HTMLButtonElement>(null);
+  const compactHoverTimerRef = useRef<number | null>(null);
+  const focusRestoreAfterHideRef = useRef(false);
+  const focusSidebarAfterRestoreRef = useRef(false);
+  const focusDisplayMenuAfterModeChangeRef = useRef(false);
+  const previousDesktopHiddenRef = useRef(desktopHidden);
   const pluginSidebarEntries = useSyncExternalStore(
     onPluginContributionsChange,
     getPluginSidebarEntries,
@@ -86,6 +109,132 @@ export function Layout() {
       return true;
     });
   }, [isMobileMenuOpen, setIsMobileMenuOpen]);
+
+  const clearCompactHoverTimer = () => {
+    if (compactHoverTimerRef.current === null) return;
+    window.clearTimeout(compactHoverTimerRef.current);
+    compactHoverTimerRef.current = null;
+  };
+
+  useEffect(() => {
+    if (compact) return;
+    clearCompactHoverTimer();
+    setCompactFocusTooltipId(null);
+    setCompactHoverTooltipId(null);
+  }, [compact]);
+
+  useEffect(
+    () => () => {
+      if (compactHoverTimerRef.current !== null) {
+        window.clearTimeout(compactHoverTimerRef.current);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const wasHidden = previousDesktopHiddenRef.current;
+    previousDesktopHiddenRef.current = desktopHidden;
+
+    if (desktopHidden) {
+      if (wasHidden) {
+        focusRestoreAfterHideRef.current = false;
+        return;
+      }
+      const active = document.activeElement;
+      if (focusRestoreAfterHideRef.current || active === null || active === document.body) {
+        focusRestoreAfterHideRef.current = false;
+        restoreButtonRef.current?.focus();
+      }
+      return;
+    }
+
+    focusRestoreAfterHideRef.current = false;
+    if (focusDisplayMenuAfterModeChangeRef.current) {
+      focusDisplayMenuAfterModeChangeRef.current = false;
+      sidebarRef.current?.querySelector<HTMLElement>("[data-sidebar-display-menu]")?.focus();
+      return;
+    }
+    if (!focusSidebarAfterRestoreRef.current) return;
+    focusSidebarAfterRestoreRef.current = false;
+    const timer = window.setTimeout(() => {
+      const sidebar = sidebarRef.current;
+      const destination =
+        sidebar?.querySelector<HTMLElement>("[data-nav-current]") ??
+        sidebar?.querySelector<HTMLElement>("[data-nav-destination]") ??
+        sidebar;
+      destination?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [desktopHidden, compact]);
+
+  const hideMainSidebar = (forceFocusRestore = false) => {
+    const active = document.activeElement;
+    if (forceFocusRestore || (active instanceof Node && sidebarRef.current?.contains(active))) {
+      focusRestoreAfterHideRef.current = true;
+    }
+    useSettingsStore.getState().setMainSidebarMode("hidden");
+  };
+
+  const restoreMainSidebar = (focusDestination = false) => {
+    const state = useSettingsStore.getState();
+    if (focusDestination || document.activeElement === restoreButtonRef.current) {
+      focusSidebarAfterRestoreRef.current = true;
+    }
+    state.setMainSidebarMode(state.mainSidebarLastVisibleMode);
+  };
+
+  const selectMainSidebarMode = (mode: MainSidebarMode) => {
+    const state = useSettingsStore.getState();
+    if (mode === "hidden") {
+      hideMainSidebar(false);
+      return;
+    }
+    if (state.mainSidebarMode === "hidden" && document.activeElement === restoreButtonRef.current) {
+      focusSidebarAfterRestoreRef.current = true;
+    }
+    state.setMainSidebarMode(mode);
+  };
+
+  const toggleMainSidebar = () => {
+    if (useSettingsStore.getState().mainSidebarMode === "hidden") {
+      restoreMainSidebar(false);
+    } else {
+      hideMainSidebar(false);
+    }
+  };
+
+  const handleMenuSelect = (mode: MainSidebarMode) => {
+    if (mode === "hidden") {
+      hideMainSidebar(true);
+      return;
+    }
+    if (useSettingsStore.getState().mainSidebarMode === mode) return;
+    focusDisplayMenuAfterModeChangeRef.current = true;
+    useSettingsStore.getState().setMainSidebarMode(mode);
+  };
+
+  const handleRestoreClick = () => restoreMainSidebar(true);
+
+  useShortcuts([
+    {
+      id: "global.toggleMainSidebar",
+      allowInInput: true,
+      onTrigger: toggleMainSidebar,
+    },
+    {
+      id: "global.setMainSidebarFull",
+      onTrigger: () => selectMainSidebarMode("full"),
+    },
+    {
+      id: "global.setMainSidebarCompact",
+      onTrigger: () => selectMainSidebarMode("compact"),
+    },
+    {
+      id: "global.setMainSidebarHidden",
+      onTrigger: () => selectMainSidebarMode("hidden"),
+    },
+  ]);
 
   type NavItem = {
     id: string;
@@ -152,54 +301,127 @@ export function Layout() {
   });
   const scrollNavItems = [...coreNavigationItems, ...pluginNavItems];
 
-  const sidebarContent = (mobile: boolean) => {
+  const sidebarContent = (variant: "mobile" | "full" | "compact") => {
+    const mobile = variant === "mobile";
+    const compactRail = variant === "compact";
+
     const renderNavItem = (item: NavItem) => {
       const isCurrent = location.pathname === item.id;
       const stopped = item.stoppedReason !== undefined;
+      const stoppedLabel = stopped
+        ? t("plugins.stoppedPanel.sidebarName", {
+            title: item.label,
+            reason: item.stoppedReason,
+          })
+        : item.label;
+      const icon = stopped ? (
+        <span className="relative inline-flex shrink-0">
+          {item.icon}
+          <span
+            aria-hidden="true"
+            data-plugin-stopped-mark
+            className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-background"
+          />
+        </span>
+      ) : (
+        item.icon
+      );
+      const tooltipOpen =
+        compactFocusTooltipId === item.id ||
+        (compactFocusTooltipId === null && compactHoverTooltipId === item.id);
       const row = (
         <ListBoxItem
           key={item.id}
           id={item.id}
           href={item.id}
           textValue={item.label}
-          aria-label={
-            stopped
-              ? t("plugins.stoppedPanel.sidebarName", {
-                  title: item.label,
-                  reason: item.stoppedReason,
-                })
+          aria-label={stopped ? stoppedLabel : undefined}
+          data-nav-destination={item.id}
+          data-nav-current={isCurrent ? "" : undefined}
+          data-tutorial={mobile ? undefined : NAV_TUTORIAL_ANCHORS[item.id]}
+          onAction={() => {
+            if (compactRail) {
+              clearCompactHoverTimer();
+              setCompactFocusTooltipId(null);
+              setCompactHoverTooltipId(null);
+            }
+            closeMobileMenu();
+          }}
+          onHoverStart={() => {
+            item.onIntent?.();
+            if (!compactRail) return;
+            clearCompactHoverTimer();
+            compactHoverTimerRef.current = window.setTimeout(() => {
+              compactHoverTimerRef.current = null;
+              setCompactHoverTooltipId(item.id);
+            }, TOOLTIP_OPEN_DELAY);
+          }}
+          onHoverEnd={
+            compactRail
+              ? () => {
+                  clearCompactHoverTimer();
+                  setCompactHoverTooltipId((current) => (current === item.id ? null : current));
+                }
               : undefined
           }
-          data-tutorial={mobile ? undefined : NAV_TUTORIAL_ANCHORS[item.id]}
-          onAction={closeMobileMenu}
-          onHoverStart={item.onIntent ? () => item.onIntent?.() : undefined}
-          onFocus={item.onIntent ? () => item.onIntent?.() : undefined}
+          onFocus={() => {
+            item.onIntent?.();
+            if (!compactRail) return;
+            clearCompactHoverTimer();
+            setCompactHoverTooltipId(null);
+            setCompactFocusTooltipId(item.id);
+          }}
+          onBlur={
+            compactRail
+              ? (event) => {
+                  const next = event.relatedTarget as Node | null;
+                  if (!next || !event.currentTarget.contains(next)) {
+                    setCompactFocusTooltipId((current) => (current === item.id ? null : current));
+                  }
+                }
+              : undefined
+          }
           onPressStart={item.onIntent ? () => item.onIntent?.() : undefined}
           className={({ isFocusVisible }) =>
-            `flex items-center gap-2 px-3 py-2 rounded-lg transition-colors ${
+            `flex items-center ${
+              compactRail ? "justify-center gap-0 px-0 py-2.5 min-h-10" : "gap-2 px-3 py-2"
+            } rounded-lg transition-colors ${
               isCurrent ? "bg-primary text-primary-foreground" : "hover:bg-muted text-foreground"
             } ${isFocusVisible ? "outline-2 outline-offset-2 outline-primary" : "outline-none"}`
           }
         >
-          {stopped ? (
-            <span className="relative inline-flex shrink-0">
-              {item.icon}
-              <span
-                aria-hidden="true"
-                data-plugin-stopped-mark
-                className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-destructive ring-2 ring-background"
-              />
-            </span>
+          {compactRail ? (
+            <Tooltip
+              content={stoppedLabel}
+              shortcut={item.shortcut}
+              side="right"
+              open={tooltipOpen}
+              interactive={false}
+              onOpenChange={(open) => {
+                if (open) return;
+                clearCompactHoverTimer();
+                setCompactFocusTooltipId((current) => (current === item.id ? null : current));
+                setCompactHoverTooltipId((current) => (current === item.id ? null : current));
+              }}
+            >
+              <span className="inline-flex shrink-0">{icon}</span>
+            </Tooltip>
           ) : (
-            item.icon
+            icon
           )}
-          <span className="flex-1 truncate" aria-current={isCurrent ? "page" : undefined}>
+          <span
+            className={compactRail ? "sr-only" : "flex-1 truncate"}
+            aria-current={isCurrent ? "page" : undefined}
+          >
             {item.label}
           </span>
-          <NavShortcut id={item.shortcut} className="ml-auto hidden lg:inline-flex" />
+          {!compactRail && (
+            <NavShortcut id={item.shortcut} className="ml-auto hidden lg:inline-flex" />
+          )}
         </ListBoxItem>
       );
-      return stopped ? (
+
+      return !compactRail && stopped ? (
         <Tooltip key={item.id} content={item.stoppedReason} side="right">
           {row}
         </Tooltip>
@@ -211,9 +433,15 @@ export function Layout() {
     return (
       <>
         <PluginSidebarSurfaces entries={mobile ? [] : pluginSidebarEntries} />
-        <div className="px-4 border-b border-border flex flex-row items-end gap-2 justify-start">
-          <MaibukLogo className="w-14 text-primary" />
-          <div className="text-3xl mb-1 font-semibold">{t("app.title")}</div>
+        <div
+          className={
+            compactRail
+              ? "h-14 px-2 border-b border-border flex items-center justify-center"
+              : "px-4 border-b border-border flex flex-row items-end gap-2 justify-start"
+          }
+        >
+          <MaibukLogo className={compactRail ? "w-8 text-primary" : "w-14 text-primary"} />
+          {!compactRail && <div className="text-3xl mb-1 font-semibold">{t("app.title")}</div>}
           {mobile && (
             <button
               type="button"
@@ -228,7 +456,7 @@ export function Layout() {
         </div>
 
         <nav
-          className="flex flex-1 flex-col min-h-0 p-2"
+          className={`flex flex-1 flex-col min-h-0 ${compactRail ? "p-1.5" : "p-2"}`}
           aria-label={t("nav.primary")}
           data-tutorial={mobile ? undefined : "books.nav"}
         >
@@ -255,16 +483,40 @@ export function Layout() {
           </RouterProvider>
         </nav>
 
-        <div className="p-4 border-t border-border space-y-3">
-          <ThemeToggle />
-          <div className="flex items-center justify-between gap-2">
-            <ReleaseBadge variant="sidebar" />
-            <CommandPaletteButton size="sm" />
+        {mobile ? (
+          <div className="p-4 border-t border-border space-y-3">
+            <ThemeToggle />
+            <div className="flex items-center justify-between gap-2">
+              <ReleaseBadge variant="sidebar" />
+              <CommandPaletteButton size="sm" />
+            </div>
           </div>
-        </div>
+        ) : compactRail ? (
+          <div className="p-2 border-t border-border flex flex-col items-center gap-1">
+            <ThemeToggle variant="dropdown" menuPlacement="right" />
+            <SidebarDisplayMenu mode="compact" compact onSelectMode={handleMenuSelect} />
+            <CommandPaletteButton size="sm" className="h-9 w-9 px-0 py-0" />
+            <ReleaseBadge variant="compact" />
+          </div>
+        ) : (
+          <div className="p-4 border-t border-border space-y-3">
+            <ThemeToggle />
+            <div className="flex items-center justify-between gap-2">
+              <ReleaseBadge variant="sidebar" />
+              <div className="flex items-center gap-1">
+                <SidebarDisplayMenu mode="full" onSelectMode={handleMenuSelect} />
+                <CommandPaletteButton size="sm" />
+              </div>
+            </div>
+          </div>
+        )}
       </>
     );
   };
+
+  const mainClassName = `flex-1 overflow-hidden pt-[calc(3.5rem+env(safe-area-inset-top))] ${
+    desktopHidden ? "md:pl-10 md:pt-10" : "md:pt-0"
+  } pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)]`;
 
   return (
     <div className="fixed inset-0 flex overflow-hidden bg-background text-foreground">
@@ -298,7 +550,7 @@ export function Layout() {
                     style={{ width: `${mainSidebarWidth}px`, maxWidth: "100%" }}
                     className="h-full border-r border-border flex flex-col bg-background transition duration-300 ease-in-out pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
                   >
-                    {sidebarContent(true)}
+                    {sidebarContent("mobile")}
                   </aside>
                 </Dialog>
               </div>
@@ -307,32 +559,54 @@ export function Layout() {
         </Overlay>
       )}
 
-      <aside
-        data-focus-pane="nav-sidebar"
-        tabIndex={-1}
-        aria-label={t("panes.navSidebar")}
-        style={{ width: `${mainSidebarWidth}px` }}
-        className="hidden md:flex relative shrink-0 h-full border-r border-border flex-col bg-background"
-      >
-        {sidebarContent(false)}
-        <Tooltip content={t("nav.resizeSidebar")}>
-          <ResizeHandle
-            side="right"
-            value={mainSidebarWidth}
-            min={MAIN_SIDEBAR_MIN_WIDTH}
-            max={MAIN_SIDEBAR_MAX_WIDTH}
-            onResize={setMainSidebarWidth}
-            label={t("nav.resizeSidebar")}
-            data-tutorial="books.remember"
-          />
+      {!desktopHidden && (
+        <aside
+          ref={sidebarRef}
+          data-focus-pane="nav-sidebar"
+          tabIndex={-1}
+          aria-label={t("panes.navSidebar")}
+          style={{
+            width: compact ? `${MAIN_SIDEBAR_COMPACT_WIDTH}px` : `${mainSidebarWidth}px`,
+          }}
+          className="hidden md:flex relative shrink-0 h-full border-r border-border flex-col bg-background"
+        >
+          {sidebarContent(compact ? "compact" : "full")}
+          {!compact && (
+            <Tooltip content={t("nav.resizeSidebar")}>
+              <ResizeHandle
+                side="right"
+                value={mainSidebarWidth}
+                min={MAIN_SIDEBAR_MIN_WIDTH}
+                max={MAIN_SIDEBAR_MAX_WIDTH}
+                onResize={setMainSidebarWidth}
+                label={t("nav.resizeSidebar")}
+                data-tutorial="books.remember"
+              />
+            </Tooltip>
+          )}
+        </aside>
+      )}
+
+      {desktopHidden && (
+        <Tooltip content={t("nav.showSidebar")} shortcut="global.toggleMainSidebar" side="right">
+          <button
+            ref={restoreButtonRef}
+            type="button"
+            onClick={handleRestoreClick}
+            aria-label={t("nav.showSidebar")}
+            data-command="global.toggleMainSidebar"
+            className="hidden md:flex fixed left-1 top-1 z-30 h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <PanelLeftOpen className="w-5 h-5" aria-hidden="true" />
+          </button>
         </Tooltip>
-      </aside>
+      )}
 
       <main
         data-focus-pane="main-content"
         tabIndex={-1}
         aria-label={t("panes.mainContent")}
-        className="flex-1 overflow-hidden pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0 pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)]"
+        className={mainClassName}
       >
         <Outlet />
       </main>

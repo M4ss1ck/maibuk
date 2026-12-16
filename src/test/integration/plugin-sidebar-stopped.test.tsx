@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 import { getPluginApproval, savePluginApproval } from "@/features/plugins/approvals";
 import { pluginPageRoute } from "@/features/plugins/contributions-registry";
+import { useSettingsStore } from "@/features/settings/store";
 import { HEARTBEAT_INTERVAL_MS } from "@/features/plugins/lifecycle";
 import {
   seedPluginSidebarFromSnapshot,
@@ -24,6 +25,7 @@ const STOPPED_NAME = "Report, stopped. Word Stats stopped unexpectedly.";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  useSettingsStore.setState({ mainSidebarMode: "full", mainSidebarLastVisibleMode: "full" });
 });
 
 afterEach(() => {
@@ -52,11 +54,12 @@ function navigation() {
   return within(screen.getByRole("navigation", { name: "Primary navigation" }));
 }
 
-async function crashedWordStats() {
+async function crashedWordStats(mode: "full" | "compact" = "full") {
   const h = await createLifecycleHarness({
     approved: [pagePlugin("alpha", { name: "Word Stats" })],
   });
   await h.launch();
+  useSettingsStore.setState({ mainSidebarMode: mode, mainSidebarLastVisibleMode: mode });
   renderLayout();
   act(() => h.framesFor("alpha")[0].signalError("boom"));
   await advanceUntil(() => h.lifecycle.state("alpha")?.status === "stopped", "the crash");
@@ -73,6 +76,15 @@ describe("a Stopped Plugin's sidebar entry", () => {
 
     const entry = navigation().getByRole("option", { name: STOPPED_NAME });
     expect(entry.querySelector("[data-plugin-stopped-mark]")).not.toBeNull();
+  });
+
+  it("is named, marked, and tooltipped in the Compact rail", async () => {
+    await crashedWordStats("compact");
+
+    const entry = navigation().getByRole("option", { name: STOPPED_NAME });
+    expect(entry.querySelector("[data-plugin-stopped-mark]")).not.toBeNull();
+    entry.focus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(STOPPED_NAME);
   });
 
   it("shows the reason in a tooltip when focused, and still opens its page", async () => {

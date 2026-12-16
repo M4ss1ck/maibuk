@@ -97,6 +97,14 @@
     "bookNotes": "Book Notes",
     "resizeSidebar": "Resize sidebar",
     "sidebarWidthValue": "{{width}} pixels",
+    "sidebarDisplay": "Sidebar display",
+    "sidebarDisplayWithMode": "Sidebar display: {{mode}}",
+    "sidebarModes": {
+      "full": "Full",
+      "compact": "Compact",
+      "hidden": "Hidden"
+    },
+    "showSidebar": "Show sidebar",
     "resizeNotesSidebar": "Resize notes list",
     "resizeChaptersSidebar": "Resize chapter list"
   },
@@ -1012,6 +1020,8 @@
     "fontDescription": "Choose the app font family",
     "primaryColor": "Primary Color",
     "primaryColorDescription": "Set the accent color used across the app",
+    "mainSidebarMode": "Sidebar display",
+    "mainSidebarModeDescription": "Show the main navigation sidebar in full, as an icon-only rail, or hidden. Hidden remembers the last visible mode.",
     "primaryColorEinkNote": "E-ink mode uses ink instead of the primary color. Your color returns when you turn it off.",
     "resetPrimaryColor": "Reset",
     "dark": "Dark",
@@ -1231,6 +1241,7 @@
     "keywords": {
       "trayResourceUsage": ["CPU", "RAM", "memory", "storage", "disk space", "processor"],
       "theme": ["dark", "light", "mode", "appearance", "system"],
+      "mainSidebarMode": ["sidebar", "navigation", "compact", "hidden", "full", "rail"],
       "einkMode": [
         "e-ink",
         "eink",
@@ -1674,6 +1685,10 @@
     "versionHistory": "Version history (outside editor)",
     "toggleFocusMode": "Toggle focus mode",
     "toggleSidebar": "Toggle sidebar",
+    "toggleMainSidebar": "Show or hide sidebar",
+    "setMainSidebarFull": "Sidebar: Full",
+    "setMainSidebarCompact": "Sidebar: Compact",
+    "setMainSidebarHidden": "Sidebar: Hidden",
     "backFromEditor": "Back from editor",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",

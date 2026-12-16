@@ -28,7 +28,7 @@ import { useCommandHint } from "@/lib/command-keys";
 import { toAriaKeyShortcuts } from "@/lib/shortcut-keys";
 import type { CommandId } from "@/lib/shortcut-registry";
 
-const OPEN_DELAY = 500;
+export const TOOLTIP_OPEN_DELAY = 500;
 
 export const TOOLTIP_Z_INDEX = 100001;
 
@@ -56,6 +56,9 @@ type TooltipProps = {
   markdown?: string | string[];
   side?: "top" | "bottom" | "left" | "right";
   disabled?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  interactive?: boolean;
   children: ReactElement;
 } & ({ shortcut?: CommandId; keys?: never } | { shortcut?: never; keys?: string[] });
 
@@ -65,7 +68,9 @@ interface TooltipGroupProps {
 
 export function TooltipGroup({ children }: TooltipGroupProps) {
   return (
-    <FloatingDelayGroup delay={{ open: OPEN_DELAY, close: 100 }}>{children}</FloatingDelayGroup>
+    <FloatingDelayGroup delay={{ open: TOOLTIP_OPEN_DELAY, close: 100 }}>
+      {children}
+    </FloatingDelayGroup>
   );
 }
 
@@ -76,9 +81,17 @@ export function Tooltip({
   markdown,
   side = "top",
   disabled = false,
+  open: controlledOpen,
+  onOpenChange,
+  interactive = true,
   children,
 }: TooltipProps) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const arrowRef = useRef<SVGSVGElement>(null);
   const reducedMotion = prefersReducedMotion();
   const { refs, floatingStyles, context } = useFloating({
@@ -90,10 +103,11 @@ export function Tooltip({
   });
   const { delay: groupDelay } = useDelayGroup(context);
   const hover = useHover(context, {
+    enabled: interactive,
     mouseOnly: true,
-    delay: groupDelay === 0 ? { open: OPEN_DELAY, close: 0 } : groupDelay,
+    delay: groupDelay === 0 ? { open: TOOLTIP_OPEN_DELAY, close: 0 } : groupDelay,
   });
-  const focus = useFocus(context, { visibleOnly: false });
+  const focus = useFocus(context, { enabled: interactive, visibleOnly: false });
   const dismiss = useDismiss(context, { referencePress: true });
   const role = useRole(context, { role: "tooltip" });
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, dismiss, role]);

@@ -13,6 +13,7 @@ import { ColorPickerControl } from "@/components/ui/ColorPickerControl";
 import { applyAccentColor } from "@/features/settings/accent-color";
 import { SettingRow } from "@/components/settings/SettingRow";
 import { SettingsSection, SETTINGS_ROW_CLASS } from "@/components/settings/SettingsSection";
+import { SidebarModeRow } from "@/components/settings/SidebarModeRow";
 
 export function AppearanceSection() {
   const { t } = useTranslation();
@@ -107,6 +108,7 @@ export function AppearanceSection() {
           </Button>
         </div>
       </SettingRow>
+      <SidebarModeRow />
     </SettingsSection>
   );
 }

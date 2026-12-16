@@ -312,6 +312,27 @@ describe("Tooltip", () => {
     expect(screen.getByRole("tooltip").querySelector("code")).toBeNull();
   });
 
+  it("follows a controlled open state and reports close requests", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <Tooltip content="Save" open onOpenChange={onOpenChange}>
+        <button type="button">Save book</button>
+      </Tooltip>
+    );
+
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Save");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(
+      <Tooltip content="Save" open={false} onOpenChange={onOpenChange}>
+        <button type="button">Save book</button>
+      </Tooltip>
+    );
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
   it("stacks above a React Aria Popover, so a help Tooltip inside one is never covered", () => {
     render(
       <DialogTrigger defaultOpen>

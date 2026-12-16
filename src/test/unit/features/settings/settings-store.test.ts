@@ -56,6 +56,8 @@ describe("useSettingsStore", () => {
       backupDirectory: null,
       backupListPage: 1,
       backupListPageSize: 10,
+      mainSidebarMode: "full",
+      mainSidebarLastVisibleMode: "full",
       sidebarWidth: 256,
       notesSidebarWidth: 256,
       toolbarExpanded: false,
@@ -120,6 +122,81 @@ describe("useSettingsStore", () => {
       expect(state.lastNoteId).toBeNull();
       expect(state.editorAutoClose).toBe(false);
       expect(state.editorOpeningMarks).toBe(false);
+      expect(state.mainSidebarMode).toBe("full");
+      expect(state.mainSidebarLastVisibleMode).toBe("full");
+    });
+  });
+
+  describe("main sidebar display mode", () => {
+    it("remembers the last visible mode when hidden", () => {
+      const store = useSettingsStore.getState();
+      store.setMainSidebarMode("compact");
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("compact");
+      expect(useSettingsStore.getState().mainSidebarLastVisibleMode).toBe("compact");
+
+      store.setMainSidebarMode("hidden");
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+      expect(useSettingsStore.getState().mainSidebarLastVisibleMode).toBe("compact");
+
+      store.setMainSidebarMode("full");
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("full");
+      expect(useSettingsStore.getState().mainSidebarLastVisibleMode).toBe("full");
+    });
+
+    it("normalizes unknown persisted sidebar modes to full", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { mainSidebarMode: "floating", mainSidebarLastVisibleMode: "mini" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+      const state = useSettingsStore.getState();
+      expect(state.mainSidebarMode).toBe("full");
+      expect(state.mainSidebarLastVisibleMode).toBe("full");
+    });
+
+    it("keeps a valid hidden mode and its last visible mode on rehydrate", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { mainSidebarMode: "hidden", mainSidebarLastVisibleMode: "compact" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+      const state = useSettingsStore.getState();
+      expect(state.mainSidebarMode).toBe("hidden");
+      expect(state.mainSidebarLastVisibleMode).toBe("compact");
+    });
+
+    it("normalizes an invalid last visible mode under hidden to full", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { mainSidebarMode: "hidden", mainSidebarLastVisibleMode: "mini" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+      const state = useSettingsStore.getState();
+      expect(state.mainSidebarMode).toBe("hidden");
+      expect(state.mainSidebarLastVisibleMode).toBe("full");
+    });
+
+    it("aligns the last visible mode with a persisted visible mode", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { mainSidebarMode: "compact", mainSidebarLastVisibleMode: "full" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+      const state = useSettingsStore.getState();
+      expect(state.mainSidebarMode).toBe("compact");
+      expect(state.mainSidebarLastVisibleMode).toBe("compact");
     });
   });
 

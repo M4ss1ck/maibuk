@@ -97,6 +97,14 @@
     "bookNotes": "Notas del Libro",
     "resizeSidebar": "Redimensionar barra lateral",
     "sidebarWidthValue": "{{width}} píxeles",
+    "sidebarDisplay": "Visualización de la barra lateral",
+    "sidebarDisplayWithMode": "Visualización de la barra lateral: {{mode}}",
+    "sidebarModes": {
+      "full": "Completa",
+      "compact": "Compacta",
+      "hidden": "Oculta"
+    },
+    "showSidebar": "Mostrar barra lateral",
     "resizeNotesSidebar": "Redimensionar lista de notas",
     "resizeChaptersSidebar": "Redimensionar lista de capítulos"
   },
@@ -1012,6 +1020,8 @@
     "fontDescription": "Elige el tipo de fuente de la aplicación",
     "primaryColor": "Color primario",
     "primaryColorDescription": "Define el color de acento usado en toda la app",
+    "mainSidebarMode": "Visualización de la barra lateral",
+    "mainSidebarModeDescription": "Muestra la barra de navegación principal completa, como una barra de solo iconos u oculta. Oculta recuerda el último modo visible.",
     "primaryColorEinkNote": "El modo tinta electrónica usa tinta en lugar del color principal. Tu color vuelve al desactivarlo.",
     "resetPrimaryColor": "Restablecer",
     "dark": "Oscuro",
@@ -1238,6 +1248,14 @@
         "procesador"
       ],
       "theme": ["oscuro", "claro", "modo", "apariencia", "sistema"],
+      "mainSidebarMode": [
+        "barra lateral",
+        "navegación",
+        "compacta",
+        "oculta",
+        "completa",
+        "barra de iconos"
+      ],
       "einkMode": [
         "e-ink",
         "eink",
@@ -1680,6 +1698,10 @@
     "versionHistory": "Historial de versiones (fuera del editor)",
     "toggleFocusMode": "Alternar modo enfocado",
     "toggleSidebar": "Alternar barra lateral",
+    "toggleMainSidebar": "Mostrar u ocultar la barra lateral",
+    "setMainSidebarFull": "Barra lateral: Completa",
+    "setMainSidebarCompact": "Barra lateral: Compacta",
+    "setMainSidebarHidden": "Barra lateral: Oculta",
     "backFromEditor": "Volver desde el editor",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",

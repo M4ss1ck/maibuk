@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   expectFocusWithin,
   expectTabContained,
@@ -278,6 +278,170 @@ test.describe("main sidebar keyboard resize @wf:shell-nav-sidebar-resize", () =>
       await expect(page.getByRole("button", { name: "Close navigation menu" })).toBeFocused();
       await expect(page.getByRole("dialog").getByRole("separator")).toHaveCount(0);
     });
+  });
+});
+
+test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
+  const sidebar = (page: Page) => page.getByRole("complementary", { name: "Navigation sidebar" });
+  const restoreButton = (page: Page) => page.getByRole("button", { name: "Show sidebar" });
+  const displayMenu = (page: Page, mode: "Full" | "Compact" | "Hidden") =>
+    sidebar(page).getByRole("button", { name: `Sidebar display: ${mode}` });
+
+  async function chooseDisplayMode(page: Page, mode: "Compact" | "Hidden") {
+    const trigger = page.getByRole("button", { name: /^Sidebar display:/ });
+    await tabTo(page, trigger, { max: 30 });
+    await page.keyboard.press("Enter");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press(mode === "Hidden" ? "End" : "ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(menu).toBeHidden();
+  }
+
+  async function openPalette(page: Page) {
+    await page.keyboard.press("F1");
+    const dialog = page.getByRole("dialog", { name: "Command palette" });
+    await expect(dialog).toBeVisible();
+    const searchbox = dialog.getByRole("searchbox", { name: "Find by name" });
+    await expect(searchbox).toBeFocused();
+    return { dialog, searchbox };
+  }
+
+  async function runPaletteCommand(page: Page, label: string) {
+    const { dialog, searchbox } = await openPalette(page);
+    await page.keyboard.press("End");
+    await page.keyboard.type(label);
+    const row = dialog.getByRole("option", { name: label, exact: true });
+    await expect(row).toBeVisible();
+    const id = await row.getAttribute("id");
+    expect(id).not.toBeNull();
+    await expect
+      .poll(async () => {
+        if ((await searchbox.getAttribute("aria-activedescendant")) === id) return id;
+        await page.keyboard.press("ArrowDown");
+        return searchbox.getAttribute("aria-activedescendant");
+      })
+      .toBe(id);
+    await page.keyboard.press("Enter");
+  }
+
+  const width = async (locator: Locator) => (await locator.boundingBox())?.width;
+
+  test("switches Full, Compact, and Hidden from the menu, restores Compact, and remembers it @sc:global.toggleMainSidebar", async ({
+    page,
+  }) => {
+    await openHome(page);
+    await tabTo(page, displayMenu(page, "Full"));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitemradio", { name: "Full" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+
+    await expect(displayMenu(page, "Compact")).toBeVisible();
+    await expect(displayMenu(page, "Compact")).toBeFocused();
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+    await expect(sidebar(page).getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0);
+    await capture(page, "sidebar-compact", { around: [sidebar(page)] });
+
+    const notes = sidebar(page).getByRole("option", { name: /^Notes/ });
+    await tabTo(page, sidebar(page).getByRole("option", { name: /^Books/ }), {
+      max: 20,
+      backwards: true,
+    });
+    await page.keyboard.press("ArrowDown");
+    await expect(notes).toBeFocused();
+    const tooltip = page.getByRole("tooltip", { name: /^Notes/ });
+    await expect(tooltip).toContainText("Notes");
+    await expect(tooltip).toContainText("G");
+    await expect(sidebar(page).getByRole("option", { name: /^Metrics/ })).toBeVisible();
+    await expect(sidebar(page).getByRole("option", { name: /^Settings/ })).toBeVisible();
+
+    await chooseDisplayMode(page, "Hidden");
+    await expect(sidebar(page)).toHaveCount(0);
+    const restore = restoreButton(page);
+    await expect(restore).toBeVisible();
+    await expect(restore).toBeFocused();
+    await expect(page.getByRole("main", { name: "Main content" })).toHaveCSS(
+      "padding-left",
+      "40px"
+    );
+    await capture(page, "sidebar-hidden");
+
+    await page.keyboard.press("ControlOrMeta+Shift+Backslash");
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+    await expect(restore).toHaveCount(0);
+    await expect(sidebar(page).getByRole("option", { name: /^Books/ })).toBeFocused();
+
+    await chooseDisplayMode(page, "Hidden");
+    await page.reload();
+    await expect(sidebar(page)).toHaveCount(0);
+    await expect(restoreButton(page)).toBeVisible();
+    await expect(restoreButton(page)).not.toBeFocused();
+    await tabTo(page, restoreButton(page));
+    await page.keyboard.press("Enter");
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+    await expect(sidebar(page).getByRole("option", { name: /^Books/ })).toBeFocused();
+  });
+
+  test("keeps the saved Full width across Compact and Hidden", async ({ page }) => {
+    await openHome(page);
+    const handle = sidebar(page).getByRole("separator", { name: "Resize sidebar" });
+    await tabTo(page, handle);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => width(sidebar(page))).toBe(312);
+
+    await runPaletteCommand(page, "Sidebar: Compact");
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+    await runPaletteCommand(page, "Sidebar: Hidden");
+    await expect(sidebar(page)).toHaveCount(0);
+    await runPaletteCommand(page, "Sidebar: Full");
+    await expect.poll(() => width(sidebar(page))).toBe(312);
+  });
+
+  test("runs Sidebar: Full, Compact, and Hidden from the Command Palette @sc:global.setMainSidebarFull @sc:global.setMainSidebarCompact @sc:global.setMainSidebarHidden", async ({
+    page,
+  }) => {
+    await openHome(page);
+
+    await runPaletteCommand(page, "Sidebar: Compact");
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+
+    await runPaletteCommand(page, "Sidebar: Hidden");
+    await expect(sidebar(page)).toHaveCount(0);
+    await expect(restoreButton(page)).toBeVisible();
+
+    await runPaletteCommand(page, "Sidebar: Full");
+    await expect.poll(() => width(sidebar(page))).toBe(280);
+    await expect(displayMenu(page, "Full")).toBeVisible();
+  });
+
+  test("keeps Compact keyboard navigation and keeps the stored mode across the mobile breakpoint", async ({
+    page,
+  }) => {
+    await openHome(page);
+    await runPaletteCommand(page, "Sidebar: Compact");
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(sidebar(page)).toBeHidden();
+    const menuButton = page.getByRole("button", { name: "Open navigation menu" });
+    await expect(menuButton).toBeVisible();
+    await tabTo(page, menuButton);
+    await page.keyboard.press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Primary navigation" });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("option", { name: /^Books/ })).toContainText("Books");
+    await expect(drawer.getByRole("option", { name: /^Notes/ })).toContainText("Notes");
+    await page.keyboard.press("Escape");
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => width(sidebar(page))).toBe(64);
+    await expect(displayMenu(page, "Compact")).toBeVisible();
   });
 });
 

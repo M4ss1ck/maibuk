@@ -28,6 +28,8 @@ export const SETTINGS_KEY_ROWS = {
   backupListPage: "backupsList",
   backupListPageSize: "backupsList",
   mainSidebarWidth: "internal",
+  mainSidebarMode: "mainSidebarMode",
+  mainSidebarLastVisibleMode: "internal",
   sidebarWidth: "internal",
   notesSidebarWidth: "internal",
   toolbarExpanded: "internal",

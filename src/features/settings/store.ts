@@ -40,8 +40,11 @@ import {
   type PasteStructuralOptionKey,
   type PasteCleanupRule,
   type MetricsCategory,
+  type MainSidebarMode,
   MAIN_SIDEBAR_MAX_WIDTH,
   MAIN_SIDEBAR_MIN_WIDTH,
+  normalizeMainSidebarMode,
+  normalizeMainSidebarVisibleMode,
 } from "@/features/settings/types";
 import { normalizeMetrics } from "@/features/metrics/settings";
 import {
@@ -119,6 +122,7 @@ interface SettingsStore extends Settings {
   widgetNetworkNoticeDismissed: boolean;
   setWidgetNetworkNoticeDismissed: (dismissed: boolean) => void;
   setMainSidebarWidth: (width: number) => void;
+  setMainSidebarMode: (mode: MainSidebarMode) => void;
   setSidebarWidth: (width: number) => void;
   setNotesSidebarWidth: (width: number) => void;
   setToolbarExpanded: (expanded: boolean) => void;
@@ -218,6 +222,8 @@ const defaultSettings: Settings = {
   backupListPage: DEFAULT_BACKUP_LIST_PAGE,
   backupListPageSize: DEFAULT_BACKUP_LIST_PAGE_SIZE,
   mainSidebarWidth: 280,
+  mainSidebarMode: "full",
+  mainSidebarLastVisibleMode: "full",
   sidebarWidth: 256,
   notesSidebarWidth: 256,
   toolbarExpanded: false,
@@ -405,6 +411,11 @@ export const useSettingsStore = create<SettingsStore>()(
             Math.min(MAIN_SIDEBAR_MAX_WIDTH, mainSidebarWidth)
           ),
         }),
+      setMainSidebarMode: (mode) =>
+        set((state) => ({
+          mainSidebarMode: mode,
+          mainSidebarLastVisibleMode: mode === "hidden" ? state.mainSidebarLastVisibleMode : mode,
+        })),
       setSidebarWidth: (sidebarWidth) =>
         set({ sidebarWidth: Math.max(200, Math.min(480, sidebarWidth)) }),
       setNotesSidebarWidth: (notesSidebarWidth) =>
@@ -698,9 +709,15 @@ export const useSettingsStore = create<SettingsStore>()(
       name: STORAGE_KEY,
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<SettingsStore>;
+        const mainSidebarMode = normalizeMainSidebarMode(persisted.mainSidebarMode);
         return {
           ...currentState,
           ...persisted,
+          mainSidebarMode,
+          mainSidebarLastVisibleMode:
+            mainSidebarMode === "hidden"
+              ? normalizeMainSidebarVisibleMode(persisted.mainSidebarLastVisibleMode)
+              : mainSidebarMode,
           pasteCleanup: normalizePasteCleanup(persisted.pasteCleanup),
           lastSceneBreak: normalizeSceneBreak(persisted.lastSceneBreak),
           metrics: normalizeMetrics(persisted.metrics),

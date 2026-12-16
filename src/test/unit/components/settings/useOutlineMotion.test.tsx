@@ -248,13 +248,13 @@ describe("Settings outline motion", () => {
 
   it("a fold cuts at most one of the section's rows at any offset", async () => {
     const { moveTo } = renderOutline("appearance");
-    const fiveRows = rowKeysOf("appearance");
-    expect(fiveRows).toHaveLength(5);
+    const appearanceRows = rowKeysOf("appearance");
+    expect(appearanceRows).toHaveLength(6);
 
     await act(async () => moveTo("general"));
 
     const folding = resizes("appearance");
-    expect(folding.map((call) => call.key)).toEqual(fiveRows);
+    expect(folding.map((call) => call.key)).toEqual(appearanceRows);
     for (let i = 0; i < folding[0].keyframes.length; i++) {
       const offset = folding[0].keyframes[i].offset ?? 0;
       expect(cutAt(folding, offset)).toBeLessThanOrEqual(1);
@@ -300,16 +300,18 @@ describe("Settings outline motion", () => {
 
     const reversing = resizes("appearance").slice(folding.length);
     expect(reversing.map((call) => call.key)).toEqual(aRows);
-    expect(reversing.map((call) => startHeight(call))).toEqual([
-      `${ROW_HEIGHT}px`,
-      `${ROW_HEIGHT}px`,
-      `${ROW_HEIGHT / 2}px`,
-      "0px",
-      "0px",
-    ]);
+    const fullRows = Math.floor(aRows.length / 2);
+    const cutsARow = aRows.length % 2 === 1;
+    expect(reversing.map((call) => startHeight(call))).toEqual(
+      aRows.map((_, index) => {
+        if (index < fullRows) return `${ROW_HEIGHT}px`;
+        if (cutsARow && index === fullRows) return `${ROW_HEIGHT / 2}px`;
+        return "0px";
+      })
+    );
     expect(
       reversing.reduce((total, call) => total + Number.parseFloat(startHeight(call) ?? "0"), 0)
-    ).toBeCloseTo(2.5 * ROW_HEIGHT, 4);
+    ).toBeCloseTo((aRows.length / 2) * ROW_HEIGHT, 4);
     expect(reversing[0].keyframes.at(-1)!.height).toBe(`${ROW_HEIGHT}px`);
     expect(reversing.every(onlyHeight)).toBe(true);
     expect(reversing[0].options.duration).toBeLessThan(OUTLINE_PHASE_MS);
