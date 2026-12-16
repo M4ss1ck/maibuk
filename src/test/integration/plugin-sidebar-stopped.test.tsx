@@ -25,7 +25,7 @@ const STOPPED_NAME = "Report, stopped. Word Stats stopped unexpectedly.";
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  useSettingsStore.setState({ mainSidebarMode: "full", mainSidebarLastVisibleMode: "full" });
+  useSettingsStore.setState({ mainSidebarMode: "full" });
 });
 
 afterEach(() => {
@@ -59,7 +59,7 @@ async function crashedWordStats(mode: "full" | "compact" = "full") {
     approved: [pagePlugin("alpha", { name: "Word Stats" })],
   });
   await h.launch();
-  useSettingsStore.setState({ mainSidebarMode: mode, mainSidebarLastVisibleMode: mode });
+  useSettingsStore.setState({ mainSidebarMode: mode });
   renderLayout();
   act(() => h.framesFor("alpha")[0].signalError("boom"));
   await advanceUntil(() => h.lifecycle.state("alpha")?.status === "stopped", "the crash");

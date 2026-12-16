@@ -1021,7 +1021,7 @@
     "primaryColor": "Primary Color",
     "primaryColorDescription": "Set the accent color used across the app",
     "mainSidebarMode": "Sidebar display",
-    "mainSidebarModeDescription": "Show the main navigation sidebar in full, as an icon-only rail, or hidden. Hidden remembers the last visible mode.",
+    "mainSidebarModeDescription": "Show the main navigation sidebar in full, as an icon-only rail, or hidden. Hidden shows the sidebar from the Show sidebar button without changing this setting.",
     "primaryColorEinkNote": "E-ink mode uses ink instead of the primary color. Your color returns when you turn it off.",
     "resetPrimaryColor": "Reset",
     "dark": "Dark",

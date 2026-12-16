@@ -327,7 +327,7 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
 
   const width = async (locator: Locator) => (await locator.boundingBox())?.width;
 
-  test("switches Full, Compact, and Hidden from the menu, restores Compact, and remembers it @sc:global.toggleMainSidebar", async ({
+  test("switches Full, Compact, and Hidden from the menu, shows Hidden temporarily, and remembers it @sc:global.toggleMainSidebar", async ({
     page,
   }) => {
     await openHome(page);
@@ -389,19 +389,34 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
     await capture(page, "sidebar-hidden");
 
     await page.keyboard.press("ControlOrMeta+Shift+Backslash");
-    await expect.poll(() => width(sidebar(page))).toBe(64);
-    await expect(restore).toHaveCount(0);
-    await expect(sidebar(page).getByRole("option", { name: /^Books/ })).toBeFocused();
+    const drawer = page.getByRole("dialog", { name: "Primary navigation" });
+    await expect(drawer).toBeVisible();
+    await expect(sidebar(page)).toHaveCount(0);
+    await expect(drawer.getByRole("button", { name: "Sidebar display: Hidden" })).toBeVisible();
+    await expect(drawer.getByRole("option", { name: /^Books/ })).toBeFocused();
+    await capture(page, "sidebar-hidden-peek");
 
-    await chooseDisplayMode(page, "Hidden");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expect(restore).toBeFocused();
+    await expect(sidebar(page)).toHaveCount(0);
+
     await page.reload();
     await expect(sidebar(page)).toHaveCount(0);
     await expect(restoreButton(page)).toBeVisible();
     await expect(restoreButton(page)).not.toBeFocused();
     await tabTo(page, restoreButton(page));
     await page.keyboard.press("Enter");
-    await expect.poll(() => width(sidebar(page))).toBe(64);
-    await expect(sidebar(page).getByRole("option", { name: /^Books/ })).toBeFocused();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Sidebar display: Hidden" })).toBeVisible();
+    await expect(drawer.getByRole("option", { name: /^Books/ })).toBeFocused();
+    await tabTo(page, drawer.getByRole("button", { name: "Close navigation menu" }), {
+      backwards: true,
+      max: 10,
+    });
+    await page.keyboard.press("Enter");
+    await expect(drawer).toHaveCount(0);
+    await expect(restoreButton(page)).toBeFocused();
   });
 
   test("keeps the saved Full width across Compact and Hidden", async ({ page }) => {

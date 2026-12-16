@@ -53,7 +53,6 @@ describe("AppearanceSection — E-ink mode", () => {
       appFont: "sans",
       primaryColor: CUSTOM_PRIMARY_COLOR,
       mainSidebarMode: "full",
-      mainSidebarLastVisibleMode: "full",
     });
   });
 
@@ -104,11 +103,9 @@ describe("AppearanceSection — E-ink mode", () => {
     await user.keyboard("{ArrowRight}");
     expect(compact).toBeChecked();
     expect(useSettingsStore.getState().mainSidebarMode).toBe("compact");
-    expect(useSettingsStore.getState().mainSidebarLastVisibleMode).toBe("compact");
 
     await user.keyboard("{ArrowRight}");
     expect(hidden).toBeChecked();
     expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
-    expect(useSettingsStore.getState().mainSidebarLastVisibleMode).toBe("compact");
   });
 });

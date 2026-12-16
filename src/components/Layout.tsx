@@ -57,6 +57,7 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSidebarPeekOpen, setIsSidebarPeekOpen] = useState(false);
   const [compactFocusTooltipId, setCompactFocusTooltipId] = useState<string | null>(null);
   const [compactHoverTooltipId, setCompactHoverTooltipId] = useState<string | null>(null);
   const mainSidebarWidth = useSettingsStore((s) => s.mainSidebarWidth);
@@ -66,9 +67,12 @@ export function Layout() {
   const desktopMode: MainSidebarMode = tutorialActive ? "full" : mainSidebarMode;
   const compact = desktopMode === "compact";
   const desktopHidden = desktopMode === "hidden";
+  const sidebarPeekOpen = desktopHidden && isSidebarPeekOpen;
   const mobileDialogRef = useRef<HTMLDivElement>(null);
+  const peekDialogRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const restoreButtonRef = useRef<HTMLButtonElement>(null);
+  const peekReturnFocusRef = useRef<HTMLElement | null>(null);
   const compactHoverTimerRef = useRef<number | null>(null);
   const focusRestoreAfterHideRef = useRef(false);
   const focusSidebarAfterRestoreRef = useRef(false);
@@ -84,6 +88,7 @@ export function Layout() {
   usePluginLaunchScanned(pluginLifecycle);
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
+  const closeSidebarPeek = () => setIsSidebarPeekOpen(false);
   const mobileMenuState = useMemo(
     () => ({
       isOpen: isMobileMenuOpen,
@@ -109,6 +114,47 @@ export function Layout() {
       return true;
     });
   }, [isMobileMenuOpen, setIsMobileMenuOpen]);
+
+  const { overlayProps: peekModalProps, underlayProps: peekUnderlayProps } = useDialogOverlay({
+    isOpen: sidebarPeekOpen,
+    onClose: closeSidebarPeek,
+    ref: peekDialogRef,
+  });
+
+  const rememberPeekReturnFocus = () => {
+    const active = document.activeElement;
+    peekReturnFocusRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : restoreButtonRef.current;
+  };
+
+  useRestoreFocus(sidebarPeekOpen, {
+    getTarget: () => peekReturnFocusRef.current ?? restoreButtonRef.current,
+  });
+
+  useEffect(() => {
+    if (!sidebarPeekOpen) return;
+    return registerBackDismiss(() => {
+      setIsSidebarPeekOpen(false);
+      return true;
+    });
+  }, [sidebarPeekOpen]);
+
+  useEffect(() => {
+    if (!desktopHidden) setIsSidebarPeekOpen(false);
+  }, [desktopHidden]);
+
+  useEffect(() => {
+    if (!sidebarPeekOpen) return;
+    const timer = window.setTimeout(() => {
+      const dialog = peekDialogRef.current;
+      const destination =
+        dialog?.querySelector<HTMLElement>("[data-nav-current]") ??
+        dialog?.querySelector<HTMLElement>("[data-nav-destination]") ??
+        dialog;
+      destination?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [sidebarPeekOpen]);
 
   const clearCompactHoverTimer = () => {
     if (compactHoverTimerRef.current === null) return;
@@ -169,19 +215,16 @@ export function Layout() {
   }, [desktopHidden, compact]);
 
   const hideMainSidebar = (forceFocusRestore = false) => {
+    const state = useSettingsStore.getState();
+    if (state.mainSidebarMode === "hidden") {
+      setIsSidebarPeekOpen(false);
+      return;
+    }
     const active = document.activeElement;
     if (forceFocusRestore || (active instanceof Node && sidebarRef.current?.contains(active))) {
       focusRestoreAfterHideRef.current = true;
     }
-    useSettingsStore.getState().setMainSidebarMode("hidden");
-  };
-
-  const restoreMainSidebar = (focusDestination = false) => {
-    const state = useSettingsStore.getState();
-    if (focusDestination || document.activeElement === restoreButtonRef.current) {
-      focusSidebarAfterRestoreRef.current = true;
-    }
-    state.setMainSidebarMode(state.mainSidebarLastVisibleMode);
+    state.setMainSidebarMode("hidden");
   };
 
   const selectMainSidebarMode = (mode: MainSidebarMode) => {
@@ -190,18 +233,27 @@ export function Layout() {
       hideMainSidebar(false);
       return;
     }
-    if (state.mainSidebarMode === "hidden" && document.activeElement === restoreButtonRef.current) {
-      focusSidebarAfterRestoreRef.current = true;
+    if (state.mainSidebarMode === mode) return;
+    if (desktopHidden && state.mainSidebarMode === "hidden") {
+      const active = document.activeElement;
+      if (
+        active === restoreButtonRef.current ||
+        (active instanceof Node && peekDialogRef.current?.contains(active))
+      ) {
+        focusSidebarAfterRestoreRef.current = true;
+      }
+      setIsSidebarPeekOpen(false);
     }
     state.setMainSidebarMode(mode);
   };
 
   const toggleMainSidebar = () => {
-    if (useSettingsStore.getState().mainSidebarMode === "hidden") {
-      restoreMainSidebar(false);
-    } else {
-      hideMainSidebar(false);
+    if (desktopHidden) {
+      if (!sidebarPeekOpen) rememberPeekReturnFocus();
+      setIsSidebarPeekOpen((open) => !open);
+      return;
     }
+    hideMainSidebar(false);
   };
 
   const handleMenuSelect = (mode: MainSidebarMode) => {
@@ -209,12 +261,19 @@ export function Layout() {
       hideMainSidebar(true);
       return;
     }
-    if (useSettingsStore.getState().mainSidebarMode === mode) return;
+    if (useSettingsStore.getState().mainSidebarMode === mode) {
+      if (sidebarPeekOpen) closeSidebarPeek();
+      return;
+    }
     focusDisplayMenuAfterModeChangeRef.current = true;
+    if (useSettingsStore.getState().mainSidebarMode === "hidden") setIsSidebarPeekOpen(false);
     useSettingsStore.getState().setMainSidebarMode(mode);
   };
 
-  const handleRestoreClick = () => restoreMainSidebar(true);
+  const handleRestoreClick = () => {
+    rememberPeekReturnFocus();
+    setIsSidebarPeekOpen(true);
+  };
 
   useShortcuts([
     {
@@ -301,9 +360,14 @@ export function Layout() {
   });
   const scrollNavItems = [...coreNavigationItems, ...pluginNavItems];
 
-  const sidebarContent = (variant: "mobile" | "full" | "compact") => {
+  const sidebarContent = (variant: "mobile" | "full" | "compact", closable = false) => {
     const mobile = variant === "mobile";
     const compactRail = variant === "compact";
+    const displayMenuMode: MainSidebarMode = desktopHidden
+      ? "hidden"
+      : compactRail
+        ? "compact"
+        : "full";
 
     const renderNavItem = (item: NavItem) => {
       const isCurrent = location.pathname === item.id;
@@ -346,6 +410,7 @@ export function Layout() {
               setCompactHoverTooltipId(null);
             }
             closeMobileMenu();
+            closeSidebarPeek();
           }}
           onHoverStart={() => {
             item.onIntent?.();
@@ -442,11 +507,14 @@ export function Layout() {
         >
           <MaibukLogo className={compactRail ? "w-8 text-primary" : "w-14 text-primary"} />
           {!compactRail && <div className="text-3xl mb-1 font-semibold">{t("app.title")}</div>}
-          {mobile && (
+          {(mobile || closable) && (
             <button
               type="button"
-              autoFocus
-              onClick={closeMobileMenu}
+              autoFocus={mobile}
+              onClick={() => {
+                closeMobileMenu();
+                closeSidebarPeek();
+              }}
               className="ml-auto p-2 hover:bg-muted rounded-lg transition-colors mb-1"
               aria-label={t("nav.closeMenu")}
             >
@@ -494,7 +562,7 @@ export function Layout() {
         ) : compactRail ? (
           <div className="p-2 border-t border-border flex flex-col items-center gap-1">
             <ThemeToggle variant="dropdown" menuPlacement="right" />
-            <SidebarDisplayMenu mode="compact" compact onSelectMode={handleMenuSelect} />
+            <SidebarDisplayMenu mode={displayMenuMode} compact onSelectMode={handleMenuSelect} />
             <CommandPaletteButton size="sm" className="h-9 w-9 px-0 py-0" />
             <ReleaseBadge variant="compact" />
           </div>
@@ -504,7 +572,7 @@ export function Layout() {
             <div className="flex items-center justify-between gap-2">
               <ReleaseBadge variant="sidebar" />
               <div className="flex items-center gap-1">
-                <SidebarDisplayMenu mode="full" onSelectMode={handleMenuSelect} />
+                <SidebarDisplayMenu mode={displayMenuMode} onSelectMode={handleMenuSelect} />
                 <CommandPaletteButton size="sm" />
               </div>
             </div>
@@ -551,6 +619,29 @@ export function Layout() {
                     className="h-full border-r border-border flex flex-col bg-background transition duration-300 ease-in-out pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
                   >
                     {sidebarContent("mobile")}
+                  </aside>
+                </Dialog>
+              </div>
+            </FocusScope>
+          </div>
+        </Overlay>
+      )}
+
+      {sidebarPeekOpen && (
+        <Overlay disableFocusManagement>
+          <div
+            {...peekUnderlayProps}
+            data-testid="sidebar-peek-backdrop"
+            className="fixed inset-0 z-50 hidden bg-black/50 md:flex"
+          >
+            <FocusScope contain autoFocus>
+              <div {...peekModalProps} ref={peekDialogRef} className="contents">
+                <Dialog aria-label={t("nav.primary")} className="contents outline-none">
+                  <aside
+                    style={{ width: `${mainSidebarWidth}px`, maxWidth: "100%" }}
+                    className="h-full border-r border-border flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+                  >
+                    {sidebarContent("full", true)}
                   </aside>
                 </Dialog>
               </div>

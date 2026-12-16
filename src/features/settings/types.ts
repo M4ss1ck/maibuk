@@ -43,19 +43,10 @@ export function clampEditorZoom(percent: number): number {
 
 export const MAIN_SIDEBAR_MODES = ["full", "compact", "hidden"] as const;
 export type MainSidebarMode = (typeof MAIN_SIDEBAR_MODES)[number];
-export const MAIN_SIDEBAR_VISIBLE_MODES = ["full", "compact"] as const;
-export type MainSidebarVisibleMode = (typeof MAIN_SIDEBAR_VISIBLE_MODES)[number];
 
 export function normalizeMainSidebarMode(value: unknown): MainSidebarMode {
   return typeof value === "string" && (MAIN_SIDEBAR_MODES as readonly string[]).includes(value)
     ? (value as MainSidebarMode)
-    : "full";
-}
-
-export function normalizeMainSidebarVisibleMode(value: unknown): MainSidebarVisibleMode {
-  return typeof value === "string" &&
-    (MAIN_SIDEBAR_VISIBLE_MODES as readonly string[]).includes(value)
-    ? (value as MainSidebarVisibleMode)
     : "full";
 }
 
@@ -198,7 +189,6 @@ export interface Settings {
 
   mainSidebarWidth: number;
   mainSidebarMode: MainSidebarMode;
-  mainSidebarLastVisibleMode: MainSidebarVisibleMode;
   sidebarWidth: number;
   notesSidebarWidth: number;
   toolbarExpanded: boolean;

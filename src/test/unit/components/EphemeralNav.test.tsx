@@ -20,7 +20,6 @@ vi.mock("@/features/settings/store", async () => {
     mainSidebarWidth: 280,
     setMainSidebarWidth: () => {},
     mainSidebarMode: "full",
-    mainSidebarLastVisibleMode: "full",
     setMainSidebarMode: () => {},
     hideKeyboardHints: false,
     setHideKeyboardHints: vi.fn(),

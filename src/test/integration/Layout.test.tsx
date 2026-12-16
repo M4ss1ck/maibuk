@@ -178,7 +178,6 @@ describe("Layout", () => {
     useSettingsStore.setState({
       mainSidebarWidth: 280,
       mainSidebarMode: "full",
-      mainSidebarLastVisibleMode: "full",
     });
     document.documentElement.classList.remove("dark");
   });
@@ -678,7 +677,6 @@ describe("Layout", () => {
     const user = userEvent.setup();
     useSettingsStore.setState({
       mainSidebarMode: "compact",
-      mainSidebarLastVisibleMode: "compact",
     });
     renderLayout();
 
@@ -694,7 +692,6 @@ describe("Layout", () => {
   it("waits for the tooltip delay on compact hover and does not flash on a quick sweep", () => {
     useSettingsStore.setState({
       mainSidebarMode: "compact",
-      mainSidebarLastVisibleMode: "compact",
     });
     renderLayout();
     const notes = screen.getByRole("option", { name: /^Notes/ });
@@ -719,7 +716,6 @@ describe("Layout", () => {
     const user = userEvent.setup();
     useSettingsStore.setState({
       mainSidebarMode: "compact",
-      mainSidebarLastVisibleMode: "compact",
     });
     renderLayout();
     const notes = screen.getByRole("option", { name: /^Notes/ });
@@ -737,7 +733,6 @@ describe("Layout", () => {
   it("does not steal focus to Show sidebar when the page loads already hidden", () => {
     useSettingsStore.setState({
       mainSidebarMode: "hidden",
-      mainSidebarLastVisibleMode: "compact",
     });
     renderLayout();
 
@@ -751,7 +746,6 @@ describe("Layout", () => {
     const user = userEvent.setup();
     useSettingsStore.setState({
       mainSidebarMode: "compact",
-      mainSidebarLastVisibleMode: "compact",
     });
     renderLayout();
     const theme = screen.getByRole("button", { name: "Theme: System" });
@@ -805,25 +799,87 @@ describe("Layout", () => {
     expect(screen.getByRole("main", { name: "Main content" })).toHaveClass("md:pl-10", "md:pt-10");
   });
 
-  it("restores the last visible mode and focuses the current destination from the restore button", async () => {
+  it("opens the Hidden sidebar as a temporary drawer without changing the stored mode", async () => {
     const user = userEvent.setup();
-    useSettingsStore.setState({
-      mainSidebarMode: "compact",
-      mainSidebarLastVisibleMode: "compact",
-    });
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
     renderLayout("/settings");
-    const trigger = screen.getByRole("button", { name: "Sidebar display: Compact" });
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
 
-    await user.click(trigger);
-    await user.click(await screen.findByRole("menuitemradio", { name: "Hidden" }));
-    const restore = await screen.findByRole("button", { name: "Show sidebar" });
+    restore.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(
+      within(dialog).getByRole("button", { name: "Sidebar display: Hidden" })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(dialog).getByRole("option", { name: /^Settings/ })).toHaveFocus()
+    );
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(restore).toHaveFocus();
+  });
+
+  it("closes the Hidden sidebar drawer from its close button, backdrop, back dismiss, and a destination", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout("/settings");
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+
     await user.click(restore);
+    let dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    await user.click(within(dialog).getByRole("button", { name: "Close navigation menu" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    expect(restore).toHaveFocus();
+
+    await user.click(restore);
+    dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    await user.click(screen.getByTestId("sidebar-peek-backdrop"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(restore).toHaveFocus();
+
+    restore.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Primary navigation" });
+    act(() => {
+      expect(runTopBackDismiss()).toBe(true);
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(restore).toHaveFocus();
+
+    await user.click(restore);
+    dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    const notes = within(dialog).getByRole("option", { name: /^Notes/ });
+    notes.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+  });
+
+  it("persists a mode chosen from the Hidden sidebar drawer and closes the drawer", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout();
+    const restore = screen.getByRole("button", { name: "Show sidebar" });
+
+    await user.click(restore);
+    const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    const trigger = within(dialog).getByRole("button", { name: "Sidebar display: Hidden" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: /Sidebar display/ });
+    expect(screen.getByRole("menuitemradio", { name: "Hidden" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await user.keyboard("{ArrowUp}{Enter}");
 
     await waitFor(() => expect(useSettingsStore.getState().mainSidebarMode).toBe("compact"));
-    expect(screen.getByRole("complementary", { name: "Navigation sidebar" })).toHaveStyle({
-      width: "64px",
-    });
-    await waitFor(() => expect(screen.getByRole("option", { name: /^Settings/ })).toHaveFocus());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sidebar display: Compact" })).toHaveFocus();
   });
 
   it("moves focus to Show sidebar when the shortcut hides it from inside the sidebar", () => {
@@ -835,7 +891,7 @@ describe("Layout", () => {
     expect(screen.getByRole("button", { name: "Show sidebar" })).toHaveFocus();
   });
 
-  it("toggles Hidden with the default shortcut without stealing focus from the workspace", () => {
+  it("toggles the Hidden sidebar with the default shortcut and returns focus to the workspace", async () => {
     renderLayout();
     const background = screen.getByRole("button", { name: "Background action" });
     background.focus();
@@ -846,7 +902,12 @@ describe("Layout", () => {
     expect(background).toHaveFocus();
 
     fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
-    expect(useSettingsStore.getState().mainSidebarMode).toBe("full");
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+    await screen.findByRole("dialog", { name: "Primary navigation" });
+
+    fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
     expect(background).toHaveFocus();
   });
 
@@ -869,7 +930,8 @@ describe("Layout", () => {
     expect(useSettingsStore.getState().mainSidebarMode).toBe("full");
   });
 
-  it("tracks Plugin sidebar surfaces only while the sidebar is visible", () => {
+  it("tracks Plugin sidebar surfaces only while the sidebar is visible", async () => {
+    const user = userEvent.setup();
     const surfaceReached = vi.fn();
     const surfaceLeft = vi.fn();
     const lifecycle = {
@@ -898,10 +960,21 @@ describe("Layout", () => {
     surfaceLeft.mockClear();
     act(() => useSettingsStore.getState().setMainSidebarMode("full"));
     expect(surfaceReached).toHaveBeenCalledWith("sample", "sidebar:report");
+
+    surfaceReached.mockClear();
+    surfaceLeft.mockClear();
+    act(() => useSettingsStore.getState().setMainSidebarMode("hidden"));
+    expect(surfaceLeft).toHaveBeenCalledWith("sample", "sidebar:report");
+    surfaceReached.mockClear();
+    surfaceLeft.mockClear();
+    await user.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(surfaceReached).toHaveBeenCalledWith("sample", "sidebar:report");
+    await user.click(screen.getByTestId("sidebar-peek-backdrop"));
+    await waitFor(() => expect(surfaceLeft).toHaveBeenCalledWith("sample", "sidebar:report"));
   });
 
   it("temporarily shows the Full sidebar during a Tutorial without changing the stored mode", () => {
-    useSettingsStore.setState({ mainSidebarMode: "hidden", mainSidebarLastVisibleMode: "compact" });
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
     renderLayout();
     expect(
       screen.queryByRole("complementary", { name: "Navigation sidebar" })

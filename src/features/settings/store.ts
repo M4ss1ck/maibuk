@@ -44,7 +44,6 @@ import {
   MAIN_SIDEBAR_MAX_WIDTH,
   MAIN_SIDEBAR_MIN_WIDTH,
   normalizeMainSidebarMode,
-  normalizeMainSidebarVisibleMode,
 } from "@/features/settings/types";
 import { normalizeMetrics } from "@/features/metrics/settings";
 import {
@@ -223,7 +222,6 @@ const defaultSettings: Settings = {
   backupListPageSize: DEFAULT_BACKUP_LIST_PAGE_SIZE,
   mainSidebarWidth: 280,
   mainSidebarMode: "full",
-  mainSidebarLastVisibleMode: "full",
   sidebarWidth: 256,
   notesSidebarWidth: 256,
   toolbarExpanded: false,
@@ -411,11 +409,7 @@ export const useSettingsStore = create<SettingsStore>()(
             Math.min(MAIN_SIDEBAR_MAX_WIDTH, mainSidebarWidth)
           ),
         }),
-      setMainSidebarMode: (mode) =>
-        set((state) => ({
-          mainSidebarMode: mode,
-          mainSidebarLastVisibleMode: mode === "hidden" ? state.mainSidebarLastVisibleMode : mode,
-        })),
+      setMainSidebarMode: (mainSidebarMode) => set({ mainSidebarMode }),
       setSidebarWidth: (sidebarWidth) =>
         set({ sidebarWidth: Math.max(200, Math.min(480, sidebarWidth)) }),
       setNotesSidebarWidth: (notesSidebarWidth) =>
@@ -714,10 +708,6 @@ export const useSettingsStore = create<SettingsStore>()(
           ...currentState,
           ...persisted,
           mainSidebarMode,
-          mainSidebarLastVisibleMode:
-            mainSidebarMode === "hidden"
-              ? normalizeMainSidebarVisibleMode(persisted.mainSidebarLastVisibleMode)
-              : mainSidebarMode,
           pasteCleanup: normalizePasteCleanup(persisted.pasteCleanup),
           lastSceneBreak: normalizeSceneBreak(persisted.lastSceneBreak),
           metrics: normalizeMetrics(persisted.metrics),

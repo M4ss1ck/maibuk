@@ -1021,7 +1021,7 @@
     "primaryColor": "Color primario",
     "primaryColorDescription": "Define el color de acento usado en toda la app",
     "mainSidebarMode": "Visualización de la barra lateral",
-    "mainSidebarModeDescription": "Muestra la barra de navegación principal completa, como una barra de solo iconos u oculta. Oculta recuerda el último modo visible.",
+    "mainSidebarModeDescription": "Muestra la barra de navegación principal completa, como una barra de solo iconos u oculta. Oculta muestra la barra lateral desde el botón Mostrar barra lateral sin cambiar esta opción.",
     "primaryColorEinkNote": "El modo tinta electrónica usa tinta en lugar del color principal. Tu color vuelve al desactivarlo.",
     "resetPrimaryColor": "Restablecer",
     "dark": "Oscuro",

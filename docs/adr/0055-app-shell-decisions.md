@@ -177,7 +177,13 @@ Governs: `e2e/specs/shell.spec.ts`, `src/components/Layout.tsx`
 
 ### The main sidebar has Full, Compact, and Hidden desktop modes, and mobile ignores them
 
-In src/components/Layout.tsx the main sidebar renders Full, a fixed 64px icon-only Compact rail, or Hidden, all from one navigation list. The mode is device-local, stored with the last visible mode so Hidden restores Compact or Full across reloads. Below md the existing mobile drawer stays full and never reads the desktop mode. Full keeps its resize handle and saved width; Compact omits the handle and shows controlled tooltips. Hidden unmounts the navigation sidebar and Plugin sidebar surfaces, and reserves a 40px top-left workspace clearance so the Show sidebar button never covers Ephemeral or Plugin page controls.
+In src/components/Layout.tsx the main sidebar renders Full, a fixed 64px icon-only Compact rail, or Hidden, all from one navigation list. The mode is device-local. Below md the existing mobile drawer stays full and never reads the desktop mode. Full keeps its resize handle and saved width; Compact omits the handle and shows controlled tooltips. Hidden unmounts the navigation sidebar and Plugin sidebar surfaces, and reserves a 40px top-left workspace clearance so the Show sidebar button never covers Ephemeral or Plugin page controls.
+
+Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
+
+### Show sidebar opens a temporary desktop drawer without changing Hidden
+
+In src/components/Layout.tsx Show sidebar and the toggle Command open a desktop drawer with the Full sidebar while mainSidebarMode stays hidden. Its close button, Escape, backdrop, back dismiss, or choosing a destination closes it; choosing Full or Compact from its display menu persists that mode. Writing the last visible mode from Show sidebar turned a temporary reveal into a preference change, so mainSidebarLastVisibleMode is gone.
 
 Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
 
