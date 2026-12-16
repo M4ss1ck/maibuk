@@ -71,6 +71,7 @@ export function Layout() {
   const mobileDialogRef = useRef<HTMLDivElement>(null);
   const peekDialogRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const restoreButtonRef = useRef<HTMLButtonElement>(null);
   const peekReturnFocusRef = useRef<HTMLElement | null>(null);
   const compactHoverTimerRef = useRef<number | null>(null);
@@ -124,11 +125,15 @@ export function Layout() {
   const rememberPeekReturnFocus = () => {
     const active = document.activeElement;
     peekReturnFocusRef.current =
-      active instanceof HTMLElement && active !== document.body ? active : restoreButtonRef.current;
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      active !== restoreButtonRef.current
+        ? active
+        : mainRef.current;
   };
 
   useRestoreFocus(sidebarPeekOpen, {
-    getTarget: () => peekReturnFocusRef.current ?? restoreButtonRef.current,
+    getTarget: () => peekReturnFocusRef.current ?? mainRef.current,
   });
 
   useEffect(() => {
@@ -190,7 +195,7 @@ export function Layout() {
       const active = document.activeElement;
       if (focusRestoreAfterHideRef.current || active === null || active === document.body) {
         focusRestoreAfterHideRef.current = false;
-        restoreButtonRef.current?.focus();
+        mainRef.current?.focus();
       }
       return;
     }
@@ -694,6 +699,7 @@ export function Layout() {
       )}
 
       <main
+        ref={mainRef}
         data-focus-pane="main-content"
         tabIndex={-1}
         aria-label={t("panes.mainContent")}

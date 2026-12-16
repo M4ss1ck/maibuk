@@ -380,12 +380,11 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
     await chooseDisplayMode(page, "Hidden");
     await expect(sidebar(page)).toHaveCount(0);
     const restore = restoreButton(page);
+    const main = page.getByRole("main", { name: "Main content" });
     await expect(restore).toBeVisible();
-    await expect(restore).toBeFocused();
-    await expect(page.getByRole("main", { name: "Main content" })).toHaveCSS(
-      "padding-left",
-      "40px"
-    );
+    await expect(restore).not.toBeFocused();
+    await expect(main).toBeFocused();
+    await expect(main).toHaveCSS("padding-left", "40px");
     await capture(page, "sidebar-hidden");
 
     await page.keyboard.press("ControlOrMeta+Shift+Backslash");
@@ -398,7 +397,8 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
 
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
-    await expect(restore).toBeFocused();
+    await expect(restore).not.toBeFocused();
+    await expect(main).toBeFocused();
     await expect(sidebar(page)).toHaveCount(0);
 
     await page.reload();
@@ -416,7 +416,8 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
     });
     await page.keyboard.press("Enter");
     await expect(drawer).toHaveCount(0);
-    await expect(restoreButton(page)).toBeFocused();
+    await expect(restoreButton(page)).not.toBeFocused();
+    await expect(main).toBeFocused();
   });
 
   test("keeps the saved Full width across Compact and Hidden", async ({ page }) => {

@@ -778,7 +778,7 @@ describe("Layout", () => {
     expect(useReleaseStore.getState().isNotesOpen).toBe(true);
   });
 
-  it("hides the sidebar from the menu, moves focus to Show sidebar, and clears the nav pane", async () => {
+  it("hides the sidebar from the menu, focuses main content instead of Show sidebar, and clears the nav pane", async () => {
     const user = userEvent.setup();
     renderLayout("/settings");
     const trigger = screen.getByRole("button", { name: "Sidebar display: Full" });
@@ -795,8 +795,10 @@ describe("Layout", () => {
     expect(screen.queryByRole("separator", { name: "Resize sidebar" })).not.toBeInTheDocument();
     expect(document.querySelector('[data-focus-pane="nav-sidebar"]')).toBeNull();
     const restore = screen.getByRole("button", { name: "Show sidebar" });
-    expect(restore).toHaveFocus();
-    expect(screen.getByRole("main", { name: "Main content" })).toHaveClass("md:pl-10", "md:pt-10");
+    expect(restore).not.toHaveFocus();
+    const main = screen.getByRole("main", { name: "Main content" });
+    expect(main).toHaveFocus();
+    expect(main).toHaveClass("md:pl-10", "md:pt-10");
   });
 
   it("opens the Hidden sidebar as a temporary drawer without changing the stored mode", async () => {
@@ -819,7 +821,8 @@ describe("Layout", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
-    expect(restore).toHaveFocus();
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
   });
 
   it("closes the Hidden sidebar drawer from its close button, backdrop, back dismiss, and a destination", async () => {
@@ -833,13 +836,15 @@ describe("Layout", () => {
     await user.click(within(dialog).getByRole("button", { name: "Close navigation menu" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
-    expect(restore).toHaveFocus();
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
 
     await user.click(restore);
     dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
     await user.click(screen.getByTestId("sidebar-peek-backdrop"));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(restore).toHaveFocus();
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
 
     restore.focus();
     await user.keyboard("{Enter}");
@@ -848,7 +853,8 @@ describe("Layout", () => {
       expect(runTopBackDismiss()).toBe(true);
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(restore).toHaveFocus();
+    expect(restore).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
 
     await user.click(restore);
     dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
@@ -882,13 +888,14 @@ describe("Layout", () => {
     expect(screen.getByRole("button", { name: "Sidebar display: Compact" })).toHaveFocus();
   });
 
-  it("moves focus to Show sidebar when the shortcut hides it from inside the sidebar", () => {
+  it("focuses main content instead of Show sidebar when the shortcut hides it from inside the sidebar", () => {
     renderLayout();
     screen.getByRole("option", { name: /^Notes/ }).focus();
 
     fireEvent.keyDown(window, { key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
     expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
-    expect(screen.getByRole("button", { name: "Show sidebar" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Show sidebar" })).not.toHaveFocus();
+    expect(screen.getByRole("main", { name: "Main content" })).toHaveFocus();
   });
 
   it("toggles the Hidden sidebar with the default shortcut and returns focus to the workspace", async () => {
