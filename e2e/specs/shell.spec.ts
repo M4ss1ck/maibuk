@@ -345,6 +345,23 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
     await expect(displayMenu(page, "Compact")).toBeFocused();
     await expect.poll(() => width(sidebar(page))).toBe(64);
     await expect(sidebar(page).getByRole("separator", { name: "Resize sidebar" })).toHaveCount(0);
+    const compactTrigger = displayMenu(page, "Compact");
+    const triggerBox = await compactTrigger.boundingBox();
+    const iconBox = await compactTrigger.locator("svg").boundingBox();
+    expect(
+      Math.abs(
+        (triggerBox?.x ?? 0) +
+          (triggerBox?.width ?? 0) / 2 -
+          ((iconBox?.x ?? 0) + (iconBox?.width ?? 0) / 2)
+      )
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        (triggerBox?.y ?? 0) +
+          (triggerBox?.height ?? 0) / 2 -
+          ((iconBox?.y ?? 0) + (iconBox?.height ?? 0) / 2)
+      )
+    ).toBeLessThanOrEqual(1);
     await capture(page, "sidebar-compact", { around: [sidebar(page)] });
 
     const notes = sidebar(page).getByRole("option", { name: /^Notes/ });

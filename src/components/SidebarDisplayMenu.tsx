@@ -34,7 +34,7 @@ export function SidebarDisplayMenu({
           type="button"
           aria-label={label}
           data-sidebar-display-menu=""
-          className={`shrink-0 rounded transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary ${
+          className={`inline-flex shrink-0 items-center justify-center rounded transition-colors outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary ${
             compact ? "h-9 w-9 p-0" : "p-2"
           }`}
         >
