@@ -74,7 +74,7 @@ import { CANVAS_TEXT_NODE_DEFAULT_WIDTH } from "@/constants";
 import { isPlacementTool, type CanvasPosition } from "@/features/canvas/types";
 import { claimPastedImage } from "@/lib/pasted-image";
 import { FONT_FAMILIES } from "@/lib/fonts";
-import { IS_TAURI, getFileSystem, setWindowFullscreen } from "@/lib/platform";
+import { IS_TAURI, getFileSystem } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { useShortcuts } from "@/lib/shortcuts";
 
@@ -437,14 +437,6 @@ function CanvasEditor() {
       void reactFlow.setViewport(saved, { duration: 0 });
     }
   }, [fullscreenOpen, reactFlow]);
-
-  useEffect(() => {
-    if (!fullscreenOpen) return;
-    void setWindowFullscreen(true).catch(() => {});
-    return () => {
-      void setWindowFullscreen(false).catch(() => {});
-    };
-  }, [fullscreenOpen]);
 
   useEffect(() => {
     setEdgeLabelDraft(selectedEdge?.label ?? "");

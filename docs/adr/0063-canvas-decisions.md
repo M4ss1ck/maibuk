@@ -706,7 +706,7 @@ Governs: `src/features/canvas/nodes/WidgetNode.tsx`
 
 ### A full screen Canvas Widget resizes its existing frame in place
 
-In src/features/canvas/nodes/WidgetNode.tsx and src/pages/Canvas.tsx, full screen promotes the Canvas page to a fixed viewport layer, resets the React Flow viewport, and sizes the existing Widget frame to the window instead of rendering a second frame. Remounting or duplicating the frame would reset transient widget state and run two copies against one storage bag. The Canvas page restores the previous viewport on exit.
+In src/features/canvas/nodes/WidgetNode.tsx and src/pages/Canvas.tsx, full screen promotes the Canvas page to a fixed viewport layer, resets the React Flow viewport, and sizes the existing Widget frame to the current app window instead of rendering a second frame. It does not enter native full screen or hide Android system bars. Remounting or duplicating the frame would reset transient widget state and run two copies against one storage bag. The Canvas page restores the previous viewport on exit.
 
 Governs: `src/features/canvas/nodes/WidgetNode.tsx`, `src/pages/Canvas.tsx`
 

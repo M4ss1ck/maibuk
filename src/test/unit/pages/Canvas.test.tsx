@@ -334,7 +334,7 @@ describe("Canvas page", () => {
     });
   });
 
-  it("fills the viewport with a fullscreen Widget, hides the Canvas chrome, and restores the viewport on exit", () => {
+  it("fills the current window with a fullscreen Widget without entering native full screen, hides the Canvas chrome, and restores the viewport on exit", () => {
     const widget = {
       id: "w1",
       kind: "widget" as const,
@@ -383,7 +383,7 @@ describe("Canvas page", () => {
       { x: 0, y: 0, zoom: 1 },
       { duration: 0 }
     );
-    expect(mockSetWindowFullscreen).toHaveBeenCalledWith(true);
+    expect(mockSetWindowFullscreen).not.toHaveBeenCalled();
 
     act(() => {
       mocks.state.widgetFullscreenNodeId = null;
@@ -396,7 +396,7 @@ describe("Canvas page", () => {
       { x: 10, y: 20, zoom: 0.5 },
       { duration: 0 }
     );
-    expect(mockSetWindowFullscreen).toHaveBeenCalledWith(false);
+    expect(mockSetWindowFullscreen).not.toHaveBeenCalled();
   });
 
   it("loads the books and Notes the canvas page shares with the Library, including Notes for a Text Box Link dialog on a Canvas with no references", () => {

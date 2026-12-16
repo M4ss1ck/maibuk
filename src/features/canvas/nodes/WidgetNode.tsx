@@ -476,11 +476,7 @@ function WidgetFrame({
         )}
 
         {fullscreen && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)] pl-[calc(env(safe-area-inset-left)+0.75rem)]">
-            <span className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card/90 px-2.5 py-1 text-sm font-medium text-foreground shadow-sm backdrop-blur-sm">
-              <AppWindow className="size-4 shrink-0" aria-hidden="true" />
-              <span className="truncate">{title}</span>
-            </span>
+          <div className="pointer-events-none absolute top-0 right-0 z-20 p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] pr-[calc(env(safe-area-inset-right)+0.75rem)]">
             <Button
               size="sm"
               variant="secondary"

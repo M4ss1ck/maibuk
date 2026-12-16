@@ -1889,8 +1889,8 @@ export const ROWS: MatrixRow[] = [
       "Shift+F10 on a widget then Full screen fills the window with the same live frame and keeps its state; Tab moves between the frame and Exit full screen; Escape and Enter on Exit leave full screen and return focus to the node; asserts: full window frame geometry, kept input state, exit button; persists: no",
     edges: [
       "Focus containment, the same frame staying mounted, and background nodes hiding are owned by the Vitest widget-node-keyboard and react-flow-adapter suites",
-      "Window full screen and restoring the Canvas viewport are owned by the Vitest Canvas page suite",
-      "Android system bars and hardware back are checked by hand on a device",
+      "Staying inside the current window and restoring the Canvas viewport are owned by the Vitest Canvas page suite",
+      "Android hardware back is checked by hand on a device",
     ],
     terms: ["Canvas Widget"],
     shortcuts: ["canvasNode.fullscreenWidget"],

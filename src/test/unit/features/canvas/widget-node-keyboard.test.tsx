@@ -514,6 +514,7 @@ describe("a full screen Canvas Widget", () => {
     expect(root).toHaveAttribute("role", "dialog");
     expect(root).toHaveAttribute("aria-label", "Novel map");
     expect(root.querySelector("[data-widget-drag-strip]")).toBeNull();
+    expect(screen.queryByText("Novel map")).toBeNull();
     expect(screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" })).toBeInTheDocument();
   });
 
