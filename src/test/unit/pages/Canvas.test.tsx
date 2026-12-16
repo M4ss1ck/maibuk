@@ -61,11 +61,14 @@ const mocks = vi.hoisted(() => {
       state.imageDialog = target;
     }),
     closeImageDialog: vi.fn(),
+    closeWidgetFullscreen: vi.fn(),
   };
   const flowActions = {
     fitView: vi.fn(),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
+    getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
+    setViewport: vi.fn(),
   };
   const state: Record<string, unknown> = {};
   const flowState = {
@@ -131,10 +134,14 @@ vi.mock("@/features/canvas/encodeCanvasImage", async (importOriginal) => {
 });
 
 const { mockReadCopiedImageFile } = vi.hoisted(() => ({ mockReadCopiedImageFile: vi.fn() }));
+const { mockSetWindowFullscreen } = vi.hoisted(() => ({
+  mockSetWindowFullscreen: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("@/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform")>()),
   IS_TAURI: false,
+  setWindowFullscreen: mockSetWindowFullscreen,
   getClipboard: async () => ({
     readText: vi.fn(),
     writeText: vi.fn(),
@@ -241,14 +248,15 @@ function readyState() {
     connectSourceNodeId: null,
     imageDialog: null,
     widgetCodeNodeId: null,
+    widgetFullscreenNodeId: null,
     widgetHtmlPreview: null,
   });
 }
 
-function renderCanvas(
+function canvasTree(
   initialEntries: Array<{ pathname: string; state?: unknown }> = [{ pathname: "/canvas/canvas-1" }]
 ) {
-  return render(
+  return (
     <MemoryRouter initialEntries={initialEntries}>
       <NavigateProbe />
       <Routes>
@@ -258,6 +266,12 @@ function renderCanvas(
       </Routes>
     </MemoryRouter>
   );
+}
+
+function renderCanvas(
+  initialEntries: Array<{ pathname: string; state?: unknown }> = [{ pathname: "/canvas/canvas-1" }]
+) {
+  return render(canvasTree(initialEntries));
 }
 
 function labelFlowNode(node: LabelCanvasNode) {
@@ -318,6 +332,71 @@ describe("Canvas page", () => {
         recording: false,
       },
     });
+  });
+
+  it("fills the viewport with a fullscreen Widget, hides the Canvas chrome, and restores the viewport on exit", () => {
+    const widget = {
+      id: "w1",
+      kind: "widget" as const,
+      html: "<title>Calculator</title>",
+      width: 320,
+      height: 240,
+      position: { x: 100, y: 120 },
+      live: false,
+      permissions: {
+        network: false,
+        forms: false,
+        modals: false,
+        popups: false,
+        downloads: false,
+      },
+      storage: {},
+    };
+    const doc = {
+      schemaVersion: 2,
+      nodes: [widget],
+      edges: [{ id: "edge", source: "w1", target: "w1" }],
+      strokes: [],
+      viewport: { x: 10, y: 20, zoom: 0.5 },
+    };
+    Object.assign(mocks.state, {
+      doc,
+      current: { id: "canvas-1", title: "Map", doc },
+      widgetFullscreenNodeId: "w1",
+    });
+    mocks.flowActions.getViewport.mockReturnValue({ x: 10, y: 20, zoom: 0.5 });
+
+    const view = renderCanvas();
+
+    expect(view.container.firstChild).toHaveClass("fixed", "inset-0", "z-50");
+    expect(screen.queryByRole("button", { name: "canvas.backToCanvasGallery" })).toBeNull();
+    expect(mocks.flowProps.current?.edges).toEqual([]);
+    expect((mocks.flowProps.current?.nodes as Array<{ style?: unknown }>)[0].style).toEqual({
+      width: "100vw",
+      height: "100dvh",
+      visibility: "visible",
+      zIndex: 1000,
+    });
+    expect(mocks.flowProps.current?.panOnDrag).toBe(false);
+    expect(mocks.flowProps.current?.nodesDraggable).toBe(false);
+    expect(mocks.flowActions.setViewport).toHaveBeenCalledWith(
+      { x: 0, y: 0, zoom: 1 },
+      { duration: 0 }
+    );
+    expect(mockSetWindowFullscreen).toHaveBeenCalledWith(true);
+
+    act(() => {
+      mocks.state.widgetFullscreenNodeId = null;
+    });
+    view.rerender(canvasTree());
+
+    expect(view.container.firstChild).not.toHaveClass("fixed");
+    expect(screen.getByRole("button", { name: "canvas.backToCanvasGallery" })).toBeInTheDocument();
+    expect(mocks.flowActions.setViewport).toHaveBeenCalledWith(
+      { x: 10, y: 20, zoom: 0.5 },
+      { duration: 0 }
+    );
+    expect(mockSetWindowFullscreen).toHaveBeenCalledWith(false);
   });
 
   it("loads the books and Notes the canvas page shares with the Library, including Notes for a Text Box Link dialog on a Canvas with no references", () => {

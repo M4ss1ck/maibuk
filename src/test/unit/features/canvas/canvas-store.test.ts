@@ -1711,6 +1711,35 @@ describe("widget code view (#1056)", () => {
     store.closeWidgetCode();
     expect(useCanvasStore.getState().widgetCodeTab).toBeNull();
   });
+
+  it("opens full screen only for a widget, closes the code view, and clears on remove or close", () => {
+    const store = useCanvasStore.getState();
+    store.addNode(widgetNode("w1"));
+    store.addNode(textBox("t1"));
+    store.openWidgetCode("w1");
+    store.previewWidgetHtml("w1", "<p>draft</p>");
+
+    store.openWidgetFullscreen("missing");
+    store.openWidgetFullscreen("t1");
+    expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull();
+
+    store.openWidgetFullscreen("w1");
+    expect(useCanvasStore.getState().widgetFullscreenNodeId).toBe("w1");
+    expect(useCanvasStore.getState().widgetCodeNodeId).toBeNull();
+    expect(useCanvasStore.getState().widgetHtmlPreview).toBeNull();
+
+    store.closeWidgetFullscreen();
+    expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull();
+
+    store.openWidgetFullscreen("w1");
+    store.removeNode("w1");
+    expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull();
+
+    store.addNode(widgetNode("w2"));
+    store.openWidgetFullscreen("w2");
+    store.closeCanvas();
+    expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull();
+  });
 });
 
 describe("widget console state", () => {

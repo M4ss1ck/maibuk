@@ -376,6 +376,8 @@
     "widget": "Widget",
     "widgetLive": "{{name}}, en vivo",
     "activateWidget": "Activar",
+    "fullscreenWidget": "Pantalla completa",
+    "exitWidgetFullscreen": "Salir de pantalla completa",
     "editWidgetCode": "Editar código",
     "widgetHasErrors": "El widget tiene errores",
     "runWidgetCode": "Ejecutar código del widget",

@@ -74,7 +74,7 @@ import { CANVAS_TEXT_NODE_DEFAULT_WIDTH } from "@/constants";
 import { isPlacementTool, type CanvasPosition } from "@/features/canvas/types";
 import { claimPastedImage } from "@/lib/pasted-image";
 import { FONT_FAMILIES } from "@/lib/fonts";
-import { IS_TAURI, getFileSystem } from "@/lib/platform";
+import { IS_TAURI, getFileSystem, setWindowFullscreen } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { useShortcuts } from "@/lib/shortcuts";
 
@@ -257,6 +257,8 @@ function CanvasEditor() {
   const future = useCanvasStore((state) => state.future);
   const selectedNodeId = useCanvasStore((state) => state.selectedNodeId);
   const selectedEdgeId = useCanvasStore((state) => state.selectedEdgeId);
+  const widgetFullscreenNodeId = useCanvasStore((state) => state.widgetFullscreenNodeId);
+  const closeWidgetFullscreen = useCanvasStore((state) => state.closeWidgetFullscreen);
   const edgeColorPreview = useCanvasStore((state) => state.edgeColorPreview);
   const previewEdgeColor = useCanvasStore((state) => state.previewEdgeColor);
   const toolMode = useCanvasStore((state) => state.toolMode);
@@ -305,6 +307,7 @@ function CanvasEditor() {
   const [nodeDragging, setNodeDragging] = useState(false);
   const [titleFocused, setTitleFocused] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const savedViewportRef = useRef<Viewport | null>(null);
   const [titleOverflows, setTitleOverflows] = useState(false);
 
   useResolveCanvasReferences(doc.nodes);
@@ -411,6 +414,37 @@ function CanvasEditor() {
 
   const selectedEdge = doc.edges.find((edge) => edge.id === selectedEdgeId) ?? null;
   const selectedNode = doc.nodes.find((node) => node.id === selectedNodeId) ?? null;
+  const fullscreenWidget =
+    widgetFullscreenNodeId === null
+      ? null
+      : (doc.nodes.find((node) => node.id === widgetFullscreenNodeId && node.kind === "widget") ??
+        null);
+  const fullscreenOpen = fullscreenWidget !== null;
+
+  useEffect(() => {
+    if (widgetFullscreenNodeId !== null && fullscreenWidget === null) closeWidgetFullscreen();
+  }, [widgetFullscreenNodeId, fullscreenWidget, closeWidgetFullscreen]);
+
+  useEffect(() => {
+    if (fullscreenOpen) {
+      savedViewportRef.current = reactFlow.getViewport();
+      void reactFlow.setViewport(DEFAULT_SESSION_VIEWPORT, { duration: 0 });
+      return;
+    }
+    const saved = savedViewportRef.current;
+    if (saved !== null) {
+      savedViewportRef.current = null;
+      void reactFlow.setViewport(saved, { duration: 0 });
+    }
+  }, [fullscreenOpen, reactFlow]);
+
+  useEffect(() => {
+    if (!fullscreenOpen) return;
+    void setWindowFullscreen(true).catch(() => {});
+    return () => {
+      void setWindowFullscreen(false).catch(() => {});
+    };
+  }, [fullscreenOpen]);
 
   useEffect(() => {
     setEdgeLabelDraft(selectedEdge?.label ?? "");
@@ -427,12 +461,25 @@ function CanvasEditor() {
           const name = widgetTitle(node.html) || t("canvas.widget");
           return node.live ? t("canvas.widgetLive", { name }) : name;
         },
+        fullscreenNodeId: fullscreenOpen ? widgetFullscreenNodeId : null,
       }),
-    [canvasId, current?.title, doc.nodes, doc.edges, selectedNodeId, t]
+    [
+      canvasId,
+      current?.title,
+      doc.nodes,
+      doc.edges,
+      selectedNodeId,
+      t,
+      fullscreenOpen,
+      widgetFullscreenNodeId,
+    ]
   );
   const flowEdges = useMemo(
-    () => toFlowEdges(doc.edges, { selectedEdgeId, colorPreview: edgeColorPreview }),
-    [doc.edges, selectedEdgeId, edgeColorPreview]
+    () =>
+      fullscreenOpen
+        ? []
+        : toFlowEdges(doc.edges, { selectedEdgeId, colorPreview: edgeColorPreview }),
+    [doc.edges, selectedEdgeId, edgeColorPreview, fullscreenOpen]
   );
 
   const viewportCenter = useCallback(() => {
@@ -701,7 +748,7 @@ function CanvasEditor() {
   );
 
   const handleSurfaceDoubleClick = (event: ReactMouseEvent) => {
-    if (toolMode !== "select" || interactivityLocked || editorReadOnly) return;
+    if (fullscreenOpen || toolMode !== "select" || interactivityLocked || editorReadOnly) return;
     if (!(event.target as Element).classList?.contains("react-flow__pane")) return;
     placeTextBoxAt(reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   };
@@ -777,10 +824,10 @@ function CanvasEditor() {
 
   const handleNodeClick = useCallback(
     (_event: ReactMouseEvent, node: Node) => {
-      if (interactivityLocked) return;
+      if (interactivityLocked || fullscreenOpen) return;
       selectNode(node.id);
     },
-    [interactivityLocked, selectNode]
+    [interactivityLocked, selectNode, fullscreenOpen]
   );
 
   const handleEdgeClick = useCallback(
@@ -793,16 +840,16 @@ function CanvasEditor() {
   );
 
   const handlePaneClick = useCallback(() => {
-    if (interactivityLocked) return;
+    if (interactivityLocked || fullscreenOpen) return;
     clearSelection();
-  }, [interactivityLocked, clearSelection]);
+  }, [interactivityLocked, clearSelection, fullscreenOpen]);
 
   const handleSelectionChange = useCallback(
     ({ nodes }: OnSelectionChangeParams) => {
-      if (interactivityLocked) return;
+      if (interactivityLocked || fullscreenOpen) return;
       if (nodes[0]) selectNode(nodes[0].id);
     },
-    [interactivityLocked, selectNode]
+    [interactivityLocked, selectNode, fullscreenOpen]
   );
 
   const handleMoveStart = useCallback(() => setViewportMoving(true), []);
@@ -810,9 +857,10 @@ function CanvasEditor() {
   const handleMoveEnd = useCallback(
     (_event: MouseEvent | TouchEvent | null, viewport: Viewport) => {
       setViewportMoving(false);
+      if (fullscreenOpen) return;
       setViewport(viewport);
     },
-    [setViewport]
+    [setViewport, fullscreenOpen]
   );
 
   const handleEdgeChanges = useCallback(
@@ -878,7 +926,7 @@ function CanvasEditor() {
       { id: "canvas.fitView", onTrigger: () => reactFlow.fitView() },
       { id: "canvas.lock", onTrigger: toggleInteractivityLocked },
     ],
-    { enabled: loadState === "ready" && !editorReadOnly }
+    { enabled: loadState === "ready" && !editorReadOnly && !fullscreenOpen }
   );
 
   if (loadState === "loading" || loadState === "idle") {
@@ -931,86 +979,94 @@ function CanvasEditor() {
           : t("canvas.saved");
 
   return (
-    <div className="flex h-full flex-col bg-background text-foreground @container">
+    <div
+      className={`${
+        fullscreenOpen ? "fixed inset-0 z-50" : "h-full"
+      } flex flex-col bg-background text-foreground @container`}
+    >
       <h1 data-route-heading className="sr-only">
         {current?.title || t("canvas.untitled")}
       </h1>
-      <header className="z-10 flex flex-wrap items-center gap-0 @sm:gap-2 border-b border-border bg-card px-3 py-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={backToGallery}
-          title={backLabel}
-          aria-label={backLabel}
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          <span className="hidden @sm:inline">{backLabel}</span>
-        </Button>
-        <div className="relative min-w-32 flex-1">
-          <input
-            ref={titleInputRef}
-            aria-label={t("canvas.renameCanvas")}
-            className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 font-semibold outline-none focus:border-primary"
-            value={titleDraft}
-            title={titleDraft || undefined}
-            placeholder={t("canvas.untitled")}
-            onChange={(event) => setTitleDraft(event.target.value)}
-            onFocus={() => setTitleFocused(true)}
-            onBlur={(e) => {
-              e.currentTarget.scrollLeft = 0;
-              setTitleFocused(false);
-              current && titleDraft !== current.title && void renameCanvas(current.id, titleDraft);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent))
-                event.currentTarget.blur();
-              if (event.key === "Escape") {
-                setTitleDraft(current?.title ?? "");
-                event.currentTarget.blur();
-              }
-            }}
-          />
-          {titleOverflows && !titleFocused && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-linear-to-l from-card from-60% to-transparent pl-4 pr-2 text-muted-foreground"
-            >
-              …
-            </span>
-          )}
-        </div>
-        <span className="ml-auto min-w-10 text-right text-xs text-muted-foreground" role="status">
-          {saveLabel}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={past.length === 0}
-          onClick={undo}
-          aria-label={t("canvas.undo")}
-        >
-          <Undo2 className="size-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={future.length === 0}
-          onClick={redo}
-          aria-label={t("canvas.redo")}
-        >
-          <Redo2 className="size-4" aria-hidden="true" />
-        </Button>
-        <SyncStatusButton defaultScope="canvases" />
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!selectedNodeId && !selectedEdgeId}
-          onClick={deleteSelection}
-          aria-label={t("canvas.deleteSelection")}
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-        </Button>
-      </header>
+      {!fullscreenOpen && (
+        <header className="z-10 flex flex-wrap items-center gap-0 @sm:gap-2 border-b border-border bg-card px-3 py-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={backToGallery}
+            title={backLabel}
+            aria-label={backLabel}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span className="hidden @sm:inline">{backLabel}</span>
+          </Button>
+          <div className="relative min-w-32 flex-1">
+            <input
+              ref={titleInputRef}
+              aria-label={t("canvas.renameCanvas")}
+              className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 font-semibold outline-none focus:border-primary"
+              value={titleDraft}
+              title={titleDraft || undefined}
+              placeholder={t("canvas.untitled")}
+              onChange={(event) => setTitleDraft(event.target.value)}
+              onFocus={() => setTitleFocused(true)}
+              onBlur={(e) => {
+                e.currentTarget.scrollLeft = 0;
+                setTitleFocused(false);
+                current &&
+                  titleDraft !== current.title &&
+                  void renameCanvas(current.id, titleDraft);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !isIgnoredKeyEvent(event.nativeEvent))
+                  event.currentTarget.blur();
+                if (event.key === "Escape") {
+                  setTitleDraft(current?.title ?? "");
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            {titleOverflows && !titleFocused && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 flex items-center bg-linear-to-l from-card from-60% to-transparent pl-4 pr-2 text-muted-foreground"
+              >
+                …
+              </span>
+            )}
+          </div>
+          <span className="ml-auto min-w-10 text-right text-xs text-muted-foreground" role="status">
+            {saveLabel}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={past.length === 0}
+            onClick={undo}
+            aria-label={t("canvas.undo")}
+          >
+            <Undo2 className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={future.length === 0}
+            onClick={redo}
+            aria-label={t("canvas.redo")}
+          >
+            <Redo2 className="size-4" aria-hidden="true" />
+          </Button>
+          <SyncStatusButton defaultScope="canvases" />
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!selectedNodeId && !selectedEdgeId}
+            onClick={deleteSelection}
+            aria-label={t("canvas.deleteSelection")}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </Button>
+        </header>
+      )}
 
       <div className="relative flex min-h-0 flex-1 flex-row">
         <main
@@ -1029,7 +1085,14 @@ function CanvasEditor() {
             data-owns-arrows=""
             colorMode={theme}
             defaultMarkerColor={THEME_MARKER_COLOR}
-            className={connecting ? "canvas-connecting" : undefined}
+            className={
+              [
+                connecting ? "canvas-connecting" : "",
+                fullscreenOpen ? "canvas-widget-fullscreen" : "",
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             style={{ backgroundColor: "transparent" }}
             nodes={flowNodes as Node[]}
             edges={flowEdges as Edge[]}
@@ -1049,70 +1112,77 @@ function CanvasEditor() {
             onMoveStart={handleMoveStart}
             onMoveEnd={handleMoveEnd}
             deleteKeyCode={null}
-            panOnDrag={!interactivityLocked && toolMode === "select"}
-            nodesDraggable={!interactivityLocked && toolMode === "select"}
-            elementsSelectable={!interactivityLocked && toolMode === "select"}
-            zoomOnScroll={!interactivityLocked}
-            zoomOnPinch={!interactivityLocked}
+            panOnDrag={!fullscreenOpen && !interactivityLocked && toolMode === "select"}
+            nodesDraggable={!fullscreenOpen && !interactivityLocked && toolMode === "select"}
+            nodesConnectable={!fullscreenOpen && !interactivityLocked && !editorReadOnly}
+            elementsSelectable={!fullscreenOpen && !interactivityLocked && toolMode === "select"}
+            zoomOnScroll={!fullscreenOpen && !interactivityLocked}
+            zoomOnPinch={!fullscreenOpen && !interactivityLocked}
             zoomOnDoubleClick={false}
             onDoubleClick={handleSurfaceDoubleClick}
             defaultViewport={doc.viewport}
             fitView={!hasMeaningfulViewport(doc) && doc.nodes.length > 0}
           >
-            <CanvasBackground />
-            <CanvasDrawingLayer />
-            <CanvasSnapGuides />
+            {!fullscreenOpen && <CanvasBackground />}
+            {!fullscreenOpen && <CanvasDrawingLayer />}
+            {!fullscreenOpen && <CanvasSnapGuides />}
           </ReactFlow>
-          <DrawingCaptureOverlay surfaceRef={surfaceRef} />
-          <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />
-          <div
-            data-canvas-find-slot
-            className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
-          />
-          <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end @max-[640px]:top-auto @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:right-0 @max-[640px]:max-h-full @max-[640px]:pb-16">
-            <div className="min-h-24 flex-1 overflow-y-auto @max-[640px]:min-h-0">
-              <div className="flex flex-col items-end gap-2">
-                <div className="@max-[640px]:absolute @max-[640px]:right-0 @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:z-20">
-                  <CanvasToolPanel
-                    onPlaceAtCenter={placeAtViewportCenter}
-                    onZoomIn={() => reactFlow.zoomIn()}
-                    onZoomOut={() => reactFlow.zoomOut()}
-                    onFitView={() => reactFlow.fitView()}
-                    trailing={<CommandPaletteButton variant="toolColumn" />}
+          {!fullscreenOpen && <DrawingCaptureOverlay surfaceRef={surfaceRef} />}
+          {!fullscreenOpen && (
+            <PlacementCaptureOverlay surfaceRef={surfaceRef} onPlace={handlePlace} />
+          )}
+          {!fullscreenOpen && (
+            <div
+              data-canvas-find-slot
+              className="pointer-events-none absolute top-0 right-16 left-0 z-30 *:pointer-events-auto"
+            />
+          )}
+          {!fullscreenOpen && (
+            <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end @max-[640px]:top-auto @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:right-0 @max-[640px]:max-h-full @max-[640px]:pb-16">
+              <div className="min-h-24 flex-1 overflow-y-auto @max-[640px]:min-h-0">
+                <div className="flex flex-col items-end gap-2">
+                  <div className="@max-[640px]:absolute @max-[640px]:right-0 @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:z-20">
+                    <CanvasToolPanel
+                      onPlaceAtCenter={placeAtViewportCenter}
+                      onZoomIn={() => reactFlow.zoomIn()}
+                      onZoomOut={() => reactFlow.zoomOut()}
+                      onFitView={() => reactFlow.fitView()}
+                      trailing={<CommandPaletteButton variant="toolColumn" />}
+                    />
+                  </div>
+                  {toolMode === "pen" && <PenSettingsPanel />}
+                  {selectedNode && !interactivityLocked && !editorReadOnly && <NodeConnectButton />}
+                  {selectedNode?.kind === "text" && <NodeColorPanel />}
+                </div>
+              </div>
+              {selectedEdge && (
+                <div className="mt-2 min-h-0 overflow-y-auto">
+                  <EdgeInspectorCard
+                    edge={selectedEdge}
+                    labelDraft={edgeLabelDraft}
+                    onLabelChange={setEdgeLabelDraft}
+                    onLabelCommit={() => updateEdge(selectedEdge.id, { label: edgeLabelDraft })}
+                    onDirectedChange={(directed) => updateEdge(selectedEdge.id, { directed })}
+                    onStyleChange={(patch) => updateEdge(selectedEdge.id, patch)}
+                    onColorPreview={(color) => previewEdgeColor(selectedEdge.id, color)}
+                    onDelete={deleteSelection}
+                    onClose={clearSelection}
                   />
                 </div>
-                {toolMode === "pen" && <PenSettingsPanel />}
-                {selectedNode && !interactivityLocked && !editorReadOnly && <NodeConnectButton />}
-                {selectedNode?.kind === "text" && <NodeColorPanel />}
-              </div>
+              )}
+              {selectedNode?.kind === "label" && !editorReadOnly && (
+                <div className="mt-2 min-h-0 overflow-y-auto">
+                  <LabelInspectorCard
+                    label={selectedNode}
+                    onStyleChange={(patch) => updateLabel(selectedNode.id, patch)}
+                    onDelete={deleteSelection}
+                    onClose={clearSelection}
+                  />
+                </div>
+              )}
+              <DictationBar className="mt-2 shrink-0" />
             </div>
-            {selectedEdge && (
-              <div className="mt-2 min-h-0 overflow-y-auto">
-                <EdgeInspectorCard
-                  edge={selectedEdge}
-                  labelDraft={edgeLabelDraft}
-                  onLabelChange={setEdgeLabelDraft}
-                  onLabelCommit={() => updateEdge(selectedEdge.id, { label: edgeLabelDraft })}
-                  onDirectedChange={(directed) => updateEdge(selectedEdge.id, { directed })}
-                  onStyleChange={(patch) => updateEdge(selectedEdge.id, patch)}
-                  onColorPreview={(color) => previewEdgeColor(selectedEdge.id, color)}
-                  onDelete={deleteSelection}
-                  onClose={clearSelection}
-                />
-              </div>
-            )}
-            {selectedNode?.kind === "label" && !editorReadOnly && (
-              <div className="mt-2 min-h-0 overflow-y-auto">
-                <LabelInspectorCard
-                  label={selectedNode}
-                  onStyleChange={(patch) => updateLabel(selectedNode.id, patch)}
-                  onDelete={deleteSelection}
-                  onClose={clearSelection}
-                />
-              </div>
-            )}
-            <DictationBar className="mt-2 shrink-0" />
-          </div>
+          )}
         </main>
         <WidgetCodePanel />
       </div>

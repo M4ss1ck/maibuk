@@ -742,6 +742,75 @@ test.describe("Canvas Widget @wf:canvas-widget @sc:canvas.addWidget @sc:canvas.p
   });
 });
 
+test.describe("Widget full screen @wf:canvas-widget-fullscreen @sc:canvasNode.fullscreenWidget", () => {
+  async function openWidgetFullscreen(page: Page, { captureMenu = false } = {}) {
+    const node = widgetNodes(page).first();
+    await tabTo(page, node, { max: 60 });
+    await expect(node).toBeFocused();
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Node actions" });
+    await expect(menu).toBeVisible();
+    if (captureMenu) await capture(page, "canvas-widget-fullscreen-menu", { around: [menu] });
+    const item = menu.getByRole("menuitem", { name: "Full screen" });
+    await pressUntilFocused(page, "ArrowDown", item, { max: 12 });
+    await page.keyboard.press("Enter");
+    const exit = page.getByRole("button", { name: "Exit full screen" });
+    await expect(exit).toBeVisible();
+    return { node, iframe: node.locator("iframe"), exit };
+  }
+
+  test("Full screen fills the window with the same live frame and Escape returns focus", async ({
+    page,
+  }) => {
+    await placeWidget(page);
+    const node = widgetNodes(page).first();
+    const iframe = node.locator("iframe");
+
+    await openWidgetFullscreen(page, { captureMenu: true });
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await expect(page.locator("[data-widget-fullscreen]")).toBeVisible();
+    const viewport = page.viewportSize();
+    const box = await iframe.boundingBox();
+    if (viewport === null || box === null) throw new Error("the full screen Widget has no box");
+    expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.height - viewport.height)).toBeLessThanOrEqual(1);
+    await capture(page, "canvas-widget-fullscreen");
+
+    await page.keyboard.press("Escape");
+    const exit = page.getByRole("button", { name: "Exit full screen" });
+    await expect(exit).toBeHidden();
+    await expect(node).toBeFocused();
+
+    await installWidgetInput(iframe);
+    await page.keyboard.press("Enter");
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    await page.keyboard.type("Ada");
+    expect(await widgetInputValue(iframe)).toBe("Ada");
+    await page.keyboard.press("Escape");
+    await expect(node).toBeFocused();
+
+    await openWidgetFullscreen(page);
+    await expect(iframe).toHaveClass(/pointer-events-auto/);
+    expect(await widgetInputValue(iframe)).toBe("Ada");
+    await page.keyboard.press("Escape");
+    await expect(exit).toBeHidden();
+    await expect(node).toBeFocused();
+    expect(await widgetInputValue(iframe)).toBe("Ada");
+  });
+
+  test("Tab reaches Exit full screen, and Enter returns to the Canvas", async ({ page }) => {
+    await placeWidget(page);
+    const { node, exit } = await openWidgetFullscreen(page);
+
+    await tabTo(page, exit, { max: 20 });
+    await expect(exit).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(exit).toBeHidden();
+    await expect(node).toBeFocused();
+    await expect(page.getByRole("toolbar", { name: "Tools" })).toBeVisible();
+  });
+});
+
 test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidgetCode @sc:common.save", () => {
   const TABS = ["HTML", "CSS", "JS", "Raw"] as const;
 

@@ -118,6 +118,35 @@ describe("Canvas React Flow adapter", () => {
     expect(nodes[0].initialHeight).toBe(240);
   });
 
+  it("fills the viewport with the fullscreen Widget and hides the rest of the Canvas", () => {
+    const text = {
+      id: "text",
+      kind: "text" as const,
+      html: "<p>Idea</p>",
+      position: { x: 40, y: 50 },
+    };
+    const nodes = toFlowNodes([widgetNode, text], {
+      selectedNodeId: "widget",
+      canvasId: "canvas",
+      canvasTitle: "Map",
+      edges: [],
+      widgetAriaLabel: () => "widget",
+      fullscreenNodeId: "widget",
+    });
+
+    expect(nodes[0]).toMatchObject({
+      position: { x: 0, y: 0 },
+      draggable: false,
+      selectable: false,
+      selected: false,
+      style: { width: "100vw", height: "100dvh", visibility: "visible", zIndex: 1000 },
+    });
+    expect(nodes[1]).toMatchObject({
+      position: { x: 40, y: 50 },
+      style: { visibility: "hidden" },
+    });
+  });
+
   it("preserves handle IDs when creating a domain edge", () => {
     expect(
       fromConnection({ source: "a", target: "b", sourceHandle: "out", targetHandle: "in" })

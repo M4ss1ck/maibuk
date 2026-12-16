@@ -704,6 +704,12 @@ In src/features/canvas/nodes/WidgetNode.tsx, the unmount layout cleanup calls fl
 
 Governs: `src/features/canvas/nodes/WidgetNode.tsx`
 
+### A full screen Canvas Widget resizes its existing frame in place
+
+In src/features/canvas/nodes/WidgetNode.tsx and src/pages/Canvas.tsx, full screen promotes the Canvas page to a fixed viewport layer, resets the React Flow viewport, and sizes the existing Widget frame to the window instead of rendering a second frame. Remounting or duplicating the frame would reset transient widget state and run two copies against one storage bag. The Canvas page restores the previous viewport on exit.
+
+Governs: `src/features/canvas/nodes/WidgetNode.tsx`, `src/pages/Canvas.tsx`
+
 ### A Canvas Widget drag strip overlays the card top edge inside its border
 
 In src/features/canvas/nodes/WidgetNode.tsx, the drag strip has no nodrag class so React Flow drags the node from the strip. It overlays the card top edge inside the border so the node box is the visible card and snapping lines up with what the author sees, and a locked Canvas hides it because its nodes cannot drag.

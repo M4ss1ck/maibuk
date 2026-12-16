@@ -315,6 +315,10 @@ option {
   --xy-edge-stroke-selected: var(--xy-edge-stroke-default);
 }
 
+.canvas-widget-fullscreen .react-flow__renderer {
+  z-index: 10;
+}
+
 .react-flow__edge.selected .react-flow__edge-path {
   filter: drop-shadow(0 0 2px var(--color-primary)) drop-shadow(0 0 1px var(--color-primary));
 }
