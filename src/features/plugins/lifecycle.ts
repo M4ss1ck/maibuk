@@ -324,7 +324,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.idleTimer = setTimeout(
       () => {
         entry.idleTimer = null;
-        if (intent && entry.runtime?.broker.hasOpenWork()) {
+        if (entry.runtime?.broker.hasOpenWork()) {
           armIdle(entry);
           return;
         }
