@@ -12,6 +12,8 @@ export const PLUGIN_UI_TAGS = [
   "maibuk-list",
   "maibuk-list-item",
   "maibuk-code",
+  "maibuk-strong",
+  "maibuk-emphasis",
   "maibuk-text-field",
   "maibuk-text-area",
   "maibuk-number-field",
@@ -79,7 +81,7 @@ export interface PluginUiElementProps {
     level?: number;
     children?: ReactNode;
   };
-  /** A run of body text. */
+  /** A run of body text; children are text and the inline elements Strong, Emphasis, Code, and Link. */
   "maibuk-text": {
     tone?: "default" | "muted" | "danger" | "success" | "primary";
     size?: "sm" | "md" | "lg";
@@ -116,9 +118,17 @@ export interface PluginUiElementProps {
   "maibuk-list-item": {
     children?: ReactNode;
   };
-  /** Inline code, or a code block. */
+  /** Inline code, or a code block; a block Code is not allowed inside Text. */
   "maibuk-code": {
     block?: boolean;
+    children?: ReactNode;
+  };
+  /** Strong importance, inline inside Text. */
+  "maibuk-strong": {
+    children?: ReactNode;
+  };
+  /** Emphasis, inline inside Text. */
+  "maibuk-emphasis": {
     children?: ReactNode;
   };
   /** A single-line text, password, or search field. Keyboard-interactive. */
@@ -489,6 +499,8 @@ export interface PluginUiComponents {
   List: ComponentType<PluginUiElementProps["maibuk-list"]>;
   ListItem: ComponentType<PluginUiElementProps["maibuk-list-item"]>;
   Code: ComponentType<PluginUiElementProps["maibuk-code"]>;
+  Strong: ComponentType<PluginUiElementProps["maibuk-strong"]>;
+  Emphasis: ComponentType<PluginUiElementProps["maibuk-emphasis"]>;
   TextField: ComponentType<PluginUiElementProps["maibuk-text-field"]>;
   TextArea: ComponentType<PluginUiElementProps["maibuk-text-area"]>;
   NumberField: ComponentType<PluginUiElementProps["maibuk-number-field"]>;

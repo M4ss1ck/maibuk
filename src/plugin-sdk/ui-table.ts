@@ -50,6 +50,8 @@ export interface PluginUiElement {
   category: PluginUiCategory;
   host: string;
   interactive: boolean;
+  content?: "inline";
+  inline?: boolean;
   summary: string;
   props: Readonly<Record<string, PluginUiProp>>;
   events: readonly PluginUiEvent[];
@@ -119,7 +121,9 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     category: "structure",
     host: "Text",
     interactive: false,
-    summary: "A run of body text.",
+    content: "inline",
+    summary:
+      "A run of body text; children are text and the inline elements Strong, Emphasis, Code, and Link.",
     props: {
       tone: { kind: "enum", values: ["default", "muted", "danger", "success", "primary"] },
       size: { kind: "enum", values: ["sm", "md", "lg"] },
@@ -218,9 +222,40 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     category: "structure",
     host: "Code",
     interactive: false,
-    summary: "Inline code, or a code block.",
+    inline: true,
+    summary: "Inline code, or a code block; a block Code is not allowed inside Text.",
     props: {
       block: { kind: "boolean" },
+      children: { kind: "node" },
+    },
+    events: [],
+    methods: [],
+  },
+  {
+    tag: "maibuk-strong",
+    component: "Strong",
+    category: "structure",
+    host: "Strong",
+    interactive: false,
+    inline: true,
+    content: "inline",
+    summary: "Strong importance, inline inside Text.",
+    props: {
+      children: { kind: "node" },
+    },
+    events: [],
+    methods: [],
+  },
+  {
+    tag: "maibuk-emphasis",
+    component: "Emphasis",
+    category: "structure",
+    host: "Emphasis",
+    interactive: false,
+    inline: true,
+    content: "inline",
+    summary: "Emphasis, inline inside Text.",
+    props: {
       children: { kind: "node" },
     },
     events: [],
@@ -560,6 +595,7 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     category: "actions",
     host: "Link",
     interactive: true,
+    inline: true,
     summary: "A link that opens a URL.",
     props: {
       href: { kind: "string", required: true, maxLength: 2048, format: "url" },

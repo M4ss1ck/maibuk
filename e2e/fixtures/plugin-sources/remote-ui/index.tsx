@@ -157,6 +157,11 @@ function Gallery() {
       <ui.Card title="Chapter summary">
         <ui.Text tone="muted">Three scenes, one open question.</ui.Text>
       </ui.Card>
+      <ui.Text>
+        Revise <ui.Strong>chapter two</ui.Strong> before <ui.Emphasis>Friday</ui.Emphasis>, run{" "}
+        <ui.Code>wordcount</ui.Code>, and read{" "}
+        <ui.Link href="https://example.com/style">the style guide</ui.Link>.
+      </ui.Text>
       <ui.Timeline label="Revision history">
         <ui.TimelineItem title="Draft started" time={Date.UTC(2026, 0, 2, 9, 30)}>
           <ui.Text>Outlined the first act.</ui.Text>

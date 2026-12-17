@@ -18,12 +18,13 @@ import type {
 } from "@remote-dom/core/receivers";
 import { relativeFileProblem } from "@/features/plugins/manifest-validate";
 import { getPluginUiElement, PLUGIN_UI_LIMITS } from "@/plugin-sdk/ui-table";
-import type { PluginUiLimits, PluginUiProp } from "@/plugin-sdk/ui-table";
+import type { PluginUiElement, PluginUiLimits, PluginUiProp } from "@/plugin-sdk/ui-table";
 
 export type PluginUiViolationCode =
   | "unknown-element"
   | "unknown-prop"
   | "invalid-prop"
+  | "invalid-child"
   | "unknown-event"
   | "unknown-method"
   | "too-many-nodes"
@@ -115,6 +116,30 @@ const HEX_COLOR_SHORT = /^#[0-9a-fA-F]{3}$/;
 
 function isHexColor(value: unknown): boolean {
   return typeof value === "string" && (HEX_COLOR.test(value) || HEX_COLOR_SHORT.test(value));
+}
+
+function inlineChildProblem(
+  parent: PluginUiElement,
+  childTag: string,
+  childProps: Readonly<Record<string, unknown>> | undefined
+): string | null {
+  if (parent.content !== "inline") return null;
+  const child = getPluginUiElement(childTag);
+  if (child === undefined) return null;
+  if (child.inline !== true) {
+    return `The element ${childTag} cannot be a child of ${parent.tag}: ${parent.tag} accepts only inline children`;
+  }
+  if (childTag === "maibuk-code" && childProps?.block === true) {
+    return `The element ${childTag} cannot be a child of ${parent.tag}: a block Code is not allowed inside inline content`;
+  }
+  return null;
+}
+
+function findParentId(children: Map<string, string[]>, id: string): string | undefined {
+  for (const [parentId, ids] of children) {
+    if (ids.includes(id)) return parentId;
+  }
+  return undefined;
 }
 
 function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number): string | null {
@@ -270,6 +295,12 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
       const ids: string[] = [];
       for (const child of serialization.children) {
         ids.push(child.id);
+        if (child.type === NODE_TYPE_ELEMENT) {
+          const problem = inlineChildProblem(element, child.element, child.properties);
+          if (problem !== null) {
+            return refuse({ code: "invalid-child", message: problem, tag: child.element });
+          }
+        }
         if (!checkSerialization(child, shadow, tracking)) return false;
       }
       shadow.children.set(serialization.id, ids);
@@ -292,6 +323,18 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
           const child = record[2];
           const index = record[3];
           if (!checkSerialization(child, shadow, tracking)) return;
+          if (child.type === NODE_TYPE_ELEMENT) {
+            const parentTag = shadow.tags.get(parentId);
+            const parentElement =
+              parentTag === undefined ? undefined : getPluginUiElement(parentTag);
+            const problem =
+              parentElement === undefined
+                ? null
+                : inlineChildProblem(parentElement, child.element, child.properties);
+            if (problem !== null) {
+              return void refuse({ code: "invalid-child", message: problem, tag: child.element });
+            }
+          }
           const children = shadow.children.get(parentId);
           if (children === undefined) {
             return void refuse({
@@ -363,6 +406,24 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
               tag,
               prop: name,
             });
+          }
+          if (tag === "maibuk-code" && name === "block" && value === true) {
+            const parentId = findParentId(shadow.children, id);
+            const parentTag = parentId === undefined ? undefined : shadow.tags.get(parentId);
+            const parentElement =
+              parentTag === undefined ? undefined : getPluginUiElement(parentTag);
+            const problem =
+              parentElement === undefined
+                ? null
+                : inlineChildProblem(parentElement, tag, { block: true });
+            if (problem !== null) {
+              return void refuse({
+                code: "invalid-child",
+                message: problem,
+                tag,
+                prop: name,
+              });
+            }
           }
           if (value === undefined) {
             tracking.setProps.get(id)?.delete(name);

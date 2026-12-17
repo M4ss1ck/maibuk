@@ -60,7 +60,7 @@ None.
 
 ## `maibuk-text`
 
-A run of body text.
+A run of body text; children are text and the inline elements Strong, Emphasis, Code, and Link.
 
 - Component: `Text`
 - Category: `structure`
@@ -208,7 +208,7 @@ None.
 
 ## `maibuk-code`
 
-Inline code, or a code block.
+Inline code, or a code block; a block Code is not allowed inside Text.
 
 - Component: `Code`
 - Category: `structure`
@@ -220,6 +220,52 @@ Props:
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `block` | `boolean` | no |  |
+| `children` | `ReactNode` | no |  |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
+## `maibuk-strong`
+
+Strong importance, inline inside Text.
+
+- Component: `Strong`
+- Category: `structure`
+- Host: `Strong`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `children` | `ReactNode` | no |  |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
+## `maibuk-emphasis`
+
+Emphasis, inline inside Text.
+
+- Component: `Emphasis`
+- Category: `structure`
+- Host: `Emphasis`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
 | `children` | `ReactNode` | no |  |
 
 Events:

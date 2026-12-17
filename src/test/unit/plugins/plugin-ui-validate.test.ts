@@ -443,6 +443,150 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
+  it("accepts inline text, strong, emphasis, code, and links inside Text", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-text", {
+          children: [
+            { id: "2", type: 3, data: "Hello " },
+            element("3", "maibuk-strong", {
+              children: [
+                element("4", "maibuk-emphasis", {
+                  children: [{ id: "5", type: 3, data: "world" }],
+                }),
+              ],
+            }),
+            element("6", "maibuk-code", { children: [{ id: "7", type: 3, data: "npm" }] }),
+            element("8", "maibuk-link", {
+              properties: { href: "https://example.com" },
+              children: [{ id: "9", type: 3, data: "docs" }],
+            }),
+          ],
+        })
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses non-inline and block children inside Text", () => {
+    const view = setup();
+    view.connection.mutate([
+      insert(
+        element("1", "maibuk-text", {
+          children: [element("2", "maibuk-view")],
+        })
+      ),
+    ]);
+    expect(view.violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-view",
+      message:
+        "The element maibuk-view cannot be a child of maibuk-text: maibuk-text accepts only inline children",
+    });
+    expect(view.receiver.root.children).toHaveLength(0);
+
+    const button = setup();
+    button.connection.mutate([
+      insert(
+        element("1", "maibuk-text", {
+          children: [element("2", "maibuk-button", { properties: { label: "Go" } })],
+        })
+      ),
+    ]);
+    expect(button.violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-button",
+      message:
+        "The element maibuk-button cannot be a child of maibuk-text: maibuk-text accepts only inline children",
+    });
+    expect(button.receiver.root.children).toHaveLength(0);
+
+    const blockCode = setup();
+    blockCode.connection.mutate([
+      insert(
+        element("1", "maibuk-text", {
+          children: [element("2", "maibuk-code", { properties: { block: true } })],
+        })
+      ),
+    ]);
+    expect(blockCode.violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-code",
+      message:
+        "The element maibuk-code cannot be a child of maibuk-text: a block Code is not allowed inside inline content",
+    });
+    expect(blockCode.receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a View child inside Strong", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-strong", {
+          children: [element("2", "maibuk-view")],
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-view",
+      message:
+        "The element maibuk-view cannot be a child of maibuk-strong: maibuk-strong accepts only inline children",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses inserting a View under an existing Text in a later batch", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([insert(element("1", "maibuk-text"))]);
+    expect(violations).toEqual([]);
+    connection.mutate([[MUTATION_TYPE_INSERT_CHILD, "1", element("2", "maibuk-view"), 0]]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-view",
+      message:
+        "The element maibuk-view cannot be a child of maibuk-text: maibuk-text accepts only inline children",
+    });
+    expect(receiver.root.children).toHaveLength(1);
+    expect((receiver.root.children[0] as RemoteReceiverElement).children).toHaveLength(0);
+  });
+
+  it("refuses updating an inline Code inside Text to a block", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-text", {
+          children: [element("2", "maibuk-code")],
+        })
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    connection.mutate([[MUTATION_TYPE_UPDATE_PROPERTY, "2", "block", true]]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-code",
+      prop: "block",
+      message:
+        "The element maibuk-code cannot be a child of maibuk-text: a block Code is not allowed inside inline content",
+    });
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("accepts a block Code outside Text", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-view", {
+          children: [element("2", "maibuk-code", { properties: { block: true } })],
+        })
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
   it("refuses a string time on a timeline item", () => {
     const { receiver, violations, connection } = setup();
     connection.mutate([
