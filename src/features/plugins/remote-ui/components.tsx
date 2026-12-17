@@ -59,6 +59,7 @@ import { Modal } from "@/components/ui/Modal";
 import { MultiSelectCombobox } from "@/components/ui/MultiSelectCombobox";
 import { Select } from "@/components/ui/Select";
 import { Slider } from "@/components/ui/Slider";
+import { Stat } from "@/components/ui/Stat";
 import { Switch } from "@/components/ui/Switch";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
@@ -1562,6 +1563,110 @@ function EmptyStateHost({
   );
 }
 
+type StatTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+function StatHost({
+  label,
+  value,
+  delta,
+  tone,
+}: {
+  label: string;
+  value: number;
+  delta?: number;
+  tone?: StatTone;
+}) {
+  const { i18n } = useTranslation();
+  const locale = i18n.language;
+  return (
+    <Stat
+      label={label}
+      value={new Intl.NumberFormat(locale).format(value)}
+      delta={
+        typeof delta === "number"
+          ? new Intl.NumberFormat(locale, { signDisplay: "exceptZero" }).format(delta)
+          : undefined
+      }
+      tone={tone}
+    />
+  );
+}
+
+type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+const BADGE_TONE: Record<BadgeTone, string> = {
+  neutral: "bg-muted text-muted-foreground",
+  info: STATUS_TONE.info,
+  success: STATUS_TONE.success,
+  warning: STATUS_TONE.warning,
+  danger: STATUS_TONE.danger,
+};
+
+function BadgeHost({ label, tone = "neutral" }: { label: string; tone?: BadgeTone }) {
+  return (
+    <span
+      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${BADGE_TONE[tone]}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+function CardHost({ title, children }: { title: string; children?: ReactNode }) {
+  const id = useId();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a titled card, not a form fieldset.
+    <div
+      role="group"
+      aria-labelledby={id}
+      className="rounded-lg border border-border bg-card p-4 flex flex-col gap-2"
+    >
+      <p id={id} className="text-sm font-medium text-foreground">
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function TimelineHost({ label, children }: { label: string; children?: ReactNode }) {
+  return (
+    <ol aria-label={label} className="ml-1 flex flex-col gap-3 border-l border-border pl-4">
+      {children}
+    </ol>
+  );
+}
+
+function TimelineItemHost({
+  title,
+  time,
+  children,
+}: {
+  title: string;
+  time?: number;
+  children?: ReactNode;
+}) {
+  const { i18n } = useTranslation();
+  const locale = i18n.language;
+  return (
+    <li className="relative">
+      <span
+        aria-hidden="true"
+        className="absolute -left-[1.3rem] top-1.5 h-2 w-2 rounded-full bg-primary"
+      />
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      {typeof time === "number" ? (
+        <time dateTime={new Date(time).toISOString()} className="text-xs text-muted-foreground">
+          {new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(
+            time
+          )}
+        </time>
+      ) : null}
+      {children ? <div className="text-sm text-muted-foreground">{children}</div> : null}
+    </li>
+  );
+}
+
 let nextSurfaceScope = 0;
 
 function nextSurfaceId(): string {
@@ -1658,6 +1763,11 @@ export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponen
     ProgressBar: ProgressBarHost,
     Status: StatusHost,
     EmptyState: EmptyStateHost,
+    Stat: StatHost,
+    Badge: BadgeHost,
+    Card: CardHost,
+    Timeline: TimelineHost,
+    TimelineItem: TimelineItemHost,
     Surface: SurfaceHost,
     Frame: (props: { src: string; title: string; fill?: boolean }) => (
       <FrameHost {...props} host={host} />

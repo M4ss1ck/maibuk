@@ -356,6 +356,128 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
+  it("accepts the static feedback and organization components with their documented props", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-stat", {
+          properties: { label: "Words", value: 12345, delta: 3, tone: "success" },
+        })
+      ),
+      insert(element("2", "maibuk-badge", { properties: { label: "Draft", tone: "neutral" } }), 1),
+      insert(
+        element("3", "maibuk-card", {
+          properties: { title: "Summary" },
+          children: [element("4", "maibuk-text")],
+        }),
+        2
+      ),
+      insert(
+        element("5", "maibuk-timeline", {
+          properties: { label: "History" },
+          children: [
+            element("6", "maibuk-timeline-item", {
+              properties: { title: "Created", time: 1_700_000_000_000 },
+              children: [element("7", "maibuk-text")],
+            }),
+          ],
+        }),
+        3
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(4);
+  });
+
+  it("refuses an unknown prop on a badge", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(element("1", "maibuk-badge", { properties: { label: "Draft", icon: "star" } })),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "unknown-prop",
+      tag: "maibuk-badge",
+      prop: "icon",
+      message: "maibuk-badge does not have the prop icon",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a missing required label on a stat", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([insert(element("1", "maibuk-stat", { properties: { value: 3 } }))]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-stat",
+      prop: "label",
+      message: "maibuk-stat is missing the required prop label",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a string value on a stat", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(element("1", "maibuk-stat", { properties: { label: "Words", value: "12345" } })),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-stat",
+      prop: "value",
+      message: "The prop maibuk-stat.value must be a number",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a badge tone outside the enum", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(element("1", "maibuk-badge", { properties: { label: "Draft", tone: "purple" } })),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-badge",
+      prop: "tone",
+      message: "The prop maibuk-badge.tone is not one of its allowed values",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a string time on a timeline item", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-timeline-item", {
+          properties: { title: "Created", time: "2026-01-01" },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-timeline-item",
+      prop: "time",
+      message: "The prop maibuk-timeline-item.time must be a number",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a timeline item time outside the range a Date can hold, so the renderer never throws", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-timeline-item", {
+          properties: { title: "Created", time: 8_640_000_000_000_001 },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-timeline-item",
+      prop: "time",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
   it("accepts the icon button's and popover's state props and refuses a non-boolean", () => {
     const accepted = setup();
     accepted.connection.mutate([

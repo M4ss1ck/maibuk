@@ -36,7 +36,16 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(page.getByRole("progressbar", { name: "Exporting" })).toBeVisible();
     await expect(page.getByRole("status").first()).toBeVisible();
     await expect(page.getByText("No notes yet")).toBeVisible();
+    await expect(page.getByText("12,345")).toBeVisible();
+    await expect(page.getByText("+320")).toBeVisible();
+    await expect(page.getByText("Published")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Chapter summary" })).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Revision history" }).getByRole("listitem")
+    ).toHaveCount(2);
     await capture(page, "plugin-kit-gallery");
+    await page.getByRole("list", { name: "Revision history" }).scrollIntoViewIfNeeded();
+    await capture(page, "plugin-kit-static-components");
   });
 
   test("tabs and the collection move and select from the keyboard", async ({ page }) => {

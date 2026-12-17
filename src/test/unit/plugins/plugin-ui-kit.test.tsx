@@ -385,6 +385,36 @@ describe("the Remote UI kit, part 2", () => {
           .map((cell) => cell.textContent)
       ).toEqual(["Book one", "1200"]);
     });
+
+    it("renders a titled card with its child @ui:maibuk-card", async () => {
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.Card title="Summary">
+          <ui.Text>Inside the card</ui.Text>
+        </ui.Card>
+      );
+      const card = screen.getByRole("group", { name: "Summary" });
+      expect(within(card).getByText("Inside the card")).toBeInTheDocument();
+    });
+
+    it("renders a timeline with dated entries @ui:maibuk-timeline @ui:maibuk-timeline-item", async () => {
+      harness = renderRemoteUi();
+      const time = Date.UTC(2026, 0, 2, 3, 4, 5);
+      await harness.mount(
+        <ui.Timeline label="History">
+          <ui.TimelineItem title="Created" time={time}>
+            <ui.Text>Started the draft</ui.Text>
+          </ui.TimelineItem>
+        </ui.Timeline>
+      );
+      const list = screen.getByRole("list", { name: "History" });
+      const items = within(list).getAllByRole("listitem");
+      expect(items).toHaveLength(1);
+      const item = items[0];
+      expect(item).toHaveTextContent("Created");
+      expect(item.querySelector("time")).toHaveAttribute("dateTime", new Date(time).toISOString());
+      expect(within(item).getByText("Started the draft")).toBeInTheDocument();
+    });
   });
 
   describe("overlays", () => {
@@ -740,6 +770,20 @@ describe("the Remote UI kit, part 2", () => {
       expect(screen.getByText("No notes yet")).toBeInTheDocument();
       expect(screen.getByText("Notes you add appear here.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Add note" })).toBeInTheDocument();
+    });
+
+    it("renders a stat with formatted value and signed delta @ui:maibuk-stat", async () => {
+      harness = renderRemoteUi();
+      await harness.mount(<ui.Stat label="Words" value={12345} delta={3} tone="success" />);
+      expect(screen.getByText("Words")).toBeInTheDocument();
+      expect(screen.getByText("12,345")).toBeInTheDocument();
+      expect(screen.getByText("+3")).toBeInTheDocument();
+    });
+
+    it("renders a badge label @ui:maibuk-badge", async () => {
+      harness = renderRemoteUi();
+      await harness.mount(<ui.Badge label="Draft" tone="info" />);
+      expect(screen.getByText("Draft")).toBeInTheDocument();
     });
   });
 
