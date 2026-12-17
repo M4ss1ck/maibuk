@@ -26,6 +26,8 @@ import {
   invalidatePluginEditorWork,
   onEditorContentChanged,
   onEditorFocusChanged,
+  onPluginSelectionChanged,
+  readPluginSelectionTarget,
   registerPluginEditor,
   replaceInFocusedEditor,
   requestEditorReveal,
@@ -248,6 +250,70 @@ describe("the focused editor reads", () => {
 
     document.body.appendChild(editor.view.dom);
     modal.remove();
+  });
+});
+
+describe("the Plugin selection target", () => {
+  it("is null with no editor", () => {
+    expect(readPluginSelectionTarget()).toBeNull();
+  });
+
+  it("is null when the selection is empty", () => {
+    const editor = mountEditor("<p>Hello world</p>");
+    editor.view.dom.focus();
+    register(editor);
+
+    expect(editor.state.selection.empty).toBe(true);
+    expect(readPluginSelectionTarget()).toBeNull();
+  });
+
+  it("reports a chapter selection as plain-text range and text", () => {
+    const editor = mountEditor("<p>Hello world</p>");
+    editor.view.dom.focus();
+    register(editor, { kind: "chapter", id: "c1" });
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+
+    expect(readPluginSelectionTarget()).toEqual({
+      kind: "selection",
+      entity: { kind: "chapter", id: "c1" },
+      range: { from: 0, to: 5 },
+      text: "Hello",
+    });
+  });
+
+  it("returns the same object identity while the selection is unchanged", () => {
+    const editor = mountEditor("<p>Hello world</p>");
+    editor.view.dom.focus();
+    register(editor);
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+
+    const first = readPluginSelectionTarget();
+    expect(readPluginSelectionTarget()).toBe(first);
+
+    editor.commands.setTextSelection({ from: 7, to: 12 });
+    expect(readPluginSelectionTarget()).not.toBe(first);
+  });
+
+  it("notifies listeners when the editor's selection changes", () => {
+    const editor = mountEditor("<p>Hello world</p>");
+    editor.view.dom.focus();
+    register(editor);
+    const seen = vi.fn();
+    const off = onPluginSelectionChanged(seen);
+
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+
+    expect(seen).toHaveBeenCalled();
+    off();
+  });
+
+  it("is null for an entity that is neither a chapter nor a note", () => {
+    const editor = mountEditor("<p>Hello world</p>");
+    editor.view.dom.focus();
+    register(editor, { kind: "ephemeral", id: "ephemeral" });
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+
+    expect(readPluginSelectionTarget()).toBeNull();
   });
 });
 
