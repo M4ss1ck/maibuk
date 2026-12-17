@@ -237,7 +237,7 @@ Output:
 
 ### `library.canvases.list`
 
-Lists Canvases with their metadata. Canvas content is not part of the API.
+Lists Canvases with their metadata. Read a Canvas's nodes and Connections with library.canvases.get.
 
 - Plugin Permission: `library:read`
 - Effect: read
@@ -247,6 +247,7 @@ Input:
 
 ```ts
 {
+  /** Canvases belong to no Book, so giving one returns an empty list. */
   bookId?: string;
 }
 ```
@@ -256,6 +257,7 @@ Output:
 ```ts
 {
   id: string;
+  /** Always null: a Canvas belongs to no Book. */
   bookId: string | null;
   title: string;
   /** Milliseconds since the Unix epoch. */
@@ -265,7 +267,7 @@ Output:
 
 ### `library.canvases.get`
 
-Reads one Canvas's metadata, or null when it does not exist.
+Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true.
 
 - Plugin Permission: `library:read`
 - Effect: read
@@ -276,6 +278,8 @@ Input:
 ```ts
 {
   canvasId: string;
+  /** Include each Canvas Image's src data URL when true. */
+  includeImageSrc?: boolean;
 }
 ```
 
@@ -284,10 +288,115 @@ Output:
 ```ts
 {
   id: string;
+  /** Always null: a Canvas belongs to no Book. */
   bookId: string | null;
   title: string;
   /** Milliseconds since the Unix epoch. */
   updatedAt: number;
+  /** The Canvas's Text Boxes, Canvas References, Canvas Images, Canvas Labels, and Canvas Widgets. */
+  nodes: ({
+    id: string;
+    position: {
+      x: number;
+      y: number;
+    };
+    /** False unless the node is locked. */
+    locked: boolean;
+    kind: "text";
+    /** Plain text. */
+    text: string;
+    /** Sanitized HTML. */
+    html: string;
+    textColor?: string;
+    backgroundColor?: string;
+    width?: number;
+  } | {
+    id: string;
+    position: {
+      x: number;
+      y: number;
+    };
+    /** False unless the node is locked. */
+    locked: boolean;
+    kind: "reference";
+    source: string;
+    targetId: string;
+    label?: string;
+  } | {
+    id: string;
+    position: {
+      x: number;
+      y: number;
+    };
+    /** False unless the node is locked. */
+    locked: boolean;
+    kind: "image";
+    width: number;
+    height: number;
+    alt?: string;
+    fileName?: string;
+    /** The image's data URL. Present only when includeImageSrc is true. */
+    src?: string;
+  } | {
+    id: string;
+    position: {
+      x: number;
+      y: number;
+    };
+    /** False unless the node is locked. */
+    locked: boolean;
+    kind: "label";
+    text: string;
+    font: string;
+    size: number;
+    color?: string;
+    weight: "normal" | "bold";
+    align: "left" | "center" | "right";
+    sizing: "auto" | "fixed";
+    width: number;
+    bend: number;
+    rotation: number;
+  } | {
+    id: string;
+    position: {
+      x: number;
+      y: number;
+    };
+    /** False unless the node is locked. */
+    locked: boolean;
+    kind: "widget";
+    /** Raw HTML as stored, not sanitized; treat it as untrusted code. */
+    html: string;
+    width: number;
+    height: number;
+    live: boolean;
+    permissions: {
+      network: boolean;
+      forms: boolean;
+      modals: boolean;
+      popups: boolean;
+      downloads: boolean;
+    };
+    fitLimits?: {
+      minWidth: number;
+      maxWidth: number;
+      minHeight: number;
+      maxHeight: number;
+    };
+  })[];
+  /** The Canvas's Connections. */
+  edges: {
+    id: string;
+    source: string;
+    target: string;
+    sourceHandle?: string;
+    targetHandle?: string;
+    label?: string;
+    directed?: boolean;
+    color?: string;
+    width?: 1 | 2 | 4 | 6;
+    lineStyle?: "solid" | "dashed" | "dotted";
+  }[];
 } | null
 ```
 
@@ -376,7 +485,7 @@ Output:
     kind: "canvas";
     /** Pass to library.canvases.get. */
     canvasId: string;
-    /** The card the snippet came from; absent for a title hit. */
+    /** The node the snippet came from, matching a node id in library.canvases.get; absent for a title hit. */
     cardId?: string;
     title: string;
     snippet: {

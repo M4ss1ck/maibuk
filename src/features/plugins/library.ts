@@ -1,4 +1,3 @@
-import DOMPurify from "dompurify";
 import { htmlToPlainText } from "@/components/editor/html-to-text";
 import { plainTextToEditorHtml } from "@/components/editor/plain-text-html";
 import {
@@ -12,6 +11,8 @@ import type { BookStatus } from "@/features/books/types";
 import type { ChapterStatus, ChapterType } from "@/features/chapters/types";
 import { importEpubProject } from "@/features/import/epub-import-service";
 import { scanEpub } from "@/features/import/epub-scanner";
+import { parseCanvasDoc } from "@/features/canvas/serialization";
+import { sanitizePluginHtml, toPluginCanvasContent } from "@/features/plugins/canvas";
 import {
   canImport,
   requiresAcknowledgement,
@@ -24,6 +25,7 @@ import type {
   PluginApiInput,
   PluginApiOutput,
   PluginBook,
+  PluginCanvas,
   PluginCanvasSummary,
   PluginChapterSummary,
   PluginContent,
@@ -39,12 +41,7 @@ import { PluginApiError } from "@/plugin-sdk/protocol";
 
 type Row = Record<string, unknown>;
 
-export function sanitizePluginHtml(html: string | null | undefined): string {
-  if (!html) return "";
-  return DOMPurify.sanitize(html);
-}
-
-export { htmlToPlainText };
+export { htmlToPlainText, sanitizePluginHtml };
 
 function pluginContent(html: string | null | undefined): PluginContent {
   const safe = sanitizePluginHtml(html);
@@ -179,10 +176,22 @@ export async function listPluginCanvases(bookId?: string): Promise<PluginCanvasS
   return rows.map(toCanvasSummary);
 }
 
-export async function getPluginCanvas(canvasId: string): Promise<PluginCanvasSummary | null> {
+function toPluginCanvas(row: Row, includeImageSrc: boolean): PluginCanvas {
+  const doc = parseCanvasDoc(row.doc as string | null).doc;
+  return {
+    ...toCanvasSummary(row),
+    ...toPluginCanvasContent(doc, { includeImageSrc }),
+  };
+}
+
+export async function getPluginCanvas(
+  canvasId: string,
+  options: { includeImageSrc?: boolean } = {}
+): Promise<PluginCanvas | null> {
   const db = await getDatabase();
   const rows = await db.select<Row[]>("SELECT * FROM canvases WHERE id = ?", [canvasId]);
-  return rows.length > 0 ? toCanvasSummary(rows[0]) : null;
+  if (rows.length === 0) return null;
+  return toPluginCanvas(rows[0], options.includeImageSrc === true);
 }
 
 type PluginSearchResult = Extract<

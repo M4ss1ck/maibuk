@@ -656,8 +656,10 @@ export function createTestHost(options: TestHostOptions): TestHost {
     },
     "library.canvases.list": ({ bookId }) =>
       bookId === undefined ? canvases : canvases.filter((canvas) => canvas.bookId === bookId),
-    "library.canvases.get": ({ canvasId }) =>
-      canvases.find((canvas) => canvas.id === canvasId) ?? null,
+    "library.canvases.get": ({ canvasId }) => {
+      const canvas = canvases.find((entry) => entry.id === canvasId);
+      return canvas === undefined ? null : { nodes: [], edges: [], ...canvas };
+    },
     "library.search": ({ query, matchCase, wholeWord, regex, kinds, bookId, limit, cursor }) =>
       searchTestLibrary(
         [

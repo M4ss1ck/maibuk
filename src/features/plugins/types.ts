@@ -375,7 +375,9 @@ export interface TestLibrary {
   books?: ReadonlyArray<PluginApiOutput<"library.books.list">[number]>;
   chapters?: ReadonlyArray<TestChapter>;
   notes?: ReadonlyArray<TestNote>;
-  canvases?: ReadonlyArray<PluginApiOutput<"library.canvases.list">[number]>;
+  canvases?: ReadonlyArray<
+    PluginApiOutput<"library.canvases.list">[number] & Partial<PluginCanvasContent>
+  >;
 }
 
 export type TestChapter = PluginApiOutput<"library.chapters.list">[number] & {
@@ -729,6 +731,105 @@ export interface PluginCanvasSummary {
   title: string;
   updatedAt: number;
 }
+
+export type PluginCanvasNodeKind = "text" | "reference" | "image" | "label" | "widget";
+
+export interface PluginCanvasNodeBase {
+  id: string;
+  position: { x: number; y: number };
+  locked: boolean;
+}
+
+export interface PluginCanvasTextNode extends PluginCanvasNodeBase {
+  kind: "text";
+  text: string;
+  html: string;
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+}
+
+export interface PluginCanvasReferenceNode extends PluginCanvasNodeBase {
+  kind: "reference";
+  source: string;
+  targetId: string;
+  label?: string;
+}
+
+export interface PluginCanvasImageNode extends PluginCanvasNodeBase {
+  kind: "image";
+  width: number;
+  height: number;
+  alt?: string;
+  fileName?: string;
+  src?: string;
+}
+
+export interface PluginCanvasLabelNode extends PluginCanvasNodeBase {
+  kind: "label";
+  text: string;
+  font: string;
+  size: number;
+  color?: string;
+  weight: "normal" | "bold";
+  align: "left" | "center" | "right";
+  sizing: "auto" | "fixed";
+  width: number;
+  bend: number;
+  rotation: number;
+}
+
+export interface PluginCanvasWidgetPermissions {
+  network: boolean;
+  forms: boolean;
+  modals: boolean;
+  popups: boolean;
+  downloads: boolean;
+}
+
+export interface PluginCanvasWidgetFitLimits {
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+}
+
+export interface PluginCanvasWidgetNode extends PluginCanvasNodeBase {
+  kind: "widget";
+  html: string;
+  width: number;
+  height: number;
+  live: boolean;
+  permissions: PluginCanvasWidgetPermissions;
+  fitLimits?: PluginCanvasWidgetFitLimits;
+}
+
+export type PluginCanvasNode =
+  | PluginCanvasTextNode
+  | PluginCanvasReferenceNode
+  | PluginCanvasImageNode
+  | PluginCanvasLabelNode
+  | PluginCanvasWidgetNode;
+
+export interface PluginCanvasEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string;
+  targetHandle?: string;
+  label?: string;
+  directed?: boolean;
+  color?: string;
+  width?: 1 | 2 | 4 | 6;
+  lineStyle?: "solid" | "dashed" | "dotted";
+}
+
+export interface PluginCanvasContent {
+  nodes: PluginCanvasNode[];
+  edges: PluginCanvasEdge[];
+}
+
+export interface PluginCanvas extends PluginCanvasSummary, PluginCanvasContent {}
 
 export type PluginEntityKind = "book" | "chapter" | "note" | "canvas";
 

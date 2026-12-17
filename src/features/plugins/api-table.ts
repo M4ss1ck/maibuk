@@ -146,9 +146,110 @@ const noteSummary = z.strictObject({
 
 const canvasSummary = z.strictObject({
   id,
-  bookId: id.nullable(),
+  bookId: id.nullable().describe("Always null: a Canvas belongs to no Book."),
   title: z.string(),
   updatedAt: timestamp,
+});
+
+const canvasPosition = z.strictObject({ x: z.number(), y: z.number() });
+
+const canvasNodeBase = {
+  id,
+  position: canvasPosition,
+  locked: z.boolean().describe("False unless the node is locked."),
+};
+
+const canvasPermissions = z.strictObject({
+  network: z.boolean(),
+  forms: z.boolean(),
+  modals: z.boolean(),
+  popups: z.boolean(),
+  downloads: z.boolean(),
+});
+
+const canvasFitLimits = z.strictObject({
+  minWidth: z.number(),
+  maxWidth: z.number(),
+  minHeight: z.number(),
+  maxHeight: z.number(),
+});
+
+const canvasNode = z.union([
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("text"),
+    text: z.string().describe("Plain text."),
+    html: z.string().describe("Sanitized HTML."),
+    textColor: z.string().optional(),
+    backgroundColor: z.string().optional(),
+    width: z.number().optional(),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("reference"),
+    source: z.string(),
+    targetId: z.string(),
+    label: z.string().optional(),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("image"),
+    width: z.number(),
+    height: z.number(),
+    alt: z.string().optional(),
+    fileName: z.string().optional(),
+    src: z
+      .string()
+      .optional()
+      .describe("The image's data URL. Present only when includeImageSrc is true."),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("label"),
+    text: z.string(),
+    font: z.string(),
+    size: z.number(),
+    color: z.string().optional(),
+    weight: z.enum(["normal", "bold"]),
+    align: z.enum(["left", "center", "right"]),
+    sizing: z.enum(["auto", "fixed"]),
+    width: z.number(),
+    bend: z.number(),
+    rotation: z.number(),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("widget"),
+    html: z.string().describe("Raw HTML as stored, not sanitized; treat it as untrusted code."),
+    width: z.number(),
+    height: z.number(),
+    live: z.boolean(),
+    permissions: canvasPermissions,
+    fitLimits: canvasFitLimits.optional(),
+  }),
+]);
+
+const canvasEdge = z.strictObject({
+  id,
+  source: z.string(),
+  target: z.string(),
+  sourceHandle: z.string().optional(),
+  targetHandle: z.string().optional(),
+  label: z.string().optional(),
+  directed: z.boolean().optional(),
+  color: z.string().optional(),
+  width: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(6)]).optional(),
+  lineStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+});
+
+const canvasDetail = z.strictObject({
+  ...canvasSummary.shape,
+  nodes: z
+    .array(canvasNode)
+    .describe(
+      "The Canvas's Text Boxes, Canvas References, Canvas Images, Canvas Labels, and Canvas Widgets."
+    ),
+  edges: z.array(canvasEdge).describe("The Canvas's Connections."),
 });
 
 const range = z.strictObject({
@@ -192,7 +293,11 @@ const searchResult = z.union([
   z.strictObject({
     kind: z.literal("canvas"),
     canvasId: id.describe("Pass to library.canvases.get."),
-    cardId: id.optional().describe("The card the snippet came from; absent for a title hit."),
+    cardId: id
+      .optional()
+      .describe(
+        "The node the snippet came from, matching a node id in library.canvases.get; absent for a title hit."
+      ),
     ...searchResultBase,
   }),
 ]);
@@ -269,16 +374,28 @@ export const PLUGIN_API_TABLE = [
   }),
   defineApiRow({
     id: "library.canvases.list",
-    description: "Lists Canvases with their metadata. Canvas content is not part of the API.",
-    input: z.strictObject({ bookId: id.optional() }),
+    description:
+      "Lists Canvases with their metadata. Read a Canvas's nodes and Connections with library.canvases.get.",
+    input: z.strictObject({
+      bookId: id
+        .optional()
+        .describe("Canvases belong to no Book, so giving one returns an empty list."),
+    }),
     output: z.array(canvasSummary),
     ...libraryRead,
   }),
   defineApiRow({
     id: "library.canvases.get",
-    description: "Reads one Canvas's metadata, or null when it does not exist.",
-    input: z.strictObject({ canvasId: id }),
-    output: canvasSummary.nullable(),
+    description:
+      "Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true.",
+    input: z.strictObject({
+      canvasId: id,
+      includeImageSrc: z
+        .boolean()
+        .optional()
+        .describe("Include each Canvas Image's src data URL when true."),
+    }),
+    output: canvasDetail.nullable(),
     ...libraryRead,
   }),
   defineApiRow({

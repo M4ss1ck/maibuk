@@ -204,30 +204,139 @@ export interface PluginApiMethods {
       };
     } | null;
   };
-  /** Lists Canvases with their metadata. Canvas content is not part of the API. */
+  /** Lists Canvases with their metadata. Read a Canvas's nodes and Connections with library.canvases.get. */
   "library.canvases.list": {
     input: {
+      /** Canvases belong to no Book, so giving one returns an empty list. */
       bookId?: string;
     };
     output: {
       id: string;
+      /** Always null: a Canvas belongs to no Book. */
       bookId: string | null;
       title: string;
       /** Milliseconds since the Unix epoch. */
       updatedAt: number;
     }[];
   };
-  /** Reads one Canvas's metadata, or null when it does not exist. */
+  /** Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true. */
   "library.canvases.get": {
     input: {
       canvasId: string;
+      /** Include each Canvas Image's src data URL when true. */
+      includeImageSrc?: boolean;
     };
     output: {
       id: string;
+      /** Always null: a Canvas belongs to no Book. */
       bookId: string | null;
       title: string;
       /** Milliseconds since the Unix epoch. */
       updatedAt: number;
+      /** The Canvas's Text Boxes, Canvas References, Canvas Images, Canvas Labels, and Canvas Widgets. */
+      nodes: ({
+        id: string;
+        position: {
+          x: number;
+          y: number;
+        };
+        /** False unless the node is locked. */
+        locked: boolean;
+        kind: "text";
+        /** Plain text. */
+        text: string;
+        /** Sanitized HTML. */
+        html: string;
+        textColor?: string;
+        backgroundColor?: string;
+        width?: number;
+      } | {
+        id: string;
+        position: {
+          x: number;
+          y: number;
+        };
+        /** False unless the node is locked. */
+        locked: boolean;
+        kind: "reference";
+        source: string;
+        targetId: string;
+        label?: string;
+      } | {
+        id: string;
+        position: {
+          x: number;
+          y: number;
+        };
+        /** False unless the node is locked. */
+        locked: boolean;
+        kind: "image";
+        width: number;
+        height: number;
+        alt?: string;
+        fileName?: string;
+        /** The image's data URL. Present only when includeImageSrc is true. */
+        src?: string;
+      } | {
+        id: string;
+        position: {
+          x: number;
+          y: number;
+        };
+        /** False unless the node is locked. */
+        locked: boolean;
+        kind: "label";
+        text: string;
+        font: string;
+        size: number;
+        color?: string;
+        weight: "normal" | "bold";
+        align: "left" | "center" | "right";
+        sizing: "auto" | "fixed";
+        width: number;
+        bend: number;
+        rotation: number;
+      } | {
+        id: string;
+        position: {
+          x: number;
+          y: number;
+        };
+        /** False unless the node is locked. */
+        locked: boolean;
+        kind: "widget";
+        /** Raw HTML as stored, not sanitized; treat it as untrusted code. */
+        html: string;
+        width: number;
+        height: number;
+        live: boolean;
+        permissions: {
+          network: boolean;
+          forms: boolean;
+          modals: boolean;
+          popups: boolean;
+          downloads: boolean;
+        };
+        fitLimits?: {
+          minWidth: number;
+          maxWidth: number;
+          minHeight: number;
+          maxHeight: number;
+        };
+      })[];
+      /** The Canvas's Connections. */
+      edges: {
+        id: string;
+        source: string;
+        target: string;
+        sourceHandle?: string;
+        targetHandle?: string;
+        label?: string;
+        directed?: boolean;
+        color?: string;
+        width?: 1 | 2 | 4 | 6;
+        lineStyle?: "solid" | "dashed" | "dotted";
+      }[];
     } | null;
   };
   /** Searches the Library's text with the same query and switches as Library Search: one row per matching item with a snippet, match counts, and a cursor for the next page. An invalid Regex comes back as an invalid-regex error, never a refusal. When bookId is given, only that Book's items come back and a page may hold fewer than limit results; follow nextCursor until it is absent. Canvases carry no Book, so a bookId filter never returns one. */
@@ -301,7 +410,7 @@ export interface PluginApiMethods {
         kind: "canvas";
         /** Pass to library.canvases.get. */
         canvasId: string;
-        /** The card the snippet came from; absent for a title hit. */
+        /** The node the snippet came from, matching a node id in library.canvases.get; absent for a title hit. */
         cardId?: string;
         title: string;
         snippet: {
@@ -1117,9 +1226,9 @@ export interface PluginApi {
       delete(params: PluginApiMethods["library.notes.delete"]["input"]): Promise<PluginApiMethods["library.notes.delete"]["output"]>;
     };
     canvases: {
-      /** Lists Canvases with their metadata. Canvas content is not part of the API. */
+      /** Lists Canvases with their metadata. Read a Canvas's nodes and Connections with library.canvases.get. */
       list(params?: PluginApiMethods["library.canvases.list"]["input"]): Promise<PluginApiMethods["library.canvases.list"]["output"]>;
-      /** Reads one Canvas's metadata, or null when it does not exist. */
+      /** Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true. */
       get(params: PluginApiMethods["library.canvases.get"]["input"]): Promise<PluginApiMethods["library.canvases.get"]["output"]>;
     };
     /** Searches the Library's text with the same query and switches as Library Search: one row per matching item with a snippet, match counts, and a cursor for the next page. An invalid Regex comes back as an invalid-regex error, never a refusal. When bookId is given, only that Book's items come back and a page may hold fewer than limit results; follow nextCursor until it is absent. Canvases carry no Book, so a bookId filter never returns one. */

@@ -205,7 +205,8 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       updatePluginNote({ noteId, title, content, tags, bookId, expectedUpdatedAt }),
     "library.notes.delete": ({ noteId }) => deletePluginNote(noteId),
     "library.canvases.list": ({ bookId }) => listPluginCanvases(bookId),
-    "library.canvases.get": ({ canvasId }) => getPluginCanvas(canvasId),
+    "library.canvases.get": ({ canvasId, includeImageSrc }) =>
+      getPluginCanvas(canvasId, { includeImageSrc }),
     "library.search": (params) => searchPluginLibrary(params),
     "editor.getContent": () => getPluginEditorContent(),
     "editor.getSelection": () => getPluginEditorSelection(),
