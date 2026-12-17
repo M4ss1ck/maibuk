@@ -62,6 +62,10 @@ export function Chart({ title, type, labels, series, stacked, unit, height = "md
   const [dataOpen, setDataOpen] = useState(false);
   const [plotFailed, setPlotFailed] = useState(false);
   const tableId = useId();
+  const formatTick = useMemo(() => {
+    const formatter = new Intl.NumberFormat(i18n.language);
+    return (value: number) => formatter.format(value);
+  }, [i18n.language]);
   const formatValue = useMemo(() => {
     const formatter = new Intl.NumberFormat(i18n.language);
     return (value: number | null) =>
@@ -94,6 +98,7 @@ export function Chart({ title, type, labels, series, stacked, unit, height = "md
                 stacked={stacked}
                 height={height}
                 formatValue={formatValue}
+                formatTick={formatTick}
               />
             </Suspense>
           </ChartPlotBoundary>

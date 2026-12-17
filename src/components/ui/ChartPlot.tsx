@@ -32,6 +32,7 @@ interface ChartPlotProps {
   stacked?: boolean;
   height: "sm" | "md" | "lg";
   formatValue: (value: number | null) => string;
+  formatTick: (value: number) => string;
 }
 
 const heightPixels = {
@@ -53,6 +54,7 @@ const zeroDomain: [(min: number) => number, (max: number) => number] = [
   (min) => Math.min(0, min),
   (max) => Math.max(0, max),
 ];
+const CARTESIAN_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
 const legendStyle = { color: "var(--color-foreground)" };
 
 function seriesColor(index: number) {
@@ -68,7 +70,15 @@ function PieSlice(props: PieSectorShapeProps) {
   return <Sector {...props} fill={seriesColor(index)} className={seriesClassName(index)} />;
 }
 
-export function ChartPlot({ type, labels, series, stacked, height, formatValue }: ChartPlotProps) {
+export function ChartPlot({
+  type,
+  labels,
+  series,
+  stacked,
+  height,
+  formatValue,
+  formatTick: formatNumber,
+}: ChartPlotProps) {
   const animate = !prefersReducedMotion();
   const data = useMemo(
     () =>
@@ -83,7 +93,7 @@ export function ChartPlot({ type, labels, series, stacked, height, formatValue }
   );
   const showLegend = series.length > 1 || type === "pie" || type === "donut";
   const formatTick = (value: unknown) =>
-    typeof value === "number" ? formatValue(value) : String(value);
+    typeof value === "number" ? formatNumber(value) : String(value);
   const tooltip = (
     <Tooltip
       contentStyle={tooltipContentStyle}
@@ -100,7 +110,7 @@ export function ChartPlot({ type, labels, series, stacked, height, formatValue }
   let chart = null;
   if (type === "bar") {
     chart = (
-      <BarChart data={data} accessibilityLayer>
+      <BarChart data={data} accessibilityLayer margin={CARTESIAN_MARGIN}>
         <CartesianGrid stroke="var(--color-border)" vertical={false} />
         <XAxis dataKey="label" tick={axisTick} axisLine={axisLine} tickLine={axisLine} />
         <YAxis
@@ -127,7 +137,7 @@ export function ChartPlot({ type, labels, series, stacked, height, formatValue }
     );
   } else if (type === "line") {
     chart = (
-      <LineChart data={data} accessibilityLayer>
+      <LineChart data={data} accessibilityLayer margin={CARTESIAN_MARGIN}>
         <CartesianGrid stroke="var(--color-border)" vertical={false} />
         <XAxis dataKey="label" tick={axisTick} axisLine={axisLine} tickLine={axisLine} />
         <YAxis tick={axisTick} axisLine={axisLine} tickLine={axisLine} tickFormatter={formatTick} />
@@ -148,7 +158,7 @@ export function ChartPlot({ type, labels, series, stacked, height, formatValue }
     );
   } else if (type === "area") {
     chart = (
-      <AreaChart data={data} accessibilityLayer>
+      <AreaChart data={data} accessibilityLayer margin={CARTESIAN_MARGIN}>
         <CartesianGrid stroke="var(--color-border)" vertical={false} />
         <XAxis dataKey="label" tick={axisTick} axisLine={axisLine} tickLine={axisLine} />
         <YAxis
