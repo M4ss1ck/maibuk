@@ -59,3 +59,16 @@ client.onHostRequest((method, params) => {
 The built folder is the same for every platform. A Plugin that lists `"android"` in `platforms` runs on Android from that folder. `pnpm plugin:check <path>` does not check Android, so run the Plugin on an Android device to check it there.
 
 Android uses the WebView's own engine, with the same globals as desktop (`Intl` and `WebAssembly` included) and no fixed heap cap; see [Platforms](host-rendered-ui.md#platforms).
+
+### Android checklist
+
+What differs on Android, so you know what to test:
+
+- Omitting `platforms` runs the Plugin on desktop and the web only, not Android; list `"android"` to enable it there. See [Platforms](host-rendered-ui.md#platforms).
+- `files.dropped` never fires, and `files.pick` opens the system document picker and keeps the read permission the picker grants. See [Files](files.md#desktop-web-and-android).
+- The Plugin Endpoint never binds on Android: a Plugin holding `serve` still runs, but no port is bound and no request arrives. See [Requesting `serve`](endpoint.md#requesting-serve).
+- A System Notification's `exactTiming` is inexact until the author allows alarms and reminders, and Android holds a scheduled notification after Maibuk closes. See [System Notifications](host-rendered-ui.md#system-notifications).
+- `keys.claimVolume` delivers the claimed keys only on Android; other platforms record the claim and do nothing. See [keys.claimVolume](api-reference.md#keysclaimvolume).
+- After an Out-of-Memory Restart, a Plugin active in the 10 seconds before it is disabled and its System Notifications are withdrawn. See [Platforms](host-rendered-ui.md#platforms).
+- Development mode has no hot reload on Android; install the new build from Settings, then Plugins. See [How the watched reload works](development-mode.md#how-the-watched-reload-works).
+- With an emulator or an adb device, run `pnpm conformance:plugins --platform android`; otherwise test the Plugin on a device. See [Plugin conformance lane](../../e2e/README.md#plugin-conformance-lane).
