@@ -46,6 +46,13 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await capture(page, "plugin-kit-gallery");
     await page.getByRole("list", { name: "Revision history" }).scrollIntoViewIfNeeded();
     await capture(page, "plugin-kit-static-components");
+    const marks = page.getByRole("paragraph").filter({ hasText: "Revise chapter two" });
+    await expect(marks.locator("strong")).toHaveText("chapter two");
+    await expect(marks.locator("em")).toHaveText("Friday");
+    await expect(marks.locator("code")).toHaveText("wordcount");
+    await expect(marks.getByRole("link", { name: "the style guide" })).toBeVisible();
+    await marks.scrollIntoViewIfNeeded();
+    await capture(page, "plugin-kit-inline-marks", { around: [marks] });
   });
 
   test("tabs and the collection move and select from the keyboard", async ({ page }) => {
