@@ -225,6 +225,7 @@ describe("Plugin Permission checks", () => {
 
 describe("Library write Plugin Permissions", () => {
   const WRITE_HANDLERS: PluginApiHandlers = {
+    "library.books.create": async () => ({ bookId: "b1" }),
     "library.books.update": async () => null,
     "library.chapters.updateContent": async () => null,
     "library.notes.create": async () => ({ noteId: "n1" }),
@@ -237,6 +238,11 @@ describe("Library write Plugin Permissions", () => {
       grantedAtStart: [],
       handlers: WRITE_HANDLERS,
     });
+
+    const created = await refusal(client.library.books.create({ title: "T" }));
+    expect(created.code).toBe("permission-denied");
+    expect(created.permission).toBe("library:write");
+    expect(created.method).toBe("library.books.create");
 
     const book = await refusal(client.library.books.update({ bookId: "b1", title: "T" }));
     expect(book.code).toBe("permission-denied");
@@ -262,6 +268,7 @@ describe("Library write Plugin Permissions", () => {
   it("applies a revoked library:write on the next call (T11)", async () => {
     const { client, granted } = setup({ declared: ["library:write"], handlers: WRITE_HANDLERS });
 
+    await expect(client.library.books.create({ title: "T" })).resolves.toEqual({ bookId: "b1" });
     await expect(client.library.books.update({ bookId: "b1", title: "T" })).resolves.toBeNull();
     await expect(
       client.library.chapters.updateContent({ chapterId: "c1", content: { text: "x" } })
@@ -271,6 +278,9 @@ describe("Library write Plugin Permissions", () => {
 
     granted.delete("library:write");
 
+    expect((await refusal(client.library.books.create({ title: "T" }))).code).toBe(
+      "permission-denied"
+    );
     expect((await refusal(client.library.books.update({ bookId: "b1", title: "T" }))).code).toBe(
       "permission-denied"
     );
@@ -391,10 +401,13 @@ describe("typed errors", () => {
   it("refuses Library and editor methods with library-unavailable while the Library is closed", async () => {
     let open = false;
     const { client } = setup({
-      declared: ["library:read", "editor:read"],
+      declared: ["library:read", "library:write", "editor:read"],
       isLibraryAvailable: () => open,
     });
     expect((await refusal(client.library.books.list())).code).toBe("library-unavailable");
+    expect((await refusal(client.library.books.create({ title: "T" }))).code).toBe(
+      "library-unavailable"
+    );
     expect((await refusal(client.storage.keys())).code).toBe("library-unavailable");
     expect((await refusal(client.editor.getContent())).code).toBe("library-unavailable");
     open = true;

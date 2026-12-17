@@ -1712,6 +1712,48 @@ describe("createTestHost() Library writes", () => {
     }
   });
 
+  it("creates an empty Book that library.books.get then reads", async () => {
+    const host = createTestHost({
+      manifest: writeManifest(),
+      permissions: ["library:read", "library:write"],
+      library: { books: [{ ...BOOK }] },
+    });
+    try {
+      const client = createPluginClient(host.port);
+      const { bookId } = await client.library.books.create({
+        title: "Fresh",
+        authorName: "Ada",
+        genre: "Mystery",
+        language: "es-AR",
+      });
+
+      await expect(client.library.books.get({ bookId })).resolves.toMatchObject({
+        id: bookId,
+        title: "Fresh",
+        subtitle: null,
+        authorName: "Ada",
+        genre: "Mystery",
+        language: "es-AR",
+        wordCount: 0,
+        targetWordCount: null,
+        status: "draft",
+      });
+
+      const { bookId: bareId } = await client.library.books.create({ title: "Bare" });
+      await expect(client.library.books.get({ bookId: bareId })).resolves.toMatchObject({
+        title: "Bare",
+        authorName: "",
+        genre: null,
+        language: "en",
+        wordCount: 0,
+        targetWordCount: null,
+        status: "draft",
+      });
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("updates Book fields, and a null Genre or Target Word Count clears it", async () => {
     const book = { ...BOOK, genre: "Sci-fi", targetWordCount: 500 };
     const host = createTestHost({

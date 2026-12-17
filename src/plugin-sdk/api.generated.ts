@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.21";
+export const PLUGIN_API_VERSION = "0.1.22";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -15,6 +15,7 @@ export const PLUGIN_API_METHODS = [
   "library.canvases.get",
   "library.search",
   "library.books.update",
+  "library.books.create",
   "library.books.checkpoint",
   "library.chapters.updateContent",
   "library.chapters.create",
@@ -332,6 +333,19 @@ export interface PluginApiMethods {
       targetWordCount?: number | null;
     };
     output: null;
+  };
+  /** Creates an empty Book through the Book write path and returns its id. Fill it with library.chapters.create. An omitted language uses the language Maibuk runs in. */
+  "library.books.create": {
+    input: {
+      title: string;
+      authorName?: string;
+      genre?: string;
+      /** A BCP 47 language tag such as en or es-AR. */
+      language?: string;
+    };
+    output: {
+      bookId: string;
+    };
   };
   /** Takes a Checkpoint of a Book through the normal Version path, named by the label, and returns its id; null when the Book is unchanged since its last Version. */
   "library.books.checkpoint": {
@@ -992,6 +1006,8 @@ export interface PluginApi {
       get(params: PluginApiMethods["library.books.get"]["input"]): Promise<PluginApiMethods["library.books.get"]["output"]>;
       /** Updates a Book's title, Author Name, Genre, Book Status, or Target Word Count through the Book write path; give at least one. A null Genre or Target Word Count clears it. */
       update(params: PluginApiMethods["library.books.update"]["input"]): Promise<PluginApiMethods["library.books.update"]["output"]>;
+      /** Creates an empty Book through the Book write path and returns its id. Fill it with library.chapters.create. An omitted language uses the language Maibuk runs in. */
+      create(params: PluginApiMethods["library.books.create"]["input"]): Promise<PluginApiMethods["library.books.create"]["output"]>;
       /** Takes a Checkpoint of a Book through the normal Version path, named by the label, and returns its id; null when the Book is unchanged since its last Version. */
       checkpoint(params: PluginApiMethods["library.books.checkpoint"]["input"]): Promise<PluginApiMethods["library.books.checkpoint"]["output"]>;
     };

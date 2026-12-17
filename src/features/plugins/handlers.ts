@@ -21,6 +21,7 @@ import { currentPluginAppearance } from "@/features/plugins/appearance";
 import { currentPluginLanguage } from "@/features/plugins/language";
 import {
   checkpointPluginBook,
+  createPluginBook,
   createPluginChapter,
   createPluginNote,
   deletePluginChapter,
@@ -170,6 +171,8 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       (await systemNotifications()).requestPermission(),
     "library.books.list": () => listPluginBooks(),
     "library.books.get": ({ bookId }) => getPluginBook(bookId),
+    "library.books.create": ({ title, authorName, genre, language }) =>
+      createPluginBook({ title, authorName, genre, language }),
     "library.books.update": ({ bookId, title, authorName, genre, status, targetWordCount }) =>
       updatePluginBook({ bookId, title, authorName, genre, status, targetWordCount }),
     "library.books.checkpoint": ({ bookId, label }) => checkpointPluginBook({ bookId, label }),

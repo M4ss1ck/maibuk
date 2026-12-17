@@ -268,6 +268,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
   const pendingChapterEdits = new Map<string, string>();
   const pendingNoteEdits = new Map<string, string>();
   let nextVersion = 1;
+  let nextCreatedBook = 1;
   let nextCreatedChapter = 1;
   let nextCreatedNote = 1;
   const storage = options.storage ?? new Map<string, unknown>();
@@ -409,6 +410,23 @@ export function createTestHost(options: TestHostOptions): TestHost {
       systemNotificationService.requestPermission(),
     "library.books.list": () => books,
     "library.books.get": ({ bookId }) => books.find((book) => book.id === bookId) ?? null,
+    "library.books.create": ({ title, authorName, genre, language: bookLanguage }) => {
+      const bookId = `book-created-${nextCreatedBook}`;
+      nextCreatedBook += 1;
+      books.push({
+        id: bookId,
+        title,
+        subtitle: null,
+        authorName: authorName ?? "",
+        genre: genre ?? null,
+        language: bookLanguage ?? language,
+        wordCount: 0,
+        targetWordCount: null,
+        status: "draft",
+        updatedAt: Date.now(),
+      });
+      return { bookId };
+    },
     "library.books.update": ({ bookId, title, authorName, genre, status, targetWordCount }) => {
       const changes = {
         ...(title === undefined ? {} : { title }),

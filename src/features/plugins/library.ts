@@ -7,7 +7,7 @@ import {
   reorderChapterRows,
   updateChapterRow,
 } from "@/features/chapters/write";
-import { updateBookRow } from "@/features/books/write";
+import { createBookRow, updateBookRow } from "@/features/books/write";
 import type { BookStatus } from "@/features/books/types";
 import type { ChapterStatus, ChapterType } from "@/features/chapters/types";
 import { countWords } from "@/features/metrics/word-count";
@@ -273,6 +273,26 @@ async function libraryWrite<T>(run: () => Promise<T>): Promise<T> {
     }
     throw error;
   }
+}
+
+export async function createPluginBook(input: {
+  title: string;
+  authorName?: string;
+  genre?: string;
+  language?: string;
+}): Promise<{ bookId: string }> {
+  return libraryWrite(async () => {
+    const book = await createBookRow(
+      {
+        title: input.title,
+        authorName: input.authorName ?? "",
+        ...(input.genre === undefined ? {} : { genre: input.genre }),
+        ...(input.language === undefined ? {} : { language: input.language }),
+      },
+      "local"
+    );
+    return { bookId: book.id };
+  });
 }
 
 export async function updatePluginBook(input: {

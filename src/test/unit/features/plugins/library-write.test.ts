@@ -19,6 +19,7 @@ const { mockGetDatabase } = vi.hoisted(() => ({ mockGetDatabase: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDatabase: mockGetDatabase }));
 
 const {
+  createPluginBook,
   createPluginNote,
   fragmentToHtml,
   getPluginChapter,
@@ -37,6 +38,25 @@ describe("Plugin Library writes", () => {
       [id]
     );
     return rows.length > 0 ? rows[0].content : null;
+  }
+
+  async function bookRow(id: string): Promise<{
+    title: string;
+    author_name: string;
+    genre: string | null;
+    language: string;
+    status: string;
+  } | null> {
+    const rows = await testDb.select<
+      {
+        title: string;
+        author_name: string;
+        genre: string | null;
+        language: string;
+        status: string;
+      }[]
+    >("SELECT title, author_name, genre, language, status FROM books WHERE id = ?", [id]);
+    return rows.length > 0 ? rows[0] : null;
   }
 
   async function noteRow(id: string): Promise<{
@@ -140,6 +160,30 @@ describe("Plugin Library writes", () => {
     }
     expect(contentAtFlush).toBe("<p>Old</p>");
     expect(await chapterContent("c1")).toBe("<p>New</p>");
+  });
+
+  it("creates an empty Book with the given fields and emits one local Book Change", async () => {
+    const { bookId } = await createPluginBook({
+      title: "Fresh",
+      authorName: "Ada",
+      genre: "Mystery",
+      language: "es-AR",
+    });
+
+    expect(await bookRow(bookId)).toEqual({
+      title: "Fresh",
+      author_name: "Ada",
+      genre: "Mystery",
+      language: "es-AR",
+      status: "draft",
+    });
+    expect(changes).toEqual([{ entity: "book", id: bookId, origin: "local", kind: "content" }]);
+  });
+
+  it("stores an empty Author Name when authorName is omitted", async () => {
+    const { bookId } = await createPluginBook({ title: "No Author" });
+
+    expect((await bookRow(bookId))?.author_name).toBe("");
   });
 
   it("creates a Book Note and returns a noteId whose row holds sanitized content", async () => {

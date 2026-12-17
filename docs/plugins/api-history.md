@@ -23,5 +23,6 @@ What each Plugin API patch added. Before 1.0 a patch is additive (ADR 0029), so 
 - **0.1.19**: adds `keys.claimVolume` and `keys.releaseVolume`, so a Plugin page on screen turns volume up and down into its own Commands on Android (#952), additive: a `^0.1.18` Plugin keeps loading.
 - **0.1.20**: adds `lookup.word`, Word Lookup for Plugins with no Plugin Permission (#962), additive: a `^0.1.19` Plugin keeps loading.
 - **0.1.21**: adds `delivered` to the `keys.claimVolume` result, true where the volume keys reach the Plugin's Commands (#999), additive: a `^0.1.20` Plugin keeps loading.
+- **0.1.22**: adds `library.books.create`, so a Plugin creates an empty Book it then fills with Chapters (#1453), additive: a `^0.1.21` Plugin keeps loading.
 
 This page preserves the version history that used to live in the header of `src/test/unit/features/plugins/plugin-api-version.test.ts`, deleted under ADR 0045.

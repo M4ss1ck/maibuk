@@ -4,7 +4,7 @@ import { CHAPTER_STATUSES, CHAPTER_TYPES } from "@/features/chapters/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.21";
+export const PLUGIN_API_VERSION = "0.1.22";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -302,6 +302,24 @@ export const PLUGIN_API_TABLE = [
       targetWordCount: z.int().min(0).nullable().optional(),
     }),
     output: ok,
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.books.create",
+    description:
+      "Creates an empty Book through the Book write path and returns its id. Fill it with library.chapters.create. An omitted language uses the language Maibuk runs in.",
+    input: z.strictObject({
+      title: z.string().min(1).max(500),
+      authorName: z.string().max(500).optional(),
+      genre: z.string().max(200).optional(),
+      language: z
+        .string()
+        .min(2)
+        .max(35)
+        .optional()
+        .describe("A BCP 47 language tag such as en or es-AR."),
+    }),
+    output: z.strictObject({ bookId: id }),
     ...libraryWrite,
   }),
   defineApiRow({
