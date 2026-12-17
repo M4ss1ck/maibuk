@@ -4,7 +4,7 @@ A Frame is a Plugin's own sandboxed document: your HTML, CSS, and JS running in 
 
 ## When to choose it
 
-Use host-rendered UI unless you need something the [component table](ui-reference.md) cannot express, such as a canvas, a chart, or a rich widget you already have as plain web code. A Frame gives you a full document. It does not give you Maibuk's focus and keyboard behavior, and the host never parses what travels through it.
+Use host-rendered UI unless you need something the [component table](ui-reference.md) cannot express, such as a canvas, a chart the [`Chart`](ui-reference.md#maibuk-chart) component cannot express, or a rich widget you already have as plain web code. A Frame gives you a full document. It does not give you Maibuk's focus and keyboard behavior, and the host never parses what travels through it.
 
 ## Declaring it
 

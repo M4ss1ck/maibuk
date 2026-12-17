@@ -51,6 +51,7 @@ import {
   type RemoteComponentRendererMap,
 } from "@remote-dom/react/host";
 import { Button } from "@/components/ui/Button";
+import { Chart, type ChartSeries, type ChartType } from "@/components/ui/Chart";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ColorPickerControl } from "@/components/ui/ColorPickerControl";
 import { Combobox } from "@/components/ui/Combobox";
@@ -1600,6 +1601,36 @@ function StatHost({
   );
 }
 
+function ChartHost({
+  title,
+  type,
+  labels,
+  series,
+  stacked,
+  unit,
+  height,
+}: {
+  title: string;
+  type: ChartType;
+  labels: readonly string[];
+  series: readonly ChartSeries[];
+  stacked?: boolean;
+  unit?: string;
+  height?: "sm" | "md" | "lg";
+}) {
+  return (
+    <Chart
+      title={title}
+      type={type}
+      labels={labels}
+      series={series}
+      stacked={stacked}
+      unit={unit}
+      height={height}
+    />
+  );
+}
+
 type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const BADGE_TONE: Record<BadgeTone, string> = {
@@ -1774,6 +1805,7 @@ export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponen
     Status: StatusHost,
     EmptyState: EmptyStateHost,
     Stat: StatHost,
+    Chart: ChartHost,
     Badge: BadgeHost,
     Card: CardHost,
     Timeline: TimelineHost,

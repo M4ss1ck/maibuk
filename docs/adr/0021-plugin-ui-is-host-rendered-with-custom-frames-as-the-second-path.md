@@ -37,3 +37,18 @@ Consequences:
 - The T2 frame probe runs on Android in `pnpm conformance:plugins`. It still fails there (tauri 2.12.4, wry 0.57.1, 2026-11-21), so the Android lane exits 1 on that one check until a Tauri fix ships. That failure is known and accepted: it reports, it does not gate the Frame. Details stay under the private disclosure from #407. The probe counts a side effect the host observes (an event the frame emits) as well as a reply, so a missing reply is not mistaken for a refusal.
 - The Worker probe is unchanged: Plugin code in the Worker reaches no Tauri IPC on any platform.
 - Maps and Reader list `"android"` and run there. Both needed Plugin-side work for QuickJS (no `Intl`, no `Worker` for the pdf.js core; Android runs the native Worker since ADR 0019's 2026-11-23 amendment, so #930 removed those fallbacks), and the host gained File Grants on Android (ADR 0036, 2026-11-21 amendment) so Reader can open a document and Maps an image. Frames run in the system WebView, whose oldest supported version is Chrome 138 (the last one Android 8 and 9 receive); Reader ships core-js polyfills for the APIs its pdf.js build calls that 138 lacks (`plugins/maibuk-reader/vendor/README.md`).
+
+## Amendment: the kit has a Chart (2026-12-17)
+
+The host-rendered kit gains `Chart` (#1460): bar, line, area, pie, donut, and radar, fed plain data (`labels` plus up to 6 `series` of finite numbers or `null` gaps). "Host-rendered only: rejected" still stands: a chart that does not fit labels plus series (scatter, funnel, treemap, sankey, anything custom) stays a Frame.
+
+Why: statistics are the most common thing a Plugin reports, and a Frame for a bar chart costs the author a chart library and the user Maibuk's keyboard and theme guarantees.
+
+The host draws it with recharts 3, loaded lazily so only surfaces that render a Chart fetch it. The app had no chart code to reuse. recharts is SVG, so the chart tokens and E-ink patterns apply directly, and its `accessibilityLayer` gives arrow-key point navigation with a tooltip. Rejected: visx (keyboard navigation and tooltips would be ours to build), echarts (about twice the size, no arrow-key navigation), chart.js and AG Charts (canvas, opaque to assistive technology and to theme tokens), MUI X Charts (pulls MUI and emotion).
+
+Consequences:
+
+- A new prop kind, `series`. Chart's cross-prop rules fail at validation like every other unsupported declaration: each series as long as `labels`, `stacked` only on bar and area, pie and donut take one non-negative series of at most 6 labels, radar needs at least 3 labels.
+- Every Chart has a host-owned "Show data" toggle that reveals the values as a table, and the keyboard tooltip is recharts' own status region, so a screen reader hears each point once. If the chart chunk fails to load, the table shows open instead.
+- The chart figure carries `data-owns-arrows`, and arrow navigation (ADR 0025) now honors it on a focused SVG, not only on HTML elements.
+- Two more chart tokens, `--color-chart-5` and `--color-chart-6`. Chart sends no events back to the Plugin.

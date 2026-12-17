@@ -28,6 +28,8 @@ function propType(prop: PluginUiProp): string {
       return "readonly PluginUiOption[]";
     case "keys":
       return "readonly string[]";
+    case "series":
+      return "readonly PluginUiChartSeries[]";
     case "node":
       return "ReactNode";
   }
@@ -87,7 +89,7 @@ function propNotes(prop: PluginUiProp): string {
   }
   if (prop.maxLength !== undefined) {
     parts.push(
-      prop.kind === "keys"
+      prop.kind === "keys" || prop.kind === "series"
         ? `At most ${prop.maxLength} entries.`
         : `At most ${prop.maxLength} characters.`
     );
@@ -195,6 +197,11 @@ export interface PluginUiOption {
   label: string;
   /** Up to 12 \`#rrggbb\` colors drawn as decorative chips before the label (Select). */
   swatches?: readonly string[];
+}
+
+export interface PluginUiChartSeries {
+  name: string;
+  values: readonly (number | null)[];
 }
 
 /** The props and events of every element in the UI kit, by tag. */

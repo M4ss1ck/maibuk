@@ -1155,6 +1155,35 @@ Methods:
 
 None.
 
+## `maibuk-chart`
+
+A chart of labeled values across one or more series.
+
+- Component: `Chart`
+- Category: `feedback`
+- Host: `Chart`
+- Keyboard-interactive: yes
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | At most 512 characters. Accessible name. |
+| `type` | `"bar" \| "line" \| "area" \| "pie" \| "donut" \| "radar"` | yes | One of `bar`, `line`, `area`, `pie`, `donut`, `radar`. The plot form. |
+| `labels` | `readonly string[]` | yes | At most 100 entries. The labels along the category axis. |
+| `series` | `readonly PluginUiChartSeries[]` | yes | At most 6 entries. Named value lists, one value per label. |
+| `stacked` | `boolean` | no | Stacks the series; only for `bar` and `area`. |
+| `unit` | `string` | no | At most 16 characters. Appended to formatted values. |
+| `height` | `"sm" \| "md" \| "lg"` | no | One of `sm`, `md`, `lg`. Defaults to `md`. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
 ## `maibuk-badge`
 
 A short status label.

@@ -168,6 +168,23 @@ function Gallery() {
         </ui.TimelineItem>
         <ui.TimelineItem title="Sent to editor" time={Date.UTC(2026, 1, 14, 16, 0)} />
       </ui.Timeline>
+      <ui.Chart
+        title="Words per week"
+        type="bar"
+        labels={["Mon", "Tue", "Wed", "Thu", "Fri"]}
+        series={[
+          { name: "Draft", values: [1200, 800, null, 1500, 950] },
+          { name: "Revision", values: [300, 450, 600, 200, 500] },
+        ]}
+        unit="words"
+      />
+      <ui.Chart
+        title="Time by chapter"
+        type="donut"
+        labels={["One", "Two", "Three"]}
+        series={[{ name: "Minutes", values: [90, 45, 30] }]}
+        height="sm"
+      />
 
       <ui.View direction="row" gap="sm" wrap>
         <ui.Button onPress={() => setModalOpen(true)}>Open modal</ui.Button>

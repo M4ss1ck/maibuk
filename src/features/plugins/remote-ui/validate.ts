@@ -214,9 +214,66 @@ function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number)
       }
       return null;
     }
+    case "series": {
+      if (!Array.isArray(value)) return "is not a valid series list";
+      const maxSeries = Math.min(prop.maxLength ?? maxOptions, maxOptions);
+      if (value.length > maxSeries) return `has more than ${maxSeries} entries`;
+      for (const series of value) {
+        if (!isRecord(series)) return "is not a valid series list";
+        if (typeof series.name !== "string") return "has a series without a name";
+        if (series.name.length > 512) return "has a series with a name that is longer than allowed";
+        if (!Array.isArray(series.values)) return "has a series whose values are not a list";
+        if (series.values.length > maxOptions) {
+          return `has a series with more than ${maxOptions} values`;
+        }
+        if (
+          !series.values.every(
+            (point) => point === null || (typeof point === "number" && Number.isFinite(point))
+          )
+        ) {
+          return "has a series with a value that is not a finite number";
+        }
+      }
+      return null;
+    }
     case "node":
       return "is a child slot, not a value";
   }
+}
+
+function chartProblem(
+  props: Readonly<Record<string, unknown>>
+): { prop: string; message: string } | null {
+  const labels = props.labels;
+  const type = props.type;
+  if (!Array.isArray(labels) || typeof type !== "string") return null;
+  if (type === "radar" && labels.length < 3) {
+    return { prop: "labels", message: "must have at least 3 entries for a radar chart" };
+  }
+  if ((type === "pie" || type === "donut") && labels.length > 6) {
+    return { prop: "labels", message: `has more than 6 entries for a ${type} chart` };
+  }
+  const series = props.series;
+  if (!Array.isArray(series)) return null;
+  if ((type === "pie" || type === "donut") && series.length !== 1) {
+    return { prop: "series", message: `must have exactly 1 series for a ${type} chart` };
+  }
+  for (const item of series) {
+    if (!isRecord(item) || !Array.isArray(item.values)) continue;
+    if (item.values.length !== labels.length) {
+      return { prop: "series", message: "must have one value per label in every series" };
+    }
+    if (
+      (type === "pie" || type === "donut") &&
+      item.values.some((value) => typeof value === "number" && value < 0)
+    ) {
+      return { prop: "series", message: `cannot have a negative value for a ${type} chart` };
+    }
+  }
+  if (props.stacked === true && type !== "bar" && type !== "area") {
+    return { prop: "stacked", message: "can only be true for bar or area charts" };
+  }
+  return null;
 }
 
 export function createValidatedConnection(options: PluginUiValidatorOptions): RemoteConnection {
@@ -478,6 +535,20 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
         });
         return;
       }
+    }
+
+    for (const id of tracking.setProps.keys()) {
+      const tag = shadow.tags.get(id);
+      if (tag !== "maibuk-chart") continue;
+      const problem = chartProblem(shadow.props.get(id) ?? {});
+      if (problem === null) continue;
+      refuse({
+        code: "invalid-prop",
+        message: `The prop ${tag}.${problem.prop} ${problem.message}`,
+        tag,
+        prop: problem.prop,
+      });
+      return;
     }
 
     if (shadow.nodes > limits.maxNodes) {

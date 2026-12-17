@@ -5,6 +5,7 @@ export type PluginUiPropKind =
   | "enum"
   | "options"
   | "keys"
+  | "series"
   | "node";
 
 export interface PluginUiProp {
@@ -1073,6 +1074,56 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         kind: "enum",
         values: ["neutral", "info", "success", "warning", "danger"],
         description: "Colors the delta; defaults to `neutral`.",
+      },
+    },
+    events: [],
+    methods: [],
+  },
+  {
+    tag: "maibuk-chart",
+    component: "Chart",
+    category: "feedback",
+    host: "Chart",
+    interactive: true,
+    summary: "A chart of labeled values across one or more series.",
+    props: {
+      title: {
+        kind: "string",
+        required: true,
+        maxLength: 512,
+        description: "Accessible name.",
+      },
+      type: {
+        kind: "enum",
+        values: ["bar", "line", "area", "pie", "donut", "radar"],
+        required: true,
+        description: "The plot form.",
+      },
+      labels: {
+        kind: "keys",
+        required: true,
+        maxLength: 100,
+        description: "The labels along the category axis.",
+      },
+      series: {
+        kind: "series",
+        required: true,
+        maxLength: 6,
+        description: "Named value lists, one value per label.",
+      },
+      stacked: {
+        kind: "boolean",
+        description: "Stacks the series; only for `bar` and `area`.",
+      },
+      unit: {
+        kind: "string",
+        maxLength: 16,
+        description: "Appended to formatted values.",
+      },
+      height: {
+        kind: "enum",
+        values: ["sm", "md", "lg"],
+        description: "Defaults to `md`.",
       },
     },
     events: [],

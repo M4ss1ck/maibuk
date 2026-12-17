@@ -45,6 +45,7 @@ export const PLUGIN_UI_TAGS = [
   "maibuk-status",
   "maibuk-empty-state",
   "maibuk-stat",
+  "maibuk-chart",
   "maibuk-badge",
   "maibuk-surface",
   "maibuk-frame",
@@ -57,6 +58,11 @@ export interface PluginUiOption {
   label: string;
   /** Up to 12 `#rrggbb` colors drawn as decorative chips before the label (Select). */
   swatches?: readonly string[];
+}
+
+export interface PluginUiChartSeries {
+  name: string;
+  values: readonly (number | null)[];
 }
 
 /** The props and events of every element in the UI kit, by tag. */
@@ -463,6 +469,23 @@ export interface PluginUiElementProps {
     /** Colors the delta; defaults to `neutral`. */
     tone?: "neutral" | "info" | "success" | "warning" | "danger";
   };
+  /** A chart of labeled values across one or more series. Keyboard-interactive. */
+  "maibuk-chart": {
+    /** Accessible name. */
+    title: string;
+    /** The plot form. */
+    type: "bar" | "line" | "area" | "pie" | "donut" | "radar";
+    /** The labels along the category axis. */
+    labels: readonly string[];
+    /** Named value lists, one value per label. */
+    series: readonly PluginUiChartSeries[];
+    /** Stacks the series; only for `bar` and `area`. */
+    stacked?: boolean;
+    /** Appended to formatted values. */
+    unit?: string;
+    /** Defaults to `md`. */
+    height?: "sm" | "md" | "lg";
+  };
   /** A short status label. */
   "maibuk-badge": {
     /** The badge's text. */
@@ -532,6 +555,7 @@ export interface PluginUiComponents {
   Status: ComponentType<PluginUiElementProps["maibuk-status"]>;
   EmptyState: ComponentType<PluginUiElementProps["maibuk-empty-state"]>;
   Stat: ComponentType<PluginUiElementProps["maibuk-stat"]>;
+  Chart: ComponentType<PluginUiElementProps["maibuk-chart"]>;
   Badge: ComponentType<PluginUiElementProps["maibuk-badge"]>;
   Surface: ComponentType<PluginUiElementProps["maibuk-surface"]>;
   Frame: ComponentType<PluginUiElementProps["maibuk-frame"]>;

@@ -49,10 +49,12 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 | `--color-card`        | `#ffffff` | `#292524` | `bg-card`                    |
 | `--color-destructive` | `#ef4444` | `#f87171` | `bg-destructive`             |
 | `--color-success`     | `#22c55e` | `#4ade80` | `text-success`               |
-| `--color-chart-1`     | `#2563eb` | `#60a5fa` | Resource Usage storage: App      |
-| `--color-chart-2`     | `#16a34a` | `#4ade80` | Resource Usage storage: Data     |
-| `--color-chart-3`     | `#d97706` | `#fbbf24` | Resource Usage storage: Backups  |
-| `--color-chart-4`     | `#7c3aed` | `#a78bfa` | Resource Usage storage: Plugins  |
+| `--color-chart-1`     | `#2563eb` | `#60a5fa` | Resource Usage storage: App; Chart series 1 |
+| `--color-chart-2`     | `#16a34a` | `#4ade80` | Resource Usage storage: Data; Chart series 2 |
+| `--color-chart-3`     | `#d97706` | `#fbbf24` | Resource Usage storage: Backups; Chart series 3 |
+| `--color-chart-4`     | `#7c3aed` | `#a78bfa` | Resource Usage storage: Plugins; Chart series 4 |
+| `--color-chart-5`     | `#db2777` | `#f472b6` | Chart series 5 |
+| `--color-chart-6`     | `#0891b2` | `#22d3ee` | Chart series 6 |
 
 ### Rules
 

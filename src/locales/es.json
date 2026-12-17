@@ -2897,5 +2897,10 @@
         "openSettings": "Abrir los ajustes de este Plugin"
       }
     }
+  },
+  "chart": {
+    "showData": "Mostrar datos",
+    "hideData": "Ocultar datos",
+    "noData": "Sin datos"
   }
 }
