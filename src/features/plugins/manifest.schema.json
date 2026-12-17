@@ -272,7 +272,7 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": ["book", "chapter", "note", "canvas", "canvasNode"]
+                  "enum": ["selection", "book", "chapter", "note", "canvas", "canvasNode"]
                 }
               },
               "navigates": {

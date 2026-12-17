@@ -388,9 +388,14 @@ function collectProblems(
     });
     if (command.targets !== undefined) {
       const seen = new Set<string>();
+      const declaresEditorRead =
+        required.includes("editor:read") || optional.includes("editor:read");
       command.targets.forEach((target, targetIndex) => {
         if (seen.has(target)) {
           add(`${base}.targets[${targetIndex}]`, `duplicate target "${target}"`);
+        }
+        if (target === "selection" && !declaresEditorRead) {
+          add(`${base}.targets[${targetIndex}]`, `"selection" needs the editor:read permission`);
         }
         seen.add(target);
       });

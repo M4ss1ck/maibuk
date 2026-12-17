@@ -4,7 +4,14 @@ import type { Language } from "@/features/settings/types";
 
 export const MANIFEST_LANGUAGES = ["en", "es"] as const satisfies readonly Language[];
 
-export const PLUGIN_TARGETS = ["book", "chapter", "note", "canvas", "canvasNode"] as const;
+export const PLUGIN_TARGETS = [
+  "selection",
+  "book",
+  "chapter",
+  "note",
+  "canvas",
+  "canvasNode",
+] as const;
 
 export const PLUGIN_PERMISSION_NAMES = [
   "library:read",

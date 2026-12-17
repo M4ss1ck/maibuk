@@ -1,4 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+  const items = new Map<string, string>();
+  globalThis.localStorage = {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (key) => items.get(key) ?? null,
+    key: (index) => [...items.keys()][index] ?? null,
+    removeItem: (key) => void items.delete(key),
+    setItem: (key, value) => void items.set(key, String(value)),
+  };
+});
+
 import {
   pluginCommandBindings,
   pluginPageCommandBindings,
@@ -6,13 +21,16 @@ import {
   runPluginCommand,
   runPluginCommandWarm,
   type PluginItemTarget,
+  type PluginSelectionTarget,
 } from "@/features/plugins/commands";
+import { clearPluginApprovals, savePluginApproval } from "@/features/plugins/approvals";
 import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { registerPluginContributions } from "@/features/plugins/contributions";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import type {
   PluginLifecycle,
   PluginLifecycleState,
+  PluginPermissionId,
   PluginRuntime,
 } from "@/features/plugins/types";
 import { registerCommandSource, runCommand } from "@/lib/command-runner";
@@ -29,6 +47,7 @@ const source = pluginFolder(
     id: "sample",
     name: "Sample",
     platforms: ["desktop"],
+    permissions: { required: ["editor:read"], optional: [] },
     contributes: {
       commands: [
         { id: "open", label: "Open report", contexts: ["global"], navigates: true },
@@ -36,6 +55,7 @@ const source = pluginFolder(
         { id: "digest", label: "Digest", contexts: ["report"], defaults: [["Mod+Alt+j"]] },
         { id: "tag", label: "Tag chapter", contexts: ["chapterItem"], targets: ["chapter"] },
         { id: "stamp", label: "Stamp", contexts: ["global", "chapterItem"], targets: ["chapter"] },
+        { id: "quote", label: "Quote selection", contexts: ["editor"], targets: ["selection"] },
         {
           id: "highlight",
           label: "Toggle highlights",
@@ -62,7 +82,27 @@ afterEach(() => {
   unregister?.();
   unregister = null;
   resetPluginContributionsForTests();
+  clearPluginApprovals();
 });
+
+const selectionTarget: PluginSelectionTarget = {
+  kind: "selection",
+  entity: { kind: "chapter", id: "A" },
+  range: { from: 1, to: 4 },
+  text: "abc",
+};
+
+function grant(pluginId: string, permissions: PluginPermissionId[]): void {
+  savePluginApproval({
+    pluginId,
+    pinnedHash: "h1:x",
+    granted: permissions,
+    enabled: true,
+    approvedVersion: "1.0.0",
+    approvedPermissions: { required: [], optional: [] },
+    approvedFiles: {},
+  });
+}
 
 function stubLifecycle(
   state: PluginLifecycleState,
@@ -162,6 +202,74 @@ describe("pluginCommandBindings", () => {
       id: "stamp",
       target: { kind: "chapter", id: "A" },
     });
+  });
+
+  it("enables a selection-targeted Command when text is selected and sends the selection", async () => {
+    grant("sample", ["editor:read"]);
+    const request = vi.fn(async () => null);
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+    const context: PluginItemContext = {
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+      chapter: "A",
+      selection: selectionTarget,
+    };
+
+    const quote = pluginCommandBindings(lifecycle, vi.fn(), () => context).find(
+      (binding) => binding.id === "plugin.sample.quote"
+    );
+    expect(quote?.enabled).toBe(true);
+    quote?.onTrigger();
+    await vi.waitFor(() =>
+      expect(request).toHaveBeenCalledWith("command.run", {
+        id: "quote",
+        target: selectionTarget,
+      })
+    );
+
+    const withoutSelection = pluginCommandBindings(lifecycle, vi.fn(), () => ({
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+      chapter: "A",
+    })).find((binding) => binding.id === "plugin.sample.quote");
+    expect(withoutSelection?.enabled).toBe(false);
+  });
+
+  it("re-reads the selection after the Plugin answers, so a changed selection cancels the run", async () => {
+    grant("sample", ["editor:read"]);
+    let release: () => void = () => {};
+    const request = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        })
+    );
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+    let context: PluginItemContext = {
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+      chapter: "A",
+      selection: selectionTarget,
+    };
+    const readContext = vi.fn(() => context);
+    const quote = pluginCommandBindings(lifecycle, vi.fn(), readContext).find(
+      (binding) => binding.id === "plugin.sample.quote"
+    );
+
+    quote?.onTrigger();
+    expect(request).toHaveBeenCalledWith("command.run", {
+      id: "quote",
+      target: selectionTarget,
+    });
+    const callsDuringRequest = readContext.mock.calls.length;
+    context = {
+      ...context,
+      selection: { ...selectionTarget, range: { from: 1, to: 5 }, text: "abcd" },
+    };
+    release();
+    await vi.waitFor(() =>
+      expect(readContext.mock.calls.length).toBeGreaterThan(callsDuringRequest)
+    );
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a targeted Command disabled, and never runs it, with no context", () => {
@@ -317,6 +425,84 @@ describe("runPluginCommand", () => {
       id: "tag",
       target: { kind: "chapter", id: "A" },
     });
+  });
+
+  it("refuses a selection target without editor:read granted and sends nothing", async () => {
+    grant("sample", ["library:read"]);
+    const request = vi.fn(async () => null);
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+
+    const outcome = await runPluginCommand(lifecycle, "sample", "quote", {
+      target: selectionTarget,
+    });
+
+    expect(outcome).toBe("refused");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("sends a selection target when editor:read is granted", async () => {
+    grant("sample", ["editor:read"]);
+    const request = vi.fn(async () => null);
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+
+    const outcome = await runPluginCommand(lifecycle, "sample", "quote", {
+      target: selectionTarget,
+    });
+
+    expect(outcome).toBe("ran");
+    expect(request).toHaveBeenCalledWith("command.run", {
+      id: "quote",
+      target: selectionTarget,
+    });
+  });
+
+  it("runs when the selection target is unchanged after the request", async () => {
+    grant("sample", ["editor:read"]);
+    const request = vi.fn(async () => null);
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+
+    const outcome = await runPluginCommand(lifecycle, "sample", "quote", {
+      readTarget: () => selectionTarget,
+    });
+
+    expect(outcome).toBe("ran");
+    expect(request).toHaveBeenCalledWith("command.run", {
+      id: "quote",
+      target: selectionTarget,
+    });
+  });
+
+  it("cancels when any part of the selection target changes while the request is pending", async () => {
+    grant("sample", ["editor:read"]);
+    const changedTargets: PluginSelectionTarget[] = [
+      { ...selectionTarget, entity: { ...selectionTarget.entity, kind: "note" } },
+      { ...selectionTarget, entity: { ...selectionTarget.entity, id: "B" } },
+      { ...selectionTarget, range: { from: 1, to: 5 } },
+      { ...selectionTarget, range: { from: 2, to: 4 } },
+      { ...selectionTarget, text: "abce" },
+    ];
+
+    for (const changed of changedTargets) {
+      let release: () => void = () => {};
+      const request = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+          })
+      );
+      const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+      const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+      let current: PluginItemTarget | null = selectionTarget;
+      const pending = runPluginCommand(lifecycle, "sample", "quote", {
+        readTarget: () => current,
+      });
+      current = changed;
+      release();
+      await expect(pending).resolves.toBe("cancelled");
+    }
   });
 
   it("reports cancelled when the target changed while the request was pending", async () => {

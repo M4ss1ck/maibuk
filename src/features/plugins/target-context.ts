@@ -1,5 +1,5 @@
 import { matchPath } from "react-router-dom";
-import type { PluginItemTarget } from "@/features/plugins/commands";
+import type { PluginItemTarget, PluginSelectionTarget } from "@/features/plugins/commands";
 import type { PluginTarget } from "@/features/plugins/contributions-registry";
 
 export interface PluginItemContext {
@@ -8,6 +8,7 @@ export interface PluginItemContext {
   note: string | null;
   canvas: string | null;
   canvasNode: string | null;
+  selection: PluginSelectionTarget | null;
 }
 
 export const EMPTY_PLUGIN_ITEM_CONTEXT: PluginItemContext = {
@@ -16,9 +17,11 @@ export const EMPTY_PLUGIN_ITEM_CONTEXT: PluginItemContext = {
   note: null,
   canvas: null,
   canvasNode: null,
+  selection: null,
 };
 
 const TARGET_PRIORITY: readonly PluginTarget[] = [
+  "selection",
   "canvasNode",
   "chapter",
   "note",
@@ -33,6 +36,10 @@ export function resolvePluginTarget(
   if (targets === undefined || targets.length === 0) return null;
   for (const kind of TARGET_PRIORITY) {
     if (!targets.includes(kind)) continue;
+    if (kind === "selection") {
+      if (context.selection !== null) return context.selection;
+      continue;
+    }
     const id = context[kind];
     if (id !== null) return { kind, id };
   }
@@ -47,11 +54,19 @@ export function pluginItemContextForPath(
   const cover = matchPath({ path: "/book/:bookId/cover", end: true }, pathname);
   const note = matchPath({ path: "/notes/:noteId", end: true }, pathname);
   const canvas = matchPath({ path: "/canvas/:canvasId", end: true }, pathname);
+  const selection = items.selection;
+  const selectionInRoute =
+    selection !== null &&
+    ((bookEditor !== null && selection.entity.kind === "chapter") ||
+      (note !== null &&
+        selection.entity.kind === "note" &&
+        selection.entity.id === note.params.noteId));
   return {
     book: bookEditor?.params.bookId ?? cover?.params.bookId ?? null,
     chapter: bookEditor !== null ? items.chapter : null,
     note: note?.params.noteId ?? null,
     canvas: canvas?.params.canvasId ?? null,
     canvasNode: canvas !== null ? items.canvasNode : null,
+    selection: selectionInRoute ? selection : null,
   };
 }

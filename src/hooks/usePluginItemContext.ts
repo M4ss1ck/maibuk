@@ -17,7 +17,15 @@ export function usePluginItemContext(): PluginItemContext {
   const canvas = useCanvasStore((state) => state.current?.id ?? null);
   const canvasNode = useCanvasStore((state) => state.selectedNodeId);
   return useMemo(
-    () => pluginItemContextForPath(pathname, { book, chapter, note, canvas, canvasNode }),
+    () =>
+      pluginItemContextForPath(pathname, {
+        book,
+        chapter,
+        note,
+        canvas,
+        canvasNode,
+        selection: null,
+      }),
     [pathname, book, chapter, note, canvas, canvasNode]
   );
 }
