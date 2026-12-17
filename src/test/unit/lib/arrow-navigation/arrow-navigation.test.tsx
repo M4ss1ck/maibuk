@@ -383,6 +383,26 @@ describe("arrow navigation (ADR 0025)", () => {
     window.removeEventListener("keydown", onKey);
   });
 
+  it("leaves a focused SVG inside a data-owns-arrows surface its arrows, as a Chart's keyboard points need", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <NotesFixture />
+        <figure data-owns-arrows="" data-rect="300 80 1000 800">
+          <svg
+            role="application"
+            ref={(svg) => svg?.setAttribute("tabindex", "0")}
+            data-testid="plot"
+            aria-label="Plot"
+          />
+        </figure>
+      </>
+    );
+    act(() => screen.getByTestId("plot").focus());
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByTestId("plot")).toHaveFocus();
+  });
+
   describe("a 2D card grid", () => {
     it("moves Right between cards by position, then leaves at the side edge instead of wrapping", async () => {
       const user = userEvent.setup();

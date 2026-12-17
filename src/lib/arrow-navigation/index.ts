@@ -113,6 +113,7 @@ function routeArrowKey(event: KeyboardEvent, beforeFocus?: BeforeFocus): void {
   }
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.isComposing || event.defaultPrevented) return;
+  if (active instanceof SVGElement && ownsArrows(active)) return;
   const key = event.key;
   const layer = topmostLayer();
 
