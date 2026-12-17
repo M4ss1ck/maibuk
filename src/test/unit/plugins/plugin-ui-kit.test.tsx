@@ -785,6 +785,36 @@ describe("the Remote UI kit, part 2", () => {
       await harness.mount(<ui.Badge label="Draft" tone="info" />);
       expect(screen.getByText("Draft")).toBeInTheDocument();
     });
+
+    it("renders a chart with its title @ui:maibuk-chart", async () => {
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.Chart
+          title="Monthly words"
+          type="bar"
+          labels={["Jan", "Feb"]}
+          series={[{ name: "Words", values: [1200, 1500] }]}
+        />
+      );
+      expect(screen.getByRole("heading", { name: "Monthly words" })).toBeInTheDocument();
+    });
+
+    it("toggles the chart data table from the keyboard @ui-kbd:maibuk-chart", async () => {
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.Chart
+          title="Monthly words"
+          type="bar"
+          labels={["Jan", "Feb"]}
+          series={[{ name: "Words", values: [1200, 1500] }]}
+          unit="words"
+        />
+      );
+      await tabToButton("Show data");
+      await userEvent.keyboard("{Enter}");
+      const table = screen.getByRole("table");
+      expect(within(table).getByText("1,200 words")).toBeInTheDocument();
+    });
   });
 
   describe("appearance", () => {

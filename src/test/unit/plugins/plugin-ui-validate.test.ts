@@ -443,6 +443,242 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
+  it("accepts a chart with labels, a series, and a null gap", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-chart", {
+          properties: {
+            title: "Monthly words",
+            type: "bar",
+            labels: ["Jan", "Feb"],
+            series: [{ name: "Words", values: [1200, null] }],
+            stacked: true,
+            unit: "words",
+            height: "lg",
+          },
+        })
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses a chart series whose values length differs from labels", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-chart", {
+          properties: {
+            title: "Monthly words",
+            type: "bar",
+            labels: ["Jan", "Feb"],
+            series: [{ name: "Words", values: [1200] }],
+          },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-chart",
+      prop: "series",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a stacked chart that is not bar or area", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-chart", {
+          properties: {
+            title: "Monthly words",
+            type: "line",
+            labels: ["Jan", "Feb"],
+            series: [{ name: "Words", values: [1200, 1300] }],
+            stacked: true,
+          },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-chart",
+      prop: "stacked",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a pie or donut chart with more than one series", () => {
+    for (const type of ["pie", "donut"]) {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          element("1", "maibuk-chart", {
+            properties: {
+              title: "Shares",
+              type,
+              labels: ["Jan", "Feb"],
+              series: [
+                { name: "Words", values: [1200, 1300] },
+                { name: "Pages", values: [10, 20] },
+              ],
+            },
+          })
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-chart",
+        prop: "series",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  });
+
+  it("refuses a pie or donut chart with more than 6 labels", () => {
+    for (const type of ["pie", "donut"]) {
+      const labels = ["a", "b", "c", "d", "e", "f", "g"];
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          element("1", "maibuk-chart", {
+            properties: {
+              title: "Shares",
+              type,
+              labels,
+              series: [{ name: "Words", values: [1, 2, 3, 4, 5, 6, 7] }],
+            },
+          })
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-chart",
+        prop: "labels",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  });
+
+  it("refuses a pie or donut chart with a negative value", () => {
+    for (const type of ["pie", "donut"]) {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          element("1", "maibuk-chart", {
+            properties: {
+              title: "Shares",
+              type,
+              labels: ["Jan", "Feb"],
+              series: [{ name: "Words", values: [-1, 2] }],
+            },
+          })
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-chart",
+        prop: "series",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  });
+
+  it("refuses a radar chart with fewer than 3 labels", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-chart", {
+          properties: {
+            title: "Skills",
+            type: "radar",
+            labels: ["Jan", "Feb"],
+            series: [{ name: "Words", values: [1, 2] }],
+          },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-chart",
+      prop: "labels",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a chart series with a non-finite or non-number value", () => {
+    for (const value of [Number.POSITIVE_INFINITY, "2"]) {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          element("1", "maibuk-chart", {
+            properties: {
+              title: "Monthly words",
+              type: "bar",
+              labels: ["Jan"],
+              series: [{ name: "Words", values: [value] }],
+            },
+          })
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-chart",
+        prop: "series",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  });
+
+  it("refuses a chart series without a name", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-chart", {
+          properties: {
+            title: "Monthly words",
+            type: "bar",
+            labels: ["Jan"],
+            series: [{ values: [1] }],
+          },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-chart",
+      prop: "series",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a chart with more than 6 series", () => {
+    const series = Array.from({ length: 7 }, (_, index) => ({
+      name: `Series ${index}`,
+      values: [index],
+    }));
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-chart", {
+          properties: {
+            title: "Monthly words",
+            type: "bar",
+            labels: ["Jan"],
+            series,
+          },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-chart",
+      prop: "series",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
   it("accepts inline text, strong, emphasis, code, and links inside Text", () => {
     const { receiver, violations, connection } = setup();
     connection.mutate([
