@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.22";
+export const PLUGIN_API_VERSION = "0.1.23";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -749,7 +749,7 @@ export interface PluginApiMethods {
     input: Record<string, never>;
     output: string[];
   };
-  /** Fetches a URL on a granted host. A header can name a stored secret the host injects. A redirect is refused, so a granted host cannot forward the request, or an injected secret, to another host. */
+  /** Fetches a URL on a granted host. A header can name a stored secret the host injects. With responseType "arrayBuffer", the response body arrives as raw bytes. A redirect is refused in both modes, because following one would send an injected secret header to a host the broker never approved. */
   "network.fetch": {
     input: {
       url: string;
@@ -758,6 +758,8 @@ export interface PluginApiMethods {
       /** Header name to secret name; the host fills in the value. */
       secretHeaders?: Record<string, string>;
       body?: string;
+      /** How the response body is read: "text" (the default) decodes it as UTF-8; "arrayBuffer" streams the body as raw bytes. */
+      responseType?: "text" | "arrayBuffer";
     };
     output: {
       status: number;
@@ -767,6 +769,9 @@ export interface PluginApiMethods {
     chunk: {
       /** The next piece of the response body, decoded as UTF-8. A chunk is at most 64 KB. */
       text: string;
+    } | {
+      /** ArrayBuffer of the next piece of the response body, at most 64 KB. */
+      bytes: ArrayBuffer;
     };
   };
   /** Reads plain text from the clipboard. */
@@ -1167,7 +1172,7 @@ export interface PluginApi {
     listNames(params?: PluginApiMethods["secrets.listNames"]["input"]): Promise<PluginApiMethods["secrets.listNames"]["output"]>;
   };
   network: {
-    /** Fetches a URL on a granted host. A header can name a stored secret the host injects. A redirect is refused, so a granted host cannot forward the request, or an injected secret, to another host. */
+    /** Fetches a URL on a granted host. A header can name a stored secret the host injects. With responseType "arrayBuffer", the response body arrives as raw bytes. A redirect is refused in both modes, because following one would send an injected secret header to a host the broker never approved. */
     fetch(params: PluginApiMethods["network.fetch"]["input"], listener?: PluginStreamListener<PluginApiMethods["network.fetch"]["chunk"]>): Promise<PluginApiMethods["network.fetch"]["output"]>;
   };
   clipboard: {

@@ -339,7 +339,10 @@ describe("createPluginHandlers(): network", () => {
     expect(received?.get("authorization")).toBe("sk-handler-secret");
     expect(stream.result).toMatchObject({ status: 200 });
     const chunks: string[] = [];
-    for await (const chunk of stream.body) chunks.push(chunk.text);
+    for await (const chunk of stream.body) {
+      if (!("text" in chunk)) throw new Error("expected a text chunk");
+      chunks.push(chunk.text);
+    }
     expect(chunks.join("")).toBe("data: a\n\n");
     expect(JSON.stringify(stream.result)).not.toContain("sk-handler-secret");
     expect(chunks.join("")).not.toContain("sk-handler-secret");

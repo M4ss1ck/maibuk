@@ -21,10 +21,39 @@ function dripStream(...pieces: (string | Uint8Array)[]): ReadableStream<Uint8Arr
   });
 }
 
-async function collect(body: AsyncIterable<{ text: string }>): Promise<string[]> {
+type Chunk = { text: string } | { bytes: ArrayBuffer };
+
+function textOf(chunk: Chunk): string {
+  if (!("text" in chunk)) throw new Error("expected a text chunk");
+  return chunk.text;
+}
+
+function bytesOf(chunk: Chunk): ArrayBuffer {
+  if (!("bytes" in chunk)) throw new Error("expected a bytes chunk");
+  return chunk.bytes;
+}
+
+async function collect(body: AsyncIterable<Chunk>): Promise<string[]> {
   const chunks: string[] = [];
-  for await (const chunk of body) chunks.push(chunk.text);
+  for await (const chunk of body) chunks.push(textOf(chunk));
   return chunks;
+}
+
+async function collectBytes(body: AsyncIterable<Chunk>): Promise<ArrayBuffer[]> {
+  const chunks: ArrayBuffer[] = [];
+  for await (const chunk of body) chunks.push(bytesOf(chunk));
+  return chunks;
+}
+
+function joinBytes(chunks: ArrayBuffer[]): Uint8Array {
+  const total = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(new Uint8Array(chunk), offset);
+    offset += chunk.byteLength;
+  }
+  return joined;
 }
 
 function expectWithinSerializedCap(chunks: string[]): void {
@@ -245,7 +274,7 @@ describe("pluginFetch(): streaming", () => {
     const received: string[] = [];
     const error = await (async () => {
       try {
-        for await (const chunk of stream.body) received.push(chunk.text);
+        for await (const chunk of stream.body) received.push(textOf(chunk));
         return null;
       } catch (e) {
         return e as { code?: string };
@@ -267,8 +296,51 @@ describe("pluginFetch(): streaming", () => {
   });
 });
 
+describe("pluginFetch(): arrayBuffer response bodies", () => {
+  it("returns the exact bytes of a non-UTF-8 body, rejoined across chunks", async () => {
+    const bytes = new Uint8Array([0xff, 0xfe, 0x00, 0x80, 0x41]);
+    const fetch = vi.fn<PluginFetchAdapter>(
+      async () => new Response(dripStream(bytes), { status: 200, statusText: "OK" })
+    );
+    const stream = await pluginFetch(
+      { url: URL_, responseType: "arrayBuffer" },
+      { pluginId: "p1", store: storeWith(), fetch }
+    );
+    const chunks = await collectBytes(stream.body);
+    expect(chunks.length).toBeGreaterThan(0);
+    expect([...joinBytes(chunks)]).toEqual([...bytes]);
+  });
+
+  it("splits a 200 KB binary body into chunks each within the cap that rejoin to the body", async () => {
+    const bytes = new Uint8Array(200 * 1024 + 123);
+    for (let index = 0; index < bytes.length; index++) bytes[index] = index % 256;
+    const fetch = vi.fn<PluginFetchAdapter>(
+      async () => new Response(dripStream(bytes), { status: 200, statusText: "OK" })
+    );
+    const stream = await pluginFetch(
+      { url: URL_, responseType: "arrayBuffer" },
+      { pluginId: "p1", store: storeWith(), fetch }
+    );
+    const chunks = await collectBytes(stream.body);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      expect(Object.prototype.toString.call(chunk)).toBe("[object ArrayBuffer]");
+      expect(chunk.byteLength).toBeLessThanOrEqual(PLUGIN_STREAM_CHUNK_MAX_BYTES);
+    }
+    expect(new Set(chunks).size).toBe(chunks.length);
+    expect([...joinBytes(chunks)]).toEqual([...bytes]);
+  });
+});
+
 describe("pluginFetch(): redirects", () => {
-  it("refuses a 302 as network-error and aborts the request", async () => {
+  const MODES = [
+    ["text", undefined],
+    ["arrayBuffer", "arrayBuffer"],
+  ] as const;
+
+  it.each(
+    MODES
+  )("refuses a 302 as network-error and aborts the request in %s mode", async (_mode, responseType) => {
     const signals: AbortSignal[] = [];
     const fetch = vi.fn<PluginFetchAdapter>(async (_url, init) => {
       signals.push(init.signal as AbortSignal);
@@ -279,7 +351,7 @@ describe("pluginFetch(): redirects", () => {
       });
     });
     await expect(
-      pluginFetch({ url: URL_ }, { pluginId: "p1", store: storeWith(), fetch })
+      pluginFetch({ url: URL_, responseType }, { pluginId: "p1", store: storeWith(), fetch })
     ).rejects.toMatchObject({
       name: "PluginApiError",
       code: "network-error",
@@ -288,20 +360,27 @@ describe("pluginFetch(): redirects", () => {
     expect(signals[0]?.aborted).toBe(true);
   });
 
-  it("refuses any other 3xx, with or without a Location", async () => {
+  it.each(
+    MODES
+  )("refuses any other 3xx, with or without a Location in %s mode", async (_mode, responseType) => {
     const fetch = vi.fn<PluginFetchAdapter>(
       async () => new Response(null, { status: 300, statusText: "Multiple Choices" })
     );
     await expect(
-      pluginFetch({ url: URL_ }, { pluginId: "p1", store: storeWith(), fetch })
+      pluginFetch({ url: URL_, responseType }, { pluginId: "p1", store: storeWith(), fetch })
     ).rejects.toMatchObject({ code: "network-error", message: "redirect refused" });
   });
 
-  it("returns a 304 Not Modified as an ordinary head, not a redirect", async () => {
+  it.each(
+    MODES
+  )("returns a 304 Not Modified as an ordinary head, not a redirect in %s mode", async (_mode, responseType) => {
     const fetch = vi.fn<PluginFetchAdapter>(
       async () => new Response(null, { status: 304, statusText: "Not Modified" })
     );
-    const stream = await pluginFetch({ url: URL_ }, { pluginId: "p1", store: storeWith(), fetch });
+    const stream = await pluginFetch(
+      { url: URL_, responseType },
+      { pluginId: "p1", store: storeWith(), fetch }
+    );
     expect(stream.result).toMatchObject({ status: 304, statusText: "Not Modified" });
     expect(await collect(stream.body)).toEqual([]);
   });

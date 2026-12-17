@@ -28,8 +28,16 @@ function manifestWith(apiVersion: string): PluginManifest {
 const APP = "0.12.0";
 
 describe("Plugin API patch compatibility (ADR 0029)", () => {
-  it("the host reports Plugin API 0.1.22", () => {
-    expect(PLUGIN_API_VERSION).toBe("0.1.22");
+  it("the host reports Plugin API 0.1.23", () => {
+    expect(PLUGIN_API_VERSION).toBe("0.1.23");
+  });
+
+  it("a ^0.1.22 Plugin still loads against the 0.1.23 host", () => {
+    const verdict = checkPluginCompatibility(manifestWith("^0.1.22"), {
+      apiVersion: "0.1.23",
+      appVersion: APP,
+    });
+    expect(verdict.verdict).toBe("ok");
   });
 
   it("a ^0.1.21 Plugin still loads against the 0.1.22 host", () => {
@@ -57,6 +65,18 @@ describe("Plugin API patch compatibility (ADR 0029)", () => {
       verdict: "needs-newer-app",
       reason: "api-version",
       message: "Needs Plugin API ^0.1.22; this app provides 0.1.21",
+    });
+  });
+
+  it("a ^0.1.23 Plugin is refused by a 0.1.22 host with the usual message", () => {
+    const verdict = checkPluginCompatibility(manifestWith("^0.1.23"), {
+      apiVersion: "0.1.22",
+      appVersion: APP,
+    });
+    expect(verdict).toEqual({
+      verdict: "needs-newer-app",
+      reason: "api-version",
+      message: "Needs Plugin API ^0.1.23; this app provides 0.1.22",
     });
   });
 

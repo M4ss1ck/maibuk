@@ -105,10 +105,22 @@ function readHeaders(headers: Headers): Record<string, string> {
   return out;
 }
 
+function bytesChunks(bytes: Uint8Array): ArrayBuffer[] {
+  const chunks: ArrayBuffer[] = [];
+  for (let start = 0; start < bytes.byteLength; start += PLUGIN_STREAM_CHUNK_MAX_BYTES) {
+    const end = Math.min(start + PLUGIN_STREAM_CHUNK_MAX_BYTES, bytes.byteLength);
+    const buffer = new ArrayBuffer(end - start);
+    new Uint8Array(buffer).set(bytes.subarray(start, end));
+    chunks.push(buffer);
+  }
+  return chunks;
+}
+
 function bodyOf(
   response: Response,
   controller: AbortController,
-  url: string
+  url: string,
+  responseType: "text" | "arrayBuffer"
 ): AsyncIterable<FetchChunk> {
   const stream = response.body;
   return {
@@ -117,8 +129,9 @@ function bodyOf(
         return { next: () => Promise.resolve({ done: true, value: undefined }) };
       }
       const reader = stream.getReader();
-      const decoder = new TextDecoder();
-      let queue: string[] = [];
+      const binary = responseType === "arrayBuffer";
+      const decoder = binary ? null : new TextDecoder();
+      let queue: (string | ArrayBuffer)[] = [];
       let ended = false;
 
       return {
@@ -131,13 +144,20 @@ function bodyOf(
             } catch {
               throw networkError(url);
             }
-            queue = splitChunk(
-              step.done ? decoder.decode() : decoder.decode(step.value, { stream: true })
-            );
-            if (step.done) ended = true;
+            if (step.done) {
+              ended = true;
+              queue = binary ? [] : splitChunk(decoder!.decode());
+            } else if (binary) {
+              queue = bytesChunks(step.value);
+            } else {
+              queue = splitChunk(decoder!.decode(step.value, { stream: true }));
+            }
           }
-          const text = queue.shift() as string;
-          return { done: false, value: { text } };
+          const piece = queue.shift() as string | ArrayBuffer;
+          return {
+            done: false,
+            value: typeof piece === "string" ? { text: piece } : { bytes: piece },
+          };
         },
         async return(): Promise<IteratorResult<FetchChunk>> {
           ended = true;
@@ -204,6 +224,6 @@ export async function pluginFetch(
       statusText: response.statusText,
       headers: readHeaders(response.headers),
     },
-    body: bodyOf(response, controller, params.url),
+    body: bodyOf(response, controller, params.url, params.responseType ?? "text"),
   };
 }

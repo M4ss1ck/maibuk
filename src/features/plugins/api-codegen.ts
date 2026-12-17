@@ -1,6 +1,7 @@
 import {
   ARRAY_BUFFER_SCHEMA_DESCRIPTION,
   BLOB_BYTES_SCHEMA_DESCRIPTION,
+  FETCH_BYTES_SCHEMA_DESCRIPTION,
   PLUGIN_API_EVENTS,
   PLUGIN_API_RESERVED_NAMESPACES,
   PLUGIN_API_VERSION,
@@ -90,6 +91,9 @@ function objectType(schema: JsonSchema, indent: string): string {
 
 export function jsonSchemaToTypeScript(schema: JsonSchema, indent: string): string {
   if (schema.type === "object" && schema.description === ARRAY_BUFFER_SCHEMA_DESCRIPTION) {
+    return "ArrayBuffer";
+  }
+  if (schema.type === "object" && schema.description === FETCH_BYTES_SCHEMA_DESCRIPTION) {
     return "ArrayBuffer";
   }
   if (schema.type === "object" && schema.description === UINT8_ARRAY_SCHEMA_DESCRIPTION) {

@@ -15,6 +15,7 @@ const SECRET_NAME = "apiKey";
 const SECRET_HEADER = "x-api-key";
 
 const GRANTED_URL = "https://api.fixture.test/echo";
+const GRANTED_BYTES_URL = "https://api.fixture.test/bytes";
 const UNGRANTED_URL = "https://evil.fixture.test/";
 
 const CLIPBOARD_TEXT = "fixture clipboard text";
@@ -47,7 +48,7 @@ async function fetchGranted(client: PluginClient): Promise<FetchObserved> {
         { url: GRANTED_URL, secretHeaders: { [SECRET_HEADER]: SECRET_NAME } },
         {
           onChunk: (chunk) => {
-            chunks.push(chunk.text);
+            if ("text" in chunk) chunks.push(chunk.text);
           },
           onEnd: () => resolve(),
         }
@@ -75,6 +76,49 @@ async function fetchGranted(client: PluginClient): Promise<FetchObserved> {
   return { status: head === null ? "(no head)" : String(head.status), chunks, observed };
 }
 
+interface BytesObserved {
+  status: string;
+  byteLength: number;
+  hex: string;
+}
+
+async function fetchGrantedBytes(client: PluginClient): Promise<BytesObserved> {
+  const parts: Uint8Array[] = [];
+  let head: { status: number } | null = null;
+  let failure: unknown = null;
+  const done = new Promise<void>((resolve) => {
+    client.network
+      .fetch(
+        { url: GRANTED_BYTES_URL, responseType: "arrayBuffer" },
+        {
+          onChunk: (chunk) => {
+            if ("bytes" in chunk) parts.push(new Uint8Array(chunk.bytes));
+          },
+          onEnd: () => resolve(),
+        }
+      )
+      .then((result) => {
+        head = result;
+      })
+      .catch((error: unknown) => {
+        failure = error;
+        resolve();
+      });
+  });
+  await done;
+  const byteLength = parts.reduce((sum, part) => sum + part.length, 0);
+  const joined = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.length;
+  }
+  const hex = Array.from(joined, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const status =
+    head === null ? (failure === null ? "(no head)" : errorLabel(failure)) : String(head.status);
+  return { status, byteLength, hex };
+}
+
 function Panel() {
   const [saved, setSaved] = useState(false);
   const [status, setStatus] = useState("(not run)");
@@ -85,6 +129,7 @@ function Panel() {
   const [names, setNames] = useState("(not listed)");
   const [leak, setLeak] = useState("(not checked)");
   const [clipboard, setClipboard] = useState("(not run)");
+  const [binary, setBinary] = useState("(not run)");
 
   async function runSave(): Promise<void> {
     if (pluginClient === null) return;
@@ -102,6 +147,12 @@ function Panel() {
     setChunkCount(String(result.chunks.length));
     setBytes(String(new TextEncoder().encode(result.chunks.join("")).length));
     setLeak(result.observed.includes(savedSecret) ? "present" : "absent");
+  }
+
+  async function runFetchGrantedBytes(): Promise<void> {
+    if (pluginClient === null) return;
+    const result = await fetchGrantedBytes(pluginClient);
+    setBinary(`Binary: ${result.status} ${result.byteLength} ${result.hex}`);
   }
 
   async function runFetchUngranted(): Promise<void> {
@@ -140,6 +191,7 @@ function Panel() {
       <ui.View direction="row" gap="sm" wrap>
         <ui.Button onPress={runSave}>Save secret</ui.Button>
         <ui.Button onPress={runFetchGranted}>Fetch granted host</ui.Button>
+        <ui.Button onPress={runFetchGrantedBytes}>Fetch granted bytes</ui.Button>
         <ui.Button onPress={runFetchUngranted}>Fetch ungranted host</ui.Button>
         <ui.Button onPress={runListNames}>List secrets</ui.Button>
         <ui.Button onPress={runClipboard}>Clipboard round trip</ui.Button>
@@ -153,6 +205,7 @@ function Panel() {
       <ui.Text>{`Names: ${names}`}</ui.Text>
       <ui.Text>{`Leak: ${leak}`}</ui.Text>
       <ui.Text>{`Clipboard: ${clipboard}`}</ui.Text>
+      <ui.Text>{binary}</ui.Text>
       <ui.Code block>{body}</ui.Code>
     </ui.View>
   );
