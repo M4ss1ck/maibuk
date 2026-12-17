@@ -17,6 +17,8 @@ const SECRET_HEADER = "x-api-key";
 const GRANTED_URL = "https://api.fixture.test/echo";
 const GRANTED_BYTES_URL = "https://api.fixture.test/bytes";
 const UNGRANTED_URL = "https://evil.fixture.test/";
+const SELF_HOST = "self.fixture.test";
+const SELF_URL = "https://self.fixture.test/ping";
 
 const CLIPBOARD_TEXT = "fixture clipboard text";
 
@@ -130,6 +132,8 @@ function Panel() {
   const [leak, setLeak] = useState("(not checked)");
   const [clipboard, setClipboard] = useState("(not run)");
   const [binary, setBinary] = useState("(not run)");
+  const [runtimeHost, setRuntimeHost] = useState("(not run)");
+  const [runtimeFetch, setRuntimeFetch] = useState("(not run)");
 
   async function runSave(): Promise<void> {
     if (pluginClient === null) return;
@@ -165,6 +169,35 @@ function Panel() {
     }
   }
 
+  async function runRequestHost(): Promise<void> {
+    if (pluginClient === null) return;
+    try {
+      const { approved } = await pluginClient.network.requestHost({ host: SELF_HOST });
+      if (!approved) {
+        setRuntimeHost("approved false (not fetched)");
+        return;
+      }
+      try {
+        const result = await pluginClient.network.fetch({ url: SELF_URL });
+        setRuntimeHost(`approved true ${result.status}`);
+      } catch (error) {
+        setRuntimeHost(`approved true ${errorLabel(error)}`);
+      }
+    } catch (error) {
+      setRuntimeHost(errorLabel(error));
+    }
+  }
+
+  async function runFetchSelf(): Promise<void> {
+    if (pluginClient === null) return;
+    try {
+      const result = await pluginClient.network.fetch({ url: SELF_URL });
+      setRuntimeFetch(String(result.status));
+    } catch (error) {
+      setRuntimeFetch(errorLabel(error));
+    }
+  }
+
   async function runListNames(): Promise<void> {
     if (pluginClient === null) return;
     const listed = await pluginClient.secrets.listNames();
@@ -193,6 +226,8 @@ function Panel() {
         <ui.Button onPress={runFetchGranted}>Fetch granted host</ui.Button>
         <ui.Button onPress={runFetchGrantedBytes}>Fetch granted bytes</ui.Button>
         <ui.Button onPress={runFetchUngranted}>Fetch ungranted host</ui.Button>
+        <ui.Button onPress={runRequestHost}>Ask for self.fixture.test</ui.Button>
+        <ui.Button onPress={runFetchSelf}>Fetch self.fixture.test</ui.Button>
         <ui.Button onPress={runListNames}>List secrets</ui.Button>
         <ui.Button onPress={runClipboard}>Clipboard round trip</ui.Button>
       </ui.View>
@@ -202,6 +237,8 @@ function Panel() {
       <ui.Text>{`Bytes: ${bytes}`}</ui.Text>
       <ui.Text>{`Chunks: ${chunkCount}`}</ui.Text>
       <ui.Text>{`Refusal: ${refusal}`}</ui.Text>
+      <ui.Text>{`Runtime host: ${runtimeHost}`}</ui.Text>
+      <ui.Text>{`Runtime fetch: ${runtimeFetch}`}</ui.Text>
       <ui.Text>{`Names: ${names}`}</ui.Text>
       <ui.Text>{`Leak: ${leak}`}</ui.Text>
       <ui.Text>{`Clipboard: ${clipboard}`}</ui.Text>
