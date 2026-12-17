@@ -167,6 +167,7 @@ export {
 export type {
   PluginCommandOutcome,
   PluginItemTarget,
+  PluginSelectionTarget,
 } from "@/features/plugins/commands";
 export {
   EMPTY_PLUGIN_ITEM_CONTEXT,

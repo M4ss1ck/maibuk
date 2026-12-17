@@ -17,6 +17,7 @@ import {
   plainRangeToPmRange,
   pmRangeToPlainRange,
 } from "@/components/editor/plain-text-offsets";
+import type { PluginSelectionTarget } from "@/features/plugins/commands";
 import { type PluginContentFragment, sanitizePluginHtml } from "@/features/plugins/library";
 import type {
   PluginApiInput,
@@ -91,10 +92,12 @@ const pendingReveals = new Map<string, PendingReveal>();
 const editorReadyWaiters = new Set<EditorReadyWaiter>();
 const contentListeners = new Set<(entity: PluginEditorEntity) => void>();
 const focusListeners = new Set<(entity: PluginEditorEntity | null) => void>();
+const selectionListeners = new Set<() => void>();
 
 let focusedId: string | null = null;
 let lastTargetKey: string | null = null;
 let targetAnnouncementPending = false;
+let lastSelectionTarget: PluginSelectionTarget | null = null;
 
 function entityKey(entity: PluginEditorEntity): string {
   return `${entity.kind}:${entity.id}`;
@@ -142,6 +145,7 @@ function announceTarget(): void {
   if (lastTargetKey === key) return;
   lastTargetKey = key;
   for (const listener of [...focusListeners]) listener(entity);
+  notifySelectionChanged();
 }
 
 export function commitPluginEditorTarget(): void {
@@ -153,6 +157,10 @@ export function commitPluginEditorTarget(): void {
 function setFocused(id: string | null): void {
   focusedId = id;
   announceTarget();
+}
+
+function notifySelectionChanged(): void {
+  for (const listener of [...selectionListeners]) listener();
 }
 
 function notifyContentChanged(entry: EditorEntry): void {
@@ -283,10 +291,17 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
   };
 
   const onUpdate = () => notifyContentChanged(entry);
-  const onFocus = () => setFocused(entry.id);
+  const onFocus = () => {
+    setFocused(entry.id);
+    notifySelectionChanged();
+  };
+  const onBlur = () => notifySelectionChanged();
+  const onSelectionUpdate = () => notifySelectionChanged();
 
   input.editor.on("update", onUpdate);
   input.editor.on("focus", onFocus);
+  input.editor.on("blur", onBlur);
+  input.editor.on("selectionUpdate", onSelectionUpdate);
   input.editor.registerPlugin(plugin);
   editors.set(entry.id, entry);
   if (hadFocus || input.editor.isFocused) focusedId = entry.id;
@@ -298,6 +313,8 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
     if (entry.contentTimer !== null) clearTimeout(entry.contentTimer);
     input.editor.off("update", onUpdate);
     input.editor.off("focus", onFocus);
+    input.editor.off("blur", onBlur);
+    input.editor.off("selectionUpdate", onSelectionUpdate);
     if (!input.editor.isDestroyed) input.editor.unregisterPlugin(key);
     editors.delete(entry.id);
     targetAnnouncementPending = true;
@@ -380,6 +397,41 @@ export function getPluginEditorSelection(): PluginEditorSelectionResult {
   const { from, to } = entry.editor.state.selection;
   const range = pmRangeToPlainRange(map, from, to);
   return { status: "ok", entity: entry.entity, range, text: map.text.slice(range.from, range.to) };
+}
+
+export function readPluginSelectionTarget(): PluginSelectionTarget | null {
+  const entry = resolveTargetEditor();
+  let next: PluginSelectionTarget | null = null;
+  if (
+    entry !== null &&
+    !entry.editor.state.selection.empty &&
+    (entry.entity.kind === "chapter" || entry.entity.kind === "note")
+  ) {
+    const map = plainTextMapFor(entry.editor.state.doc);
+    const { from, to } = entry.editor.state.selection;
+    const range = pmRangeToPlainRange(map, from, to);
+    if (range.from !== range.to) {
+      const text = map.text.slice(range.from, range.to);
+      if (
+        lastSelectionTarget !== null &&
+        lastSelectionTarget.entity.kind === entry.entity.kind &&
+        lastSelectionTarget.entity.id === entry.entity.id &&
+        lastSelectionTarget.range.from === range.from &&
+        lastSelectionTarget.range.to === range.to &&
+        lastSelectionTarget.text === text
+      ) {
+        return lastSelectionTarget;
+      }
+      next = {
+        kind: "selection",
+        entity: { kind: entry.entity.kind, id: entry.entity.id },
+        range: { from: range.from, to: range.to },
+        text,
+      };
+    }
+  }
+  lastSelectionTarget = next;
+  return next;
 }
 
 export function revealInFocusedEditor(range: PluginRevealRange): PluginEditorApplied {
@@ -584,6 +636,13 @@ export function onEditorFocusChanged(
   };
 }
 
+export function onPluginSelectionChanged(listener: () => void): () => void {
+  selectionListeners.add(listener);
+  return () => {
+    selectionListeners.delete(listener);
+  };
+}
+
 export function resetPluginEditorHostForTests(): void {
   for (const entry of [...editors.values()]) entry.dispose();
   editors.clear();
@@ -591,7 +650,9 @@ export function resetPluginEditorHostForTests(): void {
   for (const waiter of [...editorReadyWaiters]) waiter.settle(false);
   contentListeners.clear();
   focusListeners.clear();
+  selectionListeners.clear();
   focusedId = null;
   lastTargetKey = null;
   targetAnnouncementPending = false;
+  lastSelectionTarget = null;
 }

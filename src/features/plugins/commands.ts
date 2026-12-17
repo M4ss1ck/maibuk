@@ -1,3 +1,4 @@
+import { getPluginApproval } from "@/features/plugins/approvals";
 import {
   getPluginCommands,
   pluginPageRoute,
@@ -13,9 +14,31 @@ import type { RunnableBinding } from "@/lib/command-runner";
 import { PLUGIN_COMMAND_PREFIX, type CommandId } from "@/lib/shortcut-registry";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
 
-export interface PluginItemTarget {
-  kind: PluginTarget;
-  id: string;
+export type PluginItemTarget =
+  | { kind: Exclude<PluginTarget, "selection">; id: string }
+  | PluginSelectionTarget;
+
+export interface PluginSelectionTarget {
+  kind: "selection";
+  entity: { kind: "chapter" | "note"; id: string };
+  range: { from: number; to: number };
+  text: string;
+}
+
+function samePluginTarget(a: PluginItemTarget | null, b: PluginItemTarget | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "selection") {
+    return (
+      b.kind === "selection" &&
+      a.entity.kind === b.entity.kind &&
+      a.entity.id === b.entity.id &&
+      a.range.from === b.range.from &&
+      a.range.to === b.range.to &&
+      a.text === b.text
+    );
+  }
+  return b.kind !== "selection" && a.id === b.id;
 }
 
 export type PluginCommandBinding = RunnableBinding & {
@@ -44,6 +67,13 @@ export async function runPluginCommand(
   } else {
     target = options.target ?? null;
   }
+  if (
+    target !== null &&
+    target.kind === "selection" &&
+    !(getPluginApproval(pluginId)?.granted.includes("editor:read") ?? false)
+  ) {
+    return "refused";
+  }
   try {
     await runtime.broker.request(PLUGIN_COMMAND_RUN_REQUEST, {
       id: localId,
@@ -54,9 +84,7 @@ export async function runPluginCommand(
   }
   if (options.readTarget !== undefined) {
     const after = options.readTarget();
-    if (after === null || after.kind !== target?.kind || after.id !== target?.id) {
-      return "cancelled";
-    }
+    if (!samePluginTarget(after, target)) return "cancelled";
   }
   return "ran";
 }
@@ -112,20 +140,28 @@ export function pluginCommandBindings(
       const targets = command.targets;
       const hasTargets = (targets?.length ?? 0) > 0;
       if (hasTargets && !isItemOnlyContext(command.contexts)) {
+        const target = resolvePluginTarget(targets, readContext());
+        if (target === null && targets?.every((candidate) => candidate === "selection")) continue;
         const hasItemContext = command.contexts.some((context) =>
           ITEM_COMMAND_CONTEXTS.has(context)
         );
         bindings.push({
           id: command.id,
-          enabled: reachable && resolvePluginTarget(targets, readContext()) !== null,
+          enabled: reachable && target !== null,
           deferToOtherSource: hasItemContext,
           allowInInput,
           onTrigger: () => {
-            const target = resolvePluginTarget(targets, readContext());
-            if (target === null) return;
-            void runCommandFor(lifecycle, installed.pluginId, command.localId, onIntent, {
-              target,
-            });
+            const live = resolvePluginTarget(targets, readContext());
+            if (live === null) return;
+            void runCommandFor(
+              lifecycle,
+              installed.pluginId,
+              command.localId,
+              onIntent,
+              live.kind === "selection"
+                ? { readTarget: () => resolvePluginTarget(targets, readContext()) }
+                : { target: live }
+            );
           },
         });
         continue;

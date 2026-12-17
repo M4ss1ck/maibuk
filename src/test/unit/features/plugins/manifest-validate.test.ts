@@ -822,6 +822,29 @@ describe("validateManifestValue: commands", () => {
     );
   });
 
+  it("refuses a selection target without the editor:read permission declared", () => {
+    const problems = problemsFor((m) => {
+      m.contributes.commands[0].targets = ["chapter", "selection"];
+    });
+    expectProblem(
+      problems,
+      "contributes.commands[0].targets[1]",
+      /^"selection" needs the editor:read permission$/
+    );
+  });
+
+  it("accepts a selection target when editor:read is declared, required or optional", () => {
+    for (const place of ["required", "optional"] as const) {
+      const result = validateManifestValue(
+        baseManifestWith((m) => {
+          m.contributes.commands[0].targets = ["selection"];
+          m.permissions[place].push("editor:read");
+        })
+      );
+      expect(result.ok, place).toBe(true);
+    }
+  });
+
   it("refuses an empty command keyword", () => {
     expectProblem(
       problemsFor((m) => (m.contributes.commands[0].keywords = ["echo", ""])),

@@ -3124,6 +3124,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-selection-command",
+    area: "plugins",
+    workflow:
+      "A Plugin's selection Command runs on the selected text through the Selection Toolbar's Plugin actions menu from the keyboard and through the Command Palette only while text is selected, each toast proving the Plugin received the selected plain text; touch runs it from the Selection Toolbar Plugin actions menu; asserts: the toast's quoted selected text, the Command Palette listing the Command only while text is selected; persists: no",
+    edges: [
+      "A selection Command runs from the Selection Toolbar Plugin actions menu by keyboard with the selected text",
+      "The Command Palette lists a selection Command only while text is selected and runs it with the selection",
+      "Touch runs a selection Command from the Selection Toolbar Plugin actions menu",
+    ],
+    terms: ["Plugin", "Selection Toolbar", "Command Palette"],
+    shortcuts: [],
+    routes: ["/book/:bookId"],
+    fixture: "oneBookThreeChapters",
+    tags: ["touch"],
+    status: "accepted",
+  },
+  {
     id: "plugins-canvas-references",
     area: "plugins",
     workflow:
