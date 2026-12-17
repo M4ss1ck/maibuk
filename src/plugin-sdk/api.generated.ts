@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.21";
+export const PLUGIN_API_VERSION = "0.1.22";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -15,6 +15,8 @@ export const PLUGIN_API_METHODS = [
   "library.canvases.get",
   "library.search",
   "library.books.update",
+  "library.books.create",
+  "library.books.importEpub",
   "library.books.checkpoint",
   "library.chapters.updateContent",
   "library.chapters.create",
@@ -332,6 +334,76 @@ export interface PluginApiMethods {
       targetWordCount?: number | null;
     };
     output: null;
+  };
+  /** Creates an empty Book through the Book write path and returns its id. Fill it with library.chapters.create. An omitted language uses the language Maibuk runs in. */
+  "library.books.create": {
+    input: {
+      title: string;
+      authorName?: string;
+      genre?: string;
+      /** A BCP 47 language tag such as en or es-AR. */
+      language?: string;
+    };
+    output: {
+      bookId: string;
+    };
+  };
+  /** Imports an EPUB the Plugin holds a File Grant for through Maibuk's own EPUB Import and returns the Compatibility Report. Nothing is written when the report blocks the import, or when it has warnings and acknowledgeWarnings is not true; read the report, show it to the author, and call again with acknowledgeWarnings to import. */
+  "library.books.importEpub": {
+    input: {
+      grant: string;
+      acknowledgeWarnings?: boolean;
+    };
+    output: {
+      status: "imported";
+      bookId: string;
+      report: {
+        issues: {
+          severity: "blocking" | "lossy" | "converted" | "info";
+          code: string;
+          message: string;
+          href?: string;
+        }[];
+        summary: {
+          blocking: number;
+          lossy: number;
+          converted: number;
+          info: number;
+        };
+      };
+    } | {
+      status: "needs-acknowledgement";
+      report: {
+        issues: {
+          severity: "blocking" | "lossy" | "converted" | "info";
+          code: string;
+          message: string;
+          href?: string;
+        }[];
+        summary: {
+          blocking: number;
+          lossy: number;
+          converted: number;
+          info: number;
+        };
+      };
+    } | {
+      status: "blocked";
+      report: {
+        issues: {
+          severity: "blocking" | "lossy" | "converted" | "info";
+          code: string;
+          message: string;
+          href?: string;
+        }[];
+        summary: {
+          blocking: number;
+          lossy: number;
+          converted: number;
+          info: number;
+        };
+      };
+    };
   };
   /** Takes a Checkpoint of a Book through the normal Version path, named by the label, and returns its id; null when the Book is unchanged since its last Version. */
   "library.books.checkpoint": {
@@ -992,6 +1064,10 @@ export interface PluginApi {
       get(params: PluginApiMethods["library.books.get"]["input"]): Promise<PluginApiMethods["library.books.get"]["output"]>;
       /** Updates a Book's title, Author Name, Genre, Book Status, or Target Word Count through the Book write path; give at least one. A null Genre or Target Word Count clears it. */
       update(params: PluginApiMethods["library.books.update"]["input"]): Promise<PluginApiMethods["library.books.update"]["output"]>;
+      /** Creates an empty Book through the Book write path and returns its id. Fill it with library.chapters.create. An omitted language uses the language Maibuk runs in. */
+      create(params: PluginApiMethods["library.books.create"]["input"]): Promise<PluginApiMethods["library.books.create"]["output"]>;
+      /** Imports an EPUB the Plugin holds a File Grant for through Maibuk's own EPUB Import and returns the Compatibility Report. Nothing is written when the report blocks the import, or when it has warnings and acknowledgeWarnings is not true; read the report, show it to the author, and call again with acknowledgeWarnings to import. */
+      importEpub(params: PluginApiMethods["library.books.importEpub"]["input"]): Promise<PluginApiMethods["library.books.importEpub"]["output"]>;
       /** Takes a Checkpoint of a Book through the normal Version path, named by the label, and returns its id; null when the Book is unchanged since its last Version. */
       checkpoint(params: PluginApiMethods["library.books.checkpoint"]["input"]): Promise<PluginApiMethods["library.books.checkpoint"]["output"]>;
     };

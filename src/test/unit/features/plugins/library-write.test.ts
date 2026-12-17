@@ -12,6 +12,12 @@ import {
   registerPendingEditsFlush,
   resetPendingEditsForTests,
 } from "@/features/sync/pending-edits";
+import { scanEpub } from "@/features/import/epub-scanner";
+import {
+  buildEncryptedEpubFixture,
+  buildEpubFixture,
+  buildMinimalEpubFixture,
+} from "@/test/support/epub-fixtures";
 import { PluginApiError } from "@/plugin-sdk/protocol";
 
 const { mockGetDatabase } = vi.hoisted(() => ({ mockGetDatabase: vi.fn() }));
@@ -19,13 +25,37 @@ const { mockGetDatabase } = vi.hoisted(() => ({ mockGetDatabase: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDatabase: mockGetDatabase }));
 
 const {
+  createPluginBook,
   createPluginNote,
   fragmentToHtml,
   getPluginChapter,
   getPluginNote,
+  importPluginEpub,
   updatePluginChapterContent,
   updatePluginNote,
 } = await import("@/features/plugins/library");
+
+function buildLossyEpub(): Uint8Array {
+  return buildEpubFixture({
+    extraFiles: {
+      "EPUB/chapter-1.xhtml": "<html><body><p>One</p></body></html>",
+      "EPUB/audio/theme.mp3": new Uint8Array([1, 2, 3]),
+    },
+    opf: `<?xml version="1.0" encoding="UTF-8"?>
+      <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+        <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+          <dc:title>Lossy Import</dc:title>
+          <dc:creator>Author</dc:creator>
+          <dc:language>en</dc:language>
+        </metadata>
+        <manifest>
+          <item id="chapter-1" href="chapter-1.xhtml" media-type="application/xhtml+xml" />
+          <item id="audio" href="audio/theme.mp3" media-type="audio/mpeg" />
+        </manifest>
+        <spine><itemref idref="chapter-1" /></spine>
+      </package>`,
+  });
+}
 
 describe("Plugin Library writes", () => {
   let testDb: DatabaseAdapter;
@@ -37,6 +67,30 @@ describe("Plugin Library writes", () => {
       [id]
     );
     return rows.length > 0 ? rows[0].content : null;
+  }
+
+  async function bookRow(id: string): Promise<{
+    title: string;
+    author_name: string;
+    genre: string | null;
+    language: string;
+    status: string;
+  } | null> {
+    const rows = await testDb.select<
+      {
+        title: string;
+        author_name: string;
+        genre: string | null;
+        language: string;
+        status: string;
+      }[]
+    >("SELECT title, author_name, genre, language, status FROM books WHERE id = ?", [id]);
+    return rows.length > 0 ? rows[0] : null;
+  }
+
+  async function bookCount(): Promise<number> {
+    const rows = await testDb.select<{ count: number }[]>("SELECT COUNT(*) AS count FROM books");
+    return rows[0].count;
   }
 
   async function noteRow(id: string): Promise<{
@@ -140,6 +194,30 @@ describe("Plugin Library writes", () => {
     }
     expect(contentAtFlush).toBe("<p>Old</p>");
     expect(await chapterContent("c1")).toBe("<p>New</p>");
+  });
+
+  it("creates an empty Book with the given fields and emits one local Book Change", async () => {
+    const { bookId } = await createPluginBook({
+      title: "Fresh",
+      authorName: "Ada",
+      genre: "Mystery",
+      language: "es-AR",
+    });
+
+    expect(await bookRow(bookId)).toEqual({
+      title: "Fresh",
+      author_name: "Ada",
+      genre: "Mystery",
+      language: "es-AR",
+      status: "draft",
+    });
+    expect(changes).toEqual([{ entity: "book", id: bookId, origin: "local", kind: "content" }]);
+  });
+
+  it("stores an empty Author Name when authorName is omitted", async () => {
+    const { bookId } = await createPluginBook({ title: "No Author" });
+
+    expect((await bookRow(bookId))?.author_name).toBe("");
   });
 
   it("creates a Book Note and returns a noteId whose row holds sanitized content", async () => {
@@ -355,5 +433,47 @@ describe("Plugin Library writes", () => {
     await updatePluginNote({ noteId: "n1", content: { text: "New" } });
 
     expect((await noteRow("n1"))?.content).toBe("<p>New</p>");
+  });
+
+  it("imports an EPUB with acknowledgeWarnings and strips issue details from the report", async () => {
+    const bytes = buildLossyEpub();
+    expect(scanEpub(bytes).issues.some((issue) => issue.details !== undefined)).toBe(true);
+
+    const result = await importPluginEpub(bytes, true);
+
+    expect(result.status).toBe("imported");
+    if (result.status !== "imported") throw new Error("expected the EPUB to import");
+    expect(result.report.summary).toEqual(scanEpub(bytes).summary);
+    expect(result.report.issues.some((issue) => issue.severity === "lossy")).toBe(true);
+    for (const issue of result.report.issues) {
+      expect(issue).not.toHaveProperty("details");
+    }
+    expect(await bookRow(result.bookId)).toMatchObject({
+      title: "Lossy Import",
+      author_name: "Author",
+      language: "en",
+    });
+  });
+
+  it("returns needs-acknowledgement for warnings and writes no Book", async () => {
+    const bytes = buildMinimalEpubFixture();
+    const before = await bookCount();
+
+    const result = await importPluginEpub(bytes, false);
+
+    expect(result.status).toBe("needs-acknowledgement");
+    expect(result.report.summary).toEqual(scanEpub(bytes).summary);
+    expect(await bookCount()).toBe(before);
+  });
+
+  it("returns blocked for a blocking EPUB and writes no Book", async () => {
+    const bytes = buildEncryptedEpubFixture();
+    const before = await bookCount();
+
+    const result = await importPluginEpub(bytes, true);
+
+    expect(result.status).toBe("blocked");
+    expect(result.report.summary.blocking).toBeGreaterThan(0);
+    expect(await bookCount()).toBe(before);
   });
 });

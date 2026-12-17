@@ -8,7 +8,7 @@ import type {
 } from "@/lib/platform/types";
 import { hasPluginFileExtension, uniqueGrants } from "@/lib/platform/plugin-file-extensions";
 import type { PluginApiMethods } from "@/plugin-sdk/api.generated";
-import { PluginApiError } from "@/plugin-sdk/protocol";
+import { FILE_READ_MAX_BYTES, PluginApiError } from "@/plugin-sdk/protocol";
 
 export type {
   PluginDroppedFile,
@@ -100,6 +100,24 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
     if (a[index] !== b[index]) return false;
   }
   return true;
+}
+
+export async function readPluginGrantBytes(
+  store: PluginFileGrantStore,
+  pluginId: string,
+  grant: string
+): Promise<Uint8Array> {
+  const { size } = await store.stat(pluginId, grant);
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  while (offset < size) {
+    const length = Math.min(FILE_READ_MAX_BYTES, size - offset);
+    const chunk = new Uint8Array(await store.read(pluginId, grant, offset, length));
+    if (chunk.length === 0) break;
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return offset === size ? bytes : bytes.slice(0, offset);
 }
 
 export function pickPluginFiles(
