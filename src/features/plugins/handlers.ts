@@ -1,6 +1,5 @@
 import { toast } from "@/components/ui/Toast";
 import { getPluginApproval, runtimeNetworkHosts } from "@/features/plugins/approvals";
-import { hostMatches } from "@/features/plugins/broker";
 import {
   getPluginEditorContent,
   getPluginEditorSelection,
@@ -22,7 +21,7 @@ import { listPluginPdfFonts, readPluginPdfFont } from "@/features/plugins/fonts"
 import { currentPluginAppearance } from "@/features/plugins/appearance";
 import { currentPluginLanguage } from "@/features/plugins/language";
 import { requestNetworkHostConsent } from "@/features/plugins/host-consent";
-import { isPluginPermissionId } from "@/features/plugins/manifest-constants";
+import { hostMatches, isPluginPermissionId } from "@/features/plugins/manifest-constants";
 import {
   checkpointPluginBook,
   createPluginBook,

@@ -1,3 +1,4 @@
+import { hostMatches } from "@/features/plugins/manifest-constants";
 import {
   PLUGIN_API_EVENTS,
   PLUGIN_API_RESERVED_NAMESPACES,
@@ -69,11 +70,6 @@ function refusal(
   extra: Partial<PluginApiErrorData> = {}
 ): PluginApiErrorData {
   return { code, message, ...extra };
-}
-
-export function hostMatches(host: string, pattern: string): boolean {
-  if (pattern.startsWith("*.")) return host.endsWith(pattern.slice(1));
-  return host === pattern;
 }
 
 function httpUrl(value: string): URL | null {

@@ -36,6 +36,11 @@ export function isPluginPermissionId(permission: string): permission is PluginPe
   return NETWORK_HOST_PATTERN.test(permission.slice(NETWORK_PERMISSION_PREFIX.length));
 }
 
+export function hostMatches(host: string, pattern: string): boolean {
+  if (pattern.startsWith("*.")) return host.endsWith(pattern.slice(1));
+  return host === pattern;
+}
+
 type LocaleFieldKind = "string" | "list";
 
 type LocaleFieldValue = string | readonly string[];
