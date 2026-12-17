@@ -37,6 +37,17 @@ describe("webPluginFetch (globalThis.fetch)", () => {
       "Failed to fetch"
     );
   });
+
+  it("returns the underlying response's exact non-UTF-8 bytes from arrayBuffer()", async () => {
+    const bytes = new Uint8Array([0xff, 0xfe, 0x00, 0x80, 0x41]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(bytes))
+    );
+
+    const response = await webPluginFetch("https://api.example.com/data", {});
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+  });
 });
 
 describe("tauriPluginFetch (http plugin)", () => {
@@ -62,6 +73,14 @@ describe("tauriPluginFetch (http plugin)", () => {
     await expect(tauriPluginFetch("https://api.example.com/data", {})).rejects.toThrow(
       "network unavailable"
     );
+  });
+
+  it("returns the underlying response's exact non-UTF-8 bytes from arrayBuffer()", async () => {
+    const bytes = new Uint8Array([0xff, 0xfe, 0x00, 0x80, 0x41]);
+    mockFetch.mockResolvedValue(new Response(bytes));
+
+    const response = await tauriPluginFetch("https://api.example.com/data", {});
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
   });
 });
 

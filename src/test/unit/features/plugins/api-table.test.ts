@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import {
+  FETCH_BYTES_SCHEMA_DESCRIPTION,
   PLUGIN_API_EVENTS,
   PLUGIN_API_NAMESPACES,
   PLUGIN_API_RESERVED_NAMESPACES,
@@ -330,6 +331,14 @@ describe("generated SDK files", () => {
     const docs = renderPluginApiDocs(PLUGIN_API_TABLE);
     expect(docs).toContain("### `files.save`");
     expect(docs).toContain("AsyncIterable<Uint8Array>");
+  });
+
+  it("renders the network.fetch bytes chunk as an ArrayBuffer (#1454)", () => {
+    const types = renderPluginApiTypes(PLUGIN_API_TABLE);
+    expect(types).toContain("bytes: ArrayBuffer;");
+    expect(
+      jsonSchemaToTypeScript({ type: "object", description: FETCH_BYTES_SCHEMA_DESCRIPTION }, "")
+    ).toBe("ArrayBuffer");
   });
 });
 

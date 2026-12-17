@@ -1106,6 +1106,18 @@ describe("events", () => {
 });
 
 describe("streamed bodies", () => {
+  type Chunk = { text: string } | { bytes: ArrayBuffer };
+
+  function textOf(chunk: Chunk): string {
+    if (!("text" in chunk)) throw new Error("expected a text chunk");
+    return chunk.text;
+  }
+
+  function bytesOf(chunk: Chunk): ArrayBuffer {
+    if (!("bytes" in chunk)) throw new Error("expected a bytes chunk");
+    return chunk.bytes;
+  }
+
   async function* chunks(...texts: string[]) {
     for (const text of texts) yield { text };
   }
@@ -1115,7 +1127,7 @@ describe("streamed bodies", () => {
     const ended = new Promise<PluginApiError | undefined>((resolve) => {
       void client.network.fetch(
         { url },
-        { onChunk: (chunk) => received.push(chunk.text), onEnd: resolve }
+        { onChunk: (chunk) => received.push(textOf(chunk)), onEnd: resolve }
       );
     });
     return { received, ended };
@@ -1172,7 +1184,7 @@ describe("streamed bodies", () => {
     const ended = new Promise<PluginApiError | undefined>((resolve) => {
       void client.network.fetch(
         { url: "https://api.example.com/big" },
-        { onChunk: (chunk) => received.push(chunk.text), onEnd: resolve }
+        { onChunk: (chunk) => received.push(textOf(chunk)), onEnd: resolve }
       );
     });
 
@@ -1240,6 +1252,66 @@ describe("streamed bodies", () => {
     const { received, ended } = stream(client);
     await expect(ended).resolves.toBeUndefined();
     expect(received).toEqual([exact]);
+  });
+
+  it("streams an arrayBuffer response body to the client as ArrayBuffer chunks", async () => {
+    const bytes = new Uint8Array([0xff, 0xfe, 0x00, 0x80, 0x41]);
+    const { client } = setup({
+      declared: ["network:api.example.com"],
+      handlers: {
+        "network.fetch": async () => ({
+          result: { status: 200, statusText: "OK", headers: {} },
+          body: (async function* () {
+            yield { bytes: bytes.slice().buffer };
+          })(),
+        }),
+      },
+    });
+    const received: ArrayBuffer[] = [];
+    const ended = new Promise<PluginApiError | undefined>((resolve) => {
+      void client.network.fetch(
+        { url: "https://api.example.com/bin", responseType: "arrayBuffer" },
+        {
+          onChunk: (chunk) => received.push(bytesOf(chunk)),
+          onEnd: resolve,
+        }
+      );
+    });
+
+    await expect(ended).resolves.toBeUndefined();
+    expect(received).toHaveLength(1);
+    expect(Object.prototype.toString.call(received[0])).toBe("[object ArrayBuffer]");
+    expect([...new Uint8Array(received[0])]).toEqual([...bytes]);
+  });
+
+  it("ends the body with internal-error when a bytes chunk is over 64 KB, before sending it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const over = new ArrayBuffer(PLUGIN_STREAM_CHUNK_MAX_BYTES + 1);
+    const { client } = setup({
+      declared: ["network:api.example.com"],
+      handlers: {
+        "network.fetch": async () => ({
+          result: { status: 200, statusText: "OK", headers: {} },
+          body: (async function* () {
+            yield { bytes: over };
+          })(),
+        }),
+      },
+    });
+    const received: ArrayBuffer[] = [];
+    const ended = new Promise<PluginApiError | undefined>((resolve) => {
+      void client.network.fetch(
+        { url: "https://api.example.com/bin", responseType: "arrayBuffer" },
+        {
+          onChunk: (chunk) => received.push(bytesOf(chunk)),
+          onEnd: resolve,
+        }
+      );
+    });
+
+    expect((await ended)?.code).toBe("internal-error");
+    expect(received).toEqual([]);
+    vi.restoreAllMocks();
   });
 
   it("ends the body with internal-error when a chunk breaks the row's chunk schema", async () => {

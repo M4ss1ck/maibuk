@@ -295,6 +295,14 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
         if (stopped) return;
         if (step.done) break;
         const chunk = row.chunk?.parse(step.value);
+        const bytes = (chunk as { bytes?: unknown } | null | undefined)?.bytes;
+        if (bytes instanceof ArrayBuffer) {
+          if (bytes.byteLength > PLUGIN_STREAM_CHUNK_MAX_BYTES) {
+            throw new Error(`a ${row.id} chunk is over ${PLUGIN_STREAM_CHUNK_MAX_BYTES} bytes`);
+          }
+          post({ kind: "chunk", id, chunk }, [bytes]);
+          continue;
+        }
         if (utf8ByteLength(JSON.stringify(chunk)) > PLUGIN_STREAM_CHUNK_MAX_BYTES) {
           throw new Error(`a ${row.id} chunk is over ${PLUGIN_STREAM_CHUNK_MAX_BYTES} bytes`);
         }

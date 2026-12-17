@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.22";
+export const PLUGIN_API_VERSION = "0.1.23";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -70,6 +70,13 @@ export const ARRAY_BUFFER_SCHEMA_DESCRIPTION =
 const arrayBuffer = z
   .custom<ArrayBuffer>((value) => value instanceof ArrayBuffer, "ArrayBuffer")
   .describe(ARRAY_BUFFER_SCHEMA_DESCRIPTION);
+
+export const FETCH_BYTES_SCHEMA_DESCRIPTION =
+  "ArrayBuffer of the next piece of the response body, at most 64 KB.";
+
+const fetchBytes = z
+  .custom<ArrayBuffer>((value) => value instanceof ArrayBuffer, "ArrayBuffer")
+  .describe(FETCH_BYTES_SCHEMA_DESCRIPTION);
 
 export const UINT8_ARRAY_SCHEMA_DESCRIPTION = "Uint8Array of the font file's bytes.";
 
@@ -690,7 +697,7 @@ export const PLUGIN_API_TABLE = [
   defineApiRow({
     id: "network.fetch",
     description:
-      "Fetches a URL on a granted host. A header can name a stored secret the host injects. A redirect is refused, so a granted host cannot forward the request, or an injected secret, to another host.",
+      'Fetches a URL on a granted host. A header can name a stored secret the host injects. With responseType "arrayBuffer", the response body arrives as raw bytes. A redirect is refused in both modes, because following one would send an injected secret header to a host the broker never approved.',
     input: z.strictObject({
       url: z.string().max(8192),
       method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]).optional(),
@@ -700,6 +707,12 @@ export const PLUGIN_API_TABLE = [
         .optional()
         .describe("Header name to secret name; the host fills in the value."),
       body: z.string().optional(),
+      responseType: z
+        .enum(["text", "arrayBuffer"])
+        .optional()
+        .describe(
+          'How the response body is read: "text" (the default) decodes it as UTF-8; "arrayBuffer" streams the body as raw bytes.'
+        ),
     }),
     output: z
       .strictObject({
@@ -708,13 +721,16 @@ export const PLUGIN_API_TABLE = [
         headers: z.record(z.string(), z.string()),
       })
       .describe("The response head; the body follows as streamed chunks."),
-    chunk: z.strictObject({
-      text: z
-        .string()
-        .describe(
-          "The next piece of the response body, decoded as UTF-8. A chunk is at most 64 KB."
-        ),
-    }),
+    chunk: z.union([
+      z.strictObject({
+        text: z
+          .string()
+          .describe(
+            "The next piece of the response body, decoded as UTF-8. A chunk is at most 64 KB."
+          ),
+      }),
+      z.strictObject({ bytes: fetchBytes }),
+    ]),
     permission: "network",
     effect: "write",
   }),
