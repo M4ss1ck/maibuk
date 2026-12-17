@@ -2684,6 +2684,9 @@
     }
   },
   "plugins": {
+    "selectionMenu": {
+      "label": "Acciones de plugins"
+    },
     "changedNotice": "Se desactivó {{name}} porque sus archivos cambiaron.",
     "noticeReview": "Revisar",
     "noticeDismiss": "Cerrar aviso",

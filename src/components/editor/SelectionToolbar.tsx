@@ -19,6 +19,7 @@ import { useToolbar } from "react-aria/useToolbar";
 import { useTranslation } from "react-i18next";
 import { useModalStore } from "@/components/ui/modal-store";
 import { FormattingButtons } from "@/components/editor/FormattingButtons";
+import { PluginSelectionMenu } from "@/components/plugins/PluginSelectionMenu";
 import { readDomSelection } from "@/components/editor/extensions/DomSelectionSync";
 import { setSelectionKept } from "@/components/editor/extensions/SelectionKept";
 import { liveSelectionToolbarIds } from "@/features/settings/toolbar-config";
@@ -423,6 +424,7 @@ export function SelectionToolbar({ editor, onLinkClick }: SelectionToolbarProps)
           onLinkClick={onLinkClick}
           shouldFocusEditor={shouldFocusEditor}
         />
+        <PluginSelectionMenu />
       </SelectionToolbarControls>
     </div>
   );

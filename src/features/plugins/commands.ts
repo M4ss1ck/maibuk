@@ -140,25 +140,27 @@ export function pluginCommandBindings(
       const targets = command.targets;
       const hasTargets = (targets?.length ?? 0) > 0;
       if (hasTargets && !isItemOnlyContext(command.contexts)) {
+        const target = resolvePluginTarget(targets, readContext());
+        if (target === null && targets?.every((candidate) => candidate === "selection")) continue;
         const hasItemContext = command.contexts.some((context) =>
           ITEM_COMMAND_CONTEXTS.has(context)
         );
         bindings.push({
           id: command.id,
-          enabled: reachable && resolvePluginTarget(targets, readContext()) !== null,
+          enabled: reachable && target !== null,
           deferToOtherSource: hasItemContext,
           allowInInput,
           onTrigger: () => {
-            const target = resolvePluginTarget(targets, readContext());
-            if (target === null) return;
+            const live = resolvePluginTarget(targets, readContext());
+            if (live === null) return;
             void runCommandFor(
               lifecycle,
               installed.pluginId,
               command.localId,
               onIntent,
-              target.kind === "selection"
+              live.kind === "selection"
                 ? { readTarget: () => resolvePluginTarget(targets, readContext()) }
-                : { target }
+                : { target: live }
             );
           },
         });

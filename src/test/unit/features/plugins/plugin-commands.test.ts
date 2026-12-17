@@ -231,7 +231,27 @@ describe("pluginCommandBindings", () => {
       ...EMPTY_PLUGIN_ITEM_CONTEXT,
       chapter: "A",
     })).find((binding) => binding.id === "plugin.sample.quote");
-    expect(withoutSelection?.enabled).toBe(false);
+    expect(withoutSelection).toBeUndefined();
+  });
+
+  it("leaves a selection-only Command unbound until text is selected, then binds it runnable", () => {
+    const request = vi.fn(async () => null);
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+
+    const withoutSelection = pluginCommandBindings(lifecycle, vi.fn(), () => ({
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+      chapter: "A",
+    })).find((binding) => binding.id === "plugin.sample.quote");
+    expect(withoutSelection).toBeUndefined();
+
+    const withSelection = pluginCommandBindings(lifecycle, vi.fn(), () => ({
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+      chapter: "A",
+      selection: selectionTarget,
+    })).find((binding) => binding.id === "plugin.sample.quote");
+    expect(withSelection).toBeDefined();
+    expect(withSelection?.enabled).toBe(true);
   });
 
   it("re-reads the selection after the Plugin answers, so a changed selection cancels the run", async () => {

@@ -2665,6 +2665,9 @@
     }
   },
   "plugins": {
+    "selectionMenu": {
+      "label": "Plugin actions"
+    },
     "changedNotice": "{{name}} was disabled because its files changed.",
     "noticeReview": "Review",
     "noticeDismiss": "Dismiss",
