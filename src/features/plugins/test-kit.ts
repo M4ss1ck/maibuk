@@ -427,6 +427,12 @@ export function createTestHost(options: TestHostOptions): TestHost {
       });
       return { bookId };
     },
+    "library.books.importEpub": async () => {
+      throw new PluginApiError({
+        code: "not-implemented",
+        message: "The test host does not run EPUB Import",
+      });
+    },
     "library.books.update": ({ bookId, title, authorName, genre, status, targetWordCount }) => {
       const changes = {
         ...(title === undefined ? {} : { title }),

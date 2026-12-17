@@ -226,6 +226,11 @@ describe("Plugin Permission checks", () => {
 describe("Library write Plugin Permissions", () => {
   const WRITE_HANDLERS: PluginApiHandlers = {
     "library.books.create": async () => ({ bookId: "b1" }),
+    "library.books.importEpub": async () => ({
+      status: "imported" as const,
+      bookId: "b1",
+      report: { issues: [], summary: { blocking: 0, lossy: 0, converted: 0, info: 0 } },
+    }),
     "library.books.update": async () => null,
     "library.chapters.updateContent": async () => null,
     "library.notes.create": async () => ({ noteId: "n1" }),
@@ -243,6 +248,11 @@ describe("Library write Plugin Permissions", () => {
     expect(created.code).toBe("permission-denied");
     expect(created.permission).toBe("library:write");
     expect(created.method).toBe("library.books.create");
+
+    const imported = await refusal(client.library.books.importEpub({ grant: "g" }));
+    expect(imported.code).toBe("permission-denied");
+    expect(imported.permission).toBe("library:write");
+    expect(imported.method).toBe("library.books.importEpub");
 
     const book = await refusal(client.library.books.update({ bookId: "b1", title: "T" }));
     expect(book.code).toBe("permission-denied");
@@ -269,6 +279,10 @@ describe("Library write Plugin Permissions", () => {
     const { client, granted } = setup({ declared: ["library:write"], handlers: WRITE_HANDLERS });
 
     await expect(client.library.books.create({ title: "T" })).resolves.toEqual({ bookId: "b1" });
+    await expect(client.library.books.importEpub({ grant: "g" })).resolves.toMatchObject({
+      status: "imported",
+      bookId: "b1",
+    });
     await expect(client.library.books.update({ bookId: "b1", title: "T" })).resolves.toBeNull();
     await expect(
       client.library.chapters.updateContent({ chapterId: "c1", content: { text: "x" } })
@@ -279,6 +293,9 @@ describe("Library write Plugin Permissions", () => {
     granted.delete("library:write");
 
     expect((await refusal(client.library.books.create({ title: "T" }))).code).toBe(
+      "permission-denied"
+    );
+    expect((await refusal(client.library.books.importEpub({ grant: "g" }))).code).toBe(
       "permission-denied"
     );
     expect((await refusal(client.library.books.update({ bookId: "b1", title: "T" }))).code).toBe(

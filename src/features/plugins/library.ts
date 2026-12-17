@@ -10,6 +10,13 @@ import {
 import { createBookRow, updateBookRow } from "@/features/books/write";
 import type { BookStatus } from "@/features/books/types";
 import type { ChapterStatus, ChapterType } from "@/features/chapters/types";
+import { importEpubProject } from "@/features/import/epub-import-service";
+import { scanEpub } from "@/features/import/epub-scanner";
+import {
+  canImport,
+  requiresAcknowledgement,
+  type CompatibilityReport,
+} from "@/features/import/types";
 import { countWords } from "@/features/metrics/word-count";
 import { normalizeNoteTags } from "@/features/notes/tags";
 import { createNoteRow, deleteNoteRow, updateNoteRow } from "@/features/notes/write";
@@ -292,6 +299,42 @@ export async function createPluginBook(input: {
       "local"
     );
     return { bookId: book.id };
+  });
+}
+
+function toPluginCompatibilityReport(
+  report: CompatibilityReport
+): PluginApiOutput<"library.books.importEpub">["report"] {
+  return {
+    issues: report.issues.map((issue) => ({
+      severity: issue.severity,
+      code: issue.code,
+      message: issue.message,
+      ...(issue.href === undefined ? {} : { href: issue.href }),
+    })),
+    summary: {
+      blocking: report.summary.blocking,
+      lossy: report.summary.lossy,
+      converted: report.summary.converted,
+      info: report.summary.info,
+    },
+  };
+}
+
+export async function importPluginEpub(
+  bytes: Uint8Array,
+  acknowledgeWarnings: boolean
+): Promise<PluginApiOutput<"library.books.importEpub">> {
+  return libraryWrite(async (): Promise<PluginApiOutput<"library.books.importEpub">> => {
+    const report = scanEpub(bytes);
+    if (!canImport(report)) {
+      return { status: "blocked", report: toPluginCompatibilityReport(report) };
+    }
+    if (requiresAcknowledgement(report) && !acknowledgeWarnings) {
+      return { status: "needs-acknowledgement", report: toPluginCompatibilityReport(report) };
+    }
+    const { bookId } = await importEpubProject({ bytes, acknowledged: true });
+    return { status: "imported", bookId, report: toPluginCompatibilityReport(report) };
   });
 }
 

@@ -15,6 +15,7 @@ import {
   getPluginFileGrantStore,
   type PluginFileGrantStore,
   pickPluginFiles,
+  readPluginGrantBytes,
 } from "@/features/plugins/file-grants";
 import { listPluginPdfFonts, readPluginPdfFont } from "@/features/plugins/fonts";
 import { currentPluginAppearance } from "@/features/plugins/appearance";
@@ -30,6 +31,7 @@ import {
   getPluginCanvas,
   getPluginChapter,
   getPluginNote,
+  importPluginEpub,
   listPluginBooks,
   listPluginCanvases,
   listPluginChapters,
@@ -173,6 +175,11 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
     "library.books.get": ({ bookId }) => getPluginBook(bookId),
     "library.books.create": ({ title, authorName, genre, language }) =>
       createPluginBook({ title, authorName, genre, language }),
+    "library.books.importEpub": async ({ grant, acknowledgeWarnings }, { pluginId }) =>
+      importPluginEpub(
+        await readPluginGrantBytes(pluginFileGrantStore(), pluginId, grant),
+        acknowledgeWarnings === true
+      ),
     "library.books.update": ({ bookId, title, authorName, genre, status, targetWordCount }) =>
       updatePluginBook({ bookId, title, authorName, genre, status, targetWordCount }),
     "library.books.checkpoint": ({ bookId, label }) => checkpointPluginBook({ bookId, label }),

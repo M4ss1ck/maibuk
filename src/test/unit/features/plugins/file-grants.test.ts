@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   createMemoryPluginFileGrantStore,
   getPluginFileGrantStore,
+  readPluginGrantBytes,
   registerPluginFileGrantStore,
 } from "@/features/plugins/file-grants";
-import { PluginApiError } from "@/plugin-sdk/protocol";
+import { FILE_READ_MAX_BYTES, PluginApiError } from "@/plugin-sdk/protocol";
 
 afterEach(() => {
   registerPluginFileGrantStore(null);
@@ -374,6 +375,40 @@ describe("createMemoryPluginFileGrantStore(): grant lifetime", () => {
 
     await expect(store.list("tracer")).resolves.toEqual([]);
     await expect(store.list("echoes")).resolves.toEqual([]);
+  });
+});
+
+describe("readPluginGrantBytes()", () => {
+  it("returns the grant's exact bytes", async () => {
+    const store = createMemoryPluginFileGrantStore([
+      { pluginId: "tracer", name: "a.epub", bytes: BYTES },
+    ]);
+    const [grant] = await store.list("tracer");
+
+    await expect(readPluginGrantBytes(store, "tracer", grant.grant)).resolves.toEqual(BYTES);
+  });
+
+  it("reads a file larger than FILE_READ_MAX_BYTES in chunks", async () => {
+    const large = new Uint8Array(FILE_READ_MAX_BYTES + 123);
+    for (let index = 0; index < large.length; index++) large[index] = index % 251;
+    const store = createMemoryPluginFileGrantStore([
+      { pluginId: "tracer", name: "big.epub", bytes: large },
+    ]);
+    const [grant] = await store.list("tracer");
+
+    const read = await readPluginGrantBytes(store, "tracer", grant.grant);
+
+    expect(read.length).toBe(large.length);
+    expect(read).toEqual(large);
+  });
+
+  it("refuses another Plugin's grant", async () => {
+    const store = createMemoryPluginFileGrantStore([
+      { pluginId: "tracer", name: "a.epub", bytes: BYTES },
+    ]);
+    const [grant] = await store.list("tracer");
+
+    await missing(readPluginGrantBytes(store, "echoes", grant.grant));
   });
 });
 

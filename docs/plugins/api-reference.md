@@ -455,6 +455,78 @@ Output:
 }
 ```
 
+### `library.books.importEpub`
+
+Imports an EPUB the Plugin holds a File Grant for through Maibuk's own EPUB Import and returns the Compatibility Report. Nothing is written when the report blocks the import, or when it has warnings and acknowledgeWarnings is not true; read the report, show it to the author, and call again with acknowledgeWarnings to import.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  grant: string;
+  acknowledgeWarnings?: boolean;
+}
+```
+
+Output:
+
+```ts
+{
+  status: "imported";
+  bookId: string;
+  report: {
+    issues: {
+      severity: "blocking" | "lossy" | "converted" | "info";
+      code: string;
+      message: string;
+      href?: string;
+    }[];
+    summary: {
+      blocking: number;
+      lossy: number;
+      converted: number;
+      info: number;
+    };
+  };
+} | {
+  status: "needs-acknowledgement";
+  report: {
+    issues: {
+      severity: "blocking" | "lossy" | "converted" | "info";
+      code: string;
+      message: string;
+      href?: string;
+    }[];
+    summary: {
+      blocking: number;
+      lossy: number;
+      converted: number;
+      info: number;
+    };
+  };
+} | {
+  status: "blocked";
+  report: {
+    issues: {
+      severity: "blocking" | "lossy" | "converted" | "info";
+      code: string;
+      message: string;
+      href?: string;
+    }[];
+    summary: {
+      blocking: number;
+      lossy: number;
+      converted: number;
+      info: number;
+    };
+  };
+}
+```
+
 ### `library.books.checkpoint`
 
 Takes a Checkpoint of a Book through the normal Version path, named by the label, and returns its id; null when the Book is unchanged since its last Version.
