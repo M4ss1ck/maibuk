@@ -375,7 +375,9 @@ export interface TestLibrary {
   books?: ReadonlyArray<PluginApiOutput<"library.books.list">[number]>;
   chapters?: ReadonlyArray<TestChapter>;
   notes?: ReadonlyArray<TestNote>;
-  canvases?: ReadonlyArray<PluginApiOutput<"library.canvases.list">[number]>;
+  canvases?: ReadonlyArray<
+    PluginApiOutput<"library.canvases.list">[number] & Partial<PluginCanvasContent>
+  >;
 }
 
 export type TestChapter = PluginApiOutput<"library.chapters.list">[number] & {
@@ -728,6 +730,250 @@ export interface PluginCanvasSummary {
   bookId: string | null;
   title: string;
   updatedAt: number;
+}
+
+export type PluginCanvasNodeKind = "text" | "reference" | "image" | "label" | "widget";
+
+export interface PluginCanvasNodeBase {
+  id: string;
+  position: { x: number; y: number };
+  locked: boolean;
+}
+
+export interface PluginCanvasTextNode extends PluginCanvasNodeBase {
+  kind: "text";
+  text: string;
+  html: string;
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+}
+
+export interface PluginCanvasReferenceNode extends PluginCanvasNodeBase {
+  kind: "reference";
+  source: string;
+  targetId: string;
+  label?: string;
+}
+
+export interface PluginCanvasImageNode extends PluginCanvasNodeBase {
+  kind: "image";
+  width: number;
+  height: number;
+  alt?: string;
+  fileName?: string;
+  src?: string;
+}
+
+export interface PluginCanvasLabelNode extends PluginCanvasNodeBase {
+  kind: "label";
+  text: string;
+  font: string;
+  size: number;
+  color?: string;
+  weight: "normal" | "bold";
+  align: "left" | "center" | "right";
+  sizing: "auto" | "fixed";
+  width: number;
+  bend: number;
+  rotation: number;
+}
+
+export interface PluginCanvasWidgetPermissions {
+  network: boolean;
+  forms: boolean;
+  modals: boolean;
+  popups: boolean;
+  downloads: boolean;
+}
+
+export interface PluginCanvasWidgetFitLimits {
+  minWidth: number;
+  maxWidth: number;
+  minHeight: number;
+  maxHeight: number;
+}
+
+export interface PluginCanvasWidgetNode extends PluginCanvasNodeBase {
+  kind: "widget";
+  html: string;
+  width: number;
+  height: number;
+  live: boolean;
+  permissions: PluginCanvasWidgetPermissions;
+  fitLimits?: PluginCanvasWidgetFitLimits;
+}
+
+export type PluginCanvasNode =
+  | PluginCanvasTextNode
+  | PluginCanvasReferenceNode
+  | PluginCanvasImageNode
+  | PluginCanvasLabelNode
+  | PluginCanvasWidgetNode;
+
+export interface PluginCanvasEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string;
+  targetHandle?: string;
+  label?: string;
+  directed?: boolean;
+  color?: string;
+  width?: 1 | 2 | 4 | 6;
+  lineStyle?: "solid" | "dashed" | "dotted";
+}
+
+export interface PluginCanvasContent {
+  nodes: PluginCanvasNode[];
+  edges: PluginCanvasEdge[];
+}
+
+export interface PluginCanvas extends PluginCanvasSummary, PluginCanvasContent {}
+
+export type PluginContentFragment = { text: string } | { html: string };
+
+export interface PluginCanvasWriteTarget {
+  canvasId: string;
+  expectedUpdatedAt: number;
+}
+
+export interface PluginCanvasAddNodeBase extends PluginCanvasWriteTarget {
+  position: { x: number; y: number };
+}
+
+export interface PluginCanvasAddTextNodeInput extends PluginCanvasAddNodeBase {
+  kind: "text";
+  content: PluginContentFragment;
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+}
+
+export interface PluginCanvasAddReferenceNodeInput extends PluginCanvasAddNodeBase {
+  kind: "reference";
+  source: string;
+  targetId: string;
+  label?: string;
+}
+
+export interface PluginCanvasAddImageNodeInput extends PluginCanvasAddNodeBase {
+  kind: "image";
+  bytes: ArrayBuffer;
+  alt?: string;
+  fileName?: string;
+}
+
+export interface PluginCanvasAddLabelNodeInput extends PluginCanvasAddNodeBase {
+  kind: "label";
+  text: string;
+  font?: string;
+  size?: number;
+  color?: string;
+  weight?: PluginCanvasLabelNode["weight"];
+  align?: PluginCanvasLabelNode["align"];
+  sizing?: PluginCanvasLabelNode["sizing"];
+  width?: number;
+  bend?: number;
+  rotation?: number;
+}
+
+export interface PluginCanvasAddWidgetNodeInput extends PluginCanvasAddNodeBase {
+  kind: "widget";
+  html: string;
+  width?: number;
+  height?: number;
+  live?: boolean;
+  permissions?: Partial<PluginCanvasWidgetPermissions>;
+  fitLimits?: PluginCanvasWidgetFitLimits;
+}
+
+export type PluginCanvasAddNodeInput =
+  | PluginCanvasAddTextNodeInput
+  | PluginCanvasAddReferenceNodeInput
+  | PluginCanvasAddImageNodeInput
+  | PluginCanvasAddLabelNodeInput
+  | PluginCanvasAddWidgetNodeInput;
+
+export interface PluginCanvasNodePatchBase {
+  position?: { x: number; y: number };
+}
+
+export interface PluginCanvasTextNodePatch extends PluginCanvasNodePatchBase {
+  kind: "text";
+  content?: PluginContentFragment;
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+}
+
+export interface PluginCanvasReferenceNodePatch extends PluginCanvasNodePatchBase {
+  kind: "reference";
+  source?: string;
+  targetId?: string;
+  label?: string;
+}
+
+export interface PluginCanvasImageNodePatch extends PluginCanvasNodePatchBase {
+  kind: "image";
+  bytes?: ArrayBuffer;
+  alt?: string;
+  fileName?: string;
+}
+
+export interface PluginCanvasLabelNodePatch extends PluginCanvasNodePatchBase {
+  kind: "label";
+  text?: string;
+  font?: string;
+  size?: number;
+  color?: string;
+  weight?: PluginCanvasLabelNode["weight"];
+  align?: PluginCanvasLabelNode["align"];
+  sizing?: PluginCanvasLabelNode["sizing"];
+  width?: number;
+  bend?: number;
+  rotation?: number;
+}
+
+export interface PluginCanvasWidgetNodePatch extends PluginCanvasNodePatchBase {
+  kind: "widget";
+  html?: string;
+  width?: number;
+  height?: number;
+  live?: boolean;
+  permissions?: Partial<PluginCanvasWidgetPermissions>;
+  fitLimits?: PluginCanvasWidgetFitLimits;
+}
+
+export type PluginCanvasNodePatch =
+  | PluginCanvasTextNodePatch
+  | PluginCanvasReferenceNodePatch
+  | PluginCanvasImageNodePatch
+  | PluginCanvasLabelNodePatch
+  | PluginCanvasWidgetNodePatch;
+
+export interface PluginCanvasUpdateNodeInput extends PluginCanvasWriteTarget {
+  nodeId: string;
+  patch: PluginCanvasNodePatch;
+}
+
+export interface PluginCanvasRemoveNodeInput extends PluginCanvasWriteTarget {
+  nodeId: string;
+}
+
+export type PluginCanvasEdgeFields = Omit<PluginCanvasEdge, "id">;
+
+export type PluginCanvasAddEdgeInput = PluginCanvasWriteTarget & PluginCanvasEdgeFields;
+
+export type PluginCanvasEdgePatch = Partial<PluginCanvasEdgeFields>;
+
+export interface PluginCanvasUpdateEdgeInput extends PluginCanvasWriteTarget {
+  edgeId: string;
+  patch: PluginCanvasEdgePatch;
+}
+
+export interface PluginCanvasRemoveEdgeInput extends PluginCanvasWriteTarget {
+  edgeId: string;
 }
 
 export type PluginEntityKind = "book" | "chapter" | "note" | "canvas";

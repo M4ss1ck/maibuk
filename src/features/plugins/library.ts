@@ -1,4 +1,3 @@
-import DOMPurify from "dompurify";
 import { htmlToPlainText } from "@/components/editor/html-to-text";
 import { plainTextToEditorHtml } from "@/components/editor/plain-text-html";
 import {
@@ -12,6 +11,18 @@ import type { BookStatus } from "@/features/books/types";
 import type { ChapterStatus, ChapterType } from "@/features/chapters/types";
 import { importEpubProject } from "@/features/import/epub-import-service";
 import { scanEpub } from "@/features/import/epub-scanner";
+import { parseCanvasDoc } from "@/features/canvas/serialization";
+import type { CanvasDoc } from "@/features/canvas/types";
+import { updateCanvasDocRow } from "@/features/canvas/write";
+import {
+  applyPluginCanvasEdgePatch,
+  buildPluginCanvasEdge,
+  buildPluginCanvasNode,
+  buildPluginCanvasNodePatch,
+  normalizePluginCanvasDoc,
+  sanitizePluginHtml,
+  toPluginCanvasContent,
+} from "@/features/plugins/canvas";
 import {
   canImport,
   requiresAcknowledgement,
@@ -24,14 +35,26 @@ import type {
   PluginApiInput,
   PluginApiOutput,
   PluginBook,
+  PluginCanvas,
+  PluginCanvasAddEdgeInput,
+  PluginCanvasAddNodeInput,
+  PluginCanvasRemoveEdgeInput,
+  PluginCanvasRemoveNodeInput,
   PluginCanvasSummary,
+  PluginCanvasUpdateEdgeInput,
+  PluginCanvasUpdateNodeInput,
   PluginChapterSummary,
   PluginContent,
+  PluginContentFragment,
   PluginNoteSummary,
 } from "@/features/plugins/types";
 import { DEFAULT_SEARCH_LIMIT, searchLibrary } from "@/features/search/search";
 import type { SearchResult } from "@/features/search/types";
-import { PendingEditsFlushError, flushPendingEdits } from "@/features/sync/pending-edits";
+import {
+  PendingEditsFlushError,
+  flushForOutsideWrite,
+  flushPendingEdits,
+} from "@/features/sync/pending-edits";
 import { TutorialIdLeakError, assertWritableId } from "@/features/tutorial/library-switch";
 import { useVersionStore } from "@/features/versions/store";
 import { getDatabase } from "@/lib/db";
@@ -39,12 +62,7 @@ import { PluginApiError } from "@/plugin-sdk/protocol";
 
 type Row = Record<string, unknown>;
 
-export function sanitizePluginHtml(html: string | null | undefined): string {
-  if (!html) return "";
-  return DOMPurify.sanitize(html);
-}
-
-export { htmlToPlainText };
+export { htmlToPlainText, sanitizePluginHtml };
 
 function pluginContent(html: string | null | undefined): PluginContent {
   const safe = sanitizePluginHtml(html);
@@ -179,10 +197,22 @@ export async function listPluginCanvases(bookId?: string): Promise<PluginCanvasS
   return rows.map(toCanvasSummary);
 }
 
-export async function getPluginCanvas(canvasId: string): Promise<PluginCanvasSummary | null> {
+function toPluginCanvas(row: Row, includeImageSrc: boolean): PluginCanvas {
+  const doc = parseCanvasDoc(row.doc as string | null).doc;
+  return {
+    ...toCanvasSummary(row),
+    ...toPluginCanvasContent(doc, { includeImageSrc }),
+  };
+}
+
+export async function getPluginCanvas(
+  canvasId: string,
+  options: { includeImageSrc?: boolean } = {}
+): Promise<PluginCanvas | null> {
   const db = await getDatabase();
   const rows = await db.select<Row[]>("SELECT * FROM canvases WHERE id = ?", [canvasId]);
-  return rows.length > 0 ? toCanvasSummary(rows[0]) : null;
+  if (rows.length === 0) return null;
+  return toPluginCanvas(rows[0], options.includeImageSrc === true);
 }
 
 type PluginSearchResult = Extract<
@@ -247,14 +277,17 @@ export async function searchPluginLibrary(
   };
 }
 
-export type PluginContentFragment = { text: string } | { html: string };
+export type { PluginContentFragment };
 
 export function fragmentToHtml(fragment: PluginContentFragment): string {
   if ("html" in fragment) return sanitizePluginHtml(fragment.html);
   return fragment.text === "" ? "" : plainTextToEditorHtml(fragment.text);
 }
 
-function notFound(entity: "Book" | "Chapter" | "Note", id: string): PluginApiError {
+function notFound(
+  entity: "Book" | "Chapter" | "Note" | "Canvas" | "Node" | "Edge",
+  id: string
+): PluginApiError {
   return new PluginApiError({ code: "invalid-params", message: `${entity} ${id} does not exist` });
 }
 
@@ -600,5 +633,188 @@ export async function deletePluginNote(noteId: string): Promise<null> {
     if (!(await getPluginNote(noteId))) throw notFound("Note", noteId);
     await deleteNoteRow(noteId, "local");
     return null;
+  });
+}
+
+type CanvasWriteRow = { doc: string | null; updatedAt: number };
+
+async function readCanvasWriteRow(canvasId: string): Promise<CanvasWriteRow | null> {
+  const db = await getDatabase();
+  const rows = await db.select<Row[]>("SELECT doc, updated_at FROM canvases WHERE id = ?", [
+    canvasId,
+  ]);
+  if (rows.length === 0) return null;
+  return {
+    doc: (rows[0].doc as string | null) ?? null,
+    updatedAt: toMillis(rows[0].updated_at),
+  };
+}
+
+async function loadWritableCanvasDoc(
+  canvasId: string,
+  expectedUpdatedAt: number
+): Promise<CanvasDoc> {
+  assertWritableId(canvasId);
+  const before = await readCanvasWriteRow(canvasId);
+  if (!before) throw notFound("Canvas", canvasId);
+  await flushForOutsideWrite("local");
+  const after = await readCanvasWriteRow(canvasId);
+  if (!after) throw notFound("Canvas", canvasId);
+  if (before.doc !== after.doc || after.updatedAt !== expectedUpdatedAt) {
+    throw new PluginApiError({
+      code: "conflict",
+      message: `Canvas ${canvasId} changed since it was read`,
+    });
+  }
+  const parsed = parseCanvasDoc(after.doc);
+  if (!parsed.ok) {
+    throw new PluginApiError({
+      code: "conflict",
+      message: `Canvas ${canvasId} cannot be edited on this device: ${parsed.error.message}`,
+    });
+  }
+  return parsed.doc;
+}
+
+async function persistCanvasWrite(
+  canvasId: string,
+  doc: CanvasDoc,
+  id: string
+): Promise<{ id: string; updatedAt: number }> {
+  const canvas = await updateCanvasDocRow(canvasId, doc, "local");
+  if (!canvas) throw notFound("Canvas", canvasId);
+  return { id, updatedAt: toMillis(canvas.updatedAt) };
+}
+
+function widgetNetworkDenied(): PluginApiError {
+  return new PluginApiError({
+    code: "permission-denied",
+    message: "Setting a Widget's Network permission requires a network: Permission",
+  });
+}
+
+export async function addPluginCanvasNode(
+  input: PluginCanvasAddNodeInput,
+  canSetWidgetNetwork: boolean
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const doc = await loadWritableCanvasDoc(input.canvasId, input.expectedUpdatedAt);
+    if (input.kind === "widget" && input.permissions?.network === true && !canSetWidgetNetwork) {
+      throw widgetNetworkDenied();
+    }
+    const id = crypto.randomUUID();
+    const node = await buildPluginCanvasNode(input, id, fragmentToHtml);
+    const next = normalizePluginCanvasDoc({ ...doc, nodes: [...doc.nodes, node] });
+    return persistCanvasWrite(input.canvasId, next, id);
+  });
+}
+
+export async function updatePluginCanvasNode(
+  input: PluginCanvasUpdateNodeInput,
+  canSetWidgetNetwork: boolean
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const doc = await loadWritableCanvasDoc(input.canvasId, input.expectedUpdatedAt);
+    const index = doc.nodes.findIndex((node) => node.id === input.nodeId);
+    if (index === -1) throw notFound("Node", input.nodeId);
+    const current = doc.nodes[index];
+    if (!current) throw notFound("Node", input.nodeId);
+    if (current.locked === true) {
+      throw new PluginApiError({
+        code: "conflict",
+        message: `Node ${input.nodeId} is locked`,
+      });
+    }
+    if (
+      current.kind === "widget" &&
+      input.patch.kind === "widget" &&
+      input.patch.permissions?.network === true &&
+      current.permissions.network === false &&
+      !canSetWidgetNetwork
+    ) {
+      throw widgetNetworkDenied();
+    }
+    const node = await buildPluginCanvasNodePatch(current, input.patch, fragmentToHtml);
+    const nodes = doc.nodes.slice();
+    nodes[index] = node;
+    const next = normalizePluginCanvasDoc({ ...doc, nodes });
+    return persistCanvasWrite(input.canvasId, next, input.nodeId);
+  });
+}
+
+export async function removePluginCanvasNode(
+  input: PluginCanvasRemoveNodeInput
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const doc = await loadWritableCanvasDoc(input.canvasId, input.expectedUpdatedAt);
+    const node = doc.nodes.find((entry) => entry.id === input.nodeId);
+    if (!node) throw notFound("Node", input.nodeId);
+    if (node.locked === true) {
+      throw new PluginApiError({
+        code: "conflict",
+        message: `Node ${input.nodeId} is locked`,
+      });
+    }
+    const next = normalizePluginCanvasDoc({
+      ...doc,
+      nodes: doc.nodes.filter((entry) => entry.id !== input.nodeId),
+      edges: doc.edges.filter(
+        (edge) => edge.source !== input.nodeId && edge.target !== input.nodeId
+      ),
+    });
+    return persistCanvasWrite(input.canvasId, next, input.nodeId);
+  });
+}
+
+export async function addPluginCanvasEdge(
+  input: PluginCanvasAddEdgeInput
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const doc = await loadWritableCanvasDoc(input.canvasId, input.expectedUpdatedAt);
+    const nodeIds = new Set(doc.nodes.map((node) => node.id));
+    if (!nodeIds.has(input.source)) throw notFound("Node", input.source);
+    if (!nodeIds.has(input.target)) throw notFound("Node", input.target);
+    const id = crypto.randomUUID();
+    const edge = buildPluginCanvasEdge(id, input);
+    const next = normalizePluginCanvasDoc({ ...doc, edges: [...doc.edges, edge] });
+    return persistCanvasWrite(input.canvasId, next, id);
+  });
+}
+
+export async function updatePluginCanvasEdge(
+  input: PluginCanvasUpdateEdgeInput
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const doc = await loadWritableCanvasDoc(input.canvasId, input.expectedUpdatedAt);
+    const index = doc.edges.findIndex((edge) => edge.id === input.edgeId);
+    if (index === -1) throw notFound("Edge", input.edgeId);
+    const current = doc.edges[index];
+    if (!current) throw notFound("Edge", input.edgeId);
+    const nodeIds = new Set(doc.nodes.map((node) => node.id));
+    const source = input.patch.source === undefined ? current.source : input.patch.source;
+    const target = input.patch.target === undefined ? current.target : input.patch.target;
+    if (!nodeIds.has(source)) throw notFound("Node", source);
+    if (!nodeIds.has(target)) throw notFound("Node", target);
+    const edge = applyPluginCanvasEdgePatch(current, input.patch);
+    const edges = doc.edges.slice();
+    edges[index] = edge;
+    const next = normalizePluginCanvasDoc({ ...doc, edges });
+    return persistCanvasWrite(input.canvasId, next, input.edgeId);
+  });
+}
+
+export async function removePluginCanvasEdge(
+  input: PluginCanvasRemoveEdgeInput
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const doc = await loadWritableCanvasDoc(input.canvasId, input.expectedUpdatedAt);
+    if (!doc.edges.some((edge) => edge.id === input.edgeId)) {
+      throw notFound("Edge", input.edgeId);
+    }
+    const next = normalizePluginCanvasDoc({
+      ...doc,
+      edges: doc.edges.filter((edge) => edge.id !== input.edgeId),
+    });
+    return persistCanvasWrite(input.canvasId, next, input.edgeId);
   });
 }

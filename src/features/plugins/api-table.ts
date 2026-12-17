@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.25";
+export const PLUGIN_API_VERSION = "0.1.26";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -146,9 +146,119 @@ const noteSummary = z.strictObject({
 
 const canvasSummary = z.strictObject({
   id,
-  bookId: id.nullable(),
+  bookId: id.nullable().describe("Always null: a Canvas belongs to no Book."),
   title: z.string(),
   updatedAt: timestamp,
+});
+
+const canvasPosition = z.strictObject({ x: z.number(), y: z.number() });
+
+const canvasNodeBase = {
+  id,
+  position: canvasPosition,
+  locked: z.boolean().describe("False unless the node is locked."),
+};
+
+const canvasPermissions = z.strictObject({
+  network: z.boolean(),
+  forms: z.boolean(),
+  modals: z.boolean(),
+  popups: z.boolean(),
+  downloads: z.boolean(),
+});
+
+const canvasPermissionsPatch = canvasPermissions.partial();
+
+const canvasFitLimits = z.strictObject({
+  minWidth: z.number(),
+  maxWidth: z.number(),
+  minHeight: z.number(),
+  maxHeight: z.number(),
+});
+
+const canvasLabelWeight = z.enum(["normal", "bold"]);
+const canvasLabelAlign = z.enum(["left", "center", "right"]);
+const canvasLabelSizing = z.enum(["auto", "fixed"]);
+
+const canvasNode = z.union([
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("text"),
+    text: z.string().describe("Plain text."),
+    html: z.string().describe("Sanitized HTML."),
+    textColor: z.string().optional(),
+    backgroundColor: z.string().optional(),
+    width: z.number().optional(),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("reference"),
+    source: z.string(),
+    targetId: z.string(),
+    label: z.string().optional(),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("image"),
+    width: z.number(),
+    height: z.number(),
+    alt: z.string().optional(),
+    fileName: z.string().optional(),
+    src: z
+      .string()
+      .optional()
+      .describe("The image's data URL. Present only when includeImageSrc is true."),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("label"),
+    text: z.string(),
+    font: z.string(),
+    size: z.number(),
+    color: z.string().optional(),
+    weight: canvasLabelWeight,
+    align: canvasLabelAlign,
+    sizing: canvasLabelSizing,
+    width: z.number(),
+    bend: z.number(),
+    rotation: z.number(),
+  }),
+  z.strictObject({
+    ...canvasNodeBase,
+    kind: z.literal("widget"),
+    html: z.string().describe("Raw HTML as stored, not sanitized; treat it as untrusted code."),
+    width: z.number(),
+    height: z.number(),
+    live: z.boolean(),
+    permissions: canvasPermissions,
+    fitLimits: canvasFitLimits.optional(),
+  }),
+]);
+
+const canvasEdgeWidth = z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(6)]);
+const canvasEdgeLineStyle = z.enum(["solid", "dashed", "dotted"]);
+
+const canvasEdge = z.strictObject({
+  id,
+  source: z.string(),
+  target: z.string(),
+  sourceHandle: z.string().optional(),
+  targetHandle: z.string().optional(),
+  label: z.string().optional(),
+  directed: z.boolean().optional(),
+  color: z.string().optional(),
+  width: canvasEdgeWidth.optional(),
+  lineStyle: canvasEdgeLineStyle.optional(),
+});
+
+const canvasDetail = z.strictObject({
+  ...canvasSummary.shape,
+  nodes: z
+    .array(canvasNode)
+    .describe(
+      "The Canvas's Text Boxes, Canvas References, Canvas Images, Canvas Labels, and Canvas Widgets."
+    ),
+  edges: z.array(canvasEdge).describe("The Canvas's Connections."),
 });
 
 const range = z.strictObject({
@@ -192,7 +302,11 @@ const searchResult = z.union([
   z.strictObject({
     kind: z.literal("canvas"),
     canvasId: id.describe("Pass to library.canvases.get."),
-    cardId: id.optional().describe("The card the snippet came from; absent for a title hit."),
+    cardId: id
+      .optional()
+      .describe(
+        "The node the snippet came from, matching a node id in library.canvases.get; absent for a title hit."
+      ),
     ...searchResultBase,
   }),
 ]);
@@ -203,6 +317,164 @@ const fragment = z
     z.strictObject({ html: z.string().describe("Sanitized by the host before it lands.") }),
   ])
   .describe("Plain text, or an HTML fragment the host sanitizes.");
+
+const canvasWriteTarget = {
+  canvasId: id,
+  expectedUpdatedAt: timestamp.describe(
+    "Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write."
+  ),
+};
+
+const canvasNodeWriteTarget = {
+  canvasId: id,
+  expectedUpdatedAt: timestamp.describe(
+    "Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write; also refused with conflict when the node is locked."
+  ),
+};
+
+const canvasNodeAddInput = z
+  .union([
+    z.strictObject({
+      ...canvasWriteTarget,
+      position: canvasPosition,
+      kind: z.literal("text"),
+      content: fragment,
+      textColor: z.string().optional(),
+      backgroundColor: z.string().optional(),
+      width: z.number().optional(),
+    }),
+    z.strictObject({
+      ...canvasWriteTarget,
+      position: canvasPosition,
+      kind: z.literal("reference"),
+      source: z.string(),
+      targetId: z.string(),
+      label: z.string().optional(),
+    }),
+    z.strictObject({
+      ...canvasWriteTarget,
+      position: canvasPosition,
+      kind: z.literal("image"),
+      bytes: arrayBuffer,
+      alt: z.string().optional(),
+      fileName: z.string().optional(),
+    }),
+    z.strictObject({
+      ...canvasWriteTarget,
+      position: canvasPosition,
+      kind: z.literal("label"),
+      text: z.string(),
+      font: z.string().optional(),
+      size: z.number().optional(),
+      color: z.string().optional(),
+      weight: canvasLabelWeight.optional(),
+      align: canvasLabelAlign.optional(),
+      sizing: canvasLabelSizing.optional(),
+      width: z.number().optional(),
+      bend: z.number().optional(),
+      rotation: z.number().optional(),
+    }),
+    z.strictObject({
+      ...canvasWriteTarget,
+      position: canvasPosition,
+      kind: z.literal("widget"),
+      html: z.string(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      live: z.boolean().optional(),
+      permissions: canvasPermissionsPatch.optional(),
+      fitLimits: canvasFitLimits.optional(),
+    }),
+  ])
+  .meta({ type: "object" });
+
+const canvasNodePatchInput = z.union([
+  z.strictObject({
+    position: canvasPosition.optional(),
+    kind: z.literal("text"),
+    content: fragment.optional(),
+    textColor: z.string().optional(),
+    backgroundColor: z.string().optional(),
+    width: z.number().optional(),
+  }),
+  z.strictObject({
+    position: canvasPosition.optional(),
+    kind: z.literal("reference"),
+    source: z.string().optional(),
+    targetId: z.string().optional(),
+    label: z.string().optional(),
+  }),
+  z.strictObject({
+    position: canvasPosition.optional(),
+    kind: z.literal("image"),
+    bytes: arrayBuffer.optional(),
+    alt: z.string().optional(),
+    fileName: z.string().optional(),
+  }),
+  z.strictObject({
+    position: canvasPosition.optional(),
+    kind: z.literal("label"),
+    text: z.string().optional(),
+    font: z.string().optional(),
+    size: z.number().optional(),
+    color: z.string().optional(),
+    weight: canvasLabelWeight.optional(),
+    align: canvasLabelAlign.optional(),
+    sizing: canvasLabelSizing.optional(),
+    width: z.number().optional(),
+    bend: z.number().optional(),
+    rotation: z.number().optional(),
+  }),
+  z.strictObject({
+    position: canvasPosition.optional(),
+    kind: z.literal("widget"),
+    html: z.string().optional(),
+    width: z.number().optional(),
+    height: z.number().optional(),
+    live: z.boolean().optional(),
+    permissions: canvasPermissionsPatch.optional(),
+    fitLimits: canvasFitLimits.optional(),
+  }),
+]);
+
+const canvasNodeUpdateInput = z.strictObject({
+  ...canvasNodeWriteTarget,
+  nodeId: id,
+  patch: canvasNodePatchInput,
+});
+
+const canvasNodeRemoveInput = z.strictObject({
+  ...canvasNodeWriteTarget,
+  nodeId: id,
+});
+
+const canvasEdgeFields = {
+  source: z.string(),
+  target: z.string(),
+  sourceHandle: z.string().optional(),
+  targetHandle: z.string().optional(),
+  label: z.string().optional(),
+  directed: z.boolean().optional(),
+  color: z.string().optional(),
+  width: canvasEdgeWidth.optional(),
+  lineStyle: canvasEdgeLineStyle.optional(),
+};
+
+const canvasEdgeAddInput = z.strictObject({
+  ...canvasWriteTarget,
+  ...canvasEdgeFields,
+});
+
+const canvasEdgeUpdateInput = z.strictObject({
+  ...canvasWriteTarget,
+  edgeId: id,
+  patch: z.strictObject(canvasEdgeFields).partial(),
+});
+
+const canvasEdgeRemoveInput = z.strictObject({
+  ...canvasWriteTarget,
+  edgeId: id,
+});
 
 const noTarget = z.strictObject({ status: z.literal("no-target") });
 const applied = z.union([z.strictObject({ status: z.literal("applied") }), noTarget]);
@@ -269,17 +541,75 @@ export const PLUGIN_API_TABLE = [
   }),
   defineApiRow({
     id: "library.canvases.list",
-    description: "Lists Canvases with their metadata. Canvas content is not part of the API.",
-    input: z.strictObject({ bookId: id.optional() }),
+    description:
+      "Lists Canvases with their metadata. Read a Canvas's nodes and Connections with library.canvases.get.",
+    input: z.strictObject({
+      bookId: id
+        .optional()
+        .describe("Canvases belong to no Book, so giving one returns an empty list."),
+    }),
     output: z.array(canvasSummary),
     ...libraryRead,
   }),
   defineApiRow({
     id: "library.canvases.get",
-    description: "Reads one Canvas's metadata, or null when it does not exist.",
-    input: z.strictObject({ canvasId: id }),
-    output: canvasSummary.nullable(),
+    description:
+      "Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true.",
+    input: z.strictObject({
+      canvasId: id,
+      includeImageSrc: z
+        .boolean()
+        .optional()
+        .describe("Include each Canvas Image's src data URL when true."),
+    }),
+    output: canvasDetail.nullable(),
     ...libraryRead,
+  }),
+  defineApiRow({
+    id: "library.canvases.nodes.add",
+    description:
+      "Adds one Text Box, Canvas Reference, Canvas Image, Canvas Label, or Canvas Widget to a Canvas through the Canvas write path and returns the id the host generates. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. Image bytes are encoded like an image the author adds.",
+    input: canvasNodeAddInput,
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.nodes.update",
+    description:
+      "Updates one Canvas node through the Canvas write path with a patch of its own kind. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied.",
+    input: canvasNodeUpdateInput,
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.nodes.remove",
+    description: "Removes one Canvas node and its Connections through the Canvas write path.",
+    input: canvasNodeRemoveInput,
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.edges.add",
+    description:
+      "Adds a Connection between two Canvas nodes through the Canvas write path and returns the id the host generates.",
+    input: canvasEdgeAddInput,
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.edges.update",
+    description:
+      "Updates a Connection's endpoints, direction, caption, color, thickness, or line style through the Canvas write path.",
+    input: canvasEdgeUpdateInput,
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.edges.remove",
+    description: "Removes a Connection from a Canvas through the Canvas write path.",
+    input: canvasEdgeRemoveInput,
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
   }),
   defineApiRow({
     id: "library.search",

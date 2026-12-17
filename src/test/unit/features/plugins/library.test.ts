@@ -46,7 +46,102 @@ describe("Plugin Library reads", () => {
     );
     await testDb.execute(
       `INSERT INTO canvases (id, title, doc, pinned, "order", created_at, updated_at, content_updated_at)
-       VALUES ('cv1', 'Board', '{}', 0, 0, 100, 5000, 5000)`
+       VALUES ('cv1', 'Board', ?, 0, 0, 100, 5000, 5000)`,
+      [
+        JSON.stringify({
+          schemaVersion: 7,
+          nodes: [
+            {
+              id: "t1",
+              kind: "text",
+              position: { x: 10, y: 20 },
+              html: '<p>Hello <script>alert(1)</script><span onclick="x()">world</span></p>',
+              textColor: "#111111",
+              backgroundColor: "#222222",
+              width: 300,
+              locked: true,
+            },
+            {
+              id: "r1",
+              kind: "reference",
+              position: { x: 30, y: 40 },
+              source: "note",
+              targetId: "n1",
+              label: "Margin",
+            },
+            {
+              id: "i1",
+              kind: "image",
+              position: { x: 50, y: 60 },
+              src: "data:image/png;base64,AAAA",
+              width: 120,
+              height: 80,
+              alt: "Map",
+              fileName: "map.png",
+            },
+            {
+              id: "l1",
+              kind: "label",
+              position: { x: 70, y: 80 },
+              text: "Title",
+              font: "Georgia",
+              size: 24,
+              color: "#333333",
+              weight: "bold",
+              align: "left",
+              sizing: "fixed",
+              width: 240,
+              bend: 15,
+              rotation: 45,
+            },
+            {
+              id: "w1",
+              kind: "widget",
+              position: { x: 90, y: 100 },
+              html: "<html><script>alert(1)</script>widget</html>",
+              width: 320,
+              height: 240,
+              live: true,
+              permissions: {
+                network: true,
+                forms: false,
+                modals: true,
+                popups: false,
+                downloads: true,
+              },
+              fitLimits: { minWidth: 160, maxWidth: 600, minHeight: 120, maxHeight: 400 },
+              storage: { secret: "keep" },
+            },
+          ],
+          edges: [
+            {
+              id: "e1",
+              source: "t1",
+              target: "r1",
+              sourceHandle: "out",
+              targetHandle: "in",
+              label: "See",
+              directed: true,
+              color: "#ef4444",
+              width: 4,
+              lineStyle: "dashed",
+            },
+            { id: "e2", source: "r1", target: "i1" },
+          ],
+          strokes: [
+            {
+              id: "s1",
+              points: [
+                { x: 1, y: 2 },
+                { x: 3, y: 4 },
+              ],
+              color: "#000000",
+              width: 2,
+            },
+          ],
+          viewport: { x: 5, y: 6, zoom: 2 },
+        }),
+      ]
     );
   });
 
@@ -114,18 +209,156 @@ describe("Plugin Library reads", () => {
     expect(unfiled?.language).toBeNull();
   });
 
-  it("returns Canvas metadata with no Book association and no content", async () => {
+  it("returns Canvas metadata with no Book association, lists it with no nodes, and gets it with its nodes", async () => {
     expect(await listPluginCanvases()).toEqual([
       { id: "cv1", bookId: null, title: "Board", updatedAt: 5_000_000 },
     ]);
     expect(await listPluginCanvases("b1")).toEqual([]);
-    expect(await getPluginCanvas("cv1")).toEqual({
+    const canvas = await getPluginCanvas("cv1");
+    expect(canvas).toMatchObject({
       id: "cv1",
       bookId: null,
       title: "Board",
       updatedAt: 5_000_000,
     });
+    expect(canvas?.nodes).toHaveLength(5);
+    expect(canvas?.edges).toHaveLength(2);
     expect(await getPluginCanvas("absent")).toBeNull();
+  });
+
+  it("maps a Text Box node to plain text and sanitized HTML with its position and lock", async () => {
+    const nodes = (await getPluginCanvas("cv1"))?.nodes ?? [];
+    const node = nodes.find((entry) => entry.id === "t1");
+    expect(node).toMatchObject({
+      id: "t1",
+      kind: "text",
+      position: { x: 10, y: 20 },
+      locked: true,
+      text: "Hello world",
+      textColor: "#111111",
+      backgroundColor: "#222222",
+      width: 300,
+    });
+    expect(node?.kind).toBe("text");
+    const html = node?.kind === "text" ? node.html : "";
+    expect(html).toContain("world");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("onclick");
+  });
+
+  it("maps a Canvas Reference node with its source, target, and label", async () => {
+    const nodes = (await getPluginCanvas("cv1"))?.nodes ?? [];
+    expect(nodes.find((entry) => entry.id === "r1")).toEqual({
+      id: "r1",
+      kind: "reference",
+      position: { x: 30, y: 40 },
+      locked: false,
+      source: "note",
+      targetId: "n1",
+      label: "Margin",
+    });
+  });
+
+  it("maps a Canvas Image without src unless includeImageSrc is true", async () => {
+    const withoutSrc = ((await getPluginCanvas("cv1"))?.nodes ?? []).find(
+      (entry) => entry.id === "i1"
+    );
+    expect(withoutSrc).toEqual({
+      id: "i1",
+      kind: "image",
+      position: { x: 50, y: 60 },
+      locked: false,
+      width: 120,
+      height: 80,
+      alt: "Map",
+      fileName: "map.png",
+    });
+    expect(withoutSrc).not.toHaveProperty("src");
+
+    const withSrc = ((await getPluginCanvas("cv1", { includeImageSrc: true }))?.nodes ?? []).find(
+      (entry) => entry.id === "i1"
+    );
+    expect(withSrc).toEqual({
+      id: "i1",
+      kind: "image",
+      position: { x: 50, y: 60 },
+      locked: false,
+      width: 120,
+      height: 80,
+      alt: "Map",
+      fileName: "map.png",
+      src: "data:image/png;base64,AAAA",
+    });
+  });
+
+  it("maps a Canvas Label with its style and transform fields", async () => {
+    const nodes = (await getPluginCanvas("cv1"))?.nodes ?? [];
+    expect(nodes.find((entry) => entry.id === "l1")).toEqual({
+      id: "l1",
+      kind: "label",
+      position: { x: 70, y: 80 },
+      locked: false,
+      text: "Title",
+      font: "Georgia",
+      size: 24,
+      color: "#333333",
+      weight: "bold",
+      align: "left",
+      sizing: "fixed",
+      width: 240,
+      bend: 15,
+      rotation: 45,
+    });
+  });
+
+  it("maps a Canvas Widget with raw HTML, permissions, and fit limits but never storage", async () => {
+    const nodes = (await getPluginCanvas("cv1"))?.nodes ?? [];
+    const widget = nodes.find((entry) => entry.id === "w1");
+    expect(widget).toEqual({
+      id: "w1",
+      kind: "widget",
+      position: { x: 90, y: 100 },
+      locked: false,
+      html: "<html><script>alert(1)</script>widget</html>",
+      width: 320,
+      height: 240,
+      live: true,
+      permissions: {
+        network: true,
+        forms: false,
+        modals: true,
+        popups: false,
+        downloads: true,
+      },
+      fitLimits: { minWidth: 160, maxWidth: 600, minHeight: 120, maxHeight: 400 },
+    });
+    expect(widget).not.toHaveProperty("storage");
+  });
+
+  it("maps Connections between nodes with their optional styling", async () => {
+    expect((await getPluginCanvas("cv1"))?.edges).toEqual([
+      {
+        id: "e1",
+        source: "t1",
+        target: "r1",
+        sourceHandle: "out",
+        targetHandle: "in",
+        label: "See",
+        directed: true,
+        color: "#ef4444",
+        width: 4,
+        lineStyle: "dashed",
+      },
+      { id: "e2", source: "r1", target: "i1" },
+    ]);
+  });
+
+  it("never exposes Drawings or the viewport", async () => {
+    const canvas = await getPluginCanvas("cv1");
+    expect(canvas).not.toBeNull();
+    expect(canvas).not.toHaveProperty("strokes");
+    expect(canvas).not.toHaveProperty("viewport");
+    expect(canvas).not.toHaveProperty("doc");
   });
 
   it("strips scripts and event handlers from the HTML it hands a Plugin", () => {

@@ -23,6 +23,8 @@ import { currentPluginLanguage } from "@/features/plugins/language";
 import { requestNetworkHostConsent } from "@/features/plugins/host-consent";
 import { hostMatches, isPluginPermissionId } from "@/features/plugins/manifest-constants";
 import {
+  addPluginCanvasEdge,
+  addPluginCanvasNode,
   checkpointPluginBook,
   createPluginBook,
   createPluginChapter,
@@ -38,9 +40,13 @@ import {
   listPluginCanvases,
   listPluginChapters,
   listPluginNotes,
+  removePluginCanvasEdge,
+  removePluginCanvasNode,
   reorderPluginChapters,
   searchPluginLibrary,
   updatePluginBook,
+  updatePluginCanvasEdge,
+  updatePluginCanvasNode,
   updatePluginChapter,
   updatePluginChapterContent,
   updatePluginNote,
@@ -157,6 +163,12 @@ export function assertToggleButton(
   }
 }
 
+function canSetWidgetNetwork(pluginId: string): boolean {
+  return (getPluginApproval(pluginId)?.granted ?? []).some((permission) =>
+    permission.startsWith("network:")
+  );
+}
+
 export function createPluginHandlers(manifest: PluginHandlersManifest): PluginApiHandlers {
   void systemNotifications().catch(() => undefined);
   return {
@@ -205,7 +217,16 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       updatePluginNote({ noteId, title, content, tags, bookId, expectedUpdatedAt }),
     "library.notes.delete": ({ noteId }) => deletePluginNote(noteId),
     "library.canvases.list": ({ bookId }) => listPluginCanvases(bookId),
-    "library.canvases.get": ({ canvasId }) => getPluginCanvas(canvasId),
+    "library.canvases.get": ({ canvasId, includeImageSrc }) =>
+      getPluginCanvas(canvasId, { includeImageSrc }),
+    "library.canvases.nodes.add": (params, { pluginId }) =>
+      addPluginCanvasNode(params, canSetWidgetNetwork(pluginId)),
+    "library.canvases.nodes.update": (params, { pluginId }) =>
+      updatePluginCanvasNode(params, canSetWidgetNetwork(pluginId)),
+    "library.canvases.nodes.remove": (params) => removePluginCanvasNode(params),
+    "library.canvases.edges.add": (params) => addPluginCanvasEdge(params),
+    "library.canvases.edges.update": (params) => updatePluginCanvasEdge(params),
+    "library.canvases.edges.remove": (params) => removePluginCanvasEdge(params),
     "library.search": (params) => searchPluginLibrary(params),
     "editor.getContent": () => getPluginEditorContent(),
     "editor.getSelection": () => getPluginEditorSelection(),

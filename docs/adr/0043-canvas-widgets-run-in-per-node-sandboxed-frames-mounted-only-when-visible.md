@@ -19,3 +19,7 @@ Widgets live in `canvases.doc` at Canvas schema v6. They sync whole-document lik
 - `allow-same-origin` is never an option for a widget.
 - With Dialogs off, `alert()` silently does nothing, as browsers do; the (?) help says so.
 - A device that knows only an older Canvas schema stores a v6 doc read-only and never Pushes it (ADR 0006).
+
+## Amendment: Plugins read and write Widgets (2026-12-17)
+
+Decided in the #1457 grilling. A Plugin holding `library:write` creates and edits Widgets through the Canvas DTO (ADR 0022 amendment), HTML included. Widget Network turns `connect-src` to `https:`, so a Plugin could otherwise reach the network through a Widget without any `network:` Permission. A Plugin therefore sets Network on a Widget only while it holds at least one `network:` Permission; otherwise the write is refused with `permission-denied`. Forms, Dialogs, Popups, and Downloads stay writable. The inform-once notice is unchanged: the author's notice covers widgets they create, and a Plugin's widget is the Plugin's code.

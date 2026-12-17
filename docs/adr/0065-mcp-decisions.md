@@ -295,3 +295,9 @@ Governs: `plugins/maibuk-mcp/test-support.ts`
 startHost in plugins/maibuk-mcp/test-support.ts starts the Plugin on a test host and returns without waiting for the stored Key, unlike connect in the same file. A start with the Library unavailable stores no Key until a request asks for one, the way the Tutorial leaves the Library. Waiting in startHost makes those suites exhaust the Key poll and throw instead of driving the first request.
 
 Governs: `plugins/maibuk-mcp/test-support.ts`
+
+### Amendment: the Plugin API now exposes Canvas content (2026-12-17)
+
+The ADR 0022 amendment (#1457) puts Canvas nodes on the Plugin API, and `library.search` results carry a `cardId` that matches a node id in `library.canvases.get`. The reason above no longer holds; the MCP Plugin keeps printing Canvas hits without a card reference until its own follow-up adds a tool that takes one.
+
+Governs: `plugins/maibuk-mcp/search.ts`

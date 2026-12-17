@@ -206,6 +206,69 @@ describe("PLUGIN_API_TABLE", () => {
   });
 });
 
+describe("Canvas write rows (#1457)", () => {
+  const row = (id: string) => {
+    const found = PLUGIN_API_TABLE.find((entry) => entry.id === id);
+    if (!found) throw new Error(`${id} is missing from the table`);
+    return found;
+  };
+
+  const base = { canvasId: "cv1", expectedUpdatedAt: 1000, position: { x: 1, y: 2 } };
+  const validAdds = [
+    { ...base, kind: "text", content: { text: "Hi" } },
+    { ...base, kind: "reference", source: "note", targetId: "n1" },
+    { ...base, kind: "image", bytes: new ArrayBuffer(4) },
+    { ...base, kind: "label", text: "Label" },
+    { ...base, kind: "widget", html: "<p>Hi</p>", permissions: { network: true } },
+  ];
+
+  it("accepts a valid Canvas node add for each kind", () => {
+    const add = row("library.canvases.nodes.add");
+    for (const input of validAdds) {
+      expect(add.input.safeParse(input).success, JSON.stringify(input.kind)).toBe(true);
+    }
+  });
+
+  it("refuses an unknown Canvas node kind and a non-ArrayBuffer image bytes value", () => {
+    const add = row("library.canvases.nodes.add");
+    expect(add.input.safeParse({ ...base, kind: "drawing" }).success).toBe(false);
+    expect(
+      add.input.safeParse({ ...base, kind: "image", bytes: new Uint8Array([1, 2]) }).success
+    ).toBe(false);
+
+    const target = { canvasId: base.canvasId, expectedUpdatedAt: base.expectedUpdatedAt };
+    const update = row("library.canvases.nodes.update");
+    expect(
+      update.input.safeParse({ ...target, nodeId: "n1", patch: { kind: "drawing" } }).success
+    ).toBe(false);
+    expect(
+      update.input.safeParse({
+        ...target,
+        nodeId: "n1",
+        patch: { kind: "image", bytes: new Uint8Array([1, 2]) },
+      }).success
+    ).toBe(false);
+  });
+
+  it("requires expectedUpdatedAt on every Canvas write row", () => {
+    const target = { canvasId: base.canvasId, expectedUpdatedAt: base.expectedUpdatedAt };
+    const inputs: Record<string, Record<string, unknown>> = {
+      "library.canvases.nodes.add": validAdds[0],
+      "library.canvases.nodes.update": { ...target, nodeId: "n1", patch: { kind: "text" } },
+      "library.canvases.nodes.remove": { ...target, nodeId: "n1" },
+      "library.canvases.edges.add": { ...target, source: "n1", target: "n2" },
+      "library.canvases.edges.update": { ...target, edgeId: "e1", patch: { label: "x" } },
+      "library.canvases.edges.remove": { ...target, edgeId: "e1" },
+    };
+    for (const [id, input] of Object.entries(inputs)) {
+      const schema = row(id).input;
+      expect(schema.safeParse(input).success, id).toBe(true);
+      const { expectedUpdatedAt: _omit, ...withoutTimestamp } = input;
+      expect(schema.safeParse(withoutTimestamp).success, `${id} without timestamp`).toBe(false);
+    }
+  });
+});
+
 function propertyNames(schema: unknown): string[] {
   if (typeof schema !== "object" || schema === null) return [];
   const own = Object.keys((schema as { properties?: object }).properties ?? {});
