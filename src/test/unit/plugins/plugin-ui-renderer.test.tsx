@@ -108,6 +108,31 @@ describe("the Remote UI renderer", () => {
       expect(screen.getByText("inline").tagName).toBe("CODE");
       expect(screen.getByText("const x = 1;").tagName).toBe("CODE");
     });
+
+    it("renders strong emphasis, inline code and a link inside text @ui:maibuk-strong @ui:maibuk-emphasis", async () => {
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.Text>
+          Read <ui.Strong>this now</ui.Strong> and <ui.Emphasis>that note</ui.Emphasis> with{" "}
+          <ui.Code>npm test</ui.Code> in <ui.Link href="https://example.com">the docs</ui.Link>.
+        </ui.Text>
+      );
+      const strong = screen.getByText("this now");
+      const emphasis = screen.getByText("that note");
+      const code = screen.getByText("npm test");
+      const link = screen.getByRole("link", { name: "the docs" });
+      const paragraph = strong.closest("p");
+
+      expect(strong.tagName).toBe("STRONG");
+      expect(emphasis.tagName).toBe("EM");
+      expect(code.tagName).toBe("CODE");
+      expect(code.closest("pre")).toBeNull();
+      expect(paragraph).not.toBeNull();
+      expect(paragraph?.textContent).toBe("Read this now and that note with npm test in the docs.");
+      expect(emphasis.closest("p")).toBe(paragraph);
+      expect(code.closest("p")).toBe(paragraph);
+      expect(link.closest("p")).toBe(paragraph);
+    });
   });
 
   describe("forms", () => {
@@ -824,6 +849,22 @@ describe("the Remote UI renderer", () => {
       await userEvent.keyboard("{Enter}");
       expect(mockOpenExternal).toHaveBeenCalledWith("https://example.com");
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("opens a link inside text with the keyboard @ui:maibuk-link", async () => {
+      mockOpenExternal.mockClear();
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.Text>
+          See <ui.Link href="https://example.com/docs">the docs</ui.Link>.
+        </ui.Text>
+      );
+      const link = screen.getByRole("link", { name: "the docs" });
+
+      await userEvent.tab();
+      expect(link).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      expect(mockOpenExternal).toHaveBeenCalledWith("https://example.com/docs");
     });
   });
 

@@ -911,6 +911,14 @@ function ListItemHost({ children }: { children?: ReactNode }) {
   return <li>{children}</li>;
 }
 
+function StrongHost({ children }: { children?: ReactNode }) {
+  return <strong className="font-semibold">{children}</strong>;
+}
+
+function EmphasisHost({ children }: { children?: ReactNode }) {
+  return <em>{children}</em>;
+}
+
 function CodeHost({ block, children }: { block?: boolean; children?: ReactNode }) {
   if (block) {
     return (
@@ -1736,6 +1744,8 @@ export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponen
     List: ListHost,
     ListItem: ListItemHost,
     Code: CodeHost,
+    Strong: StrongHost,
+    Emphasis: EmphasisHost,
     TextField: TextFieldHost,
     TextArea: TextAreaHost,
     NumberField: NumberFieldHost,
