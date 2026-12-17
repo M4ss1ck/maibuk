@@ -163,7 +163,19 @@ describe("E-ink palette", () => {
     });
     expect(new Set(bodies).size).toBe(3);
     const chartTokens = themeTokens.filter((token) => token.startsWith("--color-chart-"));
-    expect(chartTokens).toHaveLength(4);
+    expect(chartTokens).toHaveLength(6);
+  });
+
+  it("gives every Chart series after the first its own e-ink dash and fill so series differ without color", () => {
+    const rules = parseRules(stripComments(source));
+    const bodies = [2, 3, 4, 5, 6].map((series) => {
+      const body = rules.find((rule) =>
+        rule.selectors.includes(`.eink .chart-series-${series}`)
+      )?.body;
+      expect(body, `series ${series}`).toMatch(/stroke-dasharray:/);
+      return (body ?? "").replace(/\s+/g, " ").trim();
+    });
+    expect(new Set(bodies).size).toBe(5);
   });
 
   it("draws the Switch thumb and pressed toggles in ink, with an ink edge because a white thumb and a shadow-drawn pressed state vanish on paper", () => {

@@ -24,6 +24,8 @@
   --color-chart-2: #16a34a;
   --color-chart-3: #d97706;
   --color-chart-4: #7c3aed;
+  --color-chart-5: #db2777;
+  --color-chart-6: #0891b2;
 
   --color-status-draft-bg: #e7e5e4;
   --color-status-draft-text: #78716c;
@@ -86,6 +88,8 @@
   --color-chart-2: #4ade80;
   --color-chart-3: #fbbf24;
   --color-chart-4: #a78bfa;
+  --color-chart-5: #f472b6;
+  --color-chart-6: #22d3ee;
 
   --color-table-border: #36312d;
   --color-table-header: #2f2a26;
@@ -1837,6 +1841,8 @@ li.footnote-item,
   --color-chart-2: #000;
   --color-chart-3: #000;
   --color-chart-4: #000;
+  --color-chart-5: #000;
+  --color-chart-6: #000;
   --color-border: #000;
   --color-table-border: #000;
   --color-info-link: #000;
@@ -1887,6 +1893,8 @@ li.footnote-item,
   --color-chart-2: #fff;
   --color-chart-3: #fff;
   --color-chart-4: #fff;
+  --color-chart-5: #fff;
+  --color-chart-6: #fff;
   --color-border: #fff;
   --color-table-border: #fff;
   --color-info-link: #fff;
@@ -1928,6 +1936,31 @@ li.footnote-item,
   background-image:
     repeating-linear-gradient(45deg, transparent 0 3px, var(--color-background) 3px 4px),
     repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-background) 3px 4px);
+}
+
+.eink .chart-series-2 {
+  stroke-dasharray: 4 2;
+  fill-opacity: 0.85;
+}
+
+.eink .chart-series-3 {
+  stroke-dasharray: 8 3;
+  fill-opacity: 0.7;
+}
+
+.eink .chart-series-4 {
+  stroke-dasharray: 2 4;
+  fill-opacity: 0.55;
+}
+
+.eink .chart-series-5 {
+  stroke-dasharray: 10 2 2 2;
+  fill-opacity: 0.4;
+}
+
+.eink .chart-series-6 {
+  stroke-dasharray: 1 5;
+  fill-opacity: 0.25;
 }
 
 .eink .editor-content mark {

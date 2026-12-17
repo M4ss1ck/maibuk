@@ -1,4 +1,6 @@
 export { Button } from "@/components/ui/Button";
+export { Chart } from "@/components/ui/Chart";
+export type { ChartSeries, ChartType } from "@/components/ui/Chart";
 export { Checkbox } from "@/components/ui/Checkbox";
 export { Combobox } from "@/components/ui/Combobox";
 export { FileDropImportStatus } from "@/components/ui/FileDropImportStatus";
