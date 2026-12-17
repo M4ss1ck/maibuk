@@ -139,6 +139,270 @@ describe("pluginFetch(): secret header injection", () => {
   });
 });
 
+describe("pluginFetch(): secret placeholder injection", () => {
+  async function expectInvalidParams(
+    params: Parameters<typeof pluginFetch>[0],
+    store = storeWith({ token: "value" })
+  ): Promise<void> {
+    const fetch = vi.fn<PluginFetchAdapter>();
+    await expect(pluginFetch(params, { pluginId: "p1", store, fetch })).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "invalid-params",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  }
+
+  it("substitutes a secret into the URL path without encoding a colon", async () => {
+    let receivedUrl: string | undefined;
+    const fetch = vi.fn<PluginFetchAdapter>(async (url) => {
+      receivedUrl = url;
+      return new Response(null, { status: 200, statusText: "OK" });
+    });
+    await pluginFetch(
+      {
+        url: "https://api.telegram.org/bot<TOKEN>/getMe",
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: "123:ABC" }), fetch }
+    );
+    expect(receivedUrl).toBe("https://api.telegram.org/bot123:ABC/getMe");
+  });
+
+  it("percent-encodes a path value so it cannot change the URL structure", async () => {
+    let receivedUrl: string | undefined;
+    const fetch = vi.fn<PluginFetchAdapter>(async (url) => {
+      receivedUrl = url;
+      return new Response(null, { status: 200, statusText: "OK" });
+    });
+    await pluginFetch(
+      {
+        url: "https://api.example.com/f/<TOKEN>/x",
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: "a/b?c#d%e" }), fetch }
+    );
+    expect(receivedUrl).toBe("https://api.example.com/f/a%2Fb%3Fc%23d%25e/x");
+  });
+
+  it("encodes a query value with encodeURIComponent", async () => {
+    let receivedUrl: string | undefined;
+    const fetch = vi.fn<PluginFetchAdapter>(async (url) => {
+      receivedUrl = url;
+      return new Response(null, { status: 200, statusText: "OK" });
+    });
+    await pluginFetch(
+      {
+        url: "https://api.example.com/data?token=<TOKEN>&x=1",
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: "a&b=c+d e" }), fetch }
+    );
+    expect(receivedUrl).toBe("https://api.example.com/data?token=a%26b%3Dc%2Bd%20e&x=1");
+  });
+
+  it("substitutes a body value raw and byte-exact for non-ASCII secrets", async () => {
+    let receivedBody: string | undefined;
+    const fetch = vi.fn<PluginFetchAdapter>(async (_url, init) => {
+      receivedBody = init.body as string;
+      return new Response(null, { status: 200, statusText: "OK" });
+    });
+    await pluginFetch(
+      {
+        url: URL_,
+        method: "POST",
+        body: '{"text":"<TOKEN>"}',
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: "ñ€" }), fetch }
+    );
+    const expected = '{"text":"ñ€"}';
+    expect(receivedBody).toBe(expected);
+    expect([...new TextEncoder().encode(receivedBody as string)]).toEqual([
+      ...new TextEncoder().encode(expected),
+    ]);
+  });
+
+  it("replaces a repeated placeholder everywhere in one pass without touching placeholder text inside a secret", async () => {
+    let receivedUrl: string | undefined;
+    let receivedBody: string | undefined;
+    const fetch = vi.fn<PluginFetchAdapter>(async (url, init) => {
+      receivedUrl = url;
+      receivedBody = init.body as string;
+      return new Response(null, { status: 200, statusText: "OK" });
+    });
+    await pluginFetch(
+      {
+        url: "https://api.example.com/bot__A__/__A__?q=__B__",
+        method: "POST",
+        body: "__A__ __A__",
+        secretPlaceholders: { __A__: "a", __B__: "b" },
+      },
+      { pluginId: "p1", store: storeWith({ a: "x__B__y", b: "b" }), fetch }
+    );
+    expect(receivedUrl).toBe("https://api.example.com/botx__B__y/x__B__y?q=b");
+    expect(receivedBody).toBe("x__B__y x__B__y");
+  });
+
+  it.each([
+    ["host", "https://TOKEN.example.com/data"],
+    ["userinfo", "https://user:TOKEN@api.example.com/data"],
+    ["port", "https://api.example.com:TOKEN/data"],
+    ["fragment", "https://api.example.com/data#TOKEN"],
+  ])("refuses invalid-params when a placeholder appears in the %s", async (_where, url) => {
+    await expectInvalidParams({ url, secretPlaceholders: { TOKEN: "token" } });
+  });
+
+  it("refuses invalid-params when a placeholder is absent from the url and body", async () => {
+    await expectInvalidParams({
+      url: URL_,
+      body: "{}",
+      secretPlaceholders: { TOKEN: "token" },
+    });
+  });
+
+  it("refuses invalid-params for an empty placeholder", async () => {
+    await expectInvalidParams({ url: URL_, secretPlaceholders: { "": "token" } });
+  });
+
+  it("refuses invalid-params when one placeholder contains another", async () => {
+    await expectInvalidParams(
+      {
+        url: "https://api.example.com/TOKENDATA",
+        secretPlaceholders: { TOK: "a", TOKEN: "b" },
+      },
+      storeWith({ a: "one", b: "two" })
+    );
+  });
+
+  it("refuses invalid-params with the secret name when a placeholder's secret is not set", async () => {
+    const fetch = vi.fn<PluginFetchAdapter>();
+    await expect(
+      pluginFetch(
+        {
+          url: "https://api.example.com/TOKEN",
+          secretPlaceholders: { TOKEN: "token" },
+        },
+        { pluginId: "p1", store: storeWith(), fetch }
+      )
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "invalid-params",
+      message: "secret token is not set",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses invalid-params when substitution changes the URL origin", async () => {
+    await expectInvalidParams(
+      { url: "https:TOKEN", secretPlaceholders: { TOKEN: "token" } },
+      storeWith({ token: "evil.example.com" })
+    );
+  });
+
+  it("never leaks a substituted secret in a transport error message", async () => {
+    const value = "sk-live-not-a-real-token-123";
+    const fetch = vi.fn<PluginFetchAdapter>(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const error = await pluginFetch(
+      {
+        url: "https://api.example.com/bot<TOKEN>",
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: value }), fetch }
+    ).then(
+      () => {
+        throw new Error("expected a refusal");
+      },
+      (e: unknown) => e as { message?: string; code?: string }
+    );
+    expect(error.code).toBe("network-error");
+    expect(String(error.message)).not.toContain(value);
+    expect(String(error.message)).toContain("api.example.com");
+  });
+
+  it("never leaks a substituted secret in a refused redirect error message", async () => {
+    const value = "sk-live-not-a-real-token-123";
+    const fetch = vi.fn<PluginFetchAdapter>(
+      async () => new Response("moved", { status: 302, statusText: "Found" })
+    );
+    const error = await pluginFetch(
+      {
+        url: "https://api.example.com/bot<TOKEN>",
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: value }), fetch }
+    ).then(
+      () => {
+        throw new Error("expected a refusal");
+      },
+      (e: unknown) => e as { message?: string; code?: string }
+    );
+    expect(error.code).toBe("network-error");
+    expect(error.message).toBe("redirect refused");
+    expect(String(error.message)).not.toContain(value);
+  });
+
+  it("replaces a substituted secret in returned header values and statusText, but not the body", async () => {
+    const value = "sk-live-not-a-real-token-123";
+    const fetch = vi.fn<PluginFetchAdapter>(
+      async () =>
+        new Response(dripStream(`body ${value}`), {
+          status: 200,
+          statusText: `OK ${value}`,
+          headers: { "x-echo": `prefix ${value} suffix` },
+        })
+    );
+    const stream = await pluginFetch(
+      {
+        url: "https://api.example.com/bot<TOKEN>",
+        secretPlaceholders: { "<TOKEN>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: value }), fetch }
+    );
+    expect(stream.result.statusText).toBe("OK <TOKEN>");
+    expect(stream.result.headers["x-echo"]).toBe("prefix <TOKEN> suffix");
+    expect((await collect(stream.body)).join("")).toBe(`body ${value}`);
+  });
+
+  it.each([
+    ["host", "https://<T>.example.com/x"],
+    ["userinfo", "https://<T>@api.example.com/x"],
+    ["port", "https://api.example.com:<T>/x"],
+    ["fragment", "https://api.example.com/x#<T>"],
+  ])("refuses invalid-params and sends nothing for a placeholder in the %s", async (_part, url) => {
+    const fetch = vi.fn<PluginFetchAdapter>();
+    await expect(
+      pluginFetch(
+        { url, secretPlaceholders: { "<T>": "token" } },
+        { pluginId: "p1", store: storeWith({ token: "8080" }), fetch }
+      )
+    ).rejects.toMatchObject({ code: "invalid-params" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("replaces the percent-encoded form a server echoes back from the path or query", async () => {
+    const fetch = vi.fn<PluginFetchAdapter>(
+      async () =>
+        new Response(null, {
+          status: 200,
+          statusText: "OK",
+          headers: { "x-path": "/a%2Fb:c", "x-query": "k=a%2Fb%3Ac" },
+        })
+    );
+    const stream = await pluginFetch(
+      {
+        url: "https://api.example.com/<T>?k=<T>",
+        secretPlaceholders: { "<T>": "token" },
+      },
+      { pluginId: "p1", store: storeWith({ token: "a/b:c" }), fetch }
+    );
+    expect(fetch.mock.calls[0]?.[0]).toBe("https://api.example.com/a%2Fb:c?k=a%2Fb%3Ac");
+    expect(stream.result.headers["x-path"]).toBe("/<T>");
+    expect(stream.result.headers["x-query"]).toBe("k=<T>");
+  });
+});
+
 describe("pluginFetch(): the request", () => {
   it("passes the method, body, and Plugin headers through", async () => {
     let init: RequestInit | undefined;

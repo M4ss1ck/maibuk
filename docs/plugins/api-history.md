@@ -25,5 +25,6 @@ What each Plugin API patch added. Before 1.0 a patch is additive (ADR 0029), so 
 - **0.1.21**: adds `delivered` to the `keys.claimVolume` result, true where the volume keys reach the Plugin's Commands (#999), additive: a `^0.1.20` Plugin keeps loading.
 - **0.1.22**: adds `library.books.create`, so a Plugin creates an empty Book it then fills with Chapters, and `library.books.importEpub`, so a Plugin imports an EPUB it holds a File Grant for through Maibuk's own EPUB Import (#1453), additive: a `^0.1.21` Plugin keeps loading.
 - **0.1.23**: adds `responseType: "arrayBuffer"` to `network.fetch`, so a Plugin reads the response body as raw bytes in ArrayBuffer chunks (#1454), additive: a `^0.1.22` Plugin keeps loading.
+- **0.1.24**: adds `secretPlaceholders` to `network.fetch`, so the host substitutes a Plugin Secret into the URL path and query and into the body for APIs that take a credential there (#1455, ADR 0088), additive: a `^0.1.23` Plugin keeps loading.
 
 This page preserves the version history that used to live in the header of `src/test/unit/features/plugins/plugin-api-version.test.ts`, deleted under ADR 0045.
