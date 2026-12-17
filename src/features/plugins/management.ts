@@ -6,6 +6,7 @@ import {
   disablePlugin,
   enablePlugin,
   getPluginApproval,
+  grantRuntimeNetworkHost,
   keepRuntimeNetworkHosts,
   recordStartupError,
   removePluginApproval,
@@ -695,6 +696,24 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
               ...state.plugins[pluginId],
               approval: next,
               running: next.enabled ? state.plugins[pluginId].running : false,
+            },
+          },
+        }));
+      },
+
+      async grantRuntimeHost(pluginId, host) {
+        const entry = get().plugins[pluginId];
+        if (!entry?.approval) return;
+        const next = grantRuntimeNetworkHost(entry.approval, host);
+        if (next === entry.approval) return;
+        savePluginApproval(next);
+        emitPermissionsChanged(pluginId);
+        set((state) => ({
+          plugins: {
+            ...state.plugins,
+            [pluginId]: {
+              ...state.plugins[pluginId],
+              approval: next,
             },
           },
         }));

@@ -83,7 +83,9 @@ describe("PLUGIN_API_TABLE", () => {
       } else if (UNGATED.has(namespace)) {
         expect(row.permission, row.id).toBeNull();
       } else if (namespace === "network") {
-        expect(row.permission, row.id).toBe("network");
+        expect(row.permission, row.id).toBe(
+          row.id === "network.requestHost" ? "hosts:request" : "network"
+        );
       } else {
         expect(PLUGIN_PERMISSION_NAMES, row.id).toContain(row.permission);
       }

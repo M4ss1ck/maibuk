@@ -239,6 +239,7 @@ export interface PluginManagement {
     optionalGranted?: readonly PluginPermissionId[]
   ): Promise<PluginApproveResult>;
   revoke(pluginId: string, permission: PluginPermissionId): Promise<void>;
+  grantRuntimeHost(pluginId: string, host: string): Promise<void>;
   enable(pluginId: string): Promise<void>;
   disable(pluginId: string): void;
   restart(pluginId: string): Promise<void>;

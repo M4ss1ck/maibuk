@@ -71,7 +71,7 @@ function refusal(
   return { code, message, ...extra };
 }
 
-function hostMatches(host: string, pattern: string): boolean {
+export function hostMatches(host: string, pattern: string): boolean {
   if (pattern.startsWith("*.")) return host.endsWith(pattern.slice(1));
   return host === pattern;
 }
@@ -253,14 +253,11 @@ export function createPluginBroker(options: PluginBrokerOptions): PluginBroker {
   }
 
   function holdsNetworkHost(host: string): boolean {
+    const runtimeAllowed = holds("hosts:request");
     for (const current of granted()) {
-      if (
-        current.startsWith("network:") &&
-        declared.includes(current) &&
-        hostMatches(host, current.slice(8))
-      ) {
-        return true;
-      }
+      if (!current.startsWith("network:")) continue;
+      if (!declared.includes(current) && !runtimeAllowed) continue;
+      if (hostMatches(host, current.slice(8))) return true;
     }
     return false;
   }
