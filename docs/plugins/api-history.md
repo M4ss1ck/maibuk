@@ -27,5 +27,6 @@ What each Plugin API patch added. Before 1.0 a patch is additive (ADR 0029), so 
 - **0.1.23**: adds `responseType: "arrayBuffer"` to `network.fetch`, so a Plugin reads the response body as raw bytes in ArrayBuffer chunks (#1454), additive: a `^0.1.22` Plugin keeps loading.
 - **0.1.24**: adds `secretPlaceholders` to `network.fetch`, so the host substitutes a Plugin Secret into the URL path and query and into the body for APIs that take a credential there (#1455, ADR 0088), additive: a `^0.1.23` Plugin keeps loading.
 - **0.1.25**: adds `network.requestHost` and the `hosts:request` Plugin Permission, so a Plugin asks the author for a host it could not name in advance (#1456, ADR 0089), additive: a `^0.1.24` Plugin keeps loading.
+- **0.1.26**: adds Canvas content: `library.canvases.get` returns the Canvas nodes and Connections (with `includeImageSrc` for Canvas Image data), and `library.canvases.nodes.add`, `.update`, `.remove` and `library.canvases.edges.add`, `.update`, `.remove` write one node or Connection at a time with a required `expectedUpdatedAt` (#1457, ADR 0022 amendment), additive: a `^0.1.25` Plugin keeps loading.
 
 This page preserves the version history that used to live in the header of `src/test/unit/features/plugins/plugin-api-version.test.ts`, deleted under ADR 0045.
