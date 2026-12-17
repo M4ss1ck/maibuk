@@ -299,3 +299,5 @@ Governs: `plugins/maibuk-mcp/test-support.ts`
 ### Amendment: the Plugin API now exposes Canvas content (2026-12-17)
 
 The ADR 0022 amendment (#1457) puts Canvas nodes on the Plugin API, and `library.search` results carry a `cardId` that matches a node id in `library.canvases.get`. The reason above no longer holds; the MCP Plugin keeps printing Canvas hits without a card reference until its own follow-up adds a tool that takes one.
+
+Governs: `plugins/maibuk-mcp/search.ts`
