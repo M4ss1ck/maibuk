@@ -831,6 +831,151 @@ export interface PluginCanvasContent {
 
 export interface PluginCanvas extends PluginCanvasSummary, PluginCanvasContent {}
 
+export type PluginContentFragment = { text: string } | { html: string };
+
+export interface PluginCanvasWriteTarget {
+  canvasId: string;
+  expectedUpdatedAt: number;
+}
+
+export interface PluginCanvasAddNodeBase extends PluginCanvasWriteTarget {
+  position: { x: number; y: number };
+}
+
+export interface PluginCanvasAddTextNodeInput extends PluginCanvasAddNodeBase {
+  kind: "text";
+  content: PluginContentFragment;
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+}
+
+export interface PluginCanvasAddReferenceNodeInput extends PluginCanvasAddNodeBase {
+  kind: "reference";
+  source: string;
+  targetId: string;
+  label?: string;
+}
+
+export interface PluginCanvasAddImageNodeInput extends PluginCanvasAddNodeBase {
+  kind: "image";
+  bytes: ArrayBuffer;
+  alt?: string;
+  fileName?: string;
+}
+
+export interface PluginCanvasAddLabelNodeInput extends PluginCanvasAddNodeBase {
+  kind: "label";
+  text: string;
+  font?: string;
+  size?: number;
+  color?: string;
+  weight?: PluginCanvasLabelNode["weight"];
+  align?: PluginCanvasLabelNode["align"];
+  sizing?: PluginCanvasLabelNode["sizing"];
+  width?: number;
+  bend?: number;
+  rotation?: number;
+}
+
+export interface PluginCanvasAddWidgetNodeInput extends PluginCanvasAddNodeBase {
+  kind: "widget";
+  html: string;
+  width?: number;
+  height?: number;
+  live?: boolean;
+  permissions?: Partial<PluginCanvasWidgetPermissions>;
+  fitLimits?: PluginCanvasWidgetFitLimits;
+}
+
+export type PluginCanvasAddNodeInput =
+  | PluginCanvasAddTextNodeInput
+  | PluginCanvasAddReferenceNodeInput
+  | PluginCanvasAddImageNodeInput
+  | PluginCanvasAddLabelNodeInput
+  | PluginCanvasAddWidgetNodeInput;
+
+export interface PluginCanvasNodePatchBase {
+  position?: { x: number; y: number };
+}
+
+export interface PluginCanvasTextNodePatch extends PluginCanvasNodePatchBase {
+  kind: "text";
+  content?: PluginContentFragment;
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+}
+
+export interface PluginCanvasReferenceNodePatch extends PluginCanvasNodePatchBase {
+  kind: "reference";
+  source?: string;
+  targetId?: string;
+  label?: string;
+}
+
+export interface PluginCanvasImageNodePatch extends PluginCanvasNodePatchBase {
+  kind: "image";
+  bytes?: ArrayBuffer;
+  alt?: string;
+  fileName?: string;
+}
+
+export interface PluginCanvasLabelNodePatch extends PluginCanvasNodePatchBase {
+  kind: "label";
+  text?: string;
+  font?: string;
+  size?: number;
+  color?: string;
+  weight?: PluginCanvasLabelNode["weight"];
+  align?: PluginCanvasLabelNode["align"];
+  sizing?: PluginCanvasLabelNode["sizing"];
+  width?: number;
+  bend?: number;
+  rotation?: number;
+}
+
+export interface PluginCanvasWidgetNodePatch extends PluginCanvasNodePatchBase {
+  kind: "widget";
+  html?: string;
+  width?: number;
+  height?: number;
+  live?: boolean;
+  permissions?: Partial<PluginCanvasWidgetPermissions>;
+  fitLimits?: PluginCanvasWidgetFitLimits;
+}
+
+export type PluginCanvasNodePatch =
+  | PluginCanvasTextNodePatch
+  | PluginCanvasReferenceNodePatch
+  | PluginCanvasImageNodePatch
+  | PluginCanvasLabelNodePatch
+  | PluginCanvasWidgetNodePatch;
+
+export interface PluginCanvasUpdateNodeInput extends PluginCanvasWriteTarget {
+  nodeId: string;
+  patch: PluginCanvasNodePatch;
+}
+
+export interface PluginCanvasRemoveNodeInput extends PluginCanvasWriteTarget {
+  nodeId: string;
+}
+
+export type PluginCanvasEdgeFields = Omit<PluginCanvasEdge, "id">;
+
+export type PluginCanvasAddEdgeInput = PluginCanvasWriteTarget & PluginCanvasEdgeFields;
+
+export type PluginCanvasEdgePatch = Partial<PluginCanvasEdgeFields>;
+
+export interface PluginCanvasUpdateEdgeInput extends PluginCanvasWriteTarget {
+  edgeId: string;
+  patch: PluginCanvasEdgePatch;
+}
+
+export interface PluginCanvasRemoveEdgeInput extends PluginCanvasWriteTarget {
+  edgeId: string;
+}
+
 export type PluginEntityKind = "book" | "chapter" | "note" | "canvas";
 
 export interface PluginEntityTarget {
