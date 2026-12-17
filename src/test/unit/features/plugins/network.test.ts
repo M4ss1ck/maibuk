@@ -370,6 +370,8 @@ describe("pluginFetch(): secret placeholder injection", () => {
     ["userinfo", "https://<T>@api.example.com/x"],
     ["port", "https://api.example.com:<T>/x"],
     ["fragment", "https://api.example.com/x#<T>"],
+    ["userinfo of a URL with no slashes", "https:u<T>@api.example.com/x"],
+    ["port of a URL with no slashes", "https:api.example.com:<T>/x"],
   ])("refuses invalid-params and sends nothing for a placeholder in the %s", async (_part, url) => {
     const fetch = vi.fn<PluginFetchAdapter>();
     await expect(

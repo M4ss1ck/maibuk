@@ -321,7 +321,11 @@ export async function pluginFetch(
     } catch {
       throw invalidParams("Invalid URL after secret substitution");
     }
-    if (substituted.origin !== original.origin) {
+    if (
+      substituted.origin !== original.origin ||
+      substituted.username !== original.username ||
+      substituted.password !== original.password
+    ) {
       throw invalidParams("Secret placeholder changed the URL origin");
     }
     const valueToPlaceholder = new Map<string, string>();
