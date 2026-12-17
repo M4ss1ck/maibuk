@@ -179,7 +179,7 @@ export function approveBuiltInCopy(
   };
 }
 
-function declaredNetworkHosts(manifest: PluginManifest): ReadonlySet<string> {
+function declaredNetworkHosts(manifest: Pick<PluginManifest, "permissions">): ReadonlySet<string> {
   return new Set(
     [...manifest.permissions.required, ...manifest.permissions.optional].filter((permission) =>
       permission.startsWith(NETWORK_PERMISSION_PREFIX)
@@ -187,7 +187,10 @@ function declaredNetworkHosts(manifest: PluginManifest): ReadonlySet<string> {
   );
 }
 
-export function runtimeNetworkHosts(approval: PluginApproval, manifest: PluginManifest): string[] {
+export function runtimeNetworkHosts(
+  approval: PluginApproval,
+  manifest: Pick<PluginManifest, "permissions">
+): string[] {
   const declared = declaredNetworkHosts(manifest);
   return approval.granted
     .filter(

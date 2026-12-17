@@ -83,11 +83,7 @@ function entry(manifest: PluginManifest, record: PluginApproval): PluginManageme
 function setup(manifest = manifestWith(), record = approval(["library:read", "hosts:request"])) {
   savePluginApproval(record);
   usePluginManagementStore.setState({ plugins: { [PLUGIN_ID]: entry(manifest, record) } });
-  const requestHost = createPluginHandlers({
-    id: PLUGIN_ID,
-    name: manifest.name,
-    contributes: {},
-  })["network.requestHost"];
+  const requestHost = createPluginHandlers(manifest)["network.requestHost"];
   if (!requestHost) throw new Error("network.requestHost is not wired");
   return { requestHost };
 }
@@ -105,6 +101,20 @@ afterEach(() => {
 });
 
 describe("network.requestHost", () => {
+  it("asks and grants when Settings never loaded the management store", async () => {
+    const manifest = manifestWith();
+    savePluginApproval(approval(["library:read", "hosts:request"]));
+    const requestHost = createPluginHandlers(manifest)["network.requestHost"];
+    if (!requestHost) throw new Error("network.requestHost is not wired");
+
+    const pending = requestHost({ host: "self.example.com" }, context);
+    await vi.waitFor(() => expect(usePluginHostConsentStore.getState().requests).toHaveLength(1));
+    answerNetworkHostConsent(usePluginHostConsentStore.getState().requests[0].id, true);
+
+    await expect(pending).resolves.toEqual({ approved: true });
+    expect(getPluginApproval(PLUGIN_ID)?.granted).toContain("network:self.example.com");
+  });
+
   it("refuses a scheme, port, path, or wildcard with invalid-params and asks nothing", async () => {
     const { requestHost } = setup();
 

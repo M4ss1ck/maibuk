@@ -129,7 +129,8 @@ async function runClipboard<T>(
   }
 }
 
-export type PluginHandlersManifest = Pick<PluginManifest, "id" | "name" | "contributes">;
+export type PluginHandlersManifest = Pick<PluginManifest, "id" | "name" | "contributes"> &
+  Partial<Pick<PluginManifest, "permissions">>;
 
 export function assertDeclaredCommand(
   manifest: Pick<PluginManifest, "contributes">,
@@ -272,9 +273,8 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
           message: "host: must be one hostname, without a scheme, port, path, or wildcard",
         });
       }
-      const entry = usePluginManagementStore.getState().plugins[pluginId];
-      const approval = entry?.approval;
-      if (!entry || !approval) {
+      const approval = getPluginApproval(pluginId);
+      if (!approval) {
         throw new PluginApiError({
           code: "internal-error",
           message: `No Plugin approval for ${pluginId}`,
@@ -284,14 +284,14 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
         (permission) => permission.startsWith("network:") && hostMatches(h, permission.slice(8))
       );
       if (held) return { approved: true };
-      const declared = [
-        ...entry.manifest.permissions.required,
-        ...entry.manifest.permissions.optional,
-      ].filter((permission) => permission.startsWith("network:"));
+      const permissions = manifest.permissions ?? { required: [], optional: [] };
+      const declared = [...permissions.required, ...permissions.optional].filter((permission) =>
+        permission.startsWith("network:")
+      );
       if (declared.some((permission) => hostMatches(h, permission.slice(8)))) {
         return { approved: false };
       }
-      if (runtimeNetworkHosts(approval, entry.manifest).length >= 20) {
+      if (runtimeNetworkHosts(approval, { permissions }).length >= 20) {
         throw new PluginApiError({
           code: "conflict",
           message: "A Plugin holds at most 20 runtime hosts",
@@ -299,7 +299,7 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       }
       const approved = await requestNetworkHostConsent({
         pluginId,
-        pluginName: entry.manifest.name,
+        pluginName: manifest.name,
         host: h,
       });
       if (approved) await usePluginManagementStore.getState().grantRuntimeHost(pluginId, h);

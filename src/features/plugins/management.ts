@@ -702,12 +702,13 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
       },
 
       async grantRuntimeHost(pluginId, host) {
-        const entry = get().plugins[pluginId];
-        if (!entry?.approval) return;
-        const next = grantRuntimeNetworkHost(entry.approval, host);
-        if (next === entry.approval) return;
+        const approval = getPluginApproval(pluginId);
+        if (!approval) return;
+        const next = grantRuntimeNetworkHost(approval, host);
+        if (next === approval) return;
         savePluginApproval(next);
         emitPermissionsChanged(pluginId);
+        if (get().plugins[pluginId] === undefined) return;
         set((state) => ({
           plugins: {
             ...state.plugins,
