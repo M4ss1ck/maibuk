@@ -823,6 +823,79 @@ Methods:
 
 None.
 
+## `maibuk-card`
+
+A titled container for other nodes.
+
+- Component: `Card`
+- Category: `organization`
+- Host: `Card`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | At most 512 characters. The card's heading. |
+| `children` | `ReactNode` | no | Content inside the card. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
+## `maibuk-timeline`
+
+An ordered list of dated entries.
+
+- Component: `Timeline`
+- Category: `organization`
+- Host: `Timeline`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | At most 512 characters. Accessible name. |
+| `children` | `ReactNode` | no | `TimelineItem` nodes. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
+## `maibuk-timeline-item`
+
+One Timeline entry.
+
+- Component: `TimelineItem`
+- Category: `organization`
+- Host: `TimelineItem`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | At most 512 characters. The entry's heading. |
+| `time` | `number` | no | Between -8640000000000000 and 8640000000000000. Unix epoch milliseconds, formatted by the host as a date and time for the user's locale. |
+| `children` | `ReactNode` | no | Optional body. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
 ## `maibuk-modal`
 
 A modal dialog that contains focus and returns it to its trigger.
@@ -1001,6 +1074,56 @@ Props:
 | `description` | `string` | no | At most 1024 characters. |
 | `icon` | `string` | no | At most 64 characters. |
 | `children` | `ReactNode` | no | An optional call to action. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
+## `maibuk-stat`
+
+A labeled figure with an optional change.
+
+- Component: `Stat`
+- Category: `feedback`
+- Host: `Stat`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | At most 512 characters. The figure's label. |
+| `value` | `number` | yes | The figure, formatted by the host for the user's locale. |
+| `delta` | `number` | no | A signed change, formatted with its sign. |
+| `tone` | `"neutral" \| "info" \| "success" \| "warning" \| "danger"` | no | One of `neutral`, `info`, `success`, `warning`, `danger`. Colors the delta; defaults to `neutral`. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
+
+## `maibuk-badge`
+
+A short status label.
+
+- Component: `Badge`
+- Category: `feedback`
+- Host: `Badge`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `label` | `string` | yes | At most 64 characters. The badge's text. |
+| `tone` | `"neutral" \| "info" \| "success" \| "warning" \| "danger"` | no | One of `neutral`, `info`, `success`, `warning`, `danger`. Colors the badge; defaults to `neutral`. |
 
 Events:
 

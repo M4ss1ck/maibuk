@@ -32,6 +32,9 @@ export const PLUGIN_UI_TAGS = [
   "maibuk-collection-row",
   "maibuk-table",
   "maibuk-table-row",
+  "maibuk-card",
+  "maibuk-timeline",
+  "maibuk-timeline-item",
   "maibuk-modal",
   "maibuk-confirm-dialog",
   "maibuk-popover",
@@ -39,6 +42,8 @@ export const PLUGIN_UI_TAGS = [
   "maibuk-progress-bar",
   "maibuk-status",
   "maibuk-empty-state",
+  "maibuk-stat",
+  "maibuk-badge",
   "maibuk-surface",
   "maibuk-frame",
 ] as const;
@@ -351,6 +356,29 @@ export interface PluginUiElementProps {
     /** Cell text keyed by column value, in column order. */
     cells: readonly PluginUiOption[];
   };
+  /** A titled container for other nodes. */
+  "maibuk-card": {
+    /** The card's heading. */
+    title: string;
+    /** Content inside the card. */
+    children?: ReactNode;
+  };
+  /** An ordered list of dated entries. */
+  "maibuk-timeline": {
+    /** Accessible name. */
+    label: string;
+    /** `TimelineItem` nodes. */
+    children?: ReactNode;
+  };
+  /** One Timeline entry. */
+  "maibuk-timeline-item": {
+    /** The entry's heading. */
+    title: string;
+    /** Unix epoch milliseconds, formatted by the host as a date and time for the user's locale. */
+    time?: number;
+    /** Optional body. */
+    children?: ReactNode;
+  };
   /** A modal dialog that contains focus and returns it to its trigger. Keyboard-interactive. */
   "maibuk-modal": {
     title: string;
@@ -414,6 +442,24 @@ export interface PluginUiElementProps {
     /** An optional call to action. */
     children?: ReactNode;
   };
+  /** A labeled figure with an optional change. */
+  "maibuk-stat": {
+    /** The figure's label. */
+    label: string;
+    /** The figure, formatted by the host for the user's locale. */
+    value: number;
+    /** A signed change, formatted with its sign. */
+    delta?: number;
+    /** Colors the delta; defaults to `neutral`. */
+    tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  };
+  /** A short status label. */
+  "maibuk-badge": {
+    /** The badge's text. */
+    label: string;
+    /** Colors the badge; defaults to `neutral`. */
+    tone?: "neutral" | "info" | "success" | "warning" | "danger";
+  };
   /** A themed region whose CSS is isolated to it. */
   "maibuk-surface": {
     /** CSS scoped to this surface; it cannot reach Maibuk or another Plugin. */
@@ -463,6 +509,9 @@ export interface PluginUiComponents {
   CollectionRow: ComponentType<PluginUiElementProps["maibuk-collection-row"]>;
   Table: ComponentType<PluginUiElementProps["maibuk-table"]>;
   TableRow: ComponentType<PluginUiElementProps["maibuk-table-row"]>;
+  Card: ComponentType<PluginUiElementProps["maibuk-card"]>;
+  Timeline: ComponentType<PluginUiElementProps["maibuk-timeline"]>;
+  TimelineItem: ComponentType<PluginUiElementProps["maibuk-timeline-item"]>;
   Modal: ComponentType<PluginUiElementProps["maibuk-modal"]>;
   ConfirmDialog: ComponentType<PluginUiElementProps["maibuk-confirm-dialog"]>;
   Popover: ComponentType<PluginUiElementProps["maibuk-popover"]>;
@@ -470,6 +519,8 @@ export interface PluginUiComponents {
   ProgressBar: ComponentType<PluginUiElementProps["maibuk-progress-bar"]>;
   Status: ComponentType<PluginUiElementProps["maibuk-status"]>;
   EmptyState: ComponentType<PluginUiElementProps["maibuk-empty-state"]>;
+  Stat: ComponentType<PluginUiElementProps["maibuk-stat"]>;
+  Badge: ComponentType<PluginUiElementProps["maibuk-badge"]>;
   Surface: ComponentType<PluginUiElementProps["maibuk-surface"]>;
   Frame: ComponentType<PluginUiElementProps["maibuk-frame"]>;
 }
