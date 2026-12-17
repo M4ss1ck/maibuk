@@ -3162,6 +3162,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-network-binary",
+    area: "plugins",
+    workflow:
+      'A Plugin\'s `network.fetch` with responseType "arrayBuffer" on a granted host returns the response body as raw bytes: non-UTF-8 bytes arrive exactly, unchanged by any text decoding; asserts: the status, byte length, and hex of the bytes the Plugin received; persists: no',
+    edges: [],
+    terms: ["Plugin", "Plugin Permission"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "plugins-network-refused",
     area: "plugins",
     workflow:

@@ -17,6 +17,7 @@ const REQUIRED_PERMISSIONS: PluginPermissionId[] = [
 const GRANTED_PERMISSIONS: PluginPermissionId[] = [...REQUIRED_PERMISSIONS, "clipboard"];
 
 const GRANTED_ROUTE = "https://api.fixture.test/**";
+const GRANTED_BYTES_ROUTE = "https://api.fixture.test/bytes";
 const UNGRANTED_ROUTE = "https://evil.fixture.test/**";
 const REMEMBER_LABEL = "Remember credentials on this device";
 const SECRET_VALUE = "fixture-secret-7c1f9a";
@@ -25,6 +26,10 @@ const CLIPBOARD_MARK = "Clipboard: round trip: fixture clipboard text";
 const FIRST_EVENT = `event: first\ndata: ${"a".repeat(40_000)}\n\n`;
 const LAST_EVENT = `event: second\ndata: ${"b".repeat(40_000)}END-OF-STREAM\n\n`;
 const SSE_BODY = FIRST_EVENT + LAST_EVENT;
+const BINARY_BODY = Buffer.from([
+  0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28, 0xa0, 0xa1, 0xe2, 0x28, 0xa1, 0xf0, 0x28, 0x8c, 0xbc, 0x00,
+]);
+const BINARY_LINE = "Binary: 200 16 fffe0080c328a0a1e228a1f0288cbc00";
 
 async function openFixturePage(page: Page): Promise<void> {
   await seedSettings(page, { lastPath: null });
@@ -117,6 +122,29 @@ test.describe("fixture-everything secret header injection @wf:plugins-network-se
     const body = await page.locator("code", { hasText: "END-OF-STREAM" }).textContent();
     expect(body).toBe(SSE_BODY);
     await expect(page.getByText("Leak: absent")).toBeVisible();
+  });
+});
+
+test.describe("fixture-everything binary response @wf:plugins-network-binary @sandbox", () => {
+  test.use({
+    library: "empty",
+    plugins: ["fixture-everything"],
+    pluginApprovals: [{ pluginId: "fixture-everything", granted: GRANTED_PERMISSIONS }],
+  });
+
+  test("returns the response body as raw bytes", async ({ page }) => {
+    await page.route(GRANTED_BYTES_ROUTE, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/octet-stream",
+        body: BINARY_BODY,
+      })
+    );
+
+    await openFixturePage(page);
+    await pressPluginButton(page, "Fetch granted bytes");
+
+    await expect(page.getByText(BINARY_LINE)).toBeVisible({ timeout: 15_000 });
   });
 });
 
