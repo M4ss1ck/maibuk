@@ -2471,6 +2471,43 @@ describe("Plugin lifecycle: intent idle grace", () => {
     });
   });
 
+  it("delays the five-minute idle stop of a surface Plugin while a call is in flight", async () => {
+    let answerCommand: () => void = () => undefined;
+    const h = await createHarness({
+      approved: [makePlugin("surface-page", { lifecycle: "on-demand", ...pagePluginOverrides() })],
+      configureFrame: (frame) => {
+        frame.hostRequestAnswer = async (method) => {
+          if (method !== "command.run") return "pong";
+          await new Promise<void>((resolve) => {
+            answerCommand = resolve;
+          });
+          return null;
+        };
+      },
+    });
+    await launchAll(h);
+    await readyFromPage(h, "surface-page");
+
+    const run = h.lifecycle
+      .runtime("surface-page")
+      ?.broker.request("command.run", { command: "open", context: {} });
+    h.lifecycle.surfaceLeft("surface-page", "page:report");
+    await advance(IDLE_STOP_MS * 2);
+    expect(h.lifecycle.state("surface-page")?.status).toBe("ready");
+
+    answerCommand();
+    await run;
+    await advance(IDLE_STOP_MS - 500);
+    expect(h.lifecycle.state("surface-page")?.status).toBe("ready");
+
+    await advance(1_000);
+    expect(h.lifecycle.state("surface-page")).toEqual({
+      status: "stopped",
+      reason: "idle",
+      refusal: null,
+    });
+  });
+
   it("delays the grace stop while a Plugin call is still being answered", async () => {
     let finishCall: () => void = () => undefined;
     const h = await createHarness({
