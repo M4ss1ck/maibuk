@@ -400,6 +400,358 @@ Output:
 } | null
 ```
 
+### `library.canvases.nodes.add`
+
+Adds one Text Box, Canvas Reference, Canvas Image, Canvas Label, or Canvas Widget to a Canvas through the Canvas write path and returns the id the host generates. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. Image bytes are encoded like an image the author adds.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  position: {
+    x: number;
+    y: number;
+  };
+  kind: "text";
+  /** Plain text, or an HTML fragment the host sanitizes. */
+  content: {
+    text: string;
+  } | {
+    /** Sanitized by the host before it lands. */
+    html: string;
+  };
+  textColor?: string;
+  backgroundColor?: string;
+  width?: number;
+} | {
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  position: {
+    x: number;
+    y: number;
+  };
+  kind: "reference";
+  source: string;
+  targetId: string;
+  label?: string;
+} | {
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  position: {
+    x: number;
+    y: number;
+  };
+  kind: "image";
+  /** ArrayBuffer of the requested bytes; shorter than asked at the end of the file. */
+  bytes: ArrayBuffer;
+  alt?: string;
+  fileName?: string;
+} | {
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  position: {
+    x: number;
+    y: number;
+  };
+  kind: "label";
+  text: string;
+  font?: string;
+  size?: number;
+  color?: string;
+  weight?: "normal" | "bold";
+  align?: "left" | "center" | "right";
+  sizing?: "auto" | "fixed";
+  width?: number;
+  bend?: number;
+  rotation?: number;
+} | {
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  position: {
+    x: number;
+    y: number;
+  };
+  kind: "widget";
+  html: string;
+  width?: number;
+  height?: number;
+  live?: boolean;
+  permissions?: {
+    network?: boolean;
+    forms?: boolean;
+    modals?: boolean;
+    popups?: boolean;
+    downloads?: boolean;
+  };
+  fitLimits?: {
+    minWidth: number;
+    maxWidth: number;
+    minHeight: number;
+    maxHeight: number;
+  };
+}
+```
+
+Output:
+
+```ts
+{
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  updatedAt: number;
+}
+```
+
+### `library.canvases.nodes.update`
+
+Updates one Canvas node through the Canvas write path with a patch of its own kind. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write; also refused with conflict when the node is locked. */
+  expectedUpdatedAt: number;
+  nodeId: string;
+  patch: {
+    position?: {
+      x: number;
+      y: number;
+    };
+    kind: "text";
+    /** Plain text, or an HTML fragment the host sanitizes. */
+    content?: {
+      text: string;
+    } | {
+      /** Sanitized by the host before it lands. */
+      html: string;
+    };
+    textColor?: string;
+    backgroundColor?: string;
+    width?: number;
+  } | {
+    position?: {
+      x: number;
+      y: number;
+    };
+    kind: "reference";
+    source?: string;
+    targetId?: string;
+    label?: string;
+  } | {
+    position?: {
+      x: number;
+      y: number;
+    };
+    kind: "image";
+    /** ArrayBuffer of the requested bytes; shorter than asked at the end of the file. */
+    bytes?: ArrayBuffer;
+    alt?: string;
+    fileName?: string;
+  } | {
+    position?: {
+      x: number;
+      y: number;
+    };
+    kind: "label";
+    text?: string;
+    font?: string;
+    size?: number;
+    color?: string;
+    weight?: "normal" | "bold";
+    align?: "left" | "center" | "right";
+    sizing?: "auto" | "fixed";
+    width?: number;
+    bend?: number;
+    rotation?: number;
+  } | {
+    position?: {
+      x: number;
+      y: number;
+    };
+    kind: "widget";
+    html?: string;
+    width?: number;
+    height?: number;
+    live?: boolean;
+    permissions?: {
+      network?: boolean;
+      forms?: boolean;
+      modals?: boolean;
+      popups?: boolean;
+      downloads?: boolean;
+    };
+    fitLimits?: {
+      minWidth: number;
+      maxWidth: number;
+      minHeight: number;
+      maxHeight: number;
+    };
+  };
+}
+```
+
+Output:
+
+```ts
+{
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  updatedAt: number;
+}
+```
+
+### `library.canvases.nodes.remove`
+
+Removes one Canvas node and its Connections through the Canvas write path.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write; also refused with conflict when the node is locked. */
+  expectedUpdatedAt: number;
+  nodeId: string;
+}
+```
+
+Output:
+
+```ts
+{
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  updatedAt: number;
+}
+```
+
+### `library.canvases.edges.add`
+
+Adds a Connection between two Canvas nodes through the Canvas write path and returns the id the host generates.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  source: string;
+  target: string;
+  sourceHandle?: string;
+  targetHandle?: string;
+  label?: string;
+  directed?: boolean;
+  color?: string;
+  width?: 1 | 2 | 4 | 6;
+  lineStyle?: "solid" | "dashed" | "dotted";
+}
+```
+
+Output:
+
+```ts
+{
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  updatedAt: number;
+}
+```
+
+### `library.canvases.edges.update`
+
+Updates a Connection's endpoints, direction, caption, color, thickness, or line style through the Canvas write path.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  edgeId: string;
+  patch: {
+    source?: string;
+    target?: string;
+    sourceHandle?: string;
+    targetHandle?: string;
+    label?: string;
+    directed?: boolean;
+    color?: string;
+    width?: 1 | 2 | 4 | 6;
+    lineStyle?: "solid" | "dashed" | "dotted";
+  };
+}
+```
+
+Output:
+
+```ts
+{
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  updatedAt: number;
+}
+```
+
+### `library.canvases.edges.remove`
+
+Removes a Connection from a Canvas through the Canvas write path.
+
+- Plugin Permission: `library:write`
+- Effect: write
+- Refused with `library-unavailable` while the Library cannot be read or written
+
+Input:
+
+```ts
+{
+  canvasId: string;
+  /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+  expectedUpdatedAt: number;
+  edgeId: string;
+}
+```
+
+Output:
+
+```ts
+{
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  updatedAt: number;
+}
+```
+
 ### `library.search`
 
 Searches the Library's text with the same query and switches as Library Search: one row per matching item with a snippet, match counts, and a cursor for the next page. An invalid Regex comes back as an invalid-regex error, never a refusal. When bookId is given, only that Book's items come back and a page may hold fewer than limit results; follow nextCursor until it is absent. Canvases carry no Book, so a bookId filter never returns one.

@@ -13,6 +13,12 @@ export const PLUGIN_API_METHODS = [
   "library.notes.get",
   "library.canvases.list",
   "library.canvases.get",
+  "library.canvases.nodes.add",
+  "library.canvases.nodes.update",
+  "library.canvases.nodes.remove",
+  "library.canvases.edges.add",
+  "library.canvases.edges.update",
+  "library.canvases.edges.remove",
   "library.search",
   "library.books.update",
   "library.books.create",
@@ -338,6 +344,268 @@ export interface PluginApiMethods {
         lineStyle?: "solid" | "dashed" | "dotted";
       }[];
     } | null;
+  };
+  /** Adds one Text Box, Canvas Reference, Canvas Image, Canvas Label, or Canvas Widget to a Canvas through the Canvas write path and returns the id the host generates. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. Image bytes are encoded like an image the author adds. */
+  "library.canvases.nodes.add": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      position: {
+        x: number;
+        y: number;
+      };
+      kind: "text";
+      /** Plain text, or an HTML fragment the host sanitizes. */
+      content: {
+        text: string;
+      } | {
+        /** Sanitized by the host before it lands. */
+        html: string;
+      };
+      textColor?: string;
+      backgroundColor?: string;
+      width?: number;
+    } | {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      position: {
+        x: number;
+        y: number;
+      };
+      kind: "reference";
+      source: string;
+      targetId: string;
+      label?: string;
+    } | {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      position: {
+        x: number;
+        y: number;
+      };
+      kind: "image";
+      /** ArrayBuffer of the requested bytes; shorter than asked at the end of the file. */
+      bytes: ArrayBuffer;
+      alt?: string;
+      fileName?: string;
+    } | {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      position: {
+        x: number;
+        y: number;
+      };
+      kind: "label";
+      text: string;
+      font?: string;
+      size?: number;
+      color?: string;
+      weight?: "normal" | "bold";
+      align?: "left" | "center" | "right";
+      sizing?: "auto" | "fixed";
+      width?: number;
+      bend?: number;
+      rotation?: number;
+    } | {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      position: {
+        x: number;
+        y: number;
+      };
+      kind: "widget";
+      html: string;
+      width?: number;
+      height?: number;
+      live?: boolean;
+      permissions?: {
+        network?: boolean;
+        forms?: boolean;
+        modals?: boolean;
+        popups?: boolean;
+        downloads?: boolean;
+      };
+      fitLimits?: {
+        minWidth: number;
+        maxWidth: number;
+        minHeight: number;
+        maxHeight: number;
+      };
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Updates one Canvas node through the Canvas write path with a patch of its own kind. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. */
+  "library.canvases.nodes.update": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write; also refused with conflict when the node is locked. */
+      expectedUpdatedAt: number;
+      nodeId: string;
+      patch: {
+        position?: {
+          x: number;
+          y: number;
+        };
+        kind: "text";
+        /** Plain text, or an HTML fragment the host sanitizes. */
+        content?: {
+          text: string;
+        } | {
+          /** Sanitized by the host before it lands. */
+          html: string;
+        };
+        textColor?: string;
+        backgroundColor?: string;
+        width?: number;
+      } | {
+        position?: {
+          x: number;
+          y: number;
+        };
+        kind: "reference";
+        source?: string;
+        targetId?: string;
+        label?: string;
+      } | {
+        position?: {
+          x: number;
+          y: number;
+        };
+        kind: "image";
+        /** ArrayBuffer of the requested bytes; shorter than asked at the end of the file. */
+        bytes?: ArrayBuffer;
+        alt?: string;
+        fileName?: string;
+      } | {
+        position?: {
+          x: number;
+          y: number;
+        };
+        kind: "label";
+        text?: string;
+        font?: string;
+        size?: number;
+        color?: string;
+        weight?: "normal" | "bold";
+        align?: "left" | "center" | "right";
+        sizing?: "auto" | "fixed";
+        width?: number;
+        bend?: number;
+        rotation?: number;
+      } | {
+        position?: {
+          x: number;
+          y: number;
+        };
+        kind: "widget";
+        html?: string;
+        width?: number;
+        height?: number;
+        live?: boolean;
+        permissions?: {
+          network?: boolean;
+          forms?: boolean;
+          modals?: boolean;
+          popups?: boolean;
+          downloads?: boolean;
+        };
+        fitLimits?: {
+          minWidth: number;
+          maxWidth: number;
+          minHeight: number;
+          maxHeight: number;
+        };
+      };
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Removes one Canvas node and its Connections through the Canvas write path. */
+  "library.canvases.nodes.remove": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write; also refused with conflict when the node is locked. */
+      expectedUpdatedAt: number;
+      nodeId: string;
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Adds a Connection between two Canvas nodes through the Canvas write path and returns the id the host generates. */
+  "library.canvases.edges.add": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      source: string;
+      target: string;
+      sourceHandle?: string;
+      targetHandle?: string;
+      label?: string;
+      directed?: boolean;
+      color?: string;
+      width?: 1 | 2 | 4 | 6;
+      lineStyle?: "solid" | "dashed" | "dotted";
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Updates a Connection's endpoints, direction, caption, color, thickness, or line style through the Canvas write path. */
+  "library.canvases.edges.update": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      edgeId: string;
+      patch: {
+        source?: string;
+        target?: string;
+        sourceHandle?: string;
+        targetHandle?: string;
+        label?: string;
+        directed?: boolean;
+        color?: string;
+        width?: 1 | 2 | 4 | 6;
+        lineStyle?: "solid" | "dashed" | "dotted";
+      };
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Removes a Connection from a Canvas through the Canvas write path. */
+  "library.canvases.edges.remove": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      edgeId: string;
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
   };
   /** Searches the Library's text with the same query and switches as Library Search: one row per matching item with a snippet, match counts, and a cursor for the next page. An invalid Regex comes back as an invalid-regex error, never a refusal. When bookId is given, only that Book's items come back and a page may hold fewer than limit results; follow nextCursor until it is absent. Canvases carry no Book, so a bookId filter never returns one. */
   "library.search": {
@@ -1230,6 +1498,22 @@ export interface PluginApi {
       list(params?: PluginApiMethods["library.canvases.list"]["input"]): Promise<PluginApiMethods["library.canvases.list"]["output"]>;
       /** Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true. */
       get(params: PluginApiMethods["library.canvases.get"]["input"]): Promise<PluginApiMethods["library.canvases.get"]["output"]>;
+      nodes: {
+        /** Adds one Text Box, Canvas Reference, Canvas Image, Canvas Label, or Canvas Widget to a Canvas through the Canvas write path and returns the id the host generates. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. Image bytes are encoded like an image the author adds. */
+        add(params?: PluginApiMethods["library.canvases.nodes.add"]["input"]): Promise<PluginApiMethods["library.canvases.nodes.add"]["output"]>;
+        /** Updates one Canvas node through the Canvas write path with a patch of its own kind. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. */
+        update(params: PluginApiMethods["library.canvases.nodes.update"]["input"]): Promise<PluginApiMethods["library.canvases.nodes.update"]["output"]>;
+        /** Removes one Canvas node and its Connections through the Canvas write path. */
+        remove(params: PluginApiMethods["library.canvases.nodes.remove"]["input"]): Promise<PluginApiMethods["library.canvases.nodes.remove"]["output"]>;
+      };
+      edges: {
+        /** Adds a Connection between two Canvas nodes through the Canvas write path and returns the id the host generates. */
+        add(params: PluginApiMethods["library.canvases.edges.add"]["input"]): Promise<PluginApiMethods["library.canvases.edges.add"]["output"]>;
+        /** Updates a Connection's endpoints, direction, caption, color, thickness, or line style through the Canvas write path. */
+        update(params: PluginApiMethods["library.canvases.edges.update"]["input"]): Promise<PluginApiMethods["library.canvases.edges.update"]["output"]>;
+        /** Removes a Connection from a Canvas through the Canvas write path. */
+        remove(params: PluginApiMethods["library.canvases.edges.remove"]["input"]): Promise<PluginApiMethods["library.canvases.edges.remove"]["output"]>;
+      };
     };
     /** Searches the Library's text with the same query and switches as Library Search: one row per matching item with a snippet, match counts, and a cursor for the next page. An invalid Regex comes back as an invalid-regex error, never a refusal. When bookId is given, only that Book's items come back and a page may hold fewer than limit results; follow nextCursor until it is absent. Canvases carry no Book, so a bookId filter never returns one. */
     search(params: PluginApiMethods["library.search"]["input"]): Promise<PluginApiMethods["library.search"]["output"]>;
