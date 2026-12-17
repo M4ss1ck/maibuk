@@ -14,6 +14,7 @@ export { Select } from "@/components/ui/Select";
 export { Slider } from "@/components/ui/Slider";
 export { SortSelect } from "@/components/ui/SortSelect";
 export type { SortSelectOption } from "@/components/ui/SortSelect";
+export { Stat } from "@/components/ui/Stat";
 export { Switch } from "@/components/ui/Switch";
 export { ToastViewport, toast } from "@/components/ui/Toast";
 export { ReorderHandle } from "@/components/ui/ReorderHandle";

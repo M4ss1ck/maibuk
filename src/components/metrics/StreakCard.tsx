@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Stat } from "@/components/ui/Stat";
 import type { StreakAggregate } from "@/features/metrics/aggregates/types";
 
 interface StreakCardProps {
@@ -18,12 +19,7 @@ export function StreakCard({ aggregate, isLoading }: StreakCardProps) {
   return (
     <section className="grid gap-3 @sm:grid-cols-2 @4xl:grid-cols-4">
       {items.map(([label, value]) => (
-        <div key={label} className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">{t(label)}</p>
-          <p className="mt-2 text-3xl font-semibold tabular-nums">
-            {isLoading ? "..." : value.toLocaleString()}
-          </p>
-        </div>
+        <Stat key={label} label={t(label)} value={isLoading ? "..." : value.toLocaleString()} />
       ))}
     </section>
   );
