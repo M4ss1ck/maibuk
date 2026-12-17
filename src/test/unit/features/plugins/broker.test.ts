@@ -221,6 +221,39 @@ describe("Plugin Permission checks", () => {
       "permission-denied"
     );
   });
+
+  it("reaches a runtime host the manifest does not declare while hosts:request is held", async () => {
+    const { client } = setup({
+      declared: ["hosts:request"],
+      grantedAtStart: ["hosts:request", "network:self.example.com"],
+    });
+    await expect(client.network.fetch({ url: "https://self.example.com/status" })).resolves.toEqual(
+      {
+        status: 200,
+        statusText: "OK",
+        headers: {},
+      }
+    );
+  });
+
+  it("refuses a runtime host without hosts:request", async () => {
+    const { client } = setup({ declared: [], grantedAtStart: ["network:self.example.com"] });
+    const error = await refusal(client.network.fetch({ url: "https://self.example.com/status" }));
+    expect(error.code).toBe("permission-denied");
+    expect(error.permission).toBe("network:self.example.com");
+  });
+
+  it("refuses a runtime host after it is removed from granted, re-reading granted per call", async () => {
+    const { client, granted } = setup({
+      declared: ["hosts:request"],
+      grantedAtStart: ["hosts:request", "network:self.example.com"],
+    });
+    await expect(client.network.fetch({ url: "https://self.example.com/" })).resolves.toBeTruthy();
+    granted.delete("network:self.example.com");
+    expect((await refusal(client.network.fetch({ url: "https://self.example.com/" }))).code).toBe(
+      "permission-denied"
+    );
+  });
 });
 
 describe("Library write Plugin Permissions", () => {

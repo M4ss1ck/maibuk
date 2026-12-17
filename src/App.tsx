@@ -9,6 +9,7 @@ import { Embed } from "@/pages/Embed";
 import { PathTracker } from "@/components/PathTracker";
 import { PluginCommands } from "@/components/plugins/PluginCommands";
 import { PluginChangeNotices } from "@/components/plugins/PluginChangeNotices";
+import { PluginHostConsentDialog } from "@/components/plugins/PluginHostConsentDialog";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { ToastViewport } from "@/components/ui";
 import { ClickBadges, DictationLiveRegion } from "@/components/dictation";
@@ -154,6 +155,7 @@ function App() {
         <TutorialOffer />
         <ToastViewport />
         <PluginChangeNotices />
+        <PluginHostConsentDialog />
         <DictationLiveRegion />
         <ClickBadges />
       </StartupRedirect>

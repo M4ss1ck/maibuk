@@ -14,6 +14,7 @@ const PERMISSION_COPY_KEYS = {
   serve: "serve",
   "files:pick": "filesPick",
   "files:save": "filesSave",
+  "hosts:request": "hostsRequest",
   "system-notifications": "systemNotifications",
 } as const;
 

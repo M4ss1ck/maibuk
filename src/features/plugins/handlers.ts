@@ -1,5 +1,5 @@
 import { toast } from "@/components/ui/Toast";
-import { getPluginApproval } from "@/features/plugins/approvals";
+import { getPluginApproval, runtimeNetworkHosts } from "@/features/plugins/approvals";
 import {
   getPluginEditorContent,
   getPluginEditorSelection,
@@ -20,6 +20,8 @@ import {
 import { listPluginPdfFonts, readPluginPdfFont } from "@/features/plugins/fonts";
 import { currentPluginAppearance } from "@/features/plugins/appearance";
 import { currentPluginLanguage } from "@/features/plugins/language";
+import { requestNetworkHostConsent } from "@/features/plugins/host-consent";
+import { hostMatches, isPluginPermissionId } from "@/features/plugins/manifest-constants";
 import {
   checkpointPluginBook,
   createPluginBook,
@@ -127,7 +129,8 @@ async function runClipboard<T>(
   }
 }
 
-export type PluginHandlersManifest = Pick<PluginManifest, "id" | "name" | "contributes">;
+export type PluginHandlersManifest = Pick<PluginManifest, "id" | "name" | "contributes"> &
+  Partial<Pick<PluginManifest, "permissions">>;
 
 export function assertDeclaredCommand(
   manifest: Pick<PluginManifest, "contributes">,
@@ -262,6 +265,46 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
         store: pluginSecretStore(),
         fetch: await getPluginFetch(),
       }),
+    "network.requestHost": async ({ host }, { pluginId }) => {
+      const h = host.toLowerCase();
+      if (!isPluginPermissionId(`network:${h}`) || h.startsWith("*.")) {
+        throw new PluginApiError({
+          code: "invalid-params",
+          message: "host: must be one hostname, without a scheme, port, path, or wildcard",
+        });
+      }
+      const approval = getPluginApproval(pluginId);
+      if (!approval) {
+        throw new PluginApiError({
+          code: "internal-error",
+          message: `No Plugin approval for ${pluginId}`,
+        });
+      }
+      const held = approval.granted.some(
+        (permission) => permission.startsWith("network:") && hostMatches(h, permission.slice(8))
+      );
+      if (held) return { approved: true };
+      const permissions = manifest.permissions ?? { required: [], optional: [] };
+      const declared = [...permissions.required, ...permissions.optional].filter((permission) =>
+        permission.startsWith("network:")
+      );
+      if (declared.some((permission) => hostMatches(h, permission.slice(8)))) {
+        return { approved: false };
+      }
+      if (runtimeNetworkHosts(approval, { permissions }).length >= 20) {
+        throw new PluginApiError({
+          code: "conflict",
+          message: "A Plugin holds at most 20 runtime hosts",
+        });
+      }
+      const approved = await requestNetworkHostConsent({
+        pluginId,
+        pluginName: manifest.name,
+        host: h,
+      });
+      if (approved) await usePluginManagementStore.getState().grantRuntimeHost(pluginId, h);
+      return { approved };
+    },
     "toolbar.setPressed": ({ button, pressed }) => {
       assertToggleButton(manifest, button);
       setToolbarPressed(manifest.id, button, pressed);

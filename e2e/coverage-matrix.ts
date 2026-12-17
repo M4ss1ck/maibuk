@@ -2946,6 +2946,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-runtime-hosts",
+    area: "plugins",
+    workflow:
+      "A Plugin holding `hosts:request` asks for a runtime host from its page: the consent alertdialog names the Plugin and host, starts focus on Don't allow, and Tab to Allow then Enter grants it, so the Plugin's fetch to that host returns 200; Settings → Plugins → the Plugin's permissions lists the host under “Hosts you approved”, where revoking it removes the list, and a later fetch to the host is refused with the broker's `permission-denied` code; asserts: the dialog focus and Allow path, the approved fetch status, the listed runtime host, and the refusal after revoke; persists: yes (device-local approvals)",
+    edges: [],
+    terms: ["Plugin", "Plugin Permission", "Plugin Secret"],
+    shortcuts: [],
+    routes: ["/settings", "/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "plugins-tutorial-boundary",
     area: "plugins",
     workflow:

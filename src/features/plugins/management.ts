@@ -6,6 +6,8 @@ import {
   disablePlugin,
   enablePlugin,
   getPluginApproval,
+  grantRuntimeNetworkHost,
+  keepRuntimeNetworkHosts,
   recordStartupError,
   removePluginApproval,
   revokePermission,
@@ -656,7 +658,11 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
         if (review.status === "review-required") {
           return { ok: false, reason: "review-required" };
         }
-        const approval = approvePluginCopy(copy.manifest, copy.hash, copy.digests, optionalGranted);
+        const approval = keepRuntimeNetworkHosts(
+          current,
+          approvePluginCopy(copy.manifest, copy.hash, copy.digests, optionalGranted),
+          copy.manifest
+        );
         const builtIn = (await listBuiltIns()).get(pluginId);
         if (builtIn) approval.builtIn = { shippedHash: builtIn.hash };
         savePluginApproval(approval);
@@ -690,6 +696,25 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
               ...state.plugins[pluginId],
               approval: next,
               running: next.enabled ? state.plugins[pluginId].running : false,
+            },
+          },
+        }));
+      },
+
+      async grantRuntimeHost(pluginId, host) {
+        const approval = getPluginApproval(pluginId);
+        if (!approval) return;
+        const next = grantRuntimeNetworkHost(approval, host);
+        if (next === approval) return;
+        savePluginApproval(next);
+        emitPermissionsChanged(pluginId);
+        if (get().plugins[pluginId] === undefined) return;
+        set((state) => ({
+          plugins: {
+            ...state.plugins,
+            [pluginId]: {
+              ...state.plugins[pluginId],
+              approval: next,
             },
           },
         }));
@@ -770,7 +795,11 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
             : copy.manifest.permissions.optional.filter((permission) =>
                 optionalGranted.includes(permission)
               );
-        const next = approvePluginCopy(copy.manifest, copy.hash, copy.digests, keptOptional);
+        const next = keepRuntimeNetworkHosts(
+          approval,
+          approvePluginCopy(copy.manifest, copy.hash, copy.digests, keptOptional),
+          copy.manifest
+        );
         const builtIn = (await listBuiltIns()).get(pluginId);
         if (builtIn) next.builtIn = approval.builtIn ?? { shippedHash: builtIn.hash };
         savePluginApproval(next);

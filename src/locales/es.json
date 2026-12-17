@@ -2721,6 +2721,13 @@
       "generic": "Este Plugin no pudo iniciarse."
     },
     "openSettings": "Abrir ajustes de Plugins",
+    "hostConsent": {
+      "title": "{{plugin}} quiere conectarse a {{host}}",
+      "body": "Puede enviar los datos a los que tenga acceso a este servidor, incluidas las credenciales que proporciones para sus solicitudes. Puedes revocar este servidor en Configuración > Plugins.",
+      "local": "Este servidor está en este dispositivo o en tu red local.",
+      "deny": "No permitir",
+      "allow": "Permitir"
+    },
     "permissions": {
       "reviewTitle": "Revisar acceso",
       "grantTitle": "Permisos del Plugin",
@@ -2737,11 +2744,16 @@
       "responsibility": "Activa solo Plugins en los que confíes. Eres responsable de lo que instalas. Esta revisión muestra el acceso solicitado; no verifica el código del Plugin.",
       "first": "Debes aceptar los permisos obligatorios para activar este Plugin. Los opcionales se pueden denegar. No se concede acceso hasta que apruebes.",
       "grantIntro": "Los permisos opcionales se pueden cambiar por separado. Revocar un permiso obligatorio desactiva este Plugin. Para volver a activarlo debes aprobar ese acceso.",
+      "runtimeHosts": "Servidores que aprobaste",
+      "revokeHost": "Revocar",
+      "revokeHostLabel": "Revocar {{host}}",
       "frame": "Interfaz personalizada: Maibuk no ha verificado su accesibilidad. El soporte de teclado y lectores de pantalla puede variar.",
       "process": "Ejecutar programas en tu equipo",
       "processDetail": "Los programas pueden leer o modificar archivos y acceder a la red fuera de los permisos de Biblioteca de Maibuk. Solo en escritorio. La API de Terminal aún se está definiendo.",
       "network": "Conectarse a {{host}}",
       "networkDetail": "Puede enviar los datos a los que tenga acceso a este servidor, incluidas las credenciales que proporciones para sus solicitudes.",
+      "hostsRequest": "Pedir conectarse a otros servidores",
+      "hostsRequestDetail": "Puede preguntarte, un servidor a la vez, si le permites conectarse a un servidor que no pudo indicar de antemano, como el tuyo. Cada servidor que permitas puede recibir las credenciales que proporciones.",
       "secrets": "Usar las credenciales que proporciones",
       "secretsDetail": "Maibuk adjunta las credenciales guardadas a las solicitudes de red permitidas. El Plugin no puede leer sus valores guardados. En la web, por defecto solo se conservan durante esta sesión.",
       "read": "Leer tu Biblioteca",

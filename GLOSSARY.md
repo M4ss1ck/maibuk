@@ -708,7 +708,7 @@ The devices a Plugin says it runs on. A Plugin that names none runs on desktop a
 _Avoid_: targets, supported OS
 
 **Plugin Permission**:
-One kind of access a Plugin declares, such as reading the Library or reaching a named web host, and that the author grants or revokes.
+One kind of access a Plugin declares, such as reading the Library or reaching a named web host, and that the author grants or revokes. A Plugin holding `hosts:request` may also ask, while running, to reach one more web host it could not name in advance, such as the author's own server; the author approves that host in a Maibuk dialog, and it is then a Plugin Permission like the others, kept on this device and revocable on its own.
 _Avoid_: grant, scope, capability (Tauri's word in code)
 
 **Plugin Secret**:

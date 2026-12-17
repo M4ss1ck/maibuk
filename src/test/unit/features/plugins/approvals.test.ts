@@ -8,11 +8,14 @@ import {
   disablePlugin,
   enablePlugin,
   getPluginApproval,
+  grantRuntimeNetworkHost,
   hasMissingRequired,
+  keepRuntimeNetworkHosts,
   listPluginApprovals,
   recordStartupError,
   removePluginApproval,
   revokePermission,
+  runtimeNetworkHosts,
   savePluginApproval,
   serializePluginApprovals,
 } from "@/features/plugins/approvals";
@@ -34,6 +37,22 @@ const MANIFEST: PluginManifest = {
   permissions: {
     required: ["library:read"],
     optional: ["editor:read", "network:api.example.com"],
+  },
+};
+
+const MANIFEST_WITH_HOSTS_REQUEST: PluginManifest = {
+  ...MANIFEST,
+  permissions: {
+    required: ["library:read", "hosts:request"],
+    optional: ["editor:read", "network:api.example.com"],
+  },
+};
+
+const MANIFEST_HOSTS_OPTIONAL: PluginManifest = {
+  ...MANIFEST,
+  permissions: {
+    required: ["library:read"],
+    optional: ["editor:read", "hosts:request", "network:api.example.com"],
   },
 };
 
@@ -219,6 +238,83 @@ describe("revokePermission()", () => {
   it("leaves the record untouched when the permission was not granted", () => {
     const revoked = revokePermission(APPROVAL, "editor:read", MANIFEST);
     expect(revoked).toEqual(APPROVAL);
+  });
+});
+
+describe("runtime network hosts", () => {
+  it("lists only granted network hosts the manifest does not declare", () => {
+    const approval: PluginApproval = {
+      ...APPROVAL,
+      granted: ["library:read", "network:api.example.com", "network:self.example.com"],
+    };
+    expect(runtimeNetworkHosts(approval, MANIFEST)).toEqual(["self.example.com"]);
+  });
+
+  it("grants a runtime host once and leaves the record untouched when it is already held", () => {
+    const granted = grantRuntimeNetworkHost(APPROVAL, "self.example.com");
+    expect(granted.granted).toEqual(["library:read", "network:self.example.com"]);
+    expect(grantRuntimeNetworkHost(granted, "self.example.com")).toBe(granted);
+  });
+
+  it("keeps previous runtime hosts when the new approval still grants hosts:request", () => {
+    const previous: PluginApproval = {
+      ...APPROVAL,
+      granted: ["library:read", "network:self.example.com"],
+    };
+    const next: PluginApproval = { ...APPROVAL, granted: ["library:read", "hosts:request"] };
+
+    expect(keepRuntimeNetworkHosts(previous, next, MANIFEST_WITH_HOSTS_REQUEST).granted).toEqual([
+      "library:read",
+      "hosts:request",
+      "network:self.example.com",
+    ]);
+  });
+
+  it("drops previous runtime hosts when the new approval no longer grants hosts:request", () => {
+    const previous: PluginApproval = {
+      ...APPROVAL,
+      granted: ["library:read", "network:self.example.com"],
+    };
+    const next: PluginApproval = { ...APPROVAL, granted: ["library:read"] };
+
+    expect(keepRuntimeNetworkHosts(previous, next, MANIFEST)).toBe(next);
+  });
+
+  it("does not keep a host the new manifest now declares", () => {
+    const previous: PluginApproval = {
+      ...APPROVAL,
+      granted: ["library:read", "network:api.example.com", "network:self.example.com"],
+    };
+    const next: PluginApproval = { ...APPROVAL, granted: ["library:read", "hosts:request"] };
+
+    expect(keepRuntimeNetworkHosts(previous, next, MANIFEST_WITH_HOSTS_REQUEST).granted).toEqual([
+      "library:read",
+      "hosts:request",
+      "network:self.example.com",
+    ]);
+  });
+
+  it("returns the next approval unchanged when there was no previous approval", () => {
+    const next: PluginApproval = { ...APPROVAL, granted: ["library:read", "hosts:request"] };
+
+    expect(keepRuntimeNetworkHosts(null, next, MANIFEST_WITH_HOSTS_REQUEST)).toBe(next);
+  });
+
+  it("removes every runtime host when hosts:request is revoked", () => {
+    const approval: PluginApproval = {
+      ...APPROVAL,
+      granted: [
+        "library:read",
+        "hosts:request",
+        "network:api.example.com",
+        "network:self.example.com",
+      ],
+    };
+
+    const revoked = revokePermission(approval, "hosts:request", MANIFEST_HOSTS_OPTIONAL);
+
+    expect(revoked.granted).toEqual(["library:read", "network:api.example.com"]);
+    expect(revoked.enabled).toBe(true);
   });
 });
 

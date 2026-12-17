@@ -548,6 +548,134 @@ describe("Plugin management actions: revoke", () => {
   });
 });
 
+describe("Plugin management actions: runtime network hosts", () => {
+  const PERMISSIONS_WITH_HOSTS: PluginManifest["permissions"] = {
+    required: ["library:read", "hosts:request"],
+    optional: ["secrets"],
+  };
+
+  it("grants a runtime host, saves it in the approval, and updates the store entry", async () => {
+    const folder = pluginFolder(
+      {},
+      { id: "tracer", name: "Tracer", permissions: PERMISSIONS_WITH_HOSTS }
+    );
+    const dir = makeDirectory("web", [folder]);
+    savePluginApproval({
+      pluginId: "tracer",
+      pinnedHash: await hashPluginDirectory(folder.files),
+      granted: ["library:read", "hosts:request"],
+      enabled: true,
+      approvedVersion: "1.0.0",
+      approvedPermissions: PERMISSIONS_WITH_HOSTS,
+      approvedFiles: {},
+    });
+    const store = makeStore(dir.adapter);
+    await store.getState().refresh();
+
+    await store.getState().grantRuntimeHost("tracer", "self.example.com");
+
+    expect(getPluginApproval("tracer")?.granted).toEqual([
+      "library:read",
+      "hosts:request",
+      "network:self.example.com",
+    ]);
+    expect(store.getState().plugins.tracer.approval?.granted).toEqual([
+      "library:read",
+      "hosts:request",
+      "network:self.example.com",
+    ]);
+  });
+
+  it("keeps runtime hosts when re-approving a copy after toggling an optional permission", async () => {
+    const folder = pluginFolder(
+      {},
+      { id: "tracer", name: "Tracer", permissions: PERMISSIONS_WITH_HOSTS }
+    );
+    const dir = makeDirectory("web", [folder]);
+    savePluginApproval({
+      pluginId: "tracer",
+      pinnedHash: await hashPluginDirectory(folder.files),
+      granted: ["library:read", "hosts:request", "network:self.example.com"],
+      enabled: true,
+      approvedVersion: "1.0.0",
+      approvedPermissions: PERMISSIONS_WITH_HOSTS,
+      approvedFiles: {},
+    });
+    const store = makeStore(dir.adapter);
+    await store.getState().refresh();
+
+    const result = await store.getState().approve("tracer", ["secrets"]);
+
+    expect(result).toEqual({ ok: true });
+    expect(getPluginApproval("tracer")?.granted).toEqual([
+      "library:read",
+      "hosts:request",
+      "secrets",
+      "network:self.example.com",
+    ]);
+  });
+
+  it("keeps runtime hosts when reviewing an update that still declares hosts:request", async () => {
+    const folder = pluginFolder(
+      {},
+      {
+        id: "tracer",
+        name: "Tracer",
+        version: "1.1.0",
+        permissions: PERMISSIONS_WITH_HOSTS,
+      }
+    );
+    const dir = makeDirectory("web", [folder]);
+    savePluginApproval({
+      pluginId: "tracer",
+      pinnedHash: "h1:old",
+      granted: ["library:read", "hosts:request", "secrets", "network:self.example.com"],
+      enabled: true,
+      approvedVersion: "1.0.0",
+      approvedPermissions: PERMISSIONS_WITH_HOSTS,
+      approvedFiles: {},
+    });
+    const store = makeStore(dir.adapter);
+    await store.getState().refresh();
+
+    await store.getState().markReviewed("tracer");
+
+    expect(getPluginApproval("tracer")?.granted).toEqual([
+      "library:read",
+      "hosts:request",
+      "secrets",
+      "network:self.example.com",
+    ]);
+  });
+
+  it("drops runtime hosts when reviewing an update that no longer declares hosts:request", async () => {
+    const permissions: PluginManifest["permissions"] = {
+      required: ["library:read"],
+      optional: ["secrets"],
+    };
+    const folder = pluginFolder(
+      {},
+      { id: "tracer", name: "Tracer", version: "1.1.0", permissions }
+    );
+    const dir = makeDirectory("web", [folder]);
+    savePluginApproval({
+      pluginId: "tracer",
+      pinnedHash: "h1:old",
+      granted: ["library:read", "hosts:request", "secrets", "network:self.example.com"],
+      enabled: true,
+      approvedVersion: "1.0.0",
+      approvedPermissions: PERMISSIONS_WITH_HOSTS,
+      approvedFiles: {},
+    });
+    const store = makeStore(dir.adapter);
+    await store.getState().refresh();
+
+    await store.getState().markReviewed("tracer");
+
+    expect(getPluginApproval("tracer")?.granted).toEqual(["library:read", "secrets"]);
+  });
+});
+
 describe("Plugin management actions: delete data", () => {
   it("clears the retained namespace and keeps the removed row", async () => {
     saveKnownPlugin({

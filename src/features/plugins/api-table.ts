@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.24";
+export const PLUGIN_API_VERSION = "0.1.25";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -739,6 +739,17 @@ export const PLUGIN_API_TABLE = [
     ]),
     permission: "network",
     effect: "write",
+  }),
+  defineApiRow({
+    id: "network.requestHost",
+    description:
+      "Asks the author to allow one more host for network.fetch, when the manifest cannot name it in advance. Resolves approved true without asking when the host is already held, and false when the author declines or when the manifest declares the host and the author revoked it. Give one hostname only, not a scheme, port, path, or wildcard. A Plugin holds at most 20 runtime hosts; asking for one more is refused with conflict. Refused with user-action-required unless the author's own click, key press, or Command run caused the call.",
+    input: z.strictObject({ host: z.string().min(1).max(253) }),
+    output: z.strictObject({ approved: z.boolean() }),
+    permission: "hosts:request",
+    effect: "write",
+    requiresUserAction: true,
+    minIntervalMs: 2000,
   }),
   defineApiRow({
     id: "clipboard.readText",

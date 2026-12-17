@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.24";
+export const PLUGIN_API_VERSION = "0.1.25";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -47,6 +47,7 @@ export const PLUGIN_API_METHODS = [
   "secrets.delete",
   "secrets.listNames",
   "network.fetch",
+  "network.requestHost",
   "clipboard.readText",
   "clipboard.writeText",
   "notifications.show",
@@ -776,6 +777,15 @@ export interface PluginApiMethods {
       bytes: ArrayBuffer;
     };
   };
+  /** Asks the author to allow one more host for network.fetch, when the manifest cannot name it in advance. Resolves approved true without asking when the host is already held, and false when the author declines or when the manifest declares the host and the author revoked it. Give one hostname only, not a scheme, port, path, or wildcard. A Plugin holds at most 20 runtime hosts; asking for one more is refused with conflict. Refused with user-action-required unless the author's own click, key press, or Command run caused the call. */
+  "network.requestHost": {
+    input: {
+      host: string;
+    };
+    output: {
+      approved: boolean;
+    };
+  };
   /** Reads plain text from the clipboard. */
   "clipboard.readText": {
     input: Record<string, never>;
@@ -1176,6 +1186,8 @@ export interface PluginApi {
   network: {
     /** Fetches a URL on a granted host. A header can name a stored secret the host injects. A placeholder can name a stored secret the host substitutes into the URL path and query and into the body. With responseType "arrayBuffer", the response body arrives as raw bytes. A redirect is refused in both modes, because following one would send an injected secret header to a host the broker never approved. */
     fetch(params: PluginApiMethods["network.fetch"]["input"], listener?: PluginStreamListener<PluginApiMethods["network.fetch"]["chunk"]>): Promise<PluginApiMethods["network.fetch"]["output"]>;
+    /** Asks the author to allow one more host for network.fetch, when the manifest cannot name it in advance. Resolves approved true without asking when the host is already held, and false when the author declines or when the manifest declares the host and the author revoked it. Give one hostname only, not a scheme, port, path, or wildcard. A Plugin holds at most 20 runtime hosts; asking for one more is refused with conflict. Refused with user-action-required unless the author's own click, key press, or Command run caused the call. */
+    requestHost(params: PluginApiMethods["network.requestHost"]["input"]): Promise<PluginApiMethods["network.requestHost"]["output"]>;
   };
   clipboard: {
     /** Reads plain text from the clipboard. */

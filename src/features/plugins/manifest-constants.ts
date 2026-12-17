@@ -18,6 +18,7 @@ export const PLUGIN_PERMISSION_NAMES = [
   "serve",
   "files:pick",
   "files:save",
+  "hosts:request",
   "system-notifications",
 ] as const;
 
@@ -33,6 +34,11 @@ export function isPluginPermissionId(permission: string): permission is PluginPe
   if (PERMISSION_NAMES.has(permission)) return true;
   if (!permission.startsWith(NETWORK_PERMISSION_PREFIX)) return false;
   return NETWORK_HOST_PATTERN.test(permission.slice(NETWORK_PERMISSION_PREFIX.length));
+}
+
+export function hostMatches(host: string, pattern: string): boolean {
+  if (pattern.startsWith("*.")) return host.endsWith(pattern.slice(1));
+  return host === pattern;
 }
 
 type LocaleFieldKind = "string" | "list";

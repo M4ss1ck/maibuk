@@ -366,6 +366,50 @@ describe("PluginsSection", () => {
     expect(approve).not.toHaveBeenCalled();
   });
 
+  it("lists each approved runtime host and revokes it by keyboard", async () => {
+    const user = userEvent.setup();
+    seed(
+      entry({
+        manifest: manifest({ permissions: { required: ["hosts:request"], optional: [] } }),
+        approval: approval({ granted: ["hosts:request", "network:localhost"], enabled: true }),
+        review: review({ status: "approved" }),
+      })
+    );
+    const revoke = vi.fn(async (pluginId: string, permission: PluginPermissionId) => {
+      usePluginManagementStore.setState((state) => {
+        const current = state.plugins[pluginId];
+        if (!current?.approval) return {};
+        return {
+          plugins: {
+            ...state.plugins,
+            [pluginId]: {
+              ...current,
+              approval: {
+                ...current.approval,
+                granted: current.approval.granted.filter((item) => item !== permission),
+              },
+            },
+          },
+        };
+      });
+    });
+    usePluginManagementStore.setState({ revoke });
+    render(<PluginsSection />);
+
+    await openRow(user);
+    await openPermissions(user);
+    expect(screen.getByText("Hosts you approved")).toBeInTheDocument();
+    expect(screen.getByText("localhost")).toBeInTheDocument();
+
+    const revokeHost = screen.getByRole("button", { name: "Revoke localhost" });
+    await tabTo(user, revokeHost, 40);
+    await user.keyboard("{Enter}");
+
+    expect(revoke).toHaveBeenCalledWith("echoes", "network:localhost");
+    await waitFor(() => expect(screen.queryByText("Hosts you approved")).toBeNull());
+    expect(screen.queryByText("localhost")).toBeNull();
+  });
+
   it("revoking a required permission disables the Plugin and shows requiredMissing", async () => {
     const user = userEvent.setup();
     seed(
