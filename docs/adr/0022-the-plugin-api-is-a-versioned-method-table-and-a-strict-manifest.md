@@ -21,3 +21,11 @@ Decided in [Plugin API surface v1](https://github.com/M4ss1ck/maibuk/issues/396#
 - Events only invalidate: they carry ids, never content. A Plugin that cares pulls content with a permitted read.
 - Adding a method is adding a table row; the SDK types, docs, and broker check follow from it.
 - Built-in Plugins ship in lockstep with Maibuk, so they always match the current API.
+
+## Amendment: Canvas content crosses the API as a Canvas DTO (2026-12-17)
+
+Decided in the #1457 grilling. Canvas content now crosses the API, but never as `CanvasDoc`: `library.canvases.get` returns a versioned Canvas DTO of nodes and edges, and six rows (`library.canvases.nodes.add`, `.update`, `.remove`, `library.canvases.edges.add`, `.update`, `.remove`) write one node or edge at a time. The reason in the first Consequence still holds: the DTO is mapped from `CanvasDoc` in `src/features/plugins/canvas.ts`, so the internal shape can change behind it.
+
+- Text cards read as plain text and sanitized HTML and write the same content fragment as Chapters. Widget HTML is returned raw, as stored, because sanitizing a document destroys it; the docs call it untrusted code. Image `src` is returned only when the call asks for it. Strokes, the viewport, and Widget storage stay out.
+- Canvas sync is whole-document (ADR 0006), so every Canvas write requires `expectedUpdatedAt` and is refused with `conflict` when the Canvas changed since, and each write returns the new `updatedAt` to chain the next one. A locked node is refused with `conflict`.
+- Reads and writes reuse `library:read` and `library:write`; a Plugin sets a Widget's Network permission only while it holds a `network:` Permission (ADR 0043 amendment).
