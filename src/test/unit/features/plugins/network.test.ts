@@ -383,6 +383,35 @@ describe("pluginFetch(): secret placeholder injection", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["userinfo with no slashes", "https:user:1234@api.example.com/x", "1234"],
+    ["host with no slashes", "https:1234.example.com/x", "1234"],
+    ["host after three slashes", "https:///1234.example.com/x", "1234"],
+    ["userinfo after backslashes", "https:\\\\1234@api.example.com/x", "1234"],
+    ["port that normalizes to the secret", "https:api.example.com:08080/x", "8080"],
+  ])("refuses a placeholder the URL parser reads as part of the %s, even when the secret matches it", async (_part, url, secret) => {
+    const placeholder = url.includes("08080") ? "08080" : "1234";
+    const fetch = vi.fn<PluginFetchAdapter>();
+    await expect(
+      pluginFetch(
+        { url, secretPlaceholders: { [placeholder]: "pin" } },
+        { pluginId: "p1", store: storeWith({ pin: secret }), fetch }
+      )
+    ).rejects.toMatchObject({ code: "invalid-params" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("replaces a lowercase percent-encoded form a server echoes back", async () => {
+    const fetch = vi.fn<PluginFetchAdapter>(
+      async () => new Response(null, { status: 200, headers: { "x-echo": "/a%2fb" } })
+    );
+    const stream = await pluginFetch(
+      { url: "https://api.example.com/<T>", secretPlaceholders: { "<T>": "token" } },
+      { pluginId: "p1", store: storeWith({ token: "a/b" }), fetch }
+    );
+    expect(stream.result.headers["x-echo"]).toBe("/<T>");
+  });
+
   it("replaces the percent-encoded form a server echoes back from the path or query", async () => {
     const fetch = vi.fn<PluginFetchAdapter>(
       async () =>

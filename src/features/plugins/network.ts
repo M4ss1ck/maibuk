@@ -65,6 +65,20 @@ function splitRawUrl(raw: string): RawUrlParts | null {
   return { prefix, authority, path, query, fragment };
 }
 
+function urlFromParts(parts: RawUrlParts): string {
+  const query = parts.query === null ? "" : `?${parts.query}`;
+  return `${parts.prefix}${parts.authority}${parts.path}${query}${parts.fragment}`;
+}
+
+function fixedParts(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return [parsed.protocol, parsed.username, parsed.password, parsed.host, parsed.hash].join("\n");
+  } catch {
+    return null;
+  }
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -294,6 +308,19 @@ export async function pluginFetch(
         throw invalidParams(`Secret placeholder ${placeholder} does not appear in the URL or body`);
       }
     }
+    const placeholderOnly = placeholderMatcher(
+      placeholderEntries.map(([placeholder]) => placeholder)
+    );
+    const withSentinel = (sentinel: string): string =>
+      urlFromParts({
+        ...parts,
+        path: parts.path.replace(placeholderOnly, sentinel),
+        query: parts.query === null ? null : parts.query.replace(placeholderOnly, sentinel),
+      });
+    const sentinelA = fixedParts(withSentinel("a"));
+    if (sentinelA === null || sentinelA !== fixedParts(withSentinel("b"))) {
+      throw invalidParams("Secret placeholder is not allowed outside the URL path and query");
+    }
     const replacements = new Map<string, string>();
     for (const [placeholder, secretName] of placeholderEntries) {
       const value = await context.store.read(context.pluginId, secretName);
@@ -305,7 +332,7 @@ export async function pluginFetch(
       text.replace(matcher, (match) => transform(replacements.get(match) as string));
     parts.path = substitute(parts.path, encodePathValue);
     if (parts.query !== null) parts.query = substitute(parts.query, encodeURIComponent);
-    requestUrl = `${parts.prefix}${parts.authority}${parts.path}${parts.query === null ? "" : `?${parts.query}`}${parts.fragment}`;
+    requestUrl = urlFromParts(parts);
     if (requestBody !== undefined) {
       requestBody = substitute(requestBody, (value) => value);
     }
@@ -337,14 +364,20 @@ export async function pluginFetch(
       ])
       .sort((a, b) => b[1].length - a[1].length);
     for (const [placeholder, value] of byValue) {
-      if (value.length > 0 && !valueToPlaceholder.has(value)) {
-        valueToPlaceholder.set(value, placeholder);
+      if (value.length > 0 && !valueToPlaceholder.has(value.toLowerCase())) {
+        valueToPlaceholder.set(value.toLowerCase(), placeholder);
       }
     }
     if (valueToPlaceholder.size > 0) {
-      const restoreMatcher = placeholderMatcher([...valueToPlaceholder.keys()]);
+      const restoreMatcher = new RegExp(
+        placeholderMatcher([...valueToPlaceholder.keys()]).source,
+        "gi"
+      );
       restore = (text: string): string =>
-        text.replace(restoreMatcher, (match) => valueToPlaceholder.get(match) as string);
+        text.replace(
+          restoreMatcher,
+          (match) => valueToPlaceholder.get(match.toLowerCase()) as string
+        );
     }
   }
   const controller = new AbortController();
