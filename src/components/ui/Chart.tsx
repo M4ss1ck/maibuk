@@ -61,14 +61,12 @@ export function Chart({ title, type, labels, series, stacked, unit, height = "md
   const { t, i18n } = useTranslation();
   const [dataOpen, setDataOpen] = useState(false);
   const [plotFailed, setPlotFailed] = useState(false);
-  const [announcement, setAnnouncement] = useState("");
   const tableId = useId();
   const formatValue = useMemo(() => {
     const formatter = new Intl.NumberFormat(i18n.language);
     return (value: number | null) =>
       value === null ? t("chart.noData") : `${formatter.format(value)}${unit ? ` ${unit}` : ""}`;
   }, [i18n.language, unit, t]);
-  const handleActiveChange = useCallback((text: string) => setAnnouncement(text), []);
   const handlePlotError = useCallback(() => {
     setPlotFailed(true);
     setDataOpen(true);
@@ -78,7 +76,7 @@ export function Chart({ title, type, labels, series, stacked, unit, height = "md
     <section className="space-y-2">
       <h3 className="text-sm font-medium">{title}</h3>
       {plotFailed ? null : (
-        <figure aria-label={title}>
+        <figure aria-label={title} data-owns-arrows>
           <ChartPlotBoundary onError={handlePlotError}>
             <Suspense
               fallback={
@@ -96,7 +94,6 @@ export function Chart({ title, type, labels, series, stacked, unit, height = "md
                 stacked={stacked}
                 height={height}
                 formatValue={formatValue}
-                onActiveChange={handleActiveChange}
               />
             </Suspense>
           </ChartPlotBoundary>
@@ -111,9 +108,6 @@ export function Chart({ title, type, labels, series, stacked, unit, height = "md
       >
         {dataOpen ? t("chart.hideData") : t("chart.showData")}
       </Button>
-      <div role="status" aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
       <div id={tableId}>
         {dataOpen ? (
           <table className="w-full border-collapse text-sm">

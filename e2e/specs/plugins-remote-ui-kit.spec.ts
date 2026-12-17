@@ -53,6 +53,32 @@ test.describe("Host-rendered Plugin UI kit @wf:plugins-remote-ui-kit", () => {
     await expect(marks.getByRole("link", { name: "the style guide" })).toBeVisible();
     await marks.scrollIntoViewIfNeeded();
     await capture(page, "plugin-kit-inline-marks", { around: [marks] });
+    const chartFigure = page.getByRole("figure", { name: "Words per week" });
+    await expect(chartFigure).toBeVisible();
+    await expect(chartFigure.getByRole("application")).toBeVisible({ timeout: 15_000 });
+    await chartFigure.scrollIntoViewIfNeeded();
+    await capture(page, "plugin-kit-chart");
+  });
+
+  test("the chart's data table opens from the keyboard", async ({ page }) => {
+    await openGallery(page);
+    const chart = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Words per week" }),
+    });
+    const showData = chart.getByRole("button", { name: "Show data" });
+    await expect(showData).toBeVisible({ timeout: 15_000 });
+
+    await tabTo(page, showData);
+    await page.keyboard.press("Enter");
+    const table = chart.getByRole("table");
+    await expect(table.getByRole("cell", { name: "1,200 words" })).toBeVisible();
+    await expect(table.getByRole("cell", { name: "No data" })).toBeVisible();
+
+    const surface = chart.getByRole("figure", { name: "Words per week" }).getByRole("application");
+    await expect(surface).toBeVisible();
+    await tabTo(page, surface, { backwards: true });
+    await page.keyboard.press("ArrowRight");
+    await expect(chart.getByRole("status")).toContainText("Tue");
   });
 
   test("tabs and the collection move and select from the keyboard", async ({ page }) => {

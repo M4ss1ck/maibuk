@@ -61,7 +61,7 @@ describe("Chart", () => {
   });
 
   describe("keyboard navigation", () => {
-    it("announces the active point in the live region from the keyboard", async () => {
+    it("announces the active point through the tooltip status from the keyboard", async () => {
       const user = userEvent.setup();
       render(
         <Chart title="Monthly words" type="bar" labels={labels} series={series} unit="words" />
@@ -70,11 +70,12 @@ describe("Chart", () => {
       const chartSurface = await screen.findByRole("application");
       await user.tab();
       expect(chartSurface).toHaveFocus();
-      const liveRegion = document.querySelector('[aria-live="polite"]');
-      expect(liveRegion).toHaveTextContent("Jan: Words 1,200 words");
+      const tooltip = screen.getByRole("status");
+      expect(tooltip).toHaveTextContent("Jan");
+      expect(tooltip).toHaveTextContent("1,200 words");
 
       await user.keyboard("{ArrowRight}");
-      expect(liveRegion).toHaveTextContent("Feb: Words No data");
+      expect(tooltip).toHaveTextContent("Feb");
     });
   });
 

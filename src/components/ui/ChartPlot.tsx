@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -20,8 +20,6 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-  useActiveTooltipDataPoints,
-  useActiveTooltipLabel,
   type PieSectorShapeProps,
 } from "recharts";
 import type { ChartSeries, ChartType } from "@/components/ui/Chart";
@@ -34,7 +32,6 @@ interface ChartPlotProps {
   stacked?: boolean;
   height: "sm" | "md" | "lg";
   formatValue: (value: number | null) => string;
-  onActiveChange: (text: string) => void;
 }
 
 const heightPixels = {
@@ -71,49 +68,7 @@ function PieSlice(props: PieSectorShapeProps) {
   return <Sector {...props} fill={seriesColor(index)} className={seriesClassName(index)} />;
 }
 
-function ActiveTooltipAnnouncer({
-  series,
-  formatValue,
-  onActiveChange,
-}: {
-  series: readonly ChartSeries[];
-  formatValue: (value: number | null) => string;
-  onActiveChange: (text: string) => void;
-}) {
-  const activeLabel = useActiveTooltipLabel();
-  const activePoints = useActiveTooltipDataPoints();
-
-  useEffect(() => {
-    const point = activePoints?.[0] as Record<string, unknown> | undefined;
-    if (point == null) {
-      onActiveChange("");
-      return;
-    }
-    const label = activeLabel ?? point.label;
-    if (label == null) {
-      onActiveChange("");
-      return;
-    }
-    const values = series.map((item, index) => {
-      const raw = point[`s${index}`];
-      const value = typeof raw === "number" ? raw : null;
-      return `${item.name} ${formatValue(value)}`;
-    });
-    onActiveChange(`${String(label)}: ${values.join(", ")}`);
-  }, [activeLabel, activePoints, series, formatValue, onActiveChange]);
-
-  return null;
-}
-
-export function ChartPlot({
-  type,
-  labels,
-  series,
-  stacked,
-  height,
-  formatValue,
-  onActiveChange,
-}: ChartPlotProps) {
+export function ChartPlot({ type, labels, series, stacked, height, formatValue }: ChartPlotProps) {
   const animate = !prefersReducedMotion();
   const data = useMemo(
     () =>
@@ -140,13 +95,6 @@ export function ChartPlot({
     />
   );
   const legend = showLegend ? <Legend wrapperStyle={legendStyle} /> : null;
-  const announcer = (
-    <ActiveTooltipAnnouncer
-      series={series}
-      formatValue={formatValue}
-      onActiveChange={onActiveChange}
-    />
-  );
   const stackId = stacked ? "stack" : undefined;
 
   let chart = null;
@@ -175,7 +123,6 @@ export function ChartPlot({
             isAnimationActive={animate}
           />
         ))}
-        {announcer}
       </BarChart>
     );
   } else if (type === "line") {
@@ -197,7 +144,6 @@ export function ChartPlot({
             isAnimationActive={animate}
           />
         ))}
-        {announcer}
       </LineChart>
     );
   } else if (type === "area") {
@@ -227,7 +173,6 @@ export function ChartPlot({
             isAnimationActive={animate}
           />
         ))}
-        {announcer}
       </AreaChart>
     );
   } else if (type === "pie" || type === "donut") {
@@ -246,7 +191,6 @@ export function ChartPlot({
           stroke="var(--color-card)"
           isAnimationActive={animate}
         />
-        {announcer}
       </PieChart>
     );
   } else {
@@ -270,7 +214,6 @@ export function ChartPlot({
             isAnimationActive={animate}
           />
         ))}
-        {announcer}
       </RadarChart>
     );
   }
@@ -278,7 +221,7 @@ export function ChartPlot({
   return (
     <ResponsiveContainer
       width="100%"
-      height="100%"
+      height={heightPixels[height]}
       initialDimension={{ width: 640, height: heightPixels[height] }}
     >
       {chart}

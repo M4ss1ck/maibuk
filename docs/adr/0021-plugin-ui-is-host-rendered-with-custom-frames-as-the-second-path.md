@@ -49,5 +49,6 @@ The host draws it with recharts 3, loaded lazily so only surfaces that render a 
 Consequences:
 
 - A new prop kind, `series`. Chart's cross-prop rules fail at validation like every other unsupported declaration: each series as long as `labels`, `stacked` only on bar and area, pie and donut take one non-negative series of at most 6 labels, radar needs at least 3 labels.
-- Every Chart has a host-owned "Show data" toggle that reveals the values as a table, and the keyboard tooltip is mirrored to a polite live region. If the chart chunk fails to load, the table shows open instead.
+- Every Chart has a host-owned "Show data" toggle that reveals the values as a table, and the keyboard tooltip is recharts' own status region, so a screen reader hears each point once. If the chart chunk fails to load, the table shows open instead.
+- The chart figure carries `data-owns-arrows`, and arrow navigation (ADR 0025) now honors it on a focused SVG, not only on HTML elements.
 - Two more chart tokens, `--color-chart-5` and `--color-chart-6`. Chart sends no events back to the Plugin.
