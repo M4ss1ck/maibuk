@@ -2742,6 +2742,8 @@
       "processDetail": "Los programas pueden leer o modificar archivos y acceder a la red fuera de los permisos de Biblioteca de Maibuk. Solo en escritorio. La API de Terminal aún se está definiendo.",
       "network": "Conectarse a {{host}}",
       "networkDetail": "Puede enviar los datos a los que tenga acceso a este servidor, incluidas las credenciales que proporciones para sus solicitudes.",
+      "hostsRequest": "Pedir conectarse a otros servidores",
+      "hostsRequestDetail": "Puede preguntarte, un servidor a la vez, si le permites conectarse a un servidor que no pudo indicar de antemano, como el tuyo. Cada servidor que permitas puede recibir las credenciales que proporciones.",
       "secrets": "Usar las credenciales que proporciones",
       "secretsDetail": "Maibuk adjunta las credenciales guardadas a las solicitudes de red permitidas. El Plugin no puede leer sus valores guardados. En la web, por defecto solo se conservan durante esta sesión.",
       "read": "Leer tu Biblioteca",

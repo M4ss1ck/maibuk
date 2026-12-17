@@ -1,4 +1,7 @@
-import { isPluginPermissionId } from "@/features/plugins/manifest-constants";
+import {
+  NETWORK_PERMISSION_PREFIX,
+  isPluginPermissionId,
+} from "@/features/plugins/manifest-constants";
 import { startupErrorValue } from "@/features/plugins/startup-error";
 import type {
   PluginActivationRefusal,
@@ -176,13 +179,55 @@ export function approveBuiltInCopy(
   };
 }
 
+function declaredNetworkHosts(manifest: PluginManifest): ReadonlySet<string> {
+  return new Set(
+    [...manifest.permissions.required, ...manifest.permissions.optional].filter((permission) =>
+      permission.startsWith(NETWORK_PERMISSION_PREFIX)
+    )
+  );
+}
+
+export function runtimeNetworkHosts(approval: PluginApproval, manifest: PluginManifest): string[] {
+  const declared = declaredNetworkHosts(manifest);
+  return approval.granted
+    .filter(
+      (permission) => permission.startsWith(NETWORK_PERMISSION_PREFIX) && !declared.has(permission)
+    )
+    .map((permission) => permission.slice(NETWORK_PERMISSION_PREFIX.length));
+}
+
+export function grantRuntimeNetworkHost(approval: PluginApproval, host: string): PluginApproval {
+  const permission = `${NETWORK_PERMISSION_PREFIX}${host}` as PluginPermissionId;
+  if (approval.granted.includes(permission)) return approval;
+  return { ...approval, granted: [...approval.granted, permission] };
+}
+
+export function keepRuntimeNetworkHosts(
+  previous: PluginApproval | null,
+  next: PluginApproval,
+  manifest: PluginManifest
+): PluginApproval {
+  if (previous === null || !next.granted.includes("hosts:request")) return next;
+  let kept = next;
+  for (const host of runtimeNetworkHosts(previous, manifest)) {
+    kept = grantRuntimeNetworkHost(kept, host);
+  }
+  return kept;
+}
+
 export function revokePermission(
   approval: PluginApproval,
   permission: PluginPermissionId,
   manifest: PluginManifest
 ): PluginApproval {
   if (!approval.granted.includes(permission)) return approval;
-  const granted = approval.granted.filter((current) => current !== permission);
+  let granted = approval.granted.filter((current) => current !== permission);
+  if (permission === "hosts:request") {
+    const runtime = new Set(
+      runtimeNetworkHosts(approval, manifest).map((host) => `${NETWORK_PERMISSION_PREFIX}${host}`)
+    );
+    granted = granted.filter((current) => !runtime.has(current));
+  }
   const required = manifest.permissions.required.includes(permission);
   return required ? { ...approval, granted, enabled: false } : { ...approval, granted };
 }

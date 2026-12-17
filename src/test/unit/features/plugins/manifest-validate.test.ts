@@ -614,6 +614,7 @@ describe("validateManifestValue: permissions", () => {
       "serve",
       "files:pick",
       "files:save",
+      "hosts:request",
       "system-notifications",
     ]) {
       const result = validateManifestValue(

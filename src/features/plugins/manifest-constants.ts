@@ -18,6 +18,7 @@ export const PLUGIN_PERMISSION_NAMES = [
   "serve",
   "files:pick",
   "files:save",
+  "hosts:request",
   "system-notifications",
 ] as const;
 
