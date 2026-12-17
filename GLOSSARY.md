@@ -711,6 +711,10 @@ _Avoid_: targets, supported OS
 One kind of access a Plugin declares, such as reading the Library or reaching a named web host, and that the author grants or revokes.
 _Avoid_: grant, scope, capability (Tauri's word in code)
 
+**Plugin Secret**:
+A value saved for one Plugin, by the author or by the Plugin, that Maibuk sends on the Plugin's behalf to a host the Plugin was granted; the Plugin never reads it back. It stays on this device, never in the Library, a Backup, or Sync (ADR 0023).
+_Avoid_: API key, credential, token
+
 **File Grant**:
 Maibuk's leave for one Plugin to read again, on this device, a file the author picked for it or dropped on one of its pages. The Plugin never learns where the file lives. A File Grant is not part of the Library, so Backups and Sync never carry it; it ends when the Plugin lets it go, when the Plugin is removed, when the author revokes the Plugin Permission that let the Plugin ask for files, or when the author runs Reset settings.
 _Avoid_: file handle, file path, file permission, bookmark

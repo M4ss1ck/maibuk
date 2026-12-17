@@ -253,6 +253,8 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Plugin Permission": "decided, not built (ADR 0019); there is no Plugin in the app to point at",
   "Plugin Command": "decided, not built (ADR 0022); there is no Plugin in the app to point at",
   "File Grant": "a Plugin capability; the Tutorial Library ships no Plugin that picks files",
+  "Plugin Secret":
+    "a Plugin capability; the Tutorial Library ships no Plugin that calls a web service",
   "System Notification":
     "a Plugin capability shown by the device, outside Maibuk's window; the Tutorial Library ships no Plugin that sends one",
   "PDF Font":

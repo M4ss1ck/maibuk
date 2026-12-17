@@ -3154,7 +3154,7 @@ export const ROWS: MatrixRow[] = [
     workflow:
       "A Plugin's `network.fetch` on a granted host streams the response body back in 64 KB chunks and injects a stored secret into a header the Plugin declares by name: the saved `apiKey` value never reaches a chunk, the response head, or an error, and the Plugin never holds it; asserts: the header the host's request carried, the full streamed body and its status, that the body arrived in more than one chunk, and the Worker-side check that the secret is absent from everything the Worker observed; persists: no",
     edges: [],
-    terms: ["Plugin", "Plugin Permission"],
+    terms: ["Plugin", "Plugin Permission", "Plugin Secret"],
     shortcuts: [],
     routes: ["/plugin/:pluginId/:pageId"],
     fixture: "empty",

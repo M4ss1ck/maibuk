@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.23";
+export const PLUGIN_API_VERSION = "0.1.24";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -697,7 +697,7 @@ export const PLUGIN_API_TABLE = [
   defineApiRow({
     id: "network.fetch",
     description:
-      'Fetches a URL on a granted host. A header can name a stored secret the host injects. With responseType "arrayBuffer", the response body arrives as raw bytes. A redirect is refused in both modes, because following one would send an injected secret header to a host the broker never approved.',
+      'Fetches a URL on a granted host. A header can name a stored secret the host injects. A placeholder can name a stored secret the host substitutes into the URL path and query and into the body. With responseType "arrayBuffer", the response body arrives as raw bytes. A redirect is refused in both modes, because following one would send an injected secret header to a host the broker never approved.',
     input: z.strictObject({
       url: z.string().max(8192),
       method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]).optional(),
@@ -706,6 +706,12 @@ export const PLUGIN_API_TABLE = [
         .record(z.string(), z.string())
         .optional()
         .describe("Header name to secret name; the host fills in the value."),
+      secretPlaceholders: z
+        .record(z.string(), z.string())
+        .optional()
+        .describe(
+          "Placeholder text to secret name; the host replaces each placeholder in the URL path and query and in the body. A secret sent in the URL lands in the host's access logs, and a host that echoes the request in its response body shows the value to the Plugin."
+        ),
       body: z.string().optional(),
       responseType: z
         .enum(["text", "arrayBuffer"])
