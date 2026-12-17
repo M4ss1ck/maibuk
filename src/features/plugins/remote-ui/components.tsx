@@ -1631,7 +1631,7 @@ function CardHost({ title, children }: { title: string; children?: ReactNode }) 
 
 function TimelineHost({ label, children }: { label: string; children?: ReactNode }) {
   return (
-    <ol aria-label={label} className="flex flex-col gap-3 border-l border-border pl-4">
+    <ol aria-label={label} className="ml-1 flex flex-col gap-3 border-l border-border pl-4">
       {children}
     </ol>
   );

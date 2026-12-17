@@ -143,6 +143,26 @@ function Gallery() {
       </ui.Button>
       <ui.Status tone="success">Export finished</ui.Status>
       <ui.EmptyState title="No notes yet" description="Notes you add appear here." />
+      <ui.View direction="row" gap="sm" wrap>
+        <ui.Stat label="Words today" value={12345} delta={320} tone="success" />
+        <ui.Stat label="Open notes" value={42} delta={-3} tone="danger" />
+      </ui.View>
+      <ui.View direction="row" gap="sm" wrap>
+        <ui.Badge label="Draft" />
+        <ui.Badge label="In review" tone="info" />
+        <ui.Badge label="Published" tone="success" />
+        <ui.Badge label="Overdue" tone="warning" />
+        <ui.Badge label="Blocked" tone="danger" />
+      </ui.View>
+      <ui.Card title="Chapter summary">
+        <ui.Text tone="muted">Three scenes, one open question.</ui.Text>
+      </ui.Card>
+      <ui.Timeline label="Revision history">
+        <ui.TimelineItem title="Draft started" time={Date.UTC(2026, 0, 2, 9, 30)}>
+          <ui.Text>Outlined the first act.</ui.Text>
+        </ui.TimelineItem>
+        <ui.TimelineItem title="Sent to editor" time={Date.UTC(2026, 1, 14, 16, 0)} />
+      </ui.Timeline>
 
       <ui.View direction="row" gap="sm" wrap>
         <ui.Button onPress={() => setModalOpen(true)}>Open modal</ui.Button>
