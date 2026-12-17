@@ -14,7 +14,7 @@ import { formatPluginDataSize } from "@/components/settings/plugin-data-size";
 import { asPluginTranslate } from "@/components/settings/plugin-translate";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
-import { hasMissingRequired } from "@/features/plugins/approvals";
+import { hasMissingRequired, runtimeNetworkHosts } from "@/features/plugins/approvals";
 import { currentUILanguage } from "@/features/plugins/contributions-registry";
 import {
   PLUGIN_DATA_SIZE_WARNING_BYTES,
@@ -88,6 +88,7 @@ export function PluginRow({
   const canRememberSecrets = declared.includes("secrets") && secrets.canRemember;
   const optionalGranted =
     approval?.granted.filter((permission) => optional.includes(permission)) ?? [];
+  const runtimeHosts = approval === null ? [] : runtimeNetworkHosts(approval, manifest);
   const enableable = entry.installed && entry.duplicateFolders.length === 0 && !entry.unsupported;
   const stoppedPlugin = useStoppedPlugin(entry.pluginId);
   const showCustomUi = manifest.customUi === true;
@@ -352,6 +353,31 @@ export function PluginRow({
                         rowFlexClassName="flex items-center gap-2"
                       />
                     </>
+                  )}
+                  {runtimeHosts.length > 0 && (
+                    <div className="mt-3">
+                      <h3 className="text-sm font-medium">
+                        {t("plugins.permissions.runtimeHosts")}
+                      </h3>
+                      <ul className="mt-2">
+                        {runtimeHosts.map((host) => (
+                          <li
+                            key={host}
+                            className="flex items-center gap-2 border-b border-border py-2 last:border-b-0"
+                          >
+                            <span className="min-w-0 flex-1 text-sm">{host}</span>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-label={t("plugins.permissions.revokeHostLabel", { host })}
+                              onClick={() => void store.revoke(entry.pluginId, `network:${host}`)}
+                            >
+                              {t("plugins.permissions.revokeHost")}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                   {canRememberSecrets && (
                     <div className="mt-3 flex items-center justify-between gap-3">

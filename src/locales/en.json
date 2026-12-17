@@ -2702,6 +2702,13 @@
       "generic": "This Plugin failed to start."
     },
     "openSettings": "Open Plugins settings",
+    "hostConsent": {
+      "title": "{{plugin}} wants to connect to {{host}}",
+      "body": "It can send data it can access to this host, including credentials you provide for its requests. You can revoke this host in Settings > Plugins.",
+      "local": "This host is on this device or your local network.",
+      "deny": "Don't allow",
+      "allow": "Allow"
+    },
     "permissions": {
       "reviewTitle": "Review access",
       "grantTitle": "Plugin permissions",
@@ -2718,6 +2725,9 @@
       "responsibility": "Only enable Plugins you trust. You are responsible for what you install. This review shows requested access; it does not verify the Plugin’s code.",
       "first": "Required permissions must be accepted to enable this Plugin. Optional permissions can stay off. No access is granted until you approve.",
       "grantIntro": "Optional permissions can be changed independently. Revoking required access disables this Plugin. Enabling it again requires approval of that access.",
+      "runtimeHosts": "Hosts you approved",
+      "revokeHost": "Revoke",
+      "revokeHostLabel": "Revoke {{host}}",
       "frame": "Custom UI: accessibility not verified by Maibuk. Keyboard and screen-reader support may vary.",
       "process": "Run programs on your computer",
       "processDetail": "Programs may read or change files and access the network outside Maibuk’s Library permissions. Desktop only. The exact Terminal API is still being decided.",
