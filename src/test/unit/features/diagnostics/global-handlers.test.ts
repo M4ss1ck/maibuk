@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-const { mockGetAuthorDatabase, settingsState } = vi.hoisted(() => ({
+const { mockGetAuthorDatabase, mockPeekAuthorDatabase, settingsState } = vi.hoisted(() => ({
   mockGetAuthorDatabase: vi.fn(),
+  mockPeekAuthorDatabase: vi.fn(),
   settingsState: { diagnosticLogEnabled: true },
 }));
 
 vi.mock("@/lib/db", () => ({
   getAuthorDatabase: mockGetAuthorDatabase,
+  peekAuthorDatabase: mockPeekAuthorDatabase,
 }));
 
 vi.mock("@/features/settings/store", () => ({
@@ -27,6 +29,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   testDb = await createTestDatabase();
   mockGetAuthorDatabase.mockResolvedValue(testDb);
+  mockPeekAuthorDatabase.mockResolvedValue(testDb);
   settingsState.diagnosticLogEnabled = true;
 });
 
@@ -79,6 +82,22 @@ describe("installUnhandledErrorHandlers()", () => {
 
     const rows = await waitForRows(1);
     expect(rows[0]?.kind).toBe("unhandled-error");
+    expect(rows[0]?.data).not.toContain("My Secret Novel");
+    expect(JSON.parse(rows[0]?.data ?? "")).toEqual({ source: "rejection", errorClass: "Error" });
+  });
+
+  it("stores class Error for a rejection reason whose name getter throws", async () => {
+    const target = new EventTarget();
+    installUnhandledErrorHandlers(target);
+    const reason = {
+      get name(): string {
+        throw new Error("My Secret Novel");
+      },
+    };
+
+    fire(target, "unhandledrejection", { reason });
+
+    const rows = await waitForRows(1);
     expect(rows[0]?.data).not.toContain("My Secret Novel");
     expect(JSON.parse(rows[0]?.data ?? "")).toEqual({ source: "rejection", errorClass: "Error" });
   });

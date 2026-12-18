@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-const { mockGetAuthorDatabase } = vi.hoisted(() => ({
+const { mockGetAuthorDatabase, mockPeekAuthorDatabase } = vi.hoisted(() => ({
   mockGetAuthorDatabase: vi.fn(),
+  mockPeekAuthorDatabase: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   getAuthorDatabase: mockGetAuthorDatabase,
+  peekAuthorDatabase: mockPeekAuthorDatabase,
 }));
 
 vi.mock("@/features/settings/store", () => ({
@@ -24,6 +26,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   testDb = await createTestDatabase();
   mockGetAuthorDatabase.mockResolvedValue(testDb);
+  mockPeekAuthorDatabase.mockResolvedValue(testDb);
 });
 
 describe("collectProblemReport()", () => {

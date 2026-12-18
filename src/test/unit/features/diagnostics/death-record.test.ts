@@ -10,16 +10,21 @@ import { clearKnownPlugins, saveKnownPlugin } from "@/features/plugins/known";
 import { PLUGIN_MANIFEST } from "@/test/support/plugin-fixtures";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-const { mockGetAuthorDatabase, settingsState, cancelPluginSystemNotifications } = vi.hoisted(
-  () => ({
-    mockGetAuthorDatabase: vi.fn(),
-    settingsState: { diagnosticLogEnabled: true },
-    cancelPluginSystemNotifications: vi.fn(async () => {}),
-  })
-);
+const {
+  mockGetAuthorDatabase,
+  mockPeekAuthorDatabase,
+  settingsState,
+  cancelPluginSystemNotifications,
+} = vi.hoisted(() => ({
+  mockGetAuthorDatabase: vi.fn(),
+  mockPeekAuthorDatabase: vi.fn(),
+  settingsState: { diagnosticLogEnabled: true },
+  cancelPluginSystemNotifications: vi.fn(async () => {}),
+}));
 
 vi.mock("@/lib/db", () => ({
   getAuthorDatabase: mockGetAuthorDatabase,
+  peekAuthorDatabase: mockPeekAuthorDatabase,
 }));
 
 vi.mock("@/features/settings/store", () => ({
@@ -91,6 +96,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   testDb = await createTestDatabase();
   mockGetAuthorDatabase.mockResolvedValue(testDb);
+  mockPeekAuthorDatabase.mockResolvedValue(testDb);
   settingsState.diagnosticLogEnabled = true;
   clearPluginApprovals();
   clearKnownPlugins();

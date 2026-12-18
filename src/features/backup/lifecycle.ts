@@ -68,7 +68,9 @@ export async function createDailyBackup(): Promise<void> {
     await service.pruneBackups(retention);
   } catch (error) {
     console.warn("Failed to create daily backup:", error);
-    void recordDiagnostic({ kind: "backup-failure", trigger: "daily", ...errorFields(error) });
+    if (!(error instanceof Error && error.message === "BACKUP_EMPTY")) {
+      void recordDiagnostic({ kind: "backup-failure", trigger: "daily", ...errorFields(error) });
+    }
   }
 }
 
@@ -83,7 +85,9 @@ export async function runBackgroundBackup(): Promise<void> {
     await service.pruneBackups(getRetention());
   } catch (error) {
     console.warn("Failed to create background backup:", error);
-    void recordDiagnostic({ kind: "backup-failure", trigger: "close", ...errorFields(error) });
+    if (!(error instanceof Error && error.message === "BACKUP_EMPTY")) {
+      void recordDiagnostic({ kind: "backup-failure", trigger: "close", ...errorFields(error) });
+    }
   }
 }
 

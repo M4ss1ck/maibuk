@@ -12,6 +12,12 @@ const mockSettingsState = vi.hoisted(() => ({
 }));
 
 const mockIsAndroid = vi.hoisted(() => ({ value: false }));
+const mockRecordDiagnostic = vi.hoisted(() => vi.fn());
+
+vi.mock("../../../../features/diagnostics", () => ({
+  recordDiagnostic: mockRecordDiagnostic,
+  errorFields: () => ({ errorClass: "Error" }),
+}));
 
 vi.mock("../../../../lib/platform", () => ({
   createBackup: mockCreateBackupAdapter,
@@ -103,6 +109,17 @@ describe("backup lifecycle", () => {
 
     await expect(createPreRestoreBackupOrThrow()).rejects.toThrow("backup directory refused");
     expect(mockCreateBackup).not.toHaveBeenCalled();
+  });
+
+  it("does not record a backup-failure diagnostic when a daily or close backup is empty", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mockCreateBackup.mockRejectedValue(new Error("BACKUP_EMPTY"));
+
+    await createDailyBackup();
+    await runBackgroundBackup();
+
+    expect(mockRecordDiagnostic).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("creates a daily backup using persisted settings", async () => {

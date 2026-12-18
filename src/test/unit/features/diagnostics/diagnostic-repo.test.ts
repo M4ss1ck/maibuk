@@ -4,13 +4,15 @@ import { SQL_EXPORT_TABLES } from "@/lib/db/sql-export-format";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import type { DiagnosticEvent } from "@/features/diagnostics";
 
-const { mockGetAuthorDatabase, settingsState } = vi.hoisted(() => ({
+const { mockGetAuthorDatabase, mockPeekAuthorDatabase, settingsState } = vi.hoisted(() => ({
   mockGetAuthorDatabase: vi.fn(),
+  mockPeekAuthorDatabase: vi.fn(),
   settingsState: { diagnosticLogEnabled: true },
 }));
 
 vi.mock("@/lib/db", () => ({
   getAuthorDatabase: mockGetAuthorDatabase,
+  peekAuthorDatabase: mockPeekAuthorDatabase,
 }));
 
 vi.mock("@/features/settings/store", () => ({
@@ -33,6 +35,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   testDb = await createTestDatabase();
   mockGetAuthorDatabase.mockResolvedValue(testDb);
+  mockPeekAuthorDatabase.mockResolvedValue(testDb);
   settingsState.diagnosticLogEnabled = true;
 });
 
@@ -74,6 +77,60 @@ describe("Diagnostic Log repository", () => {
       baseRemoteChecksum: "33333333",
       remoteChecksum: "22222222",
     });
+  });
+
+  it("stores one row when the same sync item is recorded twice", async () => {
+    const event: DiagnosticEvent = {
+      kind: "sync-item",
+      entityType: "book",
+      entityId: "book-1",
+      decision: "review",
+      localChecksum: "0123abcd",
+    };
+
+    await recordDiagnostic(event);
+    await recordDiagnostic({ ...event, ts: Date.now() + 10 });
+
+    const rows = await testDb.select<{ id: number }[]>("SELECT id FROM diagnostic_log");
+    expect(rows).toHaveLength(1);
+  });
+
+  it("stores a new row when a sync item's checksum or decision changes", async () => {
+    const base: DiagnosticEvent = {
+      kind: "sync-item",
+      entityType: "book",
+      entityId: "book-1",
+      decision: "skipped",
+      localChecksum: "0123abcd",
+    };
+
+    await recordDiagnostic(base);
+    await recordDiagnostic({ ...base, localChecksum: "deadbeef" });
+    await recordDiagnostic({ ...base, decision: "review" });
+
+    const rows = await testDb.select<{ id: number }[]>("SELECT id FROM diagnostic_log");
+    expect(rows).toHaveLength(3);
+  });
+
+  it("stores a sync item for another entity id independently", async () => {
+    const base: DiagnosticEvent = {
+      kind: "sync-item",
+      entityType: "book",
+      entityId: "book-1",
+      decision: "skipped",
+      localChecksum: "0123abcd",
+    };
+
+    await recordDiagnostic(base);
+    await recordDiagnostic({ ...base, entityId: "book-2" });
+
+    const rows = await testDb.select<{ data: string }[]>(
+      "SELECT data FROM diagnostic_log ORDER BY id ASC"
+    );
+    expect(rows.map((row) => (JSON.parse(row.data) as { entityId: string }).entityId)).toEqual([
+      "book-1",
+      "book-2",
+    ]);
   });
 
   it("drops optional values that fail validation", async () => {
@@ -234,7 +291,7 @@ describe("Diagnostic Log repository", () => {
   });
 
   it("swallows storage errors", async () => {
-    mockGetAuthorDatabase.mockRejectedValueOnce(new Error("database is locked"));
+    mockPeekAuthorDatabase.mockRejectedValueOnce(new Error("database is locked"));
 
     await expect(
       recordDiagnostic({ kind: "unhandled-error", source: "error", errorClass: "Error" })

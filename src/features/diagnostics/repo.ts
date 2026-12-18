@@ -1,7 +1,7 @@
 import type { DatabaseAdapter } from "@/lib/platform/types";
-import { getAuthorDatabase } from "@/lib/db";
+import { getAuthorDatabase, peekAuthorDatabase } from "@/lib/db";
 import { PLUGIN_ID_PATTERN } from "@/features/plugins/ids";
-import { useSettingsStore } from "@/features/settings/store";
+import { trackAuthorLibraryWork } from "@/features/tutorial/library-switch";
 import {
   BACKUP_FAILURE_TRIGGERS,
   DATABASE_ERROR_PHASES,
@@ -229,8 +229,13 @@ interface PreparedDiagnosticEvent {
 
 const pendingDiagnostics: PreparedDiagnosticEvent[] = [];
 
-function diagnosticLogEnabled(): boolean {
-  return useSettingsStore.getState().diagnosticLogEnabled;
+async function diagnosticLogEnabled(): Promise<boolean> {
+  try {
+    const { useSettingsStore } = await import("@/features/settings/store");
+    return useSettingsStore.getState().diagnosticLogEnabled;
+  } catch {
+    return false;
+  }
 }
 
 function prepareDiagnosticEvent(event: DiagnosticEvent): PreparedDiagnosticEvent | null {
@@ -249,10 +254,48 @@ async function pruneDiagnosticLog(db: DatabaseAdapter, now: number): Promise<voi
   );
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+async function isDuplicateSyncItem(
+  db: DatabaseAdapter,
+  event: PreparedDiagnosticEvent
+): Promise<boolean> {
+  if (event.kind !== "sync-item") return false;
+  const { entityType, entityId } = event.data;
+  if (typeof entityType !== "string" || typeof entityId !== "string") return false;
+  const rows = await db.select<{ data: string }[]>(
+    "SELECT data FROM diagnostic_log WHERE kind = 'sync-item' AND data LIKE ? AND data LIKE ? ORDER BY ts DESC, id DESC",
+    [`%"entityType":${JSON.stringify(entityType)}%`, `%"entityId":${JSON.stringify(entityId)}%`]
+  );
+  const current = canonicalJson(event.data);
+  for (const row of rows) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(row.data);
+    } catch {
+      continue;
+    }
+    if (typeof parsed !== "object" || parsed === null) continue;
+    const record = parsed as Record<string, unknown>;
+    if (record.entityType !== entityType || record.entityId !== entityId) continue;
+    return canonicalJson(parsed) === current;
+  }
+  return false;
+}
+
 async function writeDiagnosticEvent(
   db: DatabaseAdapter,
   event: PreparedDiagnosticEvent
 ): Promise<void> {
+  if (await isDuplicateSyncItem(db, event)) return;
   await db.execute("INSERT INTO diagnostic_log (ts, kind, data) VALUES (?, ?, ?)", [
     event.ts,
     event.kind,
@@ -263,7 +306,6 @@ async function writeDiagnosticEvent(
 
 export function queueDiagnosticUntilDatabaseReady(event: DiagnosticEvent): void {
   try {
-    if (!diagnosticLogEnabled()) return;
     if (pendingDiagnostics.length >= PENDING_DIAGNOSTIC_QUEUE_MAX) return;
     const prepared = prepareDiagnosticEvent(event);
     if (prepared === null) return;
@@ -275,9 +317,12 @@ export function queueDiagnosticUntilDatabaseReady(event: DiagnosticEvent): void 
 
 export async function flushPendingDiagnostics(db: DatabaseAdapter): Promise<void> {
   if (pendingDiagnostics.length === 0) return;
-  const pending = pendingDiagnostics.splice(0, pendingDiagnostics.length);
   try {
-    if (!diagnosticLogEnabled()) return;
+    if (!(await diagnosticLogEnabled())) {
+      pendingDiagnostics.length = 0;
+      return;
+    }
+    const pending = pendingDiagnostics.splice(0, pendingDiagnostics.length);
     for (const event of pending) {
       await writeDiagnosticEvent(db, event);
     }
@@ -288,11 +333,15 @@ export async function flushPendingDiagnostics(db: DatabaseAdapter): Promise<void
 
 export async function recordDiagnostic(event: DiagnosticEvent): Promise<void> {
   try {
-    if (!diagnosticLogEnabled()) return;
+    if (!(await diagnosticLogEnabled())) return;
     const prepared = prepareDiagnosticEvent(event);
     if (prepared === null) return;
-    const db = await getAuthorDatabase();
-    await writeDiagnosticEvent(db, prepared);
+    const db = await peekAuthorDatabase();
+    if (db === null) {
+      queueDiagnosticUntilDatabaseReady(event);
+      return;
+    }
+    await trackAuthorLibraryWork(writeDiagnosticEvent(db, prepared));
   } catch {
     return;
   }

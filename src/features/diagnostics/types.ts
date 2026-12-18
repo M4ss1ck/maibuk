@@ -138,16 +138,20 @@ export function isDiagnosticErrorClass(value: unknown): value is string {
 }
 
 export function errorFields(err: unknown): { errorClass: string; errorCode?: string } {
-  const candidate =
-    typeof err === "object" && err !== null ? (err as { name?: unknown; code?: unknown }) : null;
-  const errorClass =
-    candidate !== null && isDiagnosticErrorClass(candidate.name) ? candidate.name : "Error";
+  let name: unknown;
+  let code: unknown;
+  try {
+    if (typeof err === "object" && err !== null) {
+      const candidate = err as { name?: unknown; code?: unknown };
+      name = candidate.name;
+      code = candidate.code;
+    }
+  } catch {
+    return { errorClass: "Error" };
+  }
+  const errorClass = isDiagnosticErrorClass(name) ? name : "Error";
   const errorCode =
-    candidate !== null &&
-    typeof candidate.code === "string" &&
-    DIAGNOSTIC_ERROR_CODE_PATTERN.test(candidate.code)
-      ? candidate.code
-      : undefined;
+    typeof code === "string" && DIAGNOSTIC_ERROR_CODE_PATTERN.test(code) ? code : undefined;
   return errorCode === undefined ? { errorClass } : { errorClass, errorCode };
 }
 

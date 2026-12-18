@@ -351,6 +351,10 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     }, RESTART_DELAY_MS);
   }
 
+  function recordPluginStopped(entry: Entry, reason: PluginLifecycleStopReason): void {
+    void recordDiagnostic({ kind: "plugin-stopped", pluginId: entry.installed.pluginId, reason });
+  }
+
   function stopEntry(entry: Entry, reason: PluginLifecycleStopReason): void {
     if (entry.state.status === "stopped") return;
     const wasStarting = entry.state.status === "starting";
@@ -360,7 +364,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.pendingStart = null;
     clearTimers(entry);
     setState(entry, { status: "stopped", reason, refusal: null });
-    void recordDiagnostic({ kind: "plugin-stopped", pluginId: entry.installed.pluginId, reason });
+    recordPluginStopped(entry, reason);
     runtime?.stop();
     if (!wasStarting) applyStopPolicy(entry, reason);
   }
@@ -383,6 +387,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.pendingStart = null;
     clearTimers(entry);
     setState(entry, { status: "stopped", reason, refusal });
+    recordPluginStopped(entry, reason);
     applyStopPolicy(entry, reason);
   }
 

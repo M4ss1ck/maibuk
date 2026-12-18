@@ -4,24 +4,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
-const { mockGetAuthorDatabase, mockOpenExternal, writeClipboard, mockSaveBinaryFile } = vi.hoisted(
-  () => ({
-    mockGetAuthorDatabase: vi.fn(),
-    mockOpenExternal: vi.fn(async (_url: string) => {}),
-    writeClipboard: vi.fn(async (_text: string) => {}),
-    mockSaveBinaryFile: vi.fn(
-      async (
-        _filename: string,
-        _bytes: Uint8Array,
-        _mimeType: string,
-        _filter: { name: string; extensions: string[] }
-      ) => true
-    ),
-  })
-);
+const {
+  mockGetAuthorDatabase,
+  mockPeekAuthorDatabase,
+  mockOpenExternal,
+  writeClipboard,
+  mockSaveBinaryFile,
+} = vi.hoisted(() => ({
+  mockGetAuthorDatabase: vi.fn(),
+  mockPeekAuthorDatabase: vi.fn(),
+  mockOpenExternal: vi.fn(async (_url: string) => {}),
+  writeClipboard: vi.fn(async (_text: string) => {}),
+  mockSaveBinaryFile: vi.fn(
+    async (
+      _filename: string,
+      _bytes: Uint8Array,
+      _mimeType: string,
+      _filter: { name: string; extensions: string[] }
+    ) => true
+  ),
+}));
 
 vi.mock("@/lib/db", () => ({
   getAuthorDatabase: mockGetAuthorDatabase,
+  peekAuthorDatabase: mockPeekAuthorDatabase,
 }));
 
 vi.mock("@/lib/platform", () => ({
@@ -117,6 +123,7 @@ beforeEach(async () => {
   await i18n.changeLanguage("en");
   testDb = await createTestDatabase();
   mockGetAuthorDatabase.mockResolvedValue(testDb);
+  mockPeekAuthorDatabase.mockResolvedValue(testDb);
   await seedEvent();
 });
 

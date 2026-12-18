@@ -42,4 +42,21 @@ describe("errorFields()", () => {
     expect(errorFields(null)).toEqual({ errorClass: "Error" });
     expect(errorFields(undefined)).toEqual({ errorClass: "Error" });
   });
+
+  it("never throws when reading a property throws", () => {
+    const throwingName = {
+      get name(): string {
+        throw new Error("My Secret Novel");
+      },
+    };
+    const throwingCode = {
+      name: "TypeError",
+      get code(): string {
+        throw new Error("My Secret Novel");
+      },
+    };
+
+    expect(errorFields(throwingName)).toEqual({ errorClass: "Error" });
+    expect(errorFields(throwingCode)).toEqual({ errorClass: "Error" });
+  });
 });

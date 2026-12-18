@@ -7,14 +7,34 @@ import type { SyncItemDiagnosticEvent } from "@/features/diagnostics";
 import { createTestDatabase } from "../../../support/db-test-context";
 import { InMemoryRemote } from "../../../support/in-memory-remote";
 
-const { mockGetDatabase, mockRecordDiagnostic } = vi.hoisted(() => ({
-  mockGetDatabase: vi.fn(),
-  mockRecordDiagnostic: vi.fn().mockResolvedValue(undefined),
+const { mockGetDatabase, mockPeekAuthorDatabase, mockRecordDiagnostic, diagnosticState } =
+  vi.hoisted(() => ({
+    mockGetDatabase: vi.fn(),
+    mockPeekAuthorDatabase: vi.fn(),
+    mockRecordDiagnostic: vi.fn().mockResolvedValue(undefined),
+    diagnosticState: { useRealRepo: false },
+  }));
+vi.mock("../../../../lib/db", () => ({
+  getDatabase: mockGetDatabase,
+  peekAuthorDatabase: mockPeekAuthorDatabase,
 }));
-vi.mock("../../../../lib/db", () => ({ getDatabase: mockGetDatabase }));
+vi.mock("@/features/settings/store", () => ({
+  useSettingsStore: {
+    getState: () => ({ diagnosticLogEnabled: true }),
+  },
+}));
 vi.mock("@/features/diagnostics", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/diagnostics")>();
-  return { ...actual, recordDiagnostic: mockRecordDiagnostic };
+  return {
+    ...actual,
+    recordDiagnostic: async (event: Parameters<typeof actual.recordDiagnostic>[0]) => {
+      if (diagnosticState.useRealRepo) {
+        await actual.recordDiagnostic(event);
+        return;
+      }
+      await mockRecordDiagnostic(event);
+    },
+  };
 });
 
 const { syncEntity, syncEntityBatch } = await import("@/features/sync/entity-sync");
@@ -28,7 +48,7 @@ const {
   normalizeBookSnapshotAsync,
   computeChecksumAsync,
 } = await import("@/features/sync/sync-codec");
-const { getSyncBase } = await import("@/features/sync/sync-state");
+const { getSyncBase, setSyncBase } = await import("@/features/sync/sync-state");
 const { resetChangeFeedForTests } = await import("@/features/sync/change-feed");
 
 const PASS = "test-passphrase";
@@ -40,7 +60,10 @@ beforeEach(async () => {
   testDb = await createTestDatabase();
   mockGetDatabase.mockReset();
   mockGetDatabase.mockResolvedValue(testDb);
+  mockPeekAuthorDatabase.mockReset();
+  mockPeekAuthorDatabase.mockResolvedValue(testDb);
   mockRecordDiagnostic.mockClear();
+  diagnosticState.useRealRepo = false;
   resetChangeFeedForTests();
 });
 
@@ -237,6 +260,46 @@ describe("sync item diagnostics", () => {
       },
     ]);
     expectNoRecordedTitle();
+  });
+
+  it("stores no new row when the same sync repeats an unchanged and a deferred item", async () => {
+    diagnosticState.useRealRepo = true;
+    const remote = new InMemoryRemote();
+    const unchangedId = await seedLocal(`${TITLE} unchanged`);
+    const deferredId = await seedLocal(`${TITLE} deferred`);
+
+    await syncEntityBatch(bookAdapter, makeCtx(remote).ctx);
+
+    const localUnchanged = await bookAdapter.snapshotChecksums(unchangedId);
+    await seedRemoteTitle(remote, unchangedId, `${TITLE} unchanged remote`);
+    const remoteUnchanged = (await remote.list("book")).find(
+      (meta) => meta.entityId === unchangedId
+    );
+    expect(remoteUnchanged).toBeDefined();
+    expect(remoteUnchanged!.checksum).not.toBe(localUnchanged.checksum);
+    await setSyncBase("book", unchangedId, {
+      localChecksum: localUnchanged.checksum,
+      remoteChecksum: remoteUnchanged!.checksum,
+    });
+
+    await editLocal(deferredId, `${TITLE} deferred local`);
+    await seedRemoteTitle(remote, deferredId, `${TITLE} deferred remote`);
+
+    await testDb.execute("DELETE FROM diagnostic_log");
+    const { ctx } = makeCtx(remote, { onConflict: vi.fn().mockResolvedValue("skip") });
+
+    await syncEntityBatch(bookAdapter, ctx);
+    const afterFirst = await testDb.select<{ kind: string; data: string }[]>(
+      "SELECT kind, data FROM diagnostic_log ORDER BY id ASC"
+    );
+    expect(afterFirst).toHaveLength(2);
+    expect(
+      afterFirst.map((row) => (JSON.parse(row.data) as { decision?: string }).decision).sort()
+    ).toEqual(["deferred", "skipped"]);
+
+    await syncEntityBatch(bookAdapter, ctx);
+    const afterSecond = await testDb.select<{ id: number }[]>("SELECT id FROM diagnostic_log");
+    expect(afterSecond).toHaveLength(2);
   });
 
   it("records a remote deletion awaiting review", async () => {

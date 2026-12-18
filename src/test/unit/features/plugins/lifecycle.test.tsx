@@ -850,6 +850,31 @@ describe("Plugin lifecycle: stop reasons", () => {
     });
   });
 
+  it("records a plugin-stopped event when a Plugin fails to start on a Worker error", async () => {
+    const h = await createHarness({ approved: [makePlugin("alpha")], deferReady: true });
+    render(<ToastViewport />);
+    const launching = h.lifecycle.launch();
+    await advanceUntil(
+      () => Boolean(h.framesFor("alpha")[0]?.entryUrl),
+      'the "alpha" Worker starting'
+    );
+
+    h.framesFor("alpha")[0].signalError("boom");
+    await advance(0);
+
+    expect(h.lifecycle.state("alpha")).toEqual({
+      status: "stopped",
+      reason: "crashed",
+      refusal: { code: "worker-error", message: "boom" },
+    });
+    expect(mockRecordDiagnostic).toHaveBeenLastCalledWith({
+      kind: "plugin-stopped",
+      pluginId: "alpha",
+      reason: "crashed",
+    });
+    await advanceUntilSettled(launching, "lifecycle.launch()");
+  });
+
   it("stops a Plugin that missed the startup limit, with the startup reason", async () => {
     const h = await createHarness({ approved: [makePlugin("slow")], deferReady: true });
     render(<ToastViewport />);
@@ -871,6 +896,11 @@ describe("Plugin lifecycle: stop reasons", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "slow took too long to start and was stopped."
     );
+    expect(mockRecordDiagnostic).toHaveBeenLastCalledWith({
+      kind: "plugin-stopped",
+      pluginId: "slow",
+      reason: "startup-timeout",
+    });
     await advanceUntilSettled(launching, "lifecycle.launch()");
   });
 });

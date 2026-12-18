@@ -47,9 +47,8 @@ vi.mock("@/features/backup/backup-service", () => ({
 }));
 
 const { getAuthorDatabase, closeDatabase } = await import("@/lib/db");
-const { queueDiagnosticUntilDatabaseReady, flushPendingDiagnostics } = await import(
-  "@/features/diagnostics/repo"
-);
+const { queueDiagnosticUntilDatabaseReady, flushPendingDiagnostics, recordDiagnostic } =
+  await import("@/features/diagnostics/repo");
 const { createDailyBackup } = await import("@/features/backup/lifecycle");
 
 let testDb: DatabaseAdapter;
@@ -128,6 +127,24 @@ describe("database-error diagnostic events on open", () => {
     expect(JSON.parse(rows[0].data)).toEqual({ phase: "migrate", errorClass: "Error" });
   });
 
+  it("queues a diagnostic instead of reopening when the Library cannot open", async () => {
+    vi.useFakeTimers();
+    mockCreateDatabase.mockRejectedValue(
+      Object.assign(new Error("library is locked"), { name: "LibraryLockedError" })
+    );
+    await expect(getAuthorDatabase()).rejects.toThrow("library is locked");
+    expect(mockCreateDatabase).toHaveBeenCalledTimes(1);
+
+    await recordDiagnostic({ kind: "unhandled-error", source: "error", errorClass: "Error" });
+    expect(mockCreateDatabase).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+
+    mockCreateDatabase.mockResolvedValue(testDb);
+    await expect(getAuthorDatabase()).resolves.toBe(testDb);
+    const rows = await testDb.select<{ kind: string }[]>("SELECT kind FROM diagnostic_log");
+    expect(rows.map((row) => row.kind)).toContain("unhandled-error");
+  });
+
   it("caps the pending queue at 20 events", async () => {
     for (let index = 0; index < 25; index++) {
       queueDiagnosticUntilDatabaseReady({
@@ -155,6 +172,7 @@ describe("database-error diagnostic events on open", () => {
 describe("backup-failure diagnostic events", () => {
   it("records only class and code for a backup failure whose message names an author's Book", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await getAuthorDatabase();
     mockBackupServiceCreateBackup.mockRejectedValue(
       Object.assign(new Error("Could not read My Secret Novel"), { code: "EACCES" })
     );

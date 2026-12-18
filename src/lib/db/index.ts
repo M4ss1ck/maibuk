@@ -42,6 +42,16 @@ export async function getAuthorDatabase(): Promise<DatabaseAdapter> {
   return dbPromise;
 }
 
+export async function peekAuthorDatabase(): Promise<DatabaseAdapter | null> {
+  if (db) return db;
+  if (!dbPromise) return null;
+  try {
+    return await dbPromise;
+  } catch {
+    return null;
+  }
+}
+
 export const DATABASE_OPEN_RETRY_DELAYS_MS = [250, 1000, 3000];
 
 function isLibraryLocked(error: unknown): boolean {
