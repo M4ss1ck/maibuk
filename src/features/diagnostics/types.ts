@@ -159,7 +159,8 @@ export interface SyncItemDiagnosticEvent {
   decision: SyncItemDecision;
   choice?: SyncItemChoice;
   localChecksum?: string;
-  baseChecksum?: string;
+  baseLocalChecksum?: string;
+  baseRemoteChecksum?: string;
   remoteChecksum?: string;
   errorCode?: string;
 }

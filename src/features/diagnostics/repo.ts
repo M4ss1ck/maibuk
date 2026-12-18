@@ -26,7 +26,7 @@ import {
 export const DIAGNOSTIC_LOG_MAX_ROWS = 2000;
 export const DIAGNOSTIC_LOG_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+export const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const CHECKSUM_PREFIX_PATTERN = /^[0-9a-f]{8}$/;
 const COUNT_KEYS = ["pushed", "pulled", "conflicts", "deferred", "errors"] as const;
 
@@ -77,7 +77,12 @@ function sanitizeSyncItem(raw: Record<string, unknown>): SanitizedData | null {
   const data: SanitizedData = { entityType, entityId, decision };
   const choice = pickUnion(raw.choice, SYNC_ITEM_CHOICES);
   if (choice !== undefined) data.choice = choice;
-  for (const key of ["localChecksum", "baseChecksum", "remoteChecksum"] as const) {
+  for (const key of [
+    "localChecksum",
+    "baseLocalChecksum",
+    "baseRemoteChecksum",
+    "remoteChecksum",
+  ] as const) {
     const checksum = pickPattern(raw[key], CHECKSUM_PREFIX_PATTERN);
     if (checksum !== undefined) data[key] = checksum;
   }

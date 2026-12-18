@@ -31,3 +31,17 @@ export {
   listDiagnosticEvents,
   recordDiagnostic,
 } from "@/features/diagnostics/repo";
+export {
+  buildProblemReport,
+  collectProblemReport,
+  problemReportFileName,
+  problemReportIssueUrl,
+  serializeProblemReport,
+} from "@/features/diagnostics/problem-report";
+export type {
+  ProblemReport,
+  ProblemReportInput,
+  ProblemReportSyncStateEntry,
+  ProblemReportTombstoneEntry,
+  ProblemReportVersions,
+} from "@/features/diagnostics/problem-report";
