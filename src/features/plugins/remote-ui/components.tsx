@@ -1301,7 +1301,6 @@ function CollectionRowHost({
       onBlur={(event) => {
         setTipOpen(false);
         if (ownKind === null) return;
-        // Focus leaving for a dialog (the Command Palette) keeps the target (ADR 0090).
         const next = event.relatedTarget;
         if (!(next instanceof Element)) return;
         if (event.currentTarget.contains(next) || next.closest('[role="dialog"]') !== null) return;
