@@ -698,6 +698,15 @@ What the author shares from the Diagnostic Log: a previewed, redacted copy that 
 _UI_: en "Problem report" / es "Informe de problema"
 _Avoid_: crash report, bug report (it can describe a sync decision with nothing broken)
 
+**Data Table**:
+Rows and columns of the author's data, or a Plugin's, that the author can sort, filter, select from, and act on, in Settings or on a Plugin's page. Not the Table the author inserts into a Chapter's text.
+_Avoid_: grid (a Gallery and an ARIA role), spreadsheet, list (a Notes or Chapters list has no columns)
+
+**Table View**:
+How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, and density. It is kept per Data Table, never syncs, and is in no Backup.
+_UI_: en "Reset view" / es "Restablecer vista"
+_Avoid_: layout, preset, saved view (a Notes list or Gallery is a view of the Library)
+
 ## Decided, not built
 
 Accepted in `docs/adr/`; the app does not work this way yet. ADR 0004 also widens Reading Position to cover the Last Opened Chapter.
