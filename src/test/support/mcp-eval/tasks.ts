@@ -1,4 +1,4 @@
-export const FIXED_COST = 2_692;
+export const FIXED_COST = 4_019;
 
 export const FIXED_COST_READ_ONLY = 1_157;
 
