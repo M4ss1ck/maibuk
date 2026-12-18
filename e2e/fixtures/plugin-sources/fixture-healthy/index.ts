@@ -43,6 +43,10 @@ if (
           const { url } = (params ?? {}) as { url: string };
           return (async () => {
             const chunks: string[] = [];
+            let ended: () => void = () => {};
+            const end = new Promise<void>((resolve) => {
+              ended = resolve;
+            });
             try {
               const result = await client.network.fetch(
                 { url },
@@ -50,8 +54,10 @@ if (
                   onChunk: (chunk) => {
                     if ("text" in chunk) chunks.push(chunk.text);
                   },
+                  onEnd: () => ended(),
                 }
               );
+              await end;
               return { ok: true, status: result.status, body: chunks.join("") };
             } catch (error) {
               if (error instanceof PluginApiError) {
