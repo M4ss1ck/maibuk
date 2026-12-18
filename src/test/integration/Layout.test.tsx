@@ -920,6 +920,129 @@ describe("Layout", () => {
     expect(background).toHaveFocus();
   });
 
+  it("opens the Hidden sidebar by resting a mouse on the Show sidebar handle without moving focus", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      useSettingsStore.setState({ mainSidebarMode: "hidden" });
+      renderLayout("/settings");
+      const background = screen.getByRole("button", { name: "Background action" });
+      background.focus();
+      const handle = screen.getByRole("button", { name: "Show sidebar" });
+
+      await user.hover(handle);
+      act(() => vi.advanceTimersByTime(400));
+      const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+      expect(background).toHaveFocus();
+      expect(useSettingsStore.getState().mainSidebarMode).toBe("hidden");
+
+      await user.hover(dialog);
+      await user.unhover(dialog);
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not open the Hidden sidebar when the mouse leaves the Show sidebar handle before the hover delay", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      useSettingsStore.setState({ mainSidebarMode: "hidden" });
+      renderLayout();
+      const handle = screen.getByRole("button", { name: "Show sidebar" });
+
+      await user.hover(handle);
+      act(() => vi.advanceTimersByTime(300));
+      await user.unhover(handle);
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.queryByRole("dialog", { name: "Primary navigation" })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes a hover-opened Hidden sidebar on Escape with focus still on the page and stays closed under a resting mouse", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      useSettingsStore.setState({ mainSidebarMode: "hidden" });
+      renderLayout("/settings");
+      const background = screen.getByRole("button", { name: "Background action" });
+      background.focus();
+      const handle = screen.getByRole("button", { name: "Show sidebar" });
+
+      await user.hover(handle);
+      act(() => vi.advanceTimersByTime(400));
+      await screen.findByRole("dialog", { name: "Primary navigation" });
+
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(background).toHaveFocus();
+
+      fireEvent.pointerEnter(handle, { pointerType: "mouse" });
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a hover-opened Hidden sidebar open while its display menu is open and the pointer leaves", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      useSettingsStore.setState({ mainSidebarMode: "hidden" });
+      renderLayout("/settings");
+      const handle = screen.getByRole("button", { name: "Show sidebar" });
+
+      await user.hover(handle);
+      act(() => vi.advanceTimersByTime(400));
+      const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+      const trigger = within(dialog).getByRole("button", { name: "Sidebar display: Hidden" });
+
+      await user.click(trigger);
+      await screen.findByRole("menu", { name: /Sidebar display/ });
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+      await user.hover(dialog);
+      await user.unhover(dialog);
+      expect(dialog).toBeInTheDocument();
+      expect(screen.getByRole("menu", { name: /Sidebar display/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a click-opened Hidden sidebar open when the pointer leaves it", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({ mainSidebarMode: "hidden" });
+    renderLayout("/settings");
+    const handle = screen.getByRole("button", { name: "Show sidebar" });
+
+    await user.click(handle);
+    const dialog = await screen.findByRole("dialog", { name: "Primary navigation" });
+    await user.hover(dialog);
+    await user.unhover(dialog);
+    expect(screen.getByRole("dialog", { name: "Primary navigation" })).toBeInTheDocument();
+  });
+
+  it("does not open the Hidden sidebar from a resting touch pointer on the Show sidebar handle", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      useSettingsStore.setState({ mainSidebarMode: "hidden" });
+      renderLayout();
+      const handle = screen.getByRole("button", { name: "Show sidebar" });
+
+      await user.pointer({ keys: "[TouchA>]", target: handle });
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.queryByRole("dialog", { name: "Primary navigation" })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("binds the explicit sidebar mode Commands for the Command Palette", async () => {
     renderLayout();
 

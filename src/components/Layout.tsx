@@ -46,6 +46,8 @@ const NAV_TUTORIAL_ANCHORS: Record<string, string | undefined> = {
   "/settings": "books.settings",
 };
 
+const SIDEBAR_PEEK_HOVER_OPEN_DELAY = 400;
+
 function NavShortcut({ id, className }: { id?: CommandId; className?: string }) {
   const hint = useCommandHint(id);
   if (!hint) return null;
@@ -58,6 +60,7 @@ export function Layout() {
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarPeekOpen, setIsSidebarPeekOpen] = useState(false);
+  const [isSidebarPeekHoverOpened, setIsSidebarPeekHoverOpened] = useState(false);
   const [compactFocusTooltipId, setCompactFocusTooltipId] = useState<string | null>(null);
   const [compactHoverTooltipId, setCompactHoverTooltipId] = useState<string | null>(null);
   const mainSidebarWidth = useSettingsStore((s) => s.mainSidebarWidth);
@@ -75,6 +78,7 @@ export function Layout() {
   const restoreButtonRef = useRef<HTMLButtonElement>(null);
   const peekReturnFocusRef = useRef<HTMLElement | null>(null);
   const compactHoverTimerRef = useRef<number | null>(null);
+  const peekHoverTimerRef = useRef<number | null>(null);
   const focusRestoreAfterHideRef = useRef(false);
   const focusSidebarAfterRestoreRef = useRef(false);
   const focusDisplayMenuAfterModeChangeRef = useRef(false);
@@ -90,6 +94,13 @@ export function Layout() {
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
   const closeSidebarPeek = () => setIsSidebarPeekOpen(false);
+  const clearPeekHoverTimer = () => {
+    if (peekHoverTimerRef.current === null) return;
+    window.clearTimeout(peekHoverTimerRef.current);
+    peekHoverTimerRef.current = null;
+  };
+  const isPeekMenuOpen = () =>
+    Boolean(peekDialogRef.current?.querySelector('[aria-expanded="true"]'));
   const mobileMenuState = useMemo(
     () => ({
       isOpen: isMobileMenuOpen,
@@ -145,11 +156,31 @@ export function Layout() {
   }, [sidebarPeekOpen]);
 
   useEffect(() => {
-    if (!desktopHidden) setIsSidebarPeekOpen(false);
+    clearPeekHoverTimer();
+    if (!sidebarPeekOpen) setIsSidebarPeekHoverOpened(false);
+  }, [sidebarPeekOpen]);
+
+  useEffect(() => {
+    if (!sidebarPeekOpen || !isSidebarPeekHoverOpened) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || isPeekMenuOpen()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setIsSidebarPeekOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [sidebarPeekOpen, isSidebarPeekHoverOpened]);
+
+  useEffect(() => {
+    if (desktopHidden) return;
+    clearPeekHoverTimer();
+    setIsSidebarPeekOpen(false);
+    setIsSidebarPeekHoverOpened(false);
   }, [desktopHidden]);
 
   useEffect(() => {
-    if (!sidebarPeekOpen) return;
+    if (!sidebarPeekOpen || isSidebarPeekHoverOpened) return;
     const timer = window.setTimeout(() => {
       const dialog = peekDialogRef.current;
       const destination =
@@ -159,7 +190,7 @@ export function Layout() {
       destination?.focus();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [sidebarPeekOpen]);
+  }, [sidebarPeekOpen, isSidebarPeekHoverOpened]);
 
   const clearCompactHoverTimer = () => {
     if (compactHoverTimerRef.current === null) return;
@@ -179,6 +210,7 @@ export function Layout() {
       if (compactHoverTimerRef.current !== null) {
         window.clearTimeout(compactHoverTimerRef.current);
       }
+      clearPeekHoverTimer();
     },
     []
   );
@@ -254,6 +286,8 @@ export function Layout() {
 
   const toggleMainSidebar = () => {
     if (desktopHidden) {
+      clearPeekHoverTimer();
+      setIsSidebarPeekHoverOpened(false);
       if (!sidebarPeekOpen) rememberPeekReturnFocus();
       setIsSidebarPeekOpen((open) => !open);
       return;
@@ -276,6 +310,8 @@ export function Layout() {
   };
 
   const handleRestoreClick = () => {
+    clearPeekHoverTimer();
+    setIsSidebarPeekHoverOpened(false);
     rememberPeekReturnFocus();
     setIsSidebarPeekOpen(true);
   };
@@ -635,20 +671,34 @@ export function Layout() {
           <div
             {...peekUnderlayProps}
             data-testid="sidebar-peek-backdrop"
-            className="fixed inset-0 z-50 hidden bg-black/50 md:flex"
+            className="fixed inset-0 z-50 hidden md:flex"
           >
-            <FocusScope contain autoFocus>
-              <div {...peekModalProps} ref={peekDialogRef} className="contents">
-                <Dialog aria-label={t("nav.primary")} className="contents outline-none">
+            <div
+              className="h-full max-w-full p-2"
+              onPointerLeave={(event) => {
+                if (!isSidebarPeekHoverOpened || event.pointerType !== "mouse") return;
+                if (isPeekMenuOpen()) return;
+                closeSidebarPeek();
+              }}
+            >
+              <FocusScope contain={!isSidebarPeekHoverOpened} autoFocus={!isSidebarPeekHoverOpened}>
+                <div
+                  {...peekModalProps}
+                  ref={peekDialogRef}
+                  role="dialog"
+                  aria-label={t("nav.primary")}
+                  tabIndex={-1}
+                  className="contents"
+                >
                   <aside
                     style={{ width: `${mainSidebarWidth}px`, maxWidth: "100%" }}
-                    className="h-full border-r border-border flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+                    className="h-full rounded-xl border border-border shadow-xl overflow-hidden flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
                   >
                     {sidebarContent("full", true)}
                   </aside>
-                </Dialog>
-              </div>
-            </FocusScope>
+                </div>
+              </FocusScope>
+            </div>
           </div>
         </Overlay>
       )}
@@ -687,6 +737,16 @@ export function Layout() {
             ref={restoreButtonRef}
             type="button"
             onClick={handleRestoreClick}
+            onPointerMove={(event) => {
+              if (event.pointerType !== "mouse" || peekHoverTimerRef.current !== null) return;
+              peekHoverTimerRef.current = window.setTimeout(() => {
+                peekHoverTimerRef.current = null;
+                rememberPeekReturnFocus();
+                setIsSidebarPeekHoverOpened(true);
+                setIsSidebarPeekOpen(true);
+              }, SIDEBAR_PEEK_HOVER_OPEN_DELAY);
+            }}
+            onPointerLeave={clearPeekHoverTimer}
             aria-label={t("nav.showSidebar")}
             data-command="global.toggleMainSidebar"
             className="hidden md:flex group fixed left-0 top-1/2 z-30 h-[72px] w-2 -translate-y-1/2 pointer-coarse:w-6 items-center justify-center border-0 bg-transparent text-muted-foreground shadow-none outline-none transition-[width,background-color,border-color,box-shadow,color] duration-150 motion-reduce:transition-none hover:w-7 hover:rounded-r-[10px] hover:border-y hover:border-r hover:border-border hover:bg-card hover:text-foreground hover:shadow-sm focus-visible:w-7 focus-visible:rounded-r-[10px] focus-visible:border-y focus-visible:border-r focus-visible:border-border focus-visible:bg-card focus-visible:text-foreground focus-visible:shadow-sm focus-visible:ring-2 focus-visible:ring-primary"
