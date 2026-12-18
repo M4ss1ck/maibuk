@@ -26,6 +26,8 @@ export function LinkPreviewLayer({ editor }: { editor: Editor }) {
   const [announcement, setAnnouncement] = useState("");
   const shownRef = useRef<Shown | null>(null);
   shownRef.current = shown;
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const { refs, floatingStyles } = useFloating({
     open: shown !== null,
@@ -73,7 +75,7 @@ export function LinkPreviewLayer({ editor }: { editor: Editor }) {
           if (id !== request) return;
           pending = null;
           setShown({ anchor, href, source, data });
-          setAnnouncement(source === "caret" ? describeLinkPreview(data, t) : "");
+          setAnnouncement(source === "caret" ? describeLinkPreview(data, tRef.current) : "");
         });
       }, LINK_PREVIEW_DELAY_MS);
     };
@@ -145,7 +147,7 @@ export function LinkPreviewLayer({ editor }: { editor: Editor }) {
       dom.removeEventListener("pointerdown", handlePointerDown);
       dom.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [editor, t]);
+  }, [editor]);
 
   return (
     <>

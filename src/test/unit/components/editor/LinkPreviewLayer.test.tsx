@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor } from "@tiptap/core";
@@ -14,10 +14,14 @@ let testDb: DatabaseAdapter;
 const { mockGetDatabase } = vi.hoisted(() => ({ mockGetDatabase: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDatabase: mockGetDatabase }));
 
+const i18nMock = vi.hoisted(() => ({
+  t: (key: string, options?: Record<string, unknown>) =>
+    options ? `${key}(${Object.values(options).join("|")})` : key,
+}));
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) =>
-      options ? `${key}(${Object.values(options).join("|")})` : key,
+    t: i18nMock.t,
   }),
   initReactI18next: { type: "3rdParty", init: () => {} },
 }));
@@ -26,6 +30,8 @@ const editors: Editor[] = [];
 const LONG_TEXT = Array.from({ length: 80 }, (_, n) => `word${n}`).join(" ");
 
 beforeEach(async () => {
+  i18nMock.t = (key: string, options?: Record<string, unknown>) =>
+    options ? `${key}(${Object.values(options).join("|")})` : key;
   clearLinkPreviewCache();
   testDb = await createTestDatabase();
   mockGetDatabase.mockResolvedValue(testDb);
@@ -45,6 +51,7 @@ beforeEach(async () => {
      VALUES ('n1', 'Ideas', ?, 0, ?, ?)`,
     [`<p>${LONG_TEXT}</p>`, now, now]
   );
+  vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 
 afterEach(() => {
@@ -52,100 +59,130 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderEditor(href: string) {
+function mountEditor(href: string) {
   const editor = new Editor({
     extensions: createRichTextExtensions(),
     content: `<p>Before <a href="${href}">Target</a> after.</p>`,
   });
   editors.push(editor);
-  render(
+  const view = () => (
     <>
       <EditorContent editor={editor} />
       <LinkPreviewLayer editor={editor} />
     </>
   );
+  const { rerender } = render(view());
   editor.commands.setTextSelection(1);
   editor.view.dom.focus();
-  return editor;
+  return {
+    editor,
+    rerender: () => rerender(view()),
+  };
+}
+
+function renderEditor(href: string) {
+  return mountEditor(href).editor;
 }
 
 async function caretIntoLink(user: ReturnType<typeof userEvent.setup>) {
   for (let i = 0; i < 9; i++) await user.keyboard("{ArrowRight}");
 }
 
+async function settle() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(LINK_PREVIEW_DELAY_MS + 1);
+  });
+}
+
+function setupUser() {
+  return userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+}
+
 describe("Link Preview", () => {
   describe("from the caret", () => {
     it("shows a Chapter Link's target once the caret rests in it", async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
 
       await caretIntoLink(user);
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
 
-      const preview = await screen.findByRole("tooltip", { name: "linkPreview.label" });
+      await settle();
+      const preview = screen.getByRole("tooltip", { name: "linkPreview.label" });
       expect(within(preview).getByText("The Long Road")).toBeInTheDocument();
       expect(within(preview).getByText("Departure")).toBeInTheDocument();
       expect(within(preview).getByText("dawn").tagName).toBe("STRONG");
     });
 
     it("tells a screen reader where the Link goes", async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
 
       await caretIntoLink(user);
+      await settle();
 
-      await waitFor(() =>
-        expect(screen.getByTestId("link-preview-announcer")).toHaveTextContent(
-          "linkPreview.announce(editor.linkTargetChapter|The Long Road › Departure|They left at dawn.)"
-        )
+      expect(screen.getByTestId("link-preview-announcer")).toHaveTextContent(
+        "linkPreview.announce(editor.linkTargetChapter|The Long Road › Departure|They left at dawn.)"
       );
     });
 
     it("stays hidden while the caret is outside every Link", async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
 
       await user.keyboard("{ArrowRight}");
-      await act(() => vi.advanceTimersByTimeAsync(LINK_PREVIEW_DELAY_MS + 1));
+      await settle();
 
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
+    });
+
+    it("keeps a pending preview when the translator changes", async () => {
+      const user = setupUser();
+      const { rerender } = mountEditor("maibuk://chapter/c1");
+      await caretIntoLink(user);
+
+      i18nMock.t = (key: string, options?: Record<string, unknown>) =>
+        options ? `${key}(${Object.values(options).join("|")})` : key;
+      rerender();
+      await settle();
+
+      expect(screen.getByRole("tooltip", { name: "linkPreview.label" })).toBeInTheDocument();
     });
 
     it("hides when the caret leaves the Link", async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
       await caretIntoLink(user);
-      await screen.findByRole("tooltip", { name: "linkPreview.label" });
+      await settle();
+      screen.getByRole("tooltip", { name: "linkPreview.label" });
 
       await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
 
-      await waitFor(() =>
-        expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument()
-      );
+      expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
     });
 
     it("hides on typing and comes back once the caret moves again", async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
       await caretIntoLink(user);
-      await screen.findByRole("tooltip", { name: "linkPreview.label" });
+      await settle();
+      screen.getByRole("tooltip", { name: "linkPreview.label" });
 
       await user.keyboard("x");
-      await act(() => vi.advanceTimersByTimeAsync(LINK_PREVIEW_DELAY_MS + 1));
+      await settle();
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
 
       await user.keyboard("{ArrowLeft}");
-      await screen.findByRole("tooltip", { name: "linkPreview.label" });
+      await settle();
+      screen.getByRole("tooltip", { name: "linkPreview.label" });
     });
 
     it("hides on Escape and keeps the caret in the editor", async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const user = setupUser();
       const editor = renderEditor("maibuk://chapter/c1");
       await caretIntoLink(user);
-      await screen.findByRole("tooltip", { name: "linkPreview.label" });
+      await settle();
+      screen.getByRole("tooltip", { name: "linkPreview.label" });
       const onEscape = vi.fn();
       document.addEventListener("keydown", onEscape);
 
@@ -155,14 +192,13 @@ describe("Link Preview", () => {
       expect(onEscape).not.toHaveBeenCalled();
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
       expect(document.activeElement).toBe(editor.view.dom);
-      await act(() => vi.advanceTimersByTimeAsync(LINK_PREVIEW_DELAY_MS + 1));
+      await settle();
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
     });
   });
 
   it("leaves Escape to the rest of the app before the preview shows", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const user = setupUser();
     renderEditor("maibuk://chapter/c1");
     await caretIntoLink(user);
     const onEscape = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
@@ -172,34 +208,32 @@ describe("Link Preview", () => {
     document.removeEventListener("keydown", onEscape);
 
     expect(onEscape).toHaveReturnedWith(false);
-    await act(() => vi.advanceTimersByTimeAsync(LINK_PREVIEW_DELAY_MS + 1));
+    await settle();
     expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
   });
 
   describe("from the pointer", () => {
     it("shows the target while a mouse rests on the Link", async () => {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
 
       await user.hover(screen.getByText("Target"));
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
-      expect(await screen.findByRole("tooltip", { name: "linkPreview.label" })).toHaveTextContent(
+      await settle();
+      expect(screen.getByRole("tooltip", { name: "linkPreview.label" })).toHaveTextContent(
         "Departure"
       );
 
       await user.unhover(screen.getByText("Target"));
-      await waitFor(() =>
-        expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument()
-      );
+      expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
     });
 
     it("never opens from a touch", async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const user = setupUser();
       renderEditor("maibuk://chapter/c1");
 
       await user.pointer({ keys: "[TouchA]", target: screen.getByText("Target") });
-      await act(() => vi.advanceTimersByTimeAsync(LINK_PREVIEW_DELAY_MS + 1));
+      await settle();
 
       expect(screen.queryByRole("tooltip", { name: "linkPreview.label" })).not.toBeInTheDocument();
     });
@@ -207,15 +241,16 @@ describe("Link Preview", () => {
 
   describe("content", () => {
     async function previewOf(href: string) {
-      const user = userEvent.setup();
+      const user = setupUser();
       renderEditor(href);
       await caretIntoLink(user);
-      return screen.findByRole("tooltip", { name: "linkPreview.label" });
+      await settle();
+      return screen.getByRole("tooltip", { name: "linkPreview.label" });
     }
 
     it("fades a cut-off text", async () => {
       const preview = await previewOf("maibuk://note/n1");
-      await within(preview).findByText(/word0/);
+      within(preview).getByText(/word0/);
       expect(within(preview).getByTestId("link-preview-snippet")).toHaveAttribute(
         "data-truncated",
         "true"
@@ -224,7 +259,7 @@ describe("Link Preview", () => {
 
     it("does not fade a text shown whole", async () => {
       const preview = await previewOf("maibuk://chapter/c1");
-      await within(preview).findByText("dawn");
+      within(preview).getByText("dawn");
       expect(within(preview).getByTestId("link-preview-snippet")).toHaveAttribute(
         "data-truncated",
         "false"
@@ -237,7 +272,7 @@ describe("Link Preview", () => {
       ["a Book", "maibuk://book/b1", "The Long Road"],
     ])("shows %s's text without a type icon", async (_kind, href, text) => {
       const preview = await previewOf(href);
-      await within(preview).findByText(text);
+      within(preview).getByText(text);
       expect(preview.querySelector("svg")).toBeNull();
     });
 
@@ -246,13 +281,13 @@ describe("Link Preview", () => {
       ["a missing target", "maibuk://note/gone", "deepLink.resourceGone"],
     ])("keeps the type icon for %s", async (_kind, href, text) => {
       const preview = await previewOf(href);
-      await within(preview).findByText(text);
+      within(preview).getByText(text);
       expect(preview.querySelector("svg")).not.toBeNull();
     });
 
     it("shows a Book's author and description", async () => {
       const preview = await previewOf("maibuk://book/b1");
-      await within(preview).findByText("The Long Road");
+      within(preview).getByText("The Long Road");
       expect(within(preview).getByText("linkPreview.byAuthor(Ana Ruiz)")).toBeInTheDocument();
       expect(within(preview).getByText("A journey north.")).toBeInTheDocument();
     });
@@ -265,12 +300,12 @@ describe("Link Preview", () => {
 
     it("says when the target no longer exists", async () => {
       const preview = await previewOf("maibuk://note/gone");
-      await within(preview).findByText("deepLink.resourceGone");
+      within(preview).getByText("deepLink.resourceGone");
     });
 
     it("keeps the breadcrumb when the heading is gone", async () => {
       const preview = await previewOf("maibuk://heading/c1/h-gone");
-      await within(preview).findByText("deepLink.headingGone");
+      within(preview).getByText("deepLink.headingGone");
       expect(within(preview).getByText("Departure")).toBeInTheDocument();
     });
   });
