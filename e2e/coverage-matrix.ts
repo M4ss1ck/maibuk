@@ -45,6 +45,13 @@ export const EXCLUSIONS: Exclusion[] = [
   },
   {
     kind: "term",
+    items: ["Data Table", "Table View"],
+    reason:
+      "Decided, not built (#1494): no screen shows either term yet. The first build ticket replaces this exclusion with a row and a tagged spec for the Backups Data Table",
+    owner: "#1494, whose Backups slice ships its own E2E row",
+  },
+  {
+    kind: "term",
     items: ["Plugin Platforms"],
     reason:
       "A manifest field the Plugin author writes, never shown on screen; Android Plugins are not shown to users yet (#516), so no workflow reaches the term",
