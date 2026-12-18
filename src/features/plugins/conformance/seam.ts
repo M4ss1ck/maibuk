@@ -707,6 +707,9 @@ export async function createRuntimeSeam(
     probeFileGrants,
     probeFileSave,
     probeCanvasReferences,
+    probeNetworkFetch: async () => {
+      throw new Error("network-fetch probe not wired yet");
+    },
     heartbeat,
     leaks,
     dispose() {
