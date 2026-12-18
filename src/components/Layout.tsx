@@ -4,7 +4,7 @@ import { Dialog, RouterProvider } from "react-aria-components";
 import { ListBox, ListBoxItem, ListBoxSection } from "react-aria-components/ListBox";
 import { Outlet, useHref, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BarChart3, Feather, Menu, NotebookPen, PanelLeftOpen, Workflow } from "lucide-react";
+import { BarChart3, ChevronRight, Feather, Menu, NotebookPen, Workflow } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { ReleaseBadge } from "@/components/releases/ReleaseBadge";
@@ -587,9 +587,7 @@ export function Layout() {
     );
   };
 
-  const mainClassName = `flex-1 overflow-hidden pt-[calc(3.5rem+env(safe-area-inset-top))] ${
-    desktopHidden ? "md:pl-10 md:pt-10" : "md:pt-0"
-  } pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)]`;
+  const mainClassName = `flex-1 overflow-hidden pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-0 pb-[env(safe-area-inset-bottom)] pr-[env(safe-area-inset-right)]`;
 
   return (
     <div className="fixed inset-0 flex overflow-hidden bg-background text-foreground">
@@ -691,9 +689,16 @@ export function Layout() {
             onClick={handleRestoreClick}
             aria-label={t("nav.showSidebar")}
             data-command="global.toggleMainSidebar"
-            className="hidden md:flex fixed left-1 top-1 z-30 h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="hidden md:flex group fixed left-0 top-1/2 z-30 h-[72px] w-2 -translate-y-1/2 pointer-coarse:w-6 items-center justify-center border-0 bg-transparent text-muted-foreground shadow-none outline-none transition-[width,background-color,border-color,box-shadow,color] duration-150 motion-reduce:transition-none hover:w-7 hover:rounded-r-[10px] hover:border-y hover:border-r hover:border-border hover:bg-card hover:text-foreground hover:shadow-sm focus-visible:w-7 focus-visible:rounded-r-[10px] focus-visible:border-y focus-visible:border-r focus-visible:border-border focus-visible:bg-card focus-visible:text-foreground focus-visible:shadow-sm focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <PanelLeftOpen className="w-5 h-5" aria-hidden="true" />
+            <span
+              aria-hidden="true"
+              className="absolute left-0.5 top-1/2 h-12 w-1 -translate-y-1/2 rounded-full bg-muted-foreground group-hover:hidden group-focus-visible:hidden"
+            />
+            <ChevronRight
+              aria-hidden="true"
+              className="h-[18px] w-0 shrink-0 transition-[width] duration-150 motion-reduce:transition-none group-hover:w-[18px] group-focus-visible:w-[18px]"
+            />
           </button>
         </Tooltip>
       )}

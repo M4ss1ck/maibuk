@@ -798,7 +798,9 @@ describe("Layout", () => {
     expect(restore).not.toHaveFocus();
     const main = screen.getByRole("main", { name: "Main content" });
     expect(main).toHaveFocus();
-    expect(main).toHaveClass("md:pl-10", "md:pt-10");
+    expect(main).toHaveClass("md:pt-0");
+    expect(main).not.toHaveClass("md:pl-10");
+    expect(main).not.toHaveClass("md:pt-10");
   });
 
   it("opens the Hidden sidebar as a temporary drawer without changing the stored mode", async () => {
