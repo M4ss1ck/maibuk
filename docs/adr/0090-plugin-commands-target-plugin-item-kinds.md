@@ -13,7 +13,7 @@ The rules:
 - Each Plugin Item Kind is also a Shortcut Context with the same full id, active while one of its Plugin Items has focus, the way `noteItem` is for Notes. A Command that lists it in `contexts` and `targets` has a Shortcut that works only then.
 - Host-rendered UI marks a Plugin Item with an `itemKind` prop on `CollectionRow`; the row's `id` is the item id. Maibuk adds the Commands that target that kind to the row's Item Menu (⋯, long-press, right click), after the Plugin's own `menuItems`, and shows ⋯ even when `menuItems` is empty. A row with `isDisabled` offers no Plugin Commands and is never a target.
 - The target the Command receives is `{ kind, id }` with the full kind id.
-- The target is the focused Plugin Item, or the one that had focus right before the Command Palette or a Voice Command took it. Focus moving to anything else in the Plugin's surface, or the row no longer being rendered, clears it. A focused Plugin Item wins over every built-in target.
+- The target is the focused Plugin Item, or the one that had focus right before the Command Palette or a Voice Command took it. Focus moving anywhere except into a dialog (the Command Palette is one), or the row no longer being rendered, clears it. Scoping this to "the Plugin's surface" would need a wrapper element around the renderer, and a `display: contents` wrapper broke fill Frames. A focused Plugin Item wins over every built-in target.
 - A Plugin Item is live while the Plugin's current rendered UI still has a `CollectionRow` with that `itemKind` and `id`. The host checks this before the Command runs and again when the Plugin answers, like the Library re-check in ADR 0049.
 
 ## Considered Options
