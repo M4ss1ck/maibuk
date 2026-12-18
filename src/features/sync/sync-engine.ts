@@ -402,6 +402,11 @@ async function createPreSyncBackupOrThrow(): Promise<void> {
       return;
     }
     console.error("Pre-sync backup failed:", error);
+    void recordDiagnostic({
+      kind: "backup-failure",
+      trigger: "pre-sync",
+      ...errorFields(error),
+    });
     throw new Error(PRE_SYNC_BACKUP_ERROR);
   }
 }

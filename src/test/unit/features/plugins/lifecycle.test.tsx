@@ -73,6 +73,13 @@ import {
   type FakePluginFrame,
 } from "@/test/support/plugin-fixtures";
 
+const mockRecordDiagnostic = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock("@/features/diagnostics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/diagnostics")>();
+  return { ...actual, recordDiagnostic: mockRecordDiagnostic };
+});
+
 const realSetTimeout = globalThis.setTimeout;
 
 function flushTasks(): Promise<void> {
@@ -827,6 +834,20 @@ describe("Plugin lifecycle: stop reasons", () => {
       refusal: null,
     });
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("records a plugin-stopped event with only pluginId and reason", async () => {
+    const h = await createHarness({ approved: [makePlugin("alpha")] });
+    await launchAll(h);
+
+    h.lifecycle.stop("alpha", "crashed");
+    await advance(0);
+
+    expect(mockRecordDiagnostic).toHaveBeenLastCalledWith({
+      kind: "plugin-stopped",
+      pluginId: "alpha",
+      reason: "crashed",
+    });
   });
 
   it("stops a Plugin that missed the startup limit, with the startup reason", async () => {

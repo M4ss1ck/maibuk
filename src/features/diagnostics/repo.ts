@@ -219,6 +219,28 @@ function parseStoredEvent(row: DiagnosticLogRow): StoredDiagnosticEvent | null {
   } as StoredDiagnosticEvent;
 }
 
+export const PENDING_DIAGNOSTIC_QUEUE_MAX = 20;
+
+interface PreparedDiagnosticEvent {
+  ts: number;
+  kind: DiagnosticEventKind;
+  data: SanitizedData;
+}
+
+const pendingDiagnostics: PreparedDiagnosticEvent[] = [];
+
+function diagnosticLogEnabled(): boolean {
+  return useSettingsStore.getState().diagnosticLogEnabled;
+}
+
+function prepareDiagnosticEvent(event: DiagnosticEvent): PreparedDiagnosticEvent | null {
+  const sanitized = sanitizeEvent(event);
+  if (sanitized === null) return null;
+  const rawTs =
+    typeof event === "object" && event !== null ? (event as { ts?: unknown }).ts : undefined;
+  return { ts: eventTimestamp(rawTs), kind: sanitized.kind, data: sanitized.data };
+}
+
 async function pruneDiagnosticLog(db: DatabaseAdapter, now: number): Promise<void> {
   await db.execute("DELETE FROM diagnostic_log WHERE ts < ?", [now - DIAGNOSTIC_LOG_MAX_AGE_MS]);
   await db.execute(
@@ -227,21 +249,50 @@ async function pruneDiagnosticLog(db: DatabaseAdapter, now: number): Promise<voi
   );
 }
 
+async function writeDiagnosticEvent(
+  db: DatabaseAdapter,
+  event: PreparedDiagnosticEvent
+): Promise<void> {
+  await db.execute("INSERT INTO diagnostic_log (ts, kind, data) VALUES (?, ?, ?)", [
+    event.ts,
+    event.kind,
+    JSON.stringify(event.data),
+  ]);
+  await pruneDiagnosticLog(db, Date.now());
+}
+
+export function queueDiagnosticUntilDatabaseReady(event: DiagnosticEvent): void {
+  try {
+    if (!diagnosticLogEnabled()) return;
+    if (pendingDiagnostics.length >= PENDING_DIAGNOSTIC_QUEUE_MAX) return;
+    const prepared = prepareDiagnosticEvent(event);
+    if (prepared === null) return;
+    pendingDiagnostics.push(prepared);
+  } catch {
+    return;
+  }
+}
+
+export async function flushPendingDiagnostics(db: DatabaseAdapter): Promise<void> {
+  if (pendingDiagnostics.length === 0) return;
+  const pending = pendingDiagnostics.splice(0, pendingDiagnostics.length);
+  try {
+    if (!diagnosticLogEnabled()) return;
+    for (const event of pending) {
+      await writeDiagnosticEvent(db, event);
+    }
+  } catch {
+    return;
+  }
+}
+
 export async function recordDiagnostic(event: DiagnosticEvent): Promise<void> {
   try {
-    if (!useSettingsStore.getState().diagnosticLogEnabled) return;
-    const sanitized = sanitizeEvent(event);
-    if (sanitized === null) return;
-    const rawTs =
-      typeof event === "object" && event !== null ? (event as { ts?: unknown }).ts : undefined;
-    const ts = eventTimestamp(rawTs);
+    if (!diagnosticLogEnabled()) return;
+    const prepared = prepareDiagnosticEvent(event);
+    if (prepared === null) return;
     const db = await getAuthorDatabase();
-    await db.execute("INSERT INTO diagnostic_log (ts, kind, data) VALUES (?, ?, ?)", [
-      ts,
-      sanitized.kind,
-      JSON.stringify(sanitized.data),
-    ]);
-    await pruneDiagnosticLog(db, Date.now());
+    await writeDiagnosticEvent(db, prepared);
   } catch {
     return;
   }

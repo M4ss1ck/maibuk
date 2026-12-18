@@ -379,6 +379,11 @@ describe("syncBook — timestamp fix", () => {
       "Could not create a safety backup. Sync aborted. Free up disk space and try again."
     );
 
+    expect(mockRecordDiagnostic).toHaveBeenCalledWith({
+      kind: "backup-failure",
+      trigger: "pre-sync",
+      errorClass: "Error",
+    });
     expect(mockPushBookBlob).not.toHaveBeenCalled();
     expect(mockPullBookBlob).not.toHaveBeenCalled();
   });

@@ -12,6 +12,11 @@ import { parseSqlStatements } from "@/lib/db/sql-parser";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
 import { emitChange, cancelBulkReplace, prepareBulkReplace } from "@/features/sync/change-feed";
 import { PLUGIN_DATA_VERSIONS_TABLE, PLUGIN_STORAGE_TABLE } from "@/features/plugins/tables";
+import { errorFields } from "@/features/diagnostics/types";
+import {
+  flushPendingDiagnostics,
+  queueDiagnosticUntilDatabaseReady,
+} from "@/features/diagnostics/repo";
 
 let db: DatabaseAdapter | null = null;
 let dbPromise: Promise<DatabaseAdapter> | null = null;
@@ -46,13 +51,31 @@ function isLibraryLocked(error: unknown): boolean {
 async function openAuthorDatabase(): Promise<DatabaseAdapter> {
   const dbPath = IS_TAURI ? "sqlite:maibuk.db" : "maibuk.db";
   for (let attempt = 0; ; attempt++) {
+    let created: DatabaseAdapter | null = null;
     try {
-      const created = await createDatabase(dbPath);
-      await initializeSchema(created);
+      created = await createDatabase(dbPath);
+      try {
+        await initializeSchema(created);
+      } catch (error) {
+        queueDiagnosticUntilDatabaseReady({
+          kind: "database-error",
+          phase: "migrate",
+          ...errorFields(error),
+        });
+        throw error;
+      }
+      await flushPendingDiagnostics(created);
       await compactLibrary(created);
       db = created;
       return created;
     } catch (error) {
+      if (created === null) {
+        queueDiagnosticUntilDatabaseReady({
+          kind: "database-error",
+          phase: "open",
+          ...errorFields(error),
+        });
+      }
       const delay = DATABASE_OPEN_RETRY_DELAYS_MS[attempt];
       console.error(`[db] opening the Library failed (attempt ${attempt + 1})`, error);
       if (delay === undefined || isLibraryLocked(error)) throw error;

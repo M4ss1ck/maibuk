@@ -28,7 +28,10 @@ export {
   clearDiagnosticLog,
   DIAGNOSTIC_LOG_MAX_AGE_MS,
   DIAGNOSTIC_LOG_MAX_ROWS,
+  flushPendingDiagnostics,
   listDiagnosticEvents,
+  PENDING_DIAGNOSTIC_QUEUE_MAX,
+  queueDiagnosticUntilDatabaseReady,
   recordDiagnostic,
 } from "@/features/diagnostics/repo";
 export { ingestDeathRecord } from "@/features/diagnostics/death-record";

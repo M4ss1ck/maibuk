@@ -83,6 +83,7 @@ import { benchMarksEnabled, pluginHeartbeatMissMarkName } from "@/lib/bench-mark
 import { waitForDatabaseReady } from "@/lib/db";
 import { getPluginDirectory } from "@/lib/platform";
 import { PLUGIN_MIGRATE_DATA_REQUEST } from "@/plugin-sdk/protocol";
+import { recordDiagnostic } from "@/features/diagnostics";
 
 export const HEARTBEAT_INTERVAL_MS = 1_000;
 export const HEARTBEAT_MISS_LIMIT = 5;
@@ -359,6 +360,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.pendingStart = null;
     clearTimers(entry);
     setState(entry, { status: "stopped", reason, refusal: null });
+    void recordDiagnostic({ kind: "plugin-stopped", pluginId: entry.installed.pluginId, reason });
     runtime?.stop();
     if (!wasStarting) applyStopPolicy(entry, reason);
   }

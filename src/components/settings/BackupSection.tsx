@@ -11,6 +11,7 @@ import {
   requestBackupDirectory,
 } from "@/lib/platform";
 import { BackupService } from "@/features/backup/backup-service";
+import { errorFields, recordDiagnostic } from "@/features/diagnostics";
 import {
   formatBackupDate,
   isAbsoluteDirectoryPath,
@@ -264,6 +265,7 @@ export function BackupSection() {
       }
     } catch (error) {
       console.error("Failed to create backup:", error);
+      void recordDiagnostic({ kind: "backup-failure", trigger: "manual", ...errorFields(error) });
       if (error instanceof Error && error.message === "BACKUP_EMPTY") {
         setErrorMessage(t("backup.backupEmpty"));
       } else {
