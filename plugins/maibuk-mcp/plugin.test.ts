@@ -100,6 +100,7 @@ describe("MCP Server protocol", () => {
         "read_chapter",
         "list_notes",
         "read_note",
+        "read_canvas",
         "search_library",
         "edit_chapter",
         "write_chapter",
@@ -192,6 +193,12 @@ describe("MCP Server protocol", () => {
             "annotations": {
               "readOnlyHint": true,
             },
+            "name": "read_canvas",
+          },
+          {
+            "annotations": {
+              "readOnlyHint": true,
+            },
             "name": "search_library",
           },
           {
@@ -270,6 +277,7 @@ describe("MCP Server protocol", () => {
           "read_chapter",
           "list_notes",
           "read_note",
+          "read_canvas",
           "search_library",
         ]);
       });
@@ -308,6 +316,12 @@ describe("MCP Server protocol", () => {
               "readOnlyHint": true,
             },
             "name": "read_note",
+          },
+          {
+            "annotations": {
+              "readOnlyHint": true,
+            },
+            "name": "read_canvas",
           },
           {
             "annotations": {
@@ -726,6 +740,7 @@ describe("MCP Server read-only mode", () => {
         "read_chapter",
         "list_notes",
         "read_note",
+        "read_canvas",
         "search_library",
         "edit_chapter",
         "write_chapter",
@@ -745,6 +760,7 @@ describe("MCP Server read-only mode", () => {
           "read_chapter",
           "list_notes",
           "read_note",
+          "read_canvas",
           "search_library",
         ]);
       });
@@ -758,6 +774,7 @@ describe("MCP Server read-only mode", () => {
           "read_chapter",
           "list_notes",
           "read_note",
+          "read_canvas",
           "search_library",
           "edit_chapter",
           "write_chapter",
@@ -786,6 +803,7 @@ describe("MCP Server read-only mode", () => {
           "read_chapter",
           "list_notes",
           "read_note",
+          "read_canvas",
           "search_library",
         ]);
       });

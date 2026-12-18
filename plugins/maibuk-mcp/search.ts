@@ -1,6 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import { bookLine } from "./books";
+import { nodeShortId } from "./canvas";
 import {
   errorResult,
   excerptOf,
@@ -46,7 +47,13 @@ export function markedExcerpt(snippet: {
 
 function searchLine(
   result: SearchResult,
-  ids: { books: string[]; chapters: string[]; notes: string[]; canvases: string[] }
+  ids: {
+    books: string[];
+    chapters: string[];
+    notes: string[];
+    canvases: string[];
+    canvasNodes: Map<string, string[]>;
+  }
 ): string {
   const matches = result.matchCount === 1 ? "1 match" : `${result.matchCount} matches`;
   const snippet = markedExcerpt(result.snippet);
@@ -57,8 +64,15 @@ function searchLine(
       return `chapter ${shortId(result.chapterId, ids.chapters)}  ${titleOrUntitled(result.title)}  ${matches}  ${snippet}`;
     case "note":
       return `note ${shortId(result.noteId, ids.notes)}  ${titleOrUntitled(result.title)}  ${matches}  ${snippet}`;
-    case "canvas":
-      return `canvas ${shortId(result.canvasId, ids.canvases)}  ${titleOrUntitled(result.title)}  ${matches}  ${snippet}`;
+    case "canvas": {
+      const canvasRef = shortId(result.canvasId, ids.canvases);
+      if (result.cardId === undefined) {
+        return `canvas ${canvasRef}  ${titleOrUntitled(result.title)}  ${matches}  ${snippet}`;
+      }
+      const nodeIds = ids.canvasNodes.get(result.canvasId) ?? [];
+      const nodeRef = nodeShortId(result.cardId, nodeIds);
+      return `canvas ${canvasRef} node ${nodeRef}  ${titleOrUntitled(result.title)}  ${matches}  ${snippet}`;
+    }
   }
 }
 
@@ -124,11 +138,19 @@ export async function searchLibrary(
     }
     const notes = kindsShown.has("note") ? await client.library.notes.list() : [];
     const canvases = kindsShown.has("canvas") ? await client.library.canvases.list() : [];
+    const canvasNodes = new Map<string, string[]>();
+    for (const result of answer.results) {
+      if (result.kind !== "canvas" || result.cardId === undefined) continue;
+      if (canvasNodes.has(result.canvasId)) continue;
+      const full = await client.library.canvases.get({ canvasId: result.canvasId });
+      canvasNodes.set(result.canvasId, full === null ? [] : full.nodes.map((node) => node.id));
+    }
     const ids = {
       books: allBookIds,
       chapters: allChapters.map((chapter) => chapter.id),
       notes: notes.map((note) => note.id),
       canvases: canvases.map((canvas) => canvas.id),
+      canvasNodes,
     };
 
     const lines = [

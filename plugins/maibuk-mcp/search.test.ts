@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
+import type { PluginClient } from "@/plugin-sdk";
+import { nodeShortId, readCanvas } from "./canvas";
 import { connect, mcpRequest, type McpAnswer } from "./test-support";
-import { markedExcerpt } from "./search";
+import { markedExcerpt, searchLibrary } from "./search";
 
 function initializeBody(id: unknown = 1) {
   return {
@@ -98,6 +101,82 @@ function makeCanvas(id: string, bookId: string | null, title: string) {
   return { id, bookId, title, updatedAt: Date.UTC(2026, 0, 1) };
 }
 
+function makeCanvasNode(id: string, text: string) {
+  return {
+    id,
+    kind: "text" as const,
+    position: { x: 10, y: 20 },
+    locked: false,
+    text,
+    html: `<p>${text}</p>`,
+    width: 300,
+  };
+}
+
+function searchStub(options: {
+  canvases: Array<{ id: string; title: string; nodeIds: string[] }>;
+  results: unknown[];
+  getCalls: Array<Record<string, unknown>>;
+  missingCanvasIds?: string[];
+}): PluginClient {
+  return {
+    library: {
+      books: { list: async () => [] },
+      chapters: { list: async () => [] },
+      notes: { list: async () => [] },
+      canvases: {
+        list: async () =>
+          options.canvases.map((canvas) => ({
+            id: canvas.id,
+            bookId: null,
+            title: canvas.title,
+            updatedAt: Date.UTC(2026, 0, 1),
+          })),
+        get: async (params: { canvasId: string; includeImageSrc?: boolean }) => {
+          options.getCalls.push({ ...params });
+          const canvas = options.canvases.find((entry) => entry.id === params.canvasId);
+          if (canvas === undefined || options.missingCanvasIds?.includes(canvas.id)) return null;
+          return {
+            id: canvas.id,
+            bookId: null,
+            title: canvas.title,
+            updatedAt: Date.UTC(2026, 0, 1),
+            nodes: canvas.nodeIds.map((nodeId) => makeCanvasNode(nodeId, "Opening beat")),
+            edges: [],
+          };
+        },
+      },
+      search: async () => ({ results: options.results }),
+    },
+  } as unknown as PluginClient;
+}
+
+function canvasHit(
+  canvasId: string,
+  title: string,
+  options: { nodeId?: string; text?: string; from?: number; to?: number } = {}
+) {
+  const text = options.text ?? "The opening beat";
+  const from = options.from ?? 4;
+  return {
+    kind: "canvas" as const,
+    canvasId,
+    ...(options.nodeId === undefined ? {} : { cardId: options.nodeId }),
+    title,
+    snippet: {
+      text,
+      highlights: [{ from, to: options.to ?? 11 }],
+    },
+    firstMatchOffset: from,
+    matchCount: 1,
+  };
+}
+
+function resultText(result: CallToolResult, index = 0): string {
+  const item = result.content[index];
+  return item?.type === "text" ? item.text : "";
+}
+
 function refOf(line: string): { kind: string; ref: string } {
   const [kind, ref] = line.split("  ")[0].split(" ");
   return { kind, ref };
@@ -169,6 +248,93 @@ describe("search_library", () => {
     } finally {
       await host.stop();
     }
+  });
+
+  it("a Canvas node hit prints the node short id that read_canvas prints", async () => {
+    const nodeA = "nodeprefix1a";
+    const nodeB = "nodeprefix1b";
+    const getCalls: Array<Record<string, unknown>> = [];
+    const client = searchStub({
+      canvases: [{ id: "canvasalpha1", title: "Plot Board", nodeIds: [nodeA, nodeB] }],
+      results: [canvasHit("canvasalpha1", "Plot Board", { nodeId: nodeA })],
+      getCalls,
+    });
+    const answer = await searchLibrary(client, { query: "opening" });
+    expect(answer.isError).not.toBe(true);
+    const expectedNodeRef = nodeShortId(nodeA, [nodeA, nodeB]);
+    expect(expectedNodeRef.length).toBeGreaterThan(8);
+    expect(resultText(answer)).toBe(
+      [
+        'Results 1-1 for "opening"',
+        `canvas canvasal node ${expectedNodeRef}  Plot Board  1 match  The «opening» beat`,
+      ].join("\n")
+    );
+
+    const read = await readCanvas(client, { canvas: "canvasalpha1" });
+    expect(read.isError).not.toBe(true);
+    expect(resultText(read, 1)).toContain(`Text Box ${expectedNodeRef}  at (10,20)`);
+  });
+
+  it("a Canvas title hit prints as before without fetching the Canvas", async () => {
+    const getCalls: Array<Record<string, unknown>> = [];
+    const client = searchStub({
+      canvases: [{ id: "canvasalpha1", title: "Cartography board", nodeIds: [] }],
+      results: [
+        canvasHit("canvasalpha1", "Cartography board", {
+          text: "Cartography board",
+          from: 0,
+          to: 11,
+        }),
+      ],
+      getCalls,
+    });
+    const answer = await searchLibrary(client, { query: "cartography" });
+    expect(answer.isError).not.toBe(true);
+    expect(resultText(answer)).toBe(
+      [
+        'Results 1-1 for "cartography"',
+        "canvas canvasal  Cartography board  1 match  «Cartography» board",
+      ].join("\n")
+    );
+    expect(getCalls).toHaveLength(0);
+  });
+
+  it("fetches each Canvas once for node hits and never asks for image src", async () => {
+    const getCalls: Array<Record<string, unknown>> = [];
+    const client = searchStub({
+      canvases: [
+        { id: "canvasalpha1", title: "Plot Board", nodeIds: ["nodeprefix1a", "nodeprefix1b"] },
+      ],
+      results: [
+        canvasHit("canvasalpha1", "Plot Board", { nodeId: "nodeprefix1a" }),
+        canvasHit("canvasalpha1", "Plot Board", { nodeId: "nodeprefix1b" }),
+        canvasHit("canvasalpha1", "Plot Board"),
+      ],
+      getCalls,
+    });
+    const answer = await searchLibrary(client, { query: "opening" });
+    expect(answer.isError).not.toBe(true);
+    expect(getCalls).toEqual([{ canvasId: "canvasalpha1" }]);
+    expect(getCalls.some((call) => "includeImageSrc" in call)).toBe(false);
+  });
+
+  it("prints the node id's own short form when the Canvas cannot be fetched", async () => {
+    const getCalls: Array<Record<string, unknown>> = [];
+    const client = searchStub({
+      canvases: [{ id: "canvasalpha1", title: "Plot Board", nodeIds: [] }],
+      results: [canvasHit("canvasalpha1", "Plot Board", { nodeId: "node12" })],
+      getCalls,
+      missingCanvasIds: ["canvasalpha1"],
+    });
+    const answer = await searchLibrary(client, { query: "opening" });
+    expect(answer.isError).not.toBe(true);
+    expect(resultText(answer)).toBe(
+      [
+        'Results 1-1 for "opening"',
+        "canvas canvasal node node12  Plot Board  1 match  The «opening» beat",
+      ].join("\n")
+    );
+    expect(getCalls).toEqual([{ canvasId: "canvasalpha1" }]);
   });
 
   it("pages with a cursor without repeating a hit", async () => {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { PluginClient } from "@/plugin-sdk";
 import type { ActivityRecorder } from "./activity";
 import { listBooks, getBook } from "./books";
+import { readCanvas } from "./canvas";
 import { readChapter } from "./chapters";
 import { editChapter, writeChapter, type WriteGuard } from "./edits";
 import { deleteNote, editNote, listNotes, readNote, writeNote } from "./notes";
@@ -21,7 +22,7 @@ const SERVER_INSTRUCTIONS =
 function itemOf(args: unknown): string | null {
   if (typeof args !== "object" || args === null) return null;
   const named = args as Record<string, unknown>;
-  for (const key of ["note", "chapter", "book"]) {
+  for (const key of ["note", "chapter", "book", "canvas"]) {
     const id = named[key];
     if (typeof id === "string" && id !== "") return id;
   }
@@ -142,11 +143,28 @@ export function buildMcpServer(
     recorded(record, "read_note", async (args) => readNote(client, args as any))
   );
   server.registerTool(
+    "read_canvas",
+    {
+      title: "Read canvas",
+      description:
+        "Read one Canvas's nodes and Connections, with its Last Edited and where to continue, in windows of at most 50,000 characters. Canvas Widget HTML and Canvas Image src are opt-in and withheld unless asked for.",
+      inputSchema: z.object({
+        canvas: z.string().min(8),
+        includeWidgetHtml: z.boolean().optional(),
+        includeImageSrc: z.boolean().optional(),
+        offset: z.number().int().min(0).optional(),
+        length: z.number().int().min(1).optional(),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    recorded(record, "read_canvas", async (args) => readCanvas(client, args as any))
+  );
+  server.registerTool(
     "search_library",
     {
       title: "Search library",
       description:
-        "Search the Library's Books, Chapters, Notes, and Canvases for a word, name, or passage, instead of reading every Chapter; at most 50 hits per page. Each hit carries the id its read tool takes: a Chapter hit feeds read_chapter, a Note hit read_note, a Book hit get_book.",
+        "Search the Library's Books, Chapters, Notes, and Canvases for a word, name, or passage, instead of reading every Chapter; at most 50 hits per page. Each hit carries the id its read tool takes: a Chapter hit feeds read_chapter, a Note hit read_note, a Book hit get_book, a Canvas hit feeds read_canvas.",
       inputSchema: z.object({
         query: z.string().min(1).max(500),
         matchCase: z.boolean().optional(),
