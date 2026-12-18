@@ -313,3 +313,33 @@ Governs: `plugins/maibuk-mcp/test-support.ts`
 startHost in plugins/maibuk-mcp/test-support.ts starts the Plugin on a test host and returns without waiting for the stored Key, unlike connect in the same file. A start with the Library unavailable stores no Key until a request asks for one, the way the Tutorial leaves the Library. Waiting in startHost makes those suites exhaust the Key poll and throw instead of driving the first request.
 
 Governs: `plugins/maibuk-mcp/test-support.ts`
+
+### edit_canvas refuses without a current expectedLastEdited and never retries
+
+edit_canvas in plugins/maibuk-mcp/canvas-edit.ts requires `expectedLastEdited`, the millisecond ISO string `read_canvas` and every `edit_canvas` result print. A missing, malformed, or stale token, and a locked node, is refused with a message telling the Agent to call `read_canvas` again, and nothing is written. Unlike `edit_note`, it does not re-read and retry on a conflict: a Canvas is edited by dragging as much as by typing, so a silent retry could overwrite the author's move.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### edit_canvas takes no Checkpoint
+
+A Canvas has no Book, so edit_canvas takes no Checkpoint, as an Unfiled Note edit takes none. Canvas edits cannot be rolled back from Version history, and the tool description says so next to the permanence of `remove_node` and `remove_connection`. The Activity log records the tool, the Canvas reference, and the result, never text, HTML, or image bytes.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### edit_canvas resolves a Canvas Reference target and never writes an unknown one
+
+A Canvas Reference is added or changed with `targetKind` (note, book, chapter, or canvas) and a short `target` id. The tool resolves it against the Library lists to the full id and refuses an unknown or ambiguous target, so it never creates a Missing Canvas Reference. Plugin-offered targets are not writable.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### edit_canvas exposes the Widget Network argument and explains the host refusal
+
+The `permissions.network` argument is passed to the host like the other Widget permissions. While the MCP Plugin holds no `network:` Permission the host refuses it with `permission-denied`, and the tool answers that only the author can turn Network on, in the app. The manifest gains no `network:` Permission.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### edit_canvas places a node without x or y below the lowest node
+
+When `x` is omitted a new node takes the smallest x on the Canvas, and when `y` is omitted it takes the bottom of the lowest node plus 40, using the node's stored height or an estimate for Text Boxes, Canvas Labels, and Canvas References. An empty Canvas uses 0. A given position is used as given. The estimate keeps a new node from overlapping an existing one without a host layout call.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
