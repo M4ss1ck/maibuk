@@ -55,7 +55,18 @@ const ACTION_COMMANDS = [
   "settings.diagnosticsSave",
   "settings.diagnosticsReport",
   "settings.diagnosticsClear",
+  "settings.diagnosticsWebViewDebugging",
 ] as const;
+
+function installWebViewDebuggingBridge(enabled = false) {
+  const setEnabled = vi.fn();
+  const isEnabled = vi.fn(() => enabled);
+  (window as { MaibukWebViewDebugging?: unknown }).MaibukWebViewDebugging = {
+    isEnabled,
+    setEnabled,
+  };
+  return { isEnabled, setEnabled };
+}
 
 let testDb: DatabaseAdapter;
 
@@ -110,6 +121,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  delete (window as { MaibukWebViewDebugging?: unknown }).MaibukWebViewDebugging;
   await i18n.changeLanguage("en");
 });
 
@@ -214,6 +226,73 @@ describe("DiagnosticsSection", () => {
     expect(useSettingsStore.getState().diagnosticLogEnabled).toBe(true);
     await recordDiagnostic({ kind: "unhandled-error", source: "error", errorClass: "TypeError" });
     expect(await listDiagnosticEvents()).toHaveLength(before + 1);
+  });
+
+  it("hides the Android WebView debugging row without the bridge", () => {
+    renderSection();
+
+    expect(screen.queryByRole("switch", { name: "WebView debugging" })).toBeNull();
+  });
+
+  it("mirrors the bridge state in the WebView debugging switch on mount", () => {
+    installWebViewDebuggingBridge(true);
+
+    renderSection();
+
+    expect(screen.getByRole("switch", { name: "WebView debugging" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+  });
+
+  it("asks before turning WebView debugging on, and Escape or Cancel leaves it off", async () => {
+    const user = userEvent.setup();
+    const bridge = installWebViewDebuggingBridge();
+    renderSection();
+    const toggle = screen.getByRole("switch", { name: "WebView debugging" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    toggle.focus();
+    await user.keyboard(" ");
+    await screen.findByRole("dialog", { name: "Turn on WebView debugging?" });
+    expect(bridge.setEnabled).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(toggle).toHaveFocus());
+    expect(bridge.setEnabled).not.toHaveBeenCalled();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+
+    await user.keyboard(" ");
+    const again = await screen.findByRole("dialog", { name: "Turn on WebView debugging?" });
+    within(again).getByRole("button", { name: "Cancel" }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(bridge.setEnabled).not.toHaveBeenCalled();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("turns WebView debugging on after Confirm and off immediately with Space", async () => {
+    const user = userEvent.setup();
+    const bridge = installWebViewDebuggingBridge();
+    renderSection();
+    const toggle = screen.getByRole("switch", { name: "WebView debugging" });
+    toggle.focus();
+    await user.keyboard(" ");
+
+    const dialog = await screen.findByRole("dialog", { name: "Turn on WebView debugging?" });
+    within(dialog).getByRole("button", { name: "Turn on debugging" }).focus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(bridge.setEnabled).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+
+    await waitFor(() => expect(toggle).toHaveFocus());
+    await user.keyboard(" ");
+    await waitFor(() => expect(bridge.setEnabled).toHaveBeenLastCalledWith(false));
+    expect(bridge.setEnabled.mock.calls).toEqual([[true], [false]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("binds every Diagnostics action as a Command in the settings context", async () => {

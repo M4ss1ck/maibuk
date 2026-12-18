@@ -11,6 +11,12 @@ export const DIAGNOSTICS_SECTION = {
       keywordsKey: "settings.keywords.diagnosticLogEnabled",
     },
     {
+      id: "diagnosticsWebViewDebugging",
+      labelKey: "settings.diagnostics.webViewDebuggingLabel",
+      descriptionKey: "settings.diagnostics.webViewDebuggingDescription",
+      platforms: ["android"],
+    },
+    {
       id: "diagnosticsPreview",
       labelKey: "settings.diagnostics.previewLabel",
       keywordsKey: "settings.keywords.diagnosticsPreview",

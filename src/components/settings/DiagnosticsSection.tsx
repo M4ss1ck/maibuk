@@ -6,6 +6,11 @@ import { SettingRow } from "@/components/settings/SettingRow";
 import { SettingsSection, SETTINGS_ROW_CLASS } from "@/components/settings/SettingsSection";
 import { useShortcuts } from "@/lib/shortcuts";
 import { getClipboard, openExternal } from "@/lib/platform";
+import {
+  isWebViewDebuggingAvailable,
+  isWebViewDebuggingEnabled,
+  setWebViewDebugging,
+} from "@/lib/platform/webview-debugging";
 import { useSettingsStore } from "@/features/settings/store";
 import { saveBinaryFile } from "@/features/export/save-binary-file";
 import {
@@ -22,6 +27,11 @@ export function DiagnosticsSection() {
   const { t } = useTranslation();
   const diagnosticLogEnabled = useSettingsStore((state) => state.diagnosticLogEnabled);
   const setDiagnosticLogEnabled = useSettingsStore((state) => state.setDiagnosticLogEnabled);
+  const webViewDebuggingAvailable = isWebViewDebuggingAvailable();
+  const [webViewDebuggingEnabled, setWebViewDebuggingEnabled] = useState(() =>
+    isWebViewDebuggingEnabled()
+  );
+  const [confirmWebViewDebugging, setConfirmWebViewDebugging] = useState(false);
   const [previewReport, setPreviewReport] = useState<string | null>(null);
   const previewButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -86,12 +96,34 @@ export function DiagnosticsSection() {
     }
   };
 
+  const handleWebViewDebuggingChange = (enabled: boolean) => {
+    if (!webViewDebuggingAvailable) return;
+    if (enabled) {
+      setConfirmWebViewDebugging(true);
+      return;
+    }
+    if (setWebViewDebugging(false)) {
+      setWebViewDebuggingEnabled(false);
+    }
+  };
+
+  const handleConfirmWebViewDebugging = () => {
+    setConfirmWebViewDebugging(false);
+    if (setWebViewDebugging(true)) {
+      setWebViewDebuggingEnabled(true);
+    }
+  };
+
   useShortcuts([
     { id: "settings.diagnosticsPreview", onTrigger: () => void handlePreview() },
     { id: "settings.diagnosticsCopy", onTrigger: () => void handleCopy() },
     { id: "settings.diagnosticsSave", onTrigger: () => void handleSave() },
     { id: "settings.diagnosticsReport", onTrigger: () => void handleReport() },
     { id: "settings.diagnosticsClear", onTrigger: () => void handleClear() },
+    {
+      id: "settings.diagnosticsWebViewDebugging",
+      onTrigger: () => handleWebViewDebuggingChange(!webViewDebuggingEnabled),
+    },
   ]);
 
   return (
@@ -112,6 +144,21 @@ export function DiagnosticsSection() {
             label={t("settings.diagnostics.enabled")}
           />
         </SettingRow>
+
+        {webViewDebuggingAvailable && (
+          <SettingRow
+            id="diagnosticsWebViewDebugging"
+            labelWrapperClassName="flex-1"
+            className={SETTINGS_ROW_CLASS}
+          >
+            <Switch
+              checked={webViewDebuggingEnabled}
+              onChange={handleWebViewDebuggingChange}
+              label={t("settings.diagnostics.webViewDebuggingLabel")}
+              data-command="settings.diagnosticsWebViewDebugging"
+            />
+          </SettingRow>
+        )}
 
         <SettingRow
           id="diagnosticsPreview"
@@ -189,6 +236,26 @@ export function DiagnosticsSection() {
           </Button>
         </SettingRow>
       </SettingsSection>
+
+      <Modal
+        isOpen={confirmWebViewDebugging}
+        onClose={() => setConfirmWebViewDebugging(false)}
+        title={t("settings.diagnostics.webViewDebuggingConfirmTitle")}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmWebViewDebugging(false)}>
+              {t("settings.diagnostics.webViewDebuggingCancel")}
+            </Button>
+            <Button onClick={handleConfirmWebViewDebugging}>
+              {t("settings.diagnostics.webViewDebuggingConfirm")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {t("settings.diagnostics.webViewDebuggingConfirmBody")}
+        </p>
+      </Modal>
 
       <Modal
         isOpen={previewReport !== null}

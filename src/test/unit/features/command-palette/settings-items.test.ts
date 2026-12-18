@@ -77,10 +77,12 @@ describe("buildSettingsItems()", () => {
 
     const web = buildSettingsItems({ t, platform: "web" }).map((item) => item.key);
     const desktop = buildSettingsItems({ t, platform: "desktop" }).map((item) => item.key);
+    const android = buildSettingsItems({ t, platform: "android" }).map((item) => item.key);
 
     for (const row of withExcluded) {
       expect(web).not.toContain(`settingsRow:${row.id}`);
-      expect(desktop).toContain(`settingsRow:${row.id}`);
+      expect(desktop.includes(`settingsRow:${row.id}`), row.id).toBe(rowOnPlatform(row, "desktop"));
+      expect(android.includes(`settingsRow:${row.id}`), row.id).toBe(rowOnPlatform(row, "android"));
     }
     expect(web.length).toBeLessThan(desktop.length);
   });

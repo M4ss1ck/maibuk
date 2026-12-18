@@ -383,6 +383,11 @@ export const COMMANDS = {
     contexts: ["settings"],
     defaults: [],
   },
+  "settings.diagnosticsWebViewDebugging": {
+    labelKey: "settings.diagnostics.webViewDebuggingLabel",
+    contexts: ["settings"],
+    defaults: [],
+  },
 
   "dictation.toggle": {
     labelKey: "dictation.toggle",
