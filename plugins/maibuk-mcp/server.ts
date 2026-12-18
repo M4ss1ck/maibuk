@@ -4,7 +4,7 @@ import type { PluginClient } from "@/plugin-sdk";
 import type { ActivityRecorder } from "./activity";
 import { listBooks, getBook } from "./books";
 import { readCanvas } from "./canvas";
-import { editCanvas } from "./canvas-edit";
+import { createCanvas, editCanvas, renameCanvas } from "./canvas-edit";
 import { readChapter } from "./chapters";
 import { editChapter, writeChapter, type WriteGuard } from "./edits";
 import { deleteNote, editNote, listNotes, readNote, writeNote } from "./notes";
@@ -533,6 +533,47 @@ export function buildMcpServer(
         },
       },
       recorded(record, "edit_canvas", async (args) => editCanvas(client, args as any))
+    );
+    server.registerTool(
+      "create_canvas",
+      {
+        title: "Create canvas",
+        description:
+          "Create a new empty Canvas, optionally with a title, and print its full id and the Last Edited value that edit_canvas takes as expectedLastEdited. A Canvas has no Checkpoint, so none is taken.",
+        inputSchema: z.object({
+          title: z.string().optional(),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      recorded(record, "create_canvas", async (args) => createCanvas(client, args as any))
+    );
+    server.registerTool(
+      "rename_canvas",
+      {
+        title: "Rename canvas",
+        description:
+          "Rename one Canvas; give expectedLastEdited from read_canvas or create_canvas, and the rename is refused if the Canvas changed since. A Canvas has no Checkpoint, so none is taken.",
+        inputSchema: z.object({
+          canvas: z.string().min(8),
+          expectedLastEdited: z
+            .string()
+            .optional()
+            .describe("The full ISO Last Edited read_canvas prints; required."),
+          title: z.string(),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      recorded(record, "rename_canvas", async (args) => renameCanvas(client, args as any))
     );
   }
   return server;

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PluginApiError, type PluginClient } from "@/plugin-sdk";
 import { activityEntries } from "./activity";
-import { editCanvas, type EditCanvasArgs } from "./canvas-edit";
+import { createCanvas, editCanvas, renameCanvas, type EditCanvasArgs } from "./canvas-edit";
 import { CONNECTION_WRITE_MS } from "./plugin";
 import { connect, mcpManifest, mcpRequest, type McpAnswer } from "./test-support";
 
@@ -185,8 +185,10 @@ interface StubLibrary {
 
 function stubCanvas(canvas: unknown, library: StubLibrary = {}) {
   const doc: any = structuredClone(canvas);
+  const createdCanvases: any[] = [];
   let nodeCounter = 0;
   let edgeCounter = 0;
+  let canvasCounter = 0;
   let tick = 0;
 
   const bump = () => {
@@ -284,12 +286,46 @@ function stubCanvas(canvas: unknown, library: StubLibrary = {}) {
     }),
   };
 
-  const list = vi.fn(async () => [
-    { id: doc.id, bookId: doc.bookId, title: doc.title, updatedAt: doc.updatedAt },
-  ]);
-  const get = vi.fn(async ({ canvasId }: { canvasId: string }) =>
-    canvasId === doc.id ? structuredClone(doc) : null
+  const create = vi.fn(async (input: { title?: string } = {}) => {
+    canvasCounter += 1;
+    tick += 1;
+    const id = `newcanvas0${canvasCounter}`;
+    const updatedAt = UPDATED_AT + tick * 1000;
+    createdCanvases.push({
+      id,
+      bookId: null,
+      title: input.title ?? "",
+      updatedAt,
+      nodes: [],
+      edges: [],
+    });
+    return { id, updatedAt };
+  });
+  const update = vi.fn(async (input: any) => {
+    const target =
+      input.canvasId === doc.id
+        ? doc
+        : createdCanvases.find((entry) => entry.id === input.canvasId);
+    if (target === undefined) throw new Error(`Canvas ${input.canvasId} not found`);
+    target.title = input.title;
+    tick += 1;
+    target.updatedAt = UPDATED_AT + tick * 1000;
+    return { id: target.id, updatedAt: target.updatedAt };
+  });
+
+  const list = vi.fn(async () =>
+    [doc, ...createdCanvases].map((entry) => ({
+      id: entry.id,
+      bookId: entry.bookId,
+      title: entry.title,
+      updatedAt: entry.updatedAt,
+    }))
   );
+  const get = vi.fn(async ({ canvasId }: { canvasId: string }) => {
+    if (canvasId === doc.id) return structuredClone(doc);
+    const found = createdCanvases.find((entry) => entry.id === canvasId);
+    return found === undefined ? null : structuredClone(found);
+  });
 
   const books = library.books ?? [];
   const notes = library.notes ?? [];
@@ -302,7 +338,7 @@ function stubCanvas(canvas: unknown, library: StubLibrary = {}) {
 
   const client = {
     library: {
-      canvases: { list, get, nodes, edges },
+      canvases: { list, get, create, update, nodes, edges },
       books: { list: booksList },
       notes: { list: notesList },
       chapters: { list: chaptersList },
@@ -313,6 +349,8 @@ function stubCanvas(canvas: unknown, library: StubLibrary = {}) {
     doc: () => doc,
     list,
     get,
+    create,
+    update,
     nodes,
     edges,
     booksList,
@@ -1897,6 +1935,206 @@ describe("edit_canvas short ids", () => {
     expect(error).toContain("sharedprefix1a");
     expect(error).toContain("sharedprefix1b");
     expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("create_canvas", () => {
+  it("creates a titled Canvas and prints its full id, title, and Last Edited", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await createCanvas(stub.client, { title: "New Board" });
+
+    expect(result.isError).toBeUndefined();
+    expect(stub.create).toHaveBeenCalledWith({ title: "New Board" });
+    const text = textOf(result);
+    expect(text).toContain("Created Canvas New Board; its id is newcanvas01.");
+    expect(lastEditedOf(text)).toBe(`Last Edited: ${new Date(UPDATED_AT + 1000).toISOString()}`);
+  });
+
+  it("creates an untitled Canvas without passing a title", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await createCanvas(stub.client, {});
+
+    expect(result.isError).toBeUndefined();
+    expect(stub.create).toHaveBeenCalledWith({});
+    const text = textOf(result);
+    expect(text).toContain("Created Canvas Untitled; its id is newcanvas01.");
+    expect(lastEditedOf(text)).toBe(`Last Edited: ${new Date(UPDATED_AT + 1000).toISOString()}`);
+  });
+
+  it("prints a Last Edited that editCanvas accepts as expectedLastEdited", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    const created = await createCanvas(stub.client, { title: "Follow Up" });
+    expect(created.isError).toBeUndefined();
+    const token = lastEditedValueOf(textOf(created));
+
+    const edited = await editCanvas(stub.client, {
+      canvas: "newcanvas01",
+      action: "add_node",
+      expectedLastEdited: token,
+      kind: "text",
+      text: "First node",
+    });
+
+    expect(edited.isError).toBeUndefined();
+    expect(stub.nodes.add).toHaveBeenCalledWith({
+      canvasId: "newcanvas01",
+      expectedUpdatedAt: UPDATED_AT + 1000,
+      position: { x: 0, y: 0 },
+      kind: "text",
+      content: { text: "First node" },
+    });
+  });
+});
+
+describe("rename_canvas", () => {
+  it("renames a Canvas, trims the title, and prints the new Last Edited", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await renameCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      expectedLastEdited: TOKEN,
+      title: "  New Board  ",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(stub.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      title: "New Board",
+    });
+    const text = textOf(result);
+    expect(text).toContain("Renamed Canvas New Board.");
+    expect(lastEditedOf(text)).toBe(`Last Edited: ${new Date(UPDATED_AT + 1000).toISOString()}`);
+  });
+
+  it("refuses a stale expectedLastEdited with changedSinceMessage and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const stale = new Date(UPDATED_AT - 5000).toISOString();
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        expectedLastEdited: stale,
+        title: "New Board",
+      })
+    );
+    expect(error).toBe(
+      `The Canvas changed since you read it (Last Edited is now ${TOKEN}); call read_canvas again and redo the change.`
+    );
+    expect(stub.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing expectedLastEdited and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        title: "New Board",
+      })
+    );
+    expect(error).toContain("call read_canvas");
+    expect(stub.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "not-a-date",
+    "2026-06-04",
+  ])("refuses an unparseable expectedLastEdited %s and writes nothing", async (token) => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        expectedLastEdited: token,
+        title: "New Board",
+      })
+    );
+    expect(error).toContain("call read_canvas");
+    expect(stub.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["empty", ""],
+    ["whitespace", "   "],
+  ])("refuses a title that is %s and writes nothing", async (_name, title) => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        expectedLastEdited: TOKEN,
+        title,
+      })
+    );
+    expect(error).toBe(
+      "Give a title of at least one character; call read_canvas to see the Canvas's current title."
+    );
+    expect(stub.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a host conflict with the edit_canvas message and does not retry", async () => {
+    const stub = stubCanvas(makeCanvas());
+    stub.update.mockRejectedValueOnce(conflictError());
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        expectedLastEdited: TOKEN,
+        title: "New Board",
+      })
+    );
+    expect(error).toBe(
+      `The Canvas changed since you read it (Last Edited is now ${TOKEN}); call read_canvas again and redo the change.`
+    );
+    expect(stub.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses an unknown Canvas id and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "zzzzzzzz",
+        expectedLastEdited: TOKEN,
+        title: "New Board",
+      })
+    );
+    expect(error).toBe("No Canvas has the id zzzzzzzz; call search_library to find one.");
+    expect(stub.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an ambiguous Canvas prefix and names rename_canvas", async () => {
+    const stub = stubCanvas(makeCanvas());
+    stub.list.mockResolvedValueOnce([
+      { id: "canvasambig1", bookId: null, title: "One", updatedAt: UPDATED_AT },
+      { id: "canvasambig2", bookId: null, title: "Two", updatedAt: UPDATED_AT },
+    ]);
+    const error = await refusalOf(
+      renameCanvas(stub.client, {
+        canvas: "canvasam",
+        expectedLastEdited: TOKEN,
+        title: "New Board",
+      })
+    );
+    expect(error).toContain("The id canvasam matches several");
+    expect(error).toContain("call rename_canvas again");
+    expect(error).toContain("canvasambig1");
+    expect(error).toContain("canvasambig2");
+    expect(stub.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Tutorial Canvas id and answers the Tutorial refusal", async () => {
+    const stub = stubCanvas(makeCanvas({ id: "tutorial-canvas-plot" }));
+    stub.update.mockRejectedValueOnce(
+      new PluginApiError({
+        code: "library-unavailable",
+        message: "The Tutorial Library is read-only; nothing was written.",
+      })
+    );
+    const result = await renameCanvas(stub.client, {
+      canvas: "tutorial-canvas-plot",
+      expectedLastEdited: TOKEN,
+      title: "New Board",
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toBe(
+      "The Library is unavailable while the Tutorial runs; try again when it ends."
+    );
+    expect(stub.update).toHaveBeenCalledTimes(1);
   });
 });
 

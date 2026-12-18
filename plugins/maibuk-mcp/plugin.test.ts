@@ -110,6 +110,8 @@ describe("MCP Server protocol", () => {
         "write_note",
         "delete_note",
         "edit_canvas",
+        "create_canvas",
+        "rename_canvas",
       ]);
     } finally {
       await host.stop();
@@ -273,6 +275,24 @@ describe("MCP Server protocol", () => {
               "readOnlyHint": false,
             },
             "name": "edit_canvas",
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": false,
+              "openWorldHint": false,
+              "readOnlyHint": false,
+            },
+            "name": "create_canvas",
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": false,
+              "openWorldHint": false,
+              "readOnlyHint": false,
+            },
+            "name": "rename_canvas",
           },
         ]
       `);
@@ -760,6 +780,8 @@ describe("MCP Server read-only mode", () => {
         "write_note",
         "delete_note",
         "edit_canvas",
+        "create_canvas",
+        "rename_canvas",
       ]);
 
       host.setGranted(["serve", "library:read"]);
@@ -795,6 +817,8 @@ describe("MCP Server read-only mode", () => {
           "write_note",
           "delete_note",
           "edit_canvas",
+          "create_canvas",
+          "rename_canvas",
         ]);
       });
     } finally {

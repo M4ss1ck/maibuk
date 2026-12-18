@@ -120,7 +120,8 @@ function validateToken(value: string | undefined): { value: string } | { result:
 
 async function resolveCanvas(
   client: PluginClient,
-  ref: string
+  ref: string,
+  tool: string
 ): Promise<{ full: CanvasContent } | { result: CallToolResult }> {
   const canvases = await client.library.canvases.list();
   const allCanvasIds = canvases.map((canvas) => canvas.id);
@@ -139,7 +140,7 @@ async function resolveCanvas(
     rows: canvases,
     noun: "Canvas",
     listTool: "search_library",
-    tool: "edit_canvas",
+    tool,
     line: (canvas) =>
       `${shortId(canvas.id, allCanvasIds)}  ${titleOrUntitled(canvas.title)}  ${isoDate(canvas.updatedAt)}`,
   });
@@ -950,6 +951,68 @@ async function removeConnection(
   }
 }
 
+export interface CreateCanvasArgs {
+  title?: string;
+}
+
+export interface RenameCanvasArgs {
+  canvas: string;
+  expectedLastEdited?: string;
+  title: string;
+}
+
+export async function renameCanvas(
+  client: PluginClient,
+  args: RenameCanvasArgs
+): Promise<CallToolResult> {
+  const title = args.title.trim();
+  if (title === "") {
+    return errorResult(
+      "Give a title of at least one character; call read_canvas to see the Canvas's current title."
+    );
+  }
+  const token = validateToken(args.expectedLastEdited);
+  if ("result" in token) return token.result;
+
+  return libraryCall(async () => {
+    const resolved = await resolveCanvas(client, args.canvas.trim(), "rename_canvas");
+    if ("result" in resolved) return resolved.result;
+    const full = resolved.full;
+
+    const current = new Date(full.updatedAt).toISOString();
+    if (token.value !== current) {
+      return errorResult(changedSinceMessage(current, CANVAS_TERMS));
+    }
+
+    try {
+      const updated = await client.library.canvases.update({
+        canvasId: full.id,
+        expectedUpdatedAt: full.updatedAt,
+        title,
+      });
+      return successResult(`Renamed Canvas ${titleOrUntitled(title)}.`, updated.updatedAt);
+    } catch (error) {
+      return writeConflict(client, full.id, full.updatedAt, error);
+    }
+  });
+}
+
+export async function createCanvas(
+  client: PluginClient,
+  args: CreateCanvasArgs
+): Promise<CallToolResult> {
+  const title = args.title ?? "";
+  return libraryCall(async () => {
+    const created = await client.library.canvases.create(
+      args.title === undefined ? {} : { title: args.title }
+    );
+    return successResult(
+      `Created Canvas ${titleOrUntitled(title)}; its id is ${created.id}.`,
+      created.updatedAt
+    );
+  });
+}
+
 export async function editCanvas(
   client: PluginClient,
   args: EditCanvasArgs
@@ -966,7 +1029,7 @@ export async function editCanvas(
   }
 
   return libraryCall(async () => {
-    const resolved = await resolveCanvas(client, ref);
+    const resolved = await resolveCanvas(client, ref, "edit_canvas");
     if ("result" in resolved) return resolved.result;
     const full = resolved.full;
 
