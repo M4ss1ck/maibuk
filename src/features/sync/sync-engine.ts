@@ -1,5 +1,13 @@
 import { getDatabase } from "@/lib/db";
 import {
+  errorFields,
+  recordDiagnostic,
+  type DiagnosticSyncOutcome,
+  type DiagnosticSyncScope,
+  type SyncItemDecision,
+  type SyncRunDiagnosticCounts,
+} from "@/features/diagnostics";
+import {
   computeChecksumAsync,
   normalizeNoteSnapshotAsync,
   normalizeBookSnapshotAsync,
@@ -320,7 +328,8 @@ const deletionRegistry: EntityDeletionRegistry = {
 function entityContext(
   passphrase: string,
   onConflict: ConflictResolver,
-  options: SyncOptions
+  options: SyncOptions,
+  onItemDecision?: EntitySyncContext["onItemDecision"]
 ): EntitySyncContext {
   return {
     passphrase,
@@ -332,7 +341,54 @@ function entityContext(
     queueRemoteDeletionReview: (item) => {
       remoteDeletionReviews.push(item);
     },
+    onItemDecision,
   };
+}
+
+function createSyncRunCounts(): SyncRunDiagnosticCounts {
+  return { pushed: 0, pulled: 0, conflicts: 0, deferred: 0, errors: 0 };
+}
+
+function countSyncItemDecision(counts: SyncRunDiagnosticCounts, decision: SyncItemDecision): void {
+  if (decision === "push") counts.pushed += 1;
+  else if (decision === "pull") counts.pulled += 1;
+  else if (decision === "conflict") counts.conflicts += 1;
+  else if (decision === "deferred") counts.deferred += 1;
+  else if (decision === "error") counts.errors += 1;
+}
+
+function syncRunOutcome(result: SingleSyncResult | BatchSyncResult): DiagnosticSyncOutcome {
+  if (result.outcome === "cancelled") return "cancelled";
+  if ("actions" in result && result.actions.includes("cancelled")) return "cancelled";
+  return "ok";
+}
+
+async function recordSyncRun<T extends SingleSyncResult | BatchSyncResult>(
+  options: SyncOptions,
+  scope: DiagnosticSyncScope,
+  counts: SyncRunDiagnosticCounts,
+  run: () => Promise<T>
+): Promise<T> {
+  const base = {
+    kind: "sync-run" as const,
+    trigger: options.trigger ?? "manual",
+    scope,
+    direction: options.direction,
+  };
+  try {
+    const result = await run();
+    await recordDiagnostic({ ...base, outcome: syncRunOutcome(result), counts });
+    return result;
+  } catch (error) {
+    const { errorCode } = errorFields(error);
+    await recordDiagnostic({
+      ...base,
+      outcome: "error",
+      counts,
+      ...(errorCode === undefined ? {} : { errorCode }),
+    });
+    throw error;
+  }
 }
 
 async function createPreSyncBackupOrThrow(): Promise<void> {
@@ -508,35 +564,41 @@ async function syncBookInternal(
   onConflict: ConflictResolver,
   options: SyncOptions
 ): Promise<SingleSyncResult> {
-  await ensureGenericCollectionMigration();
-  await ensureAuth();
-  await landPendingEdits();
-  await beginSyncRun(options);
-  const ctx = entityContext(passphrase, onConflict, options);
+  const counts = createSyncRunCounts();
+  return recordSyncRun(options, "books", counts, async () => {
+    await ensureGenericCollectionMigration();
+    await ensureAuth();
+    await landPendingEdits();
+    await beginSyncRun(options);
+    const ctx = entityContext(passphrase, onConflict, options, (decision) =>
+      countSyncItemDecision(counts, decision)
+    );
 
-  const deletionResult = await processPendingDeletions(
-    deletionRegistry,
-    ["book"],
-    options,
-    ctx.emitLog
-  );
-  if (deletionResult.pendingDeletions.length > 0) {
-    return {
-      outcome: "partial",
-      action: "skipped",
-      pendingDeletions: deletionResult.pendingDeletions,
-    };
-  }
+    const deletionResult = await processPendingDeletions(
+      deletionRegistry,
+      ["book"],
+      options,
+      ctx.emitLog,
+      ctx.onItemDecision
+    );
+    if (deletionResult.pendingDeletions.length > 0) {
+      return {
+        outcome: "partial",
+        action: "skipped",
+        pendingDeletions: deletionResult.pendingDeletions,
+      };
+    }
 
-  const remotes = await pocketBaseRemote.list("book");
-  const live = new Set(remotes.map((remote) => remote.entityId));
-  const deletions = live.has(bookId) ? [] : await pocketBaseRemote.listDeleted("book");
-  const action = await syncEntity(bookAdapter, bookId, ctx, { remotes, deletions });
-  if (shouldSyncVersions(bookId, action, remotes, deletions)) {
-    await syncVersions(bookId, passphrase, options);
-  }
-  await syncMetrics(passphrase, options);
-  return singleSyncResult(action);
+    const remotes = await pocketBaseRemote.list("book");
+    const live = new Set(remotes.map((remote) => remote.entityId));
+    const deletions = live.has(bookId) ? [] : await pocketBaseRemote.listDeleted("book");
+    const action = await syncEntity(bookAdapter, bookId, ctx, { remotes, deletions });
+    if (shouldSyncVersions(bookId, action, remotes, deletions)) {
+      await syncVersions(bookId, passphrase, options);
+    }
+    await syncMetrics(passphrase, options);
+    return singleSyncResult(action);
+  });
 }
 
 export async function syncSingleNote(
@@ -558,19 +620,30 @@ async function syncSingleNoteInternal(
   onConflict: ConflictResolver,
   options: SyncOptions
 ): Promise<SingleSyncResult> {
-  await ensureGenericCollectionMigration();
-  await ensureAuth();
-  await landPendingEdits();
-  await beginSyncRun(options);
-  const ctx = entityContext(passphrase, onConflict, options);
+  const counts = createSyncRunCounts();
+  return recordSyncRun(options, "notes", counts, async () => {
+    await ensureGenericCollectionMigration();
+    await ensureAuth();
+    await landPendingEdits();
+    await beginSyncRun(options);
+    const ctx = entityContext(passphrase, onConflict, options, (decision) =>
+      countSyncItemDecision(counts, decision)
+    );
 
-  const remotes = await pocketBaseRemote.list("note");
-  const live = new Set(remotes.map((remote) => remote.entityId));
-  const deletions = live.has(noteId) ? [] : await pocketBaseRemote.listDeleted("note");
-  const localUpdatedAt = await noteAdapter.getLocalUpdatedAt(noteId);
-  const action = await syncEntity(noteAdapter, noteId, ctx, { remotes, deletions }, localUpdatedAt);
-  await syncMetrics(passphrase, options);
-  return singleSyncResult(action);
+    const remotes = await pocketBaseRemote.list("note");
+    const live = new Set(remotes.map((remote) => remote.entityId));
+    const deletions = live.has(noteId) ? [] : await pocketBaseRemote.listDeleted("note");
+    const localUpdatedAt = await noteAdapter.getLocalUpdatedAt(noteId);
+    const action = await syncEntity(
+      noteAdapter,
+      noteId,
+      ctx,
+      { remotes, deletions },
+      localUpdatedAt
+    );
+    await syncMetrics(passphrase, options);
+    return singleSyncResult(action);
+  });
 }
 
 export async function syncAllBooks(
@@ -590,92 +663,98 @@ async function syncAllBooksInternal(
   onConflict: ConflictResolver,
   options: SyncOptions
 ): Promise<BatchSyncResult> {
-  await ensureGenericCollectionMigration();
-  await ensureAuth();
-  assertOnline();
-  const actions: SyncAction[] = [];
+  const counts = createSyncRunCounts();
+  return recordSyncRun(options, options.scope, counts, async () => {
+    await ensureGenericCollectionMigration();
+    await ensureAuth();
+    assertOnline();
+    const actions: SyncAction[] = [];
 
-  await landPendingEdits();
-  await beginSyncRun(options);
-  const ctx = entityContext(passphrase, onConflict, options);
+    await landPendingEdits();
+    await beginSyncRun(options);
+    const ctx = entityContext(passphrase, onConflict, options, (decision) =>
+      countSyncItemDecision(counts, decision)
+    );
 
-  const deletionScopes: SyncEntityType[] = [];
-  if (includesScope(options.scope, "book")) deletionScopes.push("book");
-  if (includesScope(options.scope, "note")) deletionScopes.push("note");
-  if (includesScope(options.scope, "canvas")) deletionScopes.push("canvas");
-  const deletionResult = await processPendingDeletions(
-    deletionRegistry,
-    deletionScopes,
-    options,
-    ctx.emitLog
-  );
-  actions.push(...deletionResult.actions);
-  const { pendingDeletions } = deletionResult;
-  if (pendingDeletions.length > 0 && options.trigger !== "auto") {
-    return {
-      outcome: "partial",
-      actions,
-      pendingDeletions: deletionResult.pendingDeletions,
-    };
-  }
+    const deletionScopes: SyncEntityType[] = [];
+    if (includesScope(options.scope, "book")) deletionScopes.push("book");
+    if (includesScope(options.scope, "note")) deletionScopes.push("note");
+    if (includesScope(options.scope, "canvas")) deletionScopes.push("canvas");
+    const deletionResult = await processPendingDeletions(
+      deletionRegistry,
+      deletionScopes,
+      options,
+      ctx.emitLog,
+      ctx.onItemDecision
+    );
+    actions.push(...deletionResult.actions);
+    const { pendingDeletions } = deletionResult;
+    if (pendingDeletions.length > 0 && options.trigger !== "auto") {
+      return {
+        outcome: "partial",
+        actions,
+        pendingDeletions: deletionResult.pendingDeletions,
+      };
+    }
 
-  if (includesScope(options.scope, "book")) {
-    const bookBatch = await syncEntityBatch(bookAdapter, ctx, {
-      afterItem: afterBookItem(passphrase, options),
-    });
-    actions.push(...bookBatch.actions);
-    if (!bookBatch.cancelled && canPush(options.direction)) {
-      try {
-        await tombstoneVersionsOfDeletedBooks();
-      } catch (error) {
-        console.warn("Version sync: could not tombstone deleted Books' versions", error);
+    if (includesScope(options.scope, "book")) {
+      const bookBatch = await syncEntityBatch(bookAdapter, ctx, {
+        afterItem: afterBookItem(passphrase, options),
+      });
+      actions.push(...bookBatch.actions);
+      if (!bookBatch.cancelled && canPush(options.direction)) {
+        try {
+          await tombstoneVersionsOfDeletedBooks();
+        } catch (error) {
+          console.warn("Version sync: could not tombstone deleted Books' versions", error);
+        }
+      }
+      if (bookBatch.cancelled) {
+        await syncMetrics(passphrase, options);
+        return {
+          outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
+          actions,
+          ...pendingDeletionsField(pendingDeletions),
+        };
       }
     }
-    if (bookBatch.cancelled) {
-      await syncMetrics(passphrase, options);
-      return {
-        outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
-        actions,
-        ...pendingDeletionsField(pendingDeletions),
-      };
+
+    if (includesScope(options.scope, "note")) {
+      const noteBatch = await syncEntityBatch(noteAdapter, ctx);
+      actions.push(...noteBatch.actions);
+      if (noteBatch.cancelled) {
+        await syncMetrics(passphrase, options);
+        return {
+          outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
+          actions,
+          ...pendingDeletionsField(pendingDeletions),
+        };
+      }
     }
-  }
 
-  if (includesScope(options.scope, "note")) {
-    const noteBatch = await syncEntityBatch(noteAdapter, ctx);
-    actions.push(...noteBatch.actions);
-    if (noteBatch.cancelled) {
-      await syncMetrics(passphrase, options);
-      return {
-        outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
-        actions,
-        ...pendingDeletionsField(pendingDeletions),
-      };
+    if (includesScope(options.scope, "canvas")) {
+      const canvasBatch = await syncEntityBatch(canvasAdapter, ctx);
+      actions.push(...canvasBatch.actions);
+      if (canvasBatch.cancelled) {
+        await syncMetrics(passphrase, options);
+        return {
+          outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
+          actions,
+          ...pendingDeletionsField(pendingDeletions),
+        };
+      }
     }
-  }
 
-  if (includesScope(options.scope, "canvas")) {
-    const canvasBatch = await syncEntityBatch(canvasAdapter, ctx);
-    actions.push(...canvasBatch.actions);
-    if (canvasBatch.cancelled) {
+    if (includesScope(options.scope, "metrics")) {
       await syncMetrics(passphrase, options);
-      return {
-        outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
-        actions,
-        ...pendingDeletionsField(pendingDeletions),
-      };
     }
-  }
 
-  if (includesScope(options.scope, "metrics")) {
-    await syncMetrics(passphrase, options);
-  }
-
-  const pending = pendingDeletionsField(pendingDeletions);
-  if (pending.pendingDeletions) {
-    return { outcome: "partial", actions, ...pending };
-  }
-  return { outcome: actions.includes("deferred") ? "partial" : "success", actions };
+    const pending = pendingDeletionsField(pendingDeletions);
+    if (pending.pendingDeletions) {
+      return { outcome: "partial", actions, ...pending };
+    }
+    return { outcome: actions.includes("deferred") ? "partial" : "success", actions };
+  });
 }
 
 export function resetSyncEngineForTests(): void {

@@ -48,6 +48,12 @@ const mockListRemoteDeletedBooks = vi.hoisted(() => vi.fn());
 const mockListRemoteDeletedNotes = vi.hoisted(() => vi.fn());
 const mockRemoveLocalBook = vi.hoisted(() => vi.fn());
 const mockRemoveLocalNote = vi.hoisted(() => vi.fn());
+const mockRecordDiagnostic = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock("../../../../features/diagnostics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/diagnostics")>();
+  return { ...actual, recordDiagnostic: mockRecordDiagnostic };
+});
 
 vi.mock("../../../../lib/db", () => ({
   getDatabase: mockGetDatabase,
@@ -253,6 +259,21 @@ describe("syncBook — timestamp fix", () => {
 
     expect(mockPushBookBlob).toHaveBeenCalled();
     expect(mockPullBookBlob).not.toHaveBeenCalled();
+  });
+
+  it("records a sync-run diagnostic scoped to books with item counts", async () => {
+    mockListRemoteBooks.mockResolvedValue([]);
+
+    await syncBook("book-1", "pass", noopConflict);
+
+    expect(mockRecordDiagnostic).toHaveBeenCalledWith({
+      kind: "sync-run",
+      trigger: "manual",
+      scope: "books",
+      direction: "bidirectional",
+      outcome: "ok",
+      counts: { pushed: 1, pulled: 0, conflicts: 0, deferred: 0, errors: 0 },
+    });
   });
 
   it("calls onConflict when remote is newer", async () => {
@@ -561,6 +582,22 @@ describe("syncAllBooks — scoped direction and deletion safety", () => {
     expect(onLog).toHaveBeenCalledWith(
       expect.objectContaining({ event: "push", entityType: "book", entityId: "book-1" })
     );
+  });
+
+  it("records a sync-run diagnostic with item counts", async () => {
+    await syncAllBooks("pass", vi.fn(), {
+      scope: "books",
+      direction: "bidirectional",
+    });
+
+    expect(mockRecordDiagnostic).toHaveBeenCalledWith({
+      kind: "sync-run",
+      trigger: "manual",
+      scope: "books",
+      direction: "bidirectional",
+      outcome: "ok",
+      counts: { pushed: 1, pulled: 0, conflicts: 0, deferred: 0, errors: 0 },
+    });
   });
 
   it("notes scope does not list or sync books", async () => {
