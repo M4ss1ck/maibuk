@@ -33,3 +33,14 @@ Decided in the #1457 grilling. Canvas content now crosses the API, but never as 
 - Text cards read as plain text and sanitized HTML and write the same content fragment as Chapters. Widget HTML is returned raw, as stored, because sanitizing a document destroys it; the docs call it untrusted code. Image `src` is returned only when the call asks for it. Strokes, the viewport, and Widget storage stay out.
 - Canvas sync is whole-document (ADR 0006), so every Canvas write requires `expectedUpdatedAt` and is refused with `conflict` when the Canvas changed since, and each write returns the new `updatedAt` to chain the next one. A locked node is refused with `conflict`.
 - Reads and writes reuse `library:read` and `library:write`; a Plugin sets a Widget's Network permission only while it holds a `network:` Permission (ADR 0043 amendment).
+
+## Amendment: a Plugin creates, retitles and deletes a Canvas (2026-12-18)
+
+Decided in the #1483 grilling. Three rows join the six Canvas content rows: `library.canvases.create`, `library.canvases.update` and `library.canvases.delete`. They reuse `library:write` and the app's own Canvas row functions, so a Synced Item leaves a Tombstone on delete and Deletion Review carries it as it carries an author's delete.
+
+- `create` takes an optional `title` and returns the new Canvas id and its `updatedAt`, so the caller can chain a node write with that token.
+- `update` takes `canvasId`, a required `expectedUpdatedAt` and `title`. It is named `update`, not `rename`, to leave room for more fields; title is the only one for now. A stale token is refused with `conflict`.
+- `delete` is offered, and requires `expectedUpdatedAt`, so a Plugin cannot delete a Canvas the author just edited. A stale token is refused with `conflict`.
+- Tokens are required because Canvas sync is whole-document (ADR 0006), the same reason the node and Connection writes require them.
+- An unknown Canvas fails like the node writes do, with `invalid-params` and a "does not exist" message, and a Tutorial Library id is refused.
+- A Canvas has no Book, so none of these takes a Checkpoint.

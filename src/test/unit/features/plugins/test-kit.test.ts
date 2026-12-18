@@ -2059,6 +2059,112 @@ describe("createTestHost() Library writes", () => {
       await host.stop();
     }
   });
+
+  function canvasesHost() {
+    const canvas = { id: "cv1", bookId: null, title: "Board", updatedAt: 3_000 };
+    const host = createTestHost({
+      manifest: writeManifest(),
+      permissions: ["library:read", "library:write"],
+      library: { canvases: [canvas] },
+    });
+    return { host, canvas };
+  }
+
+  it("creates an empty Canvas with a fresh id and stamped updatedAt", async () => {
+    const { host } = canvasesHost();
+    try {
+      const client = createPluginClient(host.port);
+      const untitled = await client.library.canvases.create({});
+      const titled = await client.library.canvases.create({ title: "Map" });
+
+      expect(untitled.id).not.toBe(titled.id);
+      expect(untitled.updatedAt).toBeGreaterThan(0);
+      await expect(client.library.canvases.get({ canvasId: untitled.id })).resolves.toMatchObject({
+        id: untitled.id,
+        bookId: null,
+        title: "",
+        updatedAt: untitled.updatedAt,
+      });
+      await expect(client.library.canvases.get({ canvasId: titled.id })).resolves.toMatchObject({
+        title: "Map",
+      });
+      await expect(client.library.canvases.list({})).resolves.toHaveLength(3);
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("updates a Canvas title when expectedUpdatedAt matches and refuses a stale one", async () => {
+    const { host, canvas } = canvasesHost();
+    try {
+      const client = createPluginClient(host.port);
+      const expected = canvas.updatedAt;
+
+      await expect(
+        client.library.canvases.update({
+          canvasId: "cv1",
+          title: "Wrong",
+          expectedUpdatedAt: expected - 1,
+        })
+      ).rejects.toMatchObject({ code: "conflict" });
+      expect(canvas.title).toBe("Board");
+
+      const updated = await client.library.canvases.update({
+        canvasId: "cv1",
+        title: "Renamed",
+        expectedUpdatedAt: expected,
+      });
+      expect(canvas.title).toBe("Renamed");
+      expect(updated.id).toBe("cv1");
+      expect(updated.updatedAt).toBeGreaterThan(expected);
+      await expect(
+        client.library.canvases.update({
+          canvasId: "cv1",
+          title: "Stale",
+          expectedUpdatedAt: expected,
+        })
+      ).rejects.toMatchObject({ code: "conflict" });
+      await expect(
+        client.library.canvases.update({
+          canvasId: "absent",
+          title: "Missing",
+          expectedUpdatedAt: expected,
+        })
+      ).rejects.toMatchObject({
+        code: "invalid-params",
+        message: "Canvas absent does not exist",
+      });
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("deletes a Canvas when expectedUpdatedAt matches, refuses a stale one, and refuses an unknown id", async () => {
+    const { host, canvas } = canvasesHost();
+    try {
+      const client = createPluginClient(host.port);
+      const expected = canvas.updatedAt;
+
+      await expect(
+        client.library.canvases.delete({ canvasId: "cv1", expectedUpdatedAt: expected - 1 })
+      ).rejects.toMatchObject({ code: "conflict" });
+      expect(canvas.id).toBe("cv1");
+
+      await expect(
+        client.library.canvases.delete({ canvasId: "cv1", expectedUpdatedAt: expected })
+      ).resolves.toBeNull();
+      await expect(client.library.canvases.get({ canvasId: "cv1" })).resolves.toBeNull();
+      await expect(client.library.canvases.list({})).resolves.toEqual([]);
+      await expect(
+        client.library.canvases.delete({ canvasId: "absent", expectedUpdatedAt: expected })
+      ).rejects.toMatchObject({
+        code: "invalid-params",
+        message: "Canvas absent does not exist",
+      });
+    } finally {
+      await host.stop();
+    }
+  });
 });
 
 describe("createTestHost() File Grants", () => {

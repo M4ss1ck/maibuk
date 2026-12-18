@@ -27,8 +27,10 @@ import {
   addPluginCanvasNode,
   checkpointPluginBook,
   createPluginBook,
+  createPluginCanvas,
   createPluginChapter,
   createPluginNote,
+  deletePluginCanvas,
   deletePluginChapter,
   deletePluginNote,
   getPluginBook,
@@ -45,6 +47,7 @@ import {
   reorderPluginChapters,
   searchPluginLibrary,
   updatePluginBook,
+  updatePluginCanvas,
   updatePluginCanvasEdge,
   updatePluginCanvasNode,
   updatePluginChapter,
@@ -219,6 +222,11 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
     "library.canvases.list": ({ bookId }) => listPluginCanvases(bookId),
     "library.canvases.get": ({ canvasId, includeImageSrc }) =>
       getPluginCanvas(canvasId, { includeImageSrc }),
+    "library.canvases.create": ({ title }) => createPluginCanvas({ title }),
+    "library.canvases.update": ({ canvasId, expectedUpdatedAt, title }) =>
+      updatePluginCanvas({ canvasId, expectedUpdatedAt, title }),
+    "library.canvases.delete": ({ canvasId, expectedUpdatedAt }) =>
+      deletePluginCanvas({ canvasId, expectedUpdatedAt }),
     "library.canvases.nodes.add": (params, { pluginId }) =>
       addPluginCanvasNode(params, canSetWidgetNetwork(pluginId)),
     "library.canvases.nodes.update": (params, { pluginId }) =>

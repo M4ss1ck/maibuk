@@ -838,6 +838,16 @@ export interface PluginCanvasWriteTarget {
   expectedUpdatedAt: number;
 }
 
+export interface PluginCanvasCreateInput {
+  title?: string;
+}
+
+export interface PluginCanvasUpdateInput extends PluginCanvasWriteTarget {
+  title: string;
+}
+
+export type PluginCanvasDeleteInput = PluginCanvasWriteTarget;
+
 export interface PluginCanvasAddNodeBase extends PluginCanvasWriteTarget {
   position: { x: number; y: number };
 }

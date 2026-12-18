@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.26";
+export const PLUGIN_API_VERSION = "0.1.27";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -564,6 +564,35 @@ export const PLUGIN_API_TABLE = [
     }),
     output: canvasDetail.nullable(),
     ...libraryRead,
+  }),
+  defineApiRow({
+    id: "library.canvases.create",
+    description:
+      "Creates an empty Canvas (untitled when no title is given) through the Canvas write path and returns its id and updatedAt to use as expectedUpdatedAt for a node write.",
+    input: z.strictObject({
+      title: z.string().optional().describe("The Canvas title; empty when omitted."),
+    }),
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.update",
+    description:
+      "Changes a Canvas's title through the Canvas write path; title is the only field for now. A stale expectedUpdatedAt is refused with code conflict.",
+    input: z.strictObject({
+      ...canvasWriteTarget,
+      title: z.string(),
+    }),
+    output: z.strictObject({ id, updatedAt: timestamp }),
+    ...libraryWrite,
+  }),
+  defineApiRow({
+    id: "library.canvases.delete",
+    description:
+      "Deletes a Canvas through the normal Delete path, so a Synced Item leaves a Tombstone and Deletion Review lists it. A stale expectedUpdatedAt is refused with code conflict.",
+    input: z.strictObject(canvasWriteTarget),
+    output: ok,
+    ...libraryWrite,
   }),
   defineApiRow({
     id: "library.canvases.nodes.add",
