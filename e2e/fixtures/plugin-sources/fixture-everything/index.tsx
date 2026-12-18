@@ -244,6 +244,13 @@ function Panel() {
       <ui.Text>{`Clipboard: ${clipboard}`}</ui.Text>
       <ui.Text>{binary}</ui.Text>
       <ui.Code block>{body}</ui.Code>
+      <ui.Collection label="Fixture entries" selectionMode="none">
+        <ui.CollectionRow
+          id="entry-1"
+          label="Fixture entry"
+          itemKind="plugin.fixture-everything.entry"
+        />
+      </ui.Collection>
     </ui.View>
   );
 }
@@ -384,6 +391,17 @@ async function runCommand(client: PluginClient, params: unknown): Promise<null> 
   if (id === "stamp") {
     const title = await targetTitle(client, target);
     await client.notifications.show({ variant: "info", message: `Fixture stamped ${title}` });
+    return null;
+  }
+  if (id === "stampEntry") {
+    if (target === undefined) {
+      await client.notifications.show({
+        variant: "info",
+        message: "Fixture stamped (no target)",
+      });
+      return null;
+    }
+    await client.notifications.show({ variant: "info", message: `Fixture stamped ${target.id}` });
     return null;
   }
   if (id === "writeChapter") {

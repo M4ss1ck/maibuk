@@ -3179,6 +3179,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-item-kinds",
+    area: "plugins",
+    workflow:
+      "A Plugin's CollectionRow that declares one of the Plugin's own Plugin Item Kinds puts the Plugin's Command for that kind in the row's Item Menu, and running it from the keyboard sends the row as the Command's `{ kind, id }` target; asserts: the Item Menu entry, the notification naming the row's id; persists: no",
+    edges: ["The Item Menu runs the Plugin's Command on the focused Plugin Item"],
+    terms: ["Plugin", "Plugin Item", "Plugin Item Kind"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "plugins-network-secret",
     area: "plugins",
     workflow:
