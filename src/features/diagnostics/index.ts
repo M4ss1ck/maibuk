@@ -1,0 +1,33 @@
+export { errorFields } from "@/features/diagnostics/types";
+export type {
+  BackupFailureDiagnosticEvent,
+  DatabaseErrorDiagnosticEvent,
+  DiagnosticBackupFailureTrigger,
+  DiagnosticDatabaseErrorPhase,
+  DiagnosticEvent,
+  DiagnosticEventKind,
+  DiagnosticPluginStopReason,
+  DiagnosticRendererDeathReason,
+  DiagnosticSyncDirection,
+  DiagnosticSyncEntityType,
+  DiagnosticSyncOutcome,
+  DiagnosticSyncScope,
+  DiagnosticSyncTrigger,
+  DiagnosticUnhandledErrorSource,
+  PluginStoppedDiagnosticEvent,
+  RendererDeathDiagnosticEvent,
+  StoredDiagnosticEvent,
+  SyncItemChoice,
+  SyncItemDecision,
+  SyncItemDiagnosticEvent,
+  SyncRunDiagnosticCounts,
+  SyncRunDiagnosticEvent,
+  UnhandledErrorDiagnosticEvent,
+} from "@/features/diagnostics/types";
+export {
+  clearDiagnosticLog,
+  DIAGNOSTIC_LOG_MAX_AGE_MS,
+  DIAGNOSTIC_LOG_MAX_ROWS,
+  listDiagnosticEvents,
+  recordDiagnostic,
+} from "@/features/diagnostics/repo";

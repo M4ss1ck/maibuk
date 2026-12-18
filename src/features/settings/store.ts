@@ -263,6 +263,7 @@ const defaultSettings: Settings = {
     enabled: { ...DEFAULT_METRICS_SETTINGS.enabled },
   },
   autoSync: true,
+  diagnosticLogEnabled: true,
 };
 
 export function normalizePasteCleanup(value: unknown): PasteCleanupSettings {

@@ -420,6 +420,15 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_links_target ON links(target_type, target_id)
   `);
 
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS diagnostic_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      data TEXT NOT NULL
+    )
+  `);
+
   await ensureMetricsSchema(db);
   await ensureSearchSchema(db);
 }
