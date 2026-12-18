@@ -2,7 +2,9 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
+import { activityEntries } from "./activity";
 import { installRandomUuid } from "./crypto-shim";
+import { CONNECTION_WRITE_MS } from "./plugin";
 import {
   answerHeader,
   connect,
@@ -1011,6 +1013,248 @@ describe("MCP Server in the sandbox Worker", () => {
     } finally {
       await host.stop();
       restore();
+    }
+  });
+});
+
+function canvasText(answer: McpAnswer): string {
+  return answer.json.result.content
+    .map((block: any) => (typeof block.text === "string" ? block.text : ""))
+    .join("\n");
+}
+
+function createdCanvasId(text: string): string {
+  const match = /its id is ([^.\n]+)\./.exec(text);
+  if (match === null) throw new Error(`No created Canvas id in ${JSON.stringify(text)}`);
+  return match[1];
+}
+
+function lastEditedValue(text: string): string {
+  const line = text.split("\n").find((entry) => entry.startsWith("Last Edited: "));
+  if (line === undefined) throw new Error(`No Last Edited line in ${JSON.stringify(text)}`);
+  return line.slice("Last Edited: ".length);
+}
+
+function storedActivity(storage: Map<string, unknown>): unknown[] {
+  const value = storage.get("activity");
+  return Array.isArray(value) ? value : [];
+}
+
+async function untilActivityStored(storage: Map<string, unknown>, count: number): Promise<void> {
+  for (let turn = 0; turn < 100 && storedActivity(storage).length !== count; turn += 1) {
+    await vi.advanceTimersByTimeAsync(0);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  if (storedActivity(storage).length !== count) {
+    throw new Error("The Plugin's Activity log was not stored");
+  }
+}
+
+describe("MCP Server Canvas write tools", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("creates, edits, renames and deletes a Canvas through the tool flow", async () => {
+    const { host, key } = await connect();
+    try {
+      const created = await mcpRequest(
+        host,
+        key,
+        toolsCallBody("create_canvas", { title: "Flow Board" }, 2)
+      );
+      expect(refused(created)).toBe(false);
+      const createdText = canvasText(created);
+      expect(createdText).toContain("Created Canvas Flow Board; its id is canvas-created-1.");
+      const id = createdCanvasId(createdText);
+      expect(id).toBe("canvas-created-1");
+      const createdToken = lastEditedValue(createdText);
+
+      const edited = await mcpRequest(
+        host,
+        key,
+        toolsCallBody(
+          "edit_canvas",
+          {
+            canvas: id,
+            action: "add_node",
+            expectedLastEdited: createdToken,
+            kind: "text",
+            text: "First node",
+          },
+          3
+        )
+      );
+      expect(refused(edited)).toBe(false);
+      const editedText = canvasText(edited);
+      expect(editedText).toContain("Added Text Box node-cre.");
+      const editedToken = lastEditedValue(editedText);
+
+      const renamed = await mcpRequest(
+        host,
+        key,
+        toolsCallBody(
+          "rename_canvas",
+          { canvas: id, expectedLastEdited: editedToken, title: "Renamed Board" },
+          4
+        )
+      );
+      expect(refused(renamed)).toBe(false);
+      const renamedText = canvasText(renamed);
+      expect(renamedText).toContain("Renamed Canvas Renamed Board.");
+      const renamedToken = lastEditedValue(renamedText);
+
+      const deleted = await mcpRequest(
+        host,
+        key,
+        toolsCallBody("delete_canvas", { canvas: id, expectedLastEdited: renamedToken }, 5)
+      );
+      expect(refused(deleted)).toBe(false);
+      const deletedText = canvasText(deleted);
+      expect(deletedText).toContain("Canvas canvas-c: Renamed Board");
+      expect(deletedText).toContain(`Last Edited: ${renamedToken}`);
+      expect(deletedText).toContain("Text Box node-cre  at (0,0)  text: First node");
+      expect(deletedText).toContain("A Canvas cannot be restored from Version history.");
+
+      const reread = await mcpRequest(host, key, toolsCallBody("read_canvas", { canvas: id }, 6));
+      expect(refused(reread)).toBe(true);
+      expect(canvasText(reread)).toBe(
+        "No Canvas has the id canvas-created-1; call search_library to find one."
+      );
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("creates an Untitled Canvas that read_canvas reaches and search_library finds once titled", async () => {
+    const { host, key } = await connect();
+    try {
+      const created = await mcpRequest(host, key, toolsCallBody("create_canvas", {}, 2));
+      expect(refused(created)).toBe(false);
+      const createdText = canvasText(created);
+      expect(createdText).toContain("Created Canvas Untitled; its id is canvas-created-1.");
+      const id = createdCanvasId(createdText);
+      const createdToken = lastEditedValue(createdText);
+
+      const read = await mcpRequest(host, key, toolsCallBody("read_canvas", { canvas: id }, 3));
+      expect(refused(read)).toBe(false);
+      expect(read.json.result.content[0].text).toContain("Canvas canvas-c: Untitled");
+
+      const renamed = await mcpRequest(
+        host,
+        key,
+        toolsCallBody(
+          "rename_canvas",
+          { canvas: id, expectedLastEdited: createdToken, title: "Searchable Board" },
+          4
+        )
+      );
+      expect(refused(renamed)).toBe(false);
+
+      const found = await mcpRequest(
+        host,
+        key,
+        toolsCallBody("search_library", { query: "Searchable Board", kinds: ["canvas"] }, 5)
+      );
+      expect(refused(found)).toBe(false);
+      expect(canvasText(found)).toContain("canvas canvas-c  Searchable Board  1 match");
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("records the Canvas ref, and no title, in the Activity log for create, rename and delete", async () => {
+    const { host, storage, key } = await connect();
+    try {
+      freezeClock(START);
+      await mcpRequest(host, key, initializeFrom("Claude Code"));
+
+      const created = await mcpRequest(
+        host,
+        key,
+        toolsCallBody("create_canvas", { title: "Original Sentinel Title" }, 2)
+      );
+      expect(refused(created)).toBe(false);
+      const id = createdCanvasId(canvasText(created));
+      const createdToken = lastEditedValue(canvasText(created));
+
+      const edited = await mcpRequest(
+        host,
+        key,
+        toolsCallBody(
+          "edit_canvas",
+          {
+            canvas: id,
+            action: "add_node",
+            expectedLastEdited: createdToken,
+            kind: "text",
+            text: "First node",
+          },
+          3
+        )
+      );
+      expect(refused(edited)).toBe(false);
+      const editedToken = lastEditedValue(canvasText(edited));
+
+      const renamed = await mcpRequest(
+        host,
+        key,
+        toolsCallBody(
+          "rename_canvas",
+          { canvas: id, expectedLastEdited: editedToken, title: "Renamed Sentinel Title" },
+          4
+        )
+      );
+      expect(refused(renamed)).toBe(false);
+      const renamedToken = lastEditedValue(canvasText(renamed));
+
+      const deleted = await mcpRequest(
+        host,
+        key,
+        toolsCallBody("delete_canvas", { canvas: id, expectedLastEdited: renamedToken }, 5)
+      );
+      expect(refused(deleted)).toBe(false);
+
+      expect(activityEntries()).toEqual([
+        { at: START, agent: "Claude Code", tool: "create_canvas", item: null, result: "ok" },
+        {
+          at: START,
+          agent: "Claude Code",
+          tool: "edit_canvas",
+          item: "canvas-created-1",
+          result: "ok",
+        },
+        {
+          at: START,
+          agent: "Claude Code",
+          tool: "rename_canvas",
+          item: "canvas-created-1",
+          result: "ok",
+        },
+        {
+          at: START,
+          agent: "Claude Code",
+          tool: "delete_canvas",
+          item: "canvas-created-1",
+          result: "ok",
+        },
+      ]);
+
+      await vi.advanceTimersByTimeAsync(CONNECTION_WRITE_MS);
+      await untilActivityStored(storage, 4);
+      for (const serialized of [
+        JSON.stringify(activityEntries()),
+        JSON.stringify(storedActivity(storage)),
+      ]) {
+        expect(serialized).toContain("canvas-created-1");
+        expect(serialized).toContain("rename_canvas");
+        expect(serialized).toContain("delete_canvas");
+        expect(serialized).not.toContain("Original Sentinel Title");
+        expect(serialized).not.toContain("Renamed Sentinel Title");
+        expect(serialized).not.toContain("Sentinel");
+      }
+    } finally {
+      await host.stop();
     }
   });
 });
