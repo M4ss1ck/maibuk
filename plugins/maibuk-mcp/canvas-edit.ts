@@ -1,11 +1,14 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
 import { nodeShortId } from "./canvas";
-import { changedSinceMessage, type EditTerms } from "./edits";
+import { chapterCandidate } from "./chapters";
+import { applyEdit, changedSinceMessage, editModeOf, type EditTerms } from "./edits";
 import {
   errorResult,
   isoDate,
   isConflict,
+  isLibraryUnavailable,
+  isWritePermissionDenied,
   libraryCall,
   resolveRef,
   shortId,
@@ -13,6 +16,17 @@ import {
 } from "./library";
 
 const CANVAS_TERMS: EditTerms = { noun: "Canvas", readTool: "read_canvas" };
+const TEXT_BOX_TERMS: EditTerms = { noun: "Text Box", readTool: "read_canvas" };
+const NETWORK_REFUSAL_MESSAGE =
+  "Only the author can turn Network on, in the app; the Plugin holds no network: Permission.";
+
+type ReferenceTargetKind = "note" | "book" | "chapter" | "canvas";
+const REFERENCE_TARGET_KINDS: readonly ReferenceTargetKind[] = [
+  "note",
+  "book",
+  "chapter",
+  "canvas",
+];
 
 export type CanvasEditAction =
   | "add_node"
@@ -34,6 +48,7 @@ export interface EditCanvasArgs {
   textColor?: string;
   backgroundColor?: string;
   width?: number;
+  height?: number;
   font?: string;
   size?: number;
   color?: string;
@@ -42,6 +57,20 @@ export interface EditCanvasArgs {
   sizing?: "auto" | "fixed";
   bend?: number;
   rotation?: number;
+  targetKind?: ReferenceTargetKind;
+  target?: string;
+  imageBase64?: string;
+  alt?: string;
+  fileName?: string;
+  live?: boolean;
+  fitLimits?: { minWidth: number; maxWidth: number; minHeight: number; maxHeight: number };
+  permissions?: {
+    network?: boolean;
+    forms?: boolean;
+    modals?: boolean;
+    popups?: boolean;
+    downloads?: boolean;
+  };
   x?: number;
   y?: number;
   from?: string;
@@ -241,8 +270,156 @@ function placementOf(
   return { x: x ?? smallestX, y: y ?? lowestBottom + 40 };
 }
 
+function nounOfKind(kind: string): string {
+  switch (kind) {
+    case "text":
+      return "Text Box";
+    case "label":
+      return "Canvas Label";
+    case "reference":
+      return "Canvas Reference";
+    case "image":
+      return "Canvas Image";
+    case "widget":
+      return "Canvas Widget";
+    default:
+      return "Node";
+  }
+}
+
 function nodeNoun(node: CanvasNode): string {
-  return node.kind === "text" ? "Text Box" : "Canvas Label";
+  return nounOfKind(node.kind);
+}
+
+function isReferenceTargetKind(value: string): value is ReferenceTargetKind {
+  return (REFERENCE_TARGET_KINDS as readonly string[]).includes(value);
+}
+
+function referenceTargetNeededMessage(): CallToolResult {
+  return errorResult(
+    "Give targetKind (note, book, chapter, or canvas) and target, an id of at least 8 characters, to point a Canvas Reference at a Library item; call read_canvas to see the Canvas."
+  );
+}
+
+async function resolveReferenceTarget(
+  client: PluginClient,
+  targetKind: ReferenceTargetKind,
+  ref: string
+): Promise<{ id: string } | { result: CallToolResult }> {
+  if (targetKind === "note") {
+    const notes = await client.library.notes.list();
+    const allIds = notes.map((row) => row.id);
+    const resolved = resolveRef({
+      ref: ref.trim(),
+      rows: notes,
+      noun: "Note",
+      listTool: "list_notes",
+      tool: "edit_canvas",
+      line: (row) => `${shortId(row.id, allIds)}  ${titleOrUntitled(row.title)}`,
+    });
+    if ("result" in resolved) return resolved;
+    return { id: resolved.row.id };
+  }
+  if (targetKind === "book") {
+    const books = await client.library.books.list();
+    const allIds = books.map((row) => row.id);
+    const resolved = resolveRef({
+      ref: ref.trim(),
+      rows: books,
+      noun: "Book",
+      listTool: "list_books",
+      tool: "edit_canvas",
+      line: (row) =>
+        `${shortId(row.id, allIds)}  ${titleOrUntitled(row.title)}  ${isoDate(row.updatedAt)}`,
+    });
+    if ("result" in resolved) return resolved;
+    return { id: resolved.row.id };
+  }
+  if (targetKind === "canvas") {
+    const canvases = await client.library.canvases.list();
+    const allIds = canvases.map((row) => row.id);
+    const resolved = resolveRef({
+      ref: ref.trim(),
+      rows: canvases,
+      noun: "Canvas",
+      listTool: "search_library",
+      tool: "edit_canvas",
+      line: (row) =>
+        `${shortId(row.id, allIds)}  ${titleOrUntitled(row.title)}  ${isoDate(row.updatedAt)}`,
+    });
+    if ("result" in resolved) return resolved;
+    return { id: resolved.row.id };
+  }
+
+  const books = await client.library.books.list();
+  const booksById = new Map(books.map((book) => [book.id, book]));
+  const allChapters: Awaited<ReturnType<PluginClient["library"]["chapters"]["list"]>> = [];
+  for (const book of books) {
+    allChapters.push(...(await client.library.chapters.list({ bookId: book.id })));
+  }
+  const allChapterIds = allChapters.map((chapter) => chapter.id);
+  const resolved = resolveRef({
+    ref: ref.trim(),
+    rows: allChapters,
+    noun: "Chapter",
+    listTool: "get_book",
+    tool: "edit_canvas",
+    line: (chapter) => chapterCandidate(chapter, booksById, allChapterIds),
+  });
+  if ("result" in resolved) return resolved;
+  return { id: resolved.row.id };
+}
+
+function decodeImageBase64(value: string): { bytes: ArrayBuffer } | { result: CallToolResult } {
+  const trimmed = value.trim();
+  const raw = trimmed.startsWith("data:") ? trimmed.slice(trimmed.indexOf(",") + 1) : trimmed;
+  let binary: string;
+  try {
+    binary = atob(raw);
+  } catch {
+    return {
+      result: errorResult(
+        "imageBase64 is not valid base64; give the image file's bytes as base64 and try again."
+      ),
+    };
+  }
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return { bytes: bytes.buffer };
+}
+
+function isNetworkPermissionDenied(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: unknown }).code === "permission-denied" &&
+    typeof (error as { message?: unknown }).message === "string" &&
+    (error as { message: string }).message.toLowerCase().includes("network")
+  );
+}
+
+async function nodeWriteFailure(
+  client: PluginClient,
+  canvasId: string,
+  fallbackUpdatedAt: number,
+  error: unknown,
+  lockedShort?: string
+): Promise<CallToolResult> {
+  if (isConflict(error)) {
+    return writeConflict(client, canvasId, fallbackUpdatedAt, error, lockedShort);
+  }
+  if (isLibraryUnavailable(error) || isWritePermissionDenied(error)) throw error;
+  if (isNetworkPermissionDenied(error)) return errorResult(NETWORK_REFUSAL_MESSAGE);
+  const message =
+    typeof error === "object" &&
+    error !== null &&
+    typeof (error as { message?: unknown }).message === "string"
+      ? (error as { message: string }).message
+      : "";
+  if (message.trim() !== "") return errorResult(message);
+  throw error;
 }
 
 async function addNode(
@@ -251,14 +428,20 @@ async function addNode(
   args: EditCanvasArgs
 ): Promise<CallToolResult> {
   const kind = args.kind;
-  if (kind !== "text" && kind !== "label") {
-    if (kind === undefined || kind.trim() === "") {
-      return errorResult(
-        "Give kind, text or label, to add a node; call read_canvas to see the Canvas."
-      );
-    }
+  if (kind === undefined || kind.trim() === "") {
     return errorResult(
-      `Canvas nodes of kind ${kind} are not supported yet; call read_canvas to see the Canvas.`
+      "Give kind: text, label, reference, image, or widget, to add a node; call read_canvas to see the Canvas."
+    );
+  }
+  if (
+    kind !== "text" &&
+    kind !== "label" &&
+    kind !== "reference" &&
+    kind !== "image" &&
+    kind !== "widget"
+  ) {
+    return errorResult(
+      `Canvas nodes of kind ${kind} are not supported; give text, label, reference, image, or widget; call read_canvas to see the Canvas.`
     );
   }
 
@@ -289,7 +472,7 @@ async function addNode(
       ...(args.backgroundColor === undefined ? {} : { backgroundColor: args.backgroundColor }),
       ...(args.width === undefined ? {} : { width: args.width }),
     };
-  } else {
+  } else if (kind === "label") {
     if (args.text === undefined) {
       return errorResult("Give the Canvas Label's text; call read_canvas to see the Canvas.");
     }
@@ -309,15 +492,72 @@ async function addNode(
       ...(args.bend === undefined ? {} : { bend: args.bend }),
       ...(args.rotation === undefined ? {} : { rotation: args.rotation }),
     };
+  } else if (kind === "reference") {
+    if (args.targetKind === undefined || args.target === undefined || args.target.trim() === "") {
+      return referenceTargetNeededMessage();
+    }
+    if (!isReferenceTargetKind(args.targetKind)) {
+      return errorResult(
+        "targetKind must be note, book, chapter, or canvas; call read_canvas to see the Canvas."
+      );
+    }
+    const resolvedTarget = await resolveReferenceTarget(client, args.targetKind, args.target);
+    if ("result" in resolvedTarget) return resolvedTarget.result;
+    input = {
+      canvasId: full.id,
+      expectedUpdatedAt: full.updatedAt,
+      position,
+      kind: "reference",
+      source: args.targetKind,
+      targetId: resolvedTarget.id,
+      ...(args.label === undefined ? {} : { label: args.label }),
+    };
+  } else if (kind === "image") {
+    if (args.imageBase64 === undefined || args.imageBase64.trim() === "") {
+      return errorResult(
+        "Give imageBase64, the image file as base64, to add a Canvas Image; call read_canvas to see the Canvas."
+      );
+    }
+    const decoded = decodeImageBase64(args.imageBase64);
+    if ("result" in decoded) return decoded.result;
+    input = {
+      canvasId: full.id,
+      expectedUpdatedAt: full.updatedAt,
+      position,
+      kind: "image",
+      bytes: decoded.bytes,
+      ...(args.alt === undefined ? {} : { alt: args.alt }),
+      ...(args.fileName === undefined ? {} : { fileName: args.fileName }),
+    };
+  } else {
+    if (args.html === undefined) {
+      return errorResult(
+        "Give the Canvas Widget's html to add a Canvas Widget; call read_canvas to see the Canvas."
+      );
+    }
+    input = {
+      canvasId: full.id,
+      expectedUpdatedAt: full.updatedAt,
+      position,
+      kind: "widget",
+      html: args.html,
+      ...(args.width === undefined ? {} : { width: args.width }),
+      ...(args.height === undefined ? {} : { height: args.height }),
+      ...(args.live === undefined ? {} : { live: args.live }),
+      ...(args.fitLimits === undefined ? {} : { fitLimits: args.fitLimits }),
+      ...(args.permissions === undefined ? {} : { permissions: args.permissions }),
+    };
   }
 
   try {
     const written = await client.library.canvases.nodes.add(input);
     const allAfter = [...allNodeIds, written.id];
-    const noun = kind === "text" ? "Text Box" : "Canvas Label";
-    return successResult(`Added ${noun} ${shortId(written.id, allAfter)}.`, written.updatedAt);
+    return successResult(
+      `Added ${nounOfKind(kind)} ${shortId(written.id, allAfter)}.`,
+      written.updatedAt
+    );
   } catch (error) {
-    return writeConflict(client, full.id, full.updatedAt, error);
+    return nodeWriteFailure(client, full.id, full.updatedAt, error);
   }
 }
 
@@ -343,62 +583,73 @@ async function updateNode(
     );
   }
 
-  if (node.kind !== "text" && node.kind !== "label") {
-    return errorResult(
-      `Canvas nodes of kind ${node.kind} are not supported yet; call read_canvas to see the Canvas.`
-    );
-  }
-
   const allNodeIds = full.nodes.map((entry) => entry.id);
   const position =
     args.x === undefined && args.y === undefined
       ? undefined
       : { x: args.x ?? node.position.x, y: args.y ?? node.position.y };
   let patch: CanvasUpdateNodeInput["patch"];
+  let sentence = `Updated ${nodeNoun(node)} ${nodeShortId(node.id, allNodeIds)}.`;
 
   if (node.kind === "text") {
-    if (
+    const editRequested =
       args.find !== undefined ||
       args.replace !== undefined ||
       args.append !== undefined ||
-      args.format !== undefined
-    ) {
-      return errorResult(
-        "Text Box find, replace, and append are not available yet; call read_canvas and give text or html to replace the whole Text Box."
-      );
+      args.format !== undefined;
+    if (editRequested) {
+      if (args.text !== undefined || args.html !== undefined) {
+        return errorResult(
+          "Give find and replace or append, or text or html, not both; call read_canvas to see the Text Box."
+        );
+      }
+      const mode = editModeOf(args, TEXT_BOX_TERMS);
+      if ("result" in mode) return mode.result;
+      const edited = applyEdit(node.html, node.text, mode, short, TEXT_BOX_TERMS);
+      if ("result" in edited) return edited.result;
+      sentence = edited.sentence;
+      patch = {
+        kind: "text",
+        ...(position === undefined ? {} : { position }),
+        content: { html: edited.html },
+        ...(args.textColor === undefined ? {} : { textColor: args.textColor }),
+        ...(args.backgroundColor === undefined ? {} : { backgroundColor: args.backgroundColor }),
+        ...(args.width === undefined ? {} : { width: args.width }),
+      };
+    } else {
+      if (args.text !== undefined && args.html !== undefined) {
+        return errorResult(
+          "Give the Text Box's content as text or html, not both; call read_canvas to see the Canvas."
+        );
+      }
+      const hasChange =
+        args.text !== undefined ||
+        args.html !== undefined ||
+        args.textColor !== undefined ||
+        args.backgroundColor !== undefined ||
+        args.width !== undefined ||
+        position !== undefined;
+      if (!hasChange) {
+        return errorResult(
+          "Give text, html, find and replace, append, textColor, backgroundColor, width, x, or y to change the Text Box; call read_canvas to see it."
+        );
+      }
+      const content: { text: string } | { html: string } | undefined =
+        args.text !== undefined
+          ? { text: args.text }
+          : args.html !== undefined
+            ? { html: args.html }
+            : undefined;
+      patch = {
+        kind: "text",
+        ...(position === undefined ? {} : { position }),
+        ...(content === undefined ? {} : { content }),
+        ...(args.textColor === undefined ? {} : { textColor: args.textColor }),
+        ...(args.backgroundColor === undefined ? {} : { backgroundColor: args.backgroundColor }),
+        ...(args.width === undefined ? {} : { width: args.width }),
+      };
     }
-    if (args.text !== undefined && args.html !== undefined) {
-      return errorResult(
-        "Give the Text Box's content as text or html, not both; call read_canvas to see the Canvas."
-      );
-    }
-    const hasChange =
-      args.text !== undefined ||
-      args.html !== undefined ||
-      args.textColor !== undefined ||
-      args.backgroundColor !== undefined ||
-      args.width !== undefined ||
-      position !== undefined;
-    if (!hasChange) {
-      return errorResult(
-        "Give text, html, textColor, backgroundColor, width, x, or y to change the Text Box; call read_canvas to see it."
-      );
-    }
-    const content: { text: string } | { html: string } | undefined =
-      args.text !== undefined
-        ? { text: args.text }
-        : args.html !== undefined
-          ? { html: args.html }
-          : undefined;
-    patch = {
-      kind: "text",
-      ...(position === undefined ? {} : { position }),
-      ...(content === undefined ? {} : { content }),
-      ...(args.textColor === undefined ? {} : { textColor: args.textColor }),
-      ...(args.backgroundColor === undefined ? {} : { backgroundColor: args.backgroundColor }),
-      ...(args.width === undefined ? {} : { width: args.width }),
-    };
-  } else {
+  } else if (node.kind === "label") {
     const hasChange =
       args.text !== undefined ||
       args.font !== undefined ||
@@ -430,6 +681,96 @@ async function updateNode(
       ...(args.bend === undefined ? {} : { bend: args.bend }),
       ...(args.rotation === undefined ? {} : { rotation: args.rotation }),
     };
+  } else if (node.kind === "reference") {
+    if ((args.targetKind === undefined) !== (args.target === undefined)) {
+      return errorResult(
+        "Give targetKind and target together to change a Canvas Reference's target; call read_canvas to see the Canvas."
+      );
+    }
+    let source: ReferenceTargetKind | undefined;
+    let targetId: string | undefined;
+    if (args.targetKind !== undefined && args.target !== undefined) {
+      if (args.target.trim() === "") return referenceTargetNeededMessage();
+      if (!isReferenceTargetKind(args.targetKind)) {
+        return errorResult(
+          "targetKind must be note, book, chapter, or canvas; call read_canvas to see the Canvas."
+        );
+      }
+      const resolvedTarget = await resolveReferenceTarget(client, args.targetKind, args.target);
+      if ("result" in resolvedTarget) return resolvedTarget.result;
+      source = args.targetKind;
+      targetId = resolvedTarget.id;
+    }
+    const hasChange =
+      source !== undefined ||
+      targetId !== undefined ||
+      args.label !== undefined ||
+      position !== undefined;
+    if (!hasChange) {
+      return errorResult(
+        "Give targetKind and target, label, x, or y to change the Canvas Reference; call read_canvas to see it."
+      );
+    }
+    patch = {
+      kind: "reference",
+      ...(position === undefined ? {} : { position }),
+      ...(source === undefined ? {} : { source }),
+      ...(targetId === undefined ? {} : { targetId }),
+      ...(args.label === undefined ? {} : { label: args.label }),
+    };
+  } else if (node.kind === "image") {
+    const hasChange =
+      args.imageBase64 !== undefined ||
+      args.alt !== undefined ||
+      args.fileName !== undefined ||
+      position !== undefined;
+    if (!hasChange) {
+      return errorResult(
+        "Give imageBase64, alt, fileName, x, or y to change the Canvas Image; call read_canvas to see it."
+      );
+    }
+    let bytes: ArrayBuffer | undefined;
+    if (args.imageBase64 !== undefined) {
+      if (args.imageBase64.trim() === "") {
+        return errorResult(
+          "Give imageBase64, the image file as base64, to change a Canvas Image's bytes; call read_canvas to see the Canvas."
+        );
+      }
+      const decoded = decodeImageBase64(args.imageBase64);
+      if ("result" in decoded) return decoded.result;
+      bytes = decoded.bytes;
+    }
+    patch = {
+      kind: "image",
+      ...(position === undefined ? {} : { position }),
+      ...(bytes === undefined ? {} : { bytes }),
+      ...(args.alt === undefined ? {} : { alt: args.alt }),
+      ...(args.fileName === undefined ? {} : { fileName: args.fileName }),
+    };
+  } else {
+    const hasChange =
+      args.html !== undefined ||
+      args.width !== undefined ||
+      args.height !== undefined ||
+      args.live !== undefined ||
+      args.fitLimits !== undefined ||
+      args.permissions !== undefined ||
+      position !== undefined;
+    if (!hasChange) {
+      return errorResult(
+        "Give html, width, height, live, permissions, fitLimits, x, or y to change the Canvas Widget; call read_canvas to see it."
+      );
+    }
+    patch = {
+      kind: "widget",
+      ...(position === undefined ? {} : { position }),
+      ...(args.html === undefined ? {} : { html: args.html }),
+      ...(args.width === undefined ? {} : { width: args.width }),
+      ...(args.height === undefined ? {} : { height: args.height }),
+      ...(args.live === undefined ? {} : { live: args.live }),
+      ...(args.fitLimits === undefined ? {} : { fitLimits: args.fitLimits }),
+      ...(args.permissions === undefined ? {} : { permissions: args.permissions }),
+    };
   }
 
   try {
@@ -439,12 +780,9 @@ async function updateNode(
       nodeId: node.id,
       patch,
     });
-    return successResult(
-      `Updated ${nodeNoun(node)} ${nodeShortId(node.id, allNodeIds)}.`,
-      written.updatedAt
-    );
+    return successResult(sentence, written.updatedAt);
   } catch (error) {
-    return writeConflict(client, full.id, full.updatedAt, error, short);
+    return nodeWriteFailure(client, full.id, full.updatedAt, error, short);
   }
 }
 
@@ -463,11 +801,6 @@ async function removeNode(
   const { node, short } = resolved;
 
   if (node.locked) return lockedNodeMessage(short);
-  if (node.kind !== "text" && node.kind !== "label") {
-    return errorResult(
-      `Canvas nodes of kind ${node.kind} are not supported yet; call read_canvas to see the Canvas.`
-    );
-  }
 
   try {
     const written = await client.library.canvases.nodes.remove({
@@ -477,7 +810,7 @@ async function removeNode(
     });
     return successResult(`Removed ${nodeNoun(node)} ${short}.`, written.updatedAt);
   } catch (error) {
-    return writeConflict(client, full.id, full.updatedAt, error, short);
+    return nodeWriteFailure(client, full.id, full.updatedAt, error, short);
   }
 }
 

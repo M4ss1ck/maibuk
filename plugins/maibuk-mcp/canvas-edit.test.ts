@@ -4,7 +4,7 @@ import { PluginApiError, type PluginClient } from "@/plugin-sdk";
 import { activityEntries } from "./activity";
 import { editCanvas, type EditCanvasArgs } from "./canvas-edit";
 import { CONNECTION_WRITE_MS } from "./plugin";
-import { connect, mcpRequest, type McpAnswer } from "./test-support";
+import { connect, mcpManifest, mcpRequest, type McpAnswer } from "./test-support";
 
 const START = Date.UTC(2026, 9, 20, 9, 0, 0);
 const UPDATED_AT = Date.UTC(2026, 5, 4, 3, 2, 1);
@@ -177,7 +177,13 @@ function textNode(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function stubCanvas(canvas: unknown) {
+interface StubLibrary {
+  notes?: any[];
+  books?: any[];
+  chapters?: Record<string, any[]>;
+}
+
+function stubCanvas(canvas: unknown, library: StubLibrary = {}) {
   const doc: any = structuredClone(canvas);
   let nodeCounter = 0;
   let edgeCounter = 0;
@@ -215,6 +221,22 @@ function stubCanvas(canvas: unknown) {
         node.width = input.width ?? 220;
         node.bend = input.bend ?? 0;
         node.rotation = input.rotation ?? 0;
+      } else if (input.kind === "reference") {
+        node.source = input.source;
+        node.targetId = input.targetId;
+        node.label = input.label;
+      } else if (input.kind === "image") {
+        node.width = 4;
+        node.height = 3;
+        node.alt = input.alt;
+        node.fileName = input.fileName;
+      } else if (input.kind === "widget") {
+        node.html = input.html;
+        node.width = input.width;
+        node.height = input.height;
+        node.live = input.live;
+        node.permissions = input.permissions;
+        node.fitLimits = input.fitLimits;
       }
       doc.nodes.push(node);
       return { id, updatedAt: bump() };
@@ -269,8 +291,34 @@ function stubCanvas(canvas: unknown) {
     canvasId === doc.id ? structuredClone(doc) : null
   );
 
-  const client = { library: { canvases: { list, get, nodes, edges } } } as unknown as PluginClient;
-  return { client, doc: () => doc, list, get, nodes, edges };
+  const books = library.books ?? [];
+  const notes = library.notes ?? [];
+  const chaptersByBook = library.chapters ?? {};
+  const booksList = vi.fn(async () => books);
+  const notesList = vi.fn(async () => notes);
+  const chaptersList = vi.fn(
+    async ({ bookId }: { bookId: string }) => chaptersByBook[bookId] ?? []
+  );
+
+  const client = {
+    library: {
+      canvases: { list, get, nodes, edges },
+      books: { list: booksList },
+      notes: { list: notesList },
+      chapters: { list: chaptersList },
+    },
+  } as unknown as PluginClient;
+  return {
+    client,
+    doc: () => doc,
+    list,
+    get,
+    nodes,
+    edges,
+    booksList,
+    notesList,
+    chaptersList,
+  };
 }
 
 function conflictError(message = "Canvas canvasalpha1 changed since it was read") {
@@ -663,51 +711,666 @@ describe("edit_canvas nodes", () => {
     });
   });
 
-  it("refuses kinds not supported yet with a plain message", async () => {
-    const addStub = stubCanvas(makeCanvas());
-    const addError = await refusalOf(
-      editCanvas(addStub.client, {
+  it("removes a Canvas Reference, Canvas Image, and Canvas Widget with their short ids", async () => {
+    const cases: Array<[string, string, string]> = [
+      ["refnode0", "refnode001", "Canvas Reference"],
+      ["imgnode0", "imgnode001", "Canvas Image"],
+      ["widgetno", "widgetnode1", "Canvas Widget"],
+    ];
+    for (const [short, nodeId, noun] of cases) {
+      const stub = stubCanvas(makeCanvas());
+      const result = await editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "remove_node",
+        expectedLastEdited: TOKEN,
+        node: short,
+      });
+      expect(result.isError).toBeUndefined();
+      expect(textOf(result)).toContain(`Removed ${noun} ${short}`);
+      expect(stub.nodes.remove).toHaveBeenCalledWith({
+        canvasId: "canvasalpha1",
+        expectedUpdatedAt: UPDATED_AT,
+        nodeId,
+      });
+    }
+  });
+});
+
+const REFERENCE_LIBRARY: StubLibrary = {
+  notes: [{ id: "notealpha1", bookId: "bookalpha1", title: "The Note", updatedAt: UPDATED_AT }],
+  books: [{ id: "bookalpha1", title: "The Book", wordCount: 100, updatedAt: UPDATED_AT }],
+  chapters: {
+    bookalpha1: [{ id: "chapteralpha1", bookId: "bookalpha1", title: "The Chapter", order: 0 }],
+  },
+};
+
+describe("edit_canvas Canvas References", () => {
+  it.each([
+    ["note", "notealpha", "notealpha1"],
+    ["book", "bookalpha", "bookalpha1"],
+    ["chapter", "chaptera", "chapteralpha1"],
+    ["canvas", "canvasalp", "canvasalpha1"],
+  ] as const)("adds a Canvas Reference to a known %s target", async (targetKind, target, expectedId) => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "add_node",
+      expectedLastEdited: TOKEN,
+      kind: "reference",
+      targetKind,
+      target,
+      label: "See this",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Added Canvas Reference newnode0");
+    expect(stub.nodes.add).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      position: { x: 0, y: 0 },
+      kind: "reference",
+      source: targetKind,
+      targetId: expectedId,
+      label: "See this",
+    });
+  });
+
+  it("adds a Canvas Reference without a label", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "add_node",
+      expectedLastEdited: TOKEN,
+      kind: "reference",
+      targetKind: "note",
+      target: "notealpha",
+    });
+
+    expect(result.isError).toBeUndefined();
+    const input = stub.nodes.add.mock.calls[0]?.[0];
+    expect(input).toEqual({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      position: { x: 0, y: 0 },
+      kind: "reference",
+      source: "note",
+      targetId: "notealpha1",
+    });
+  });
+
+  it("refuses an unknown reference target and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const error = await refusalOf(
+      editCanvas(stub.client, {
         canvas: "canvasalpha1",
         action: "add_node",
         expectedLastEdited: TOKEN,
         kind: "reference",
-        text: "Not supported",
+        targetKind: "note",
+        target: "zzzzzzzz",
       })
     );
-    expect(addError).toContain("reference");
-    expect(addError).toContain("not supported");
-    expect(addStub.nodes.add).not.toHaveBeenCalled();
+    expect(error).toContain("No Note has the id zzzzzzzz");
+    expect(stub.nodes.add).not.toHaveBeenCalled();
+  });
 
-    const updateStub = stubCanvas(makeCanvas());
-    const updateError = await refusalOf(
-      editCanvas(updateStub.client, {
+  it("refuses an unknown Chapter reference target without reading Chapter bodies", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "reference",
+        targetKind: "chapter",
+        target: "zzzzzzzz",
+      })
+    );
+    expect(error).toContain("No Chapter has the id zzzzzzzz");
+    expect(stub.chaptersList).toHaveBeenCalledWith({ bookId: "bookalpha1" });
+    expect(stub.nodes.add).not.toHaveBeenCalled();
+  });
+
+  it("refuses a too-short reference target and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "reference",
+        targetKind: "note",
+        target: "note",
+      })
+    );
+    expect(error).toContain("at least 8");
+    expect(stub.nodes.add).not.toHaveBeenCalled();
+  });
+
+  it("refuses a reference without targetKind or target", async () => {
+    const missingKind = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const kindError = await refusalOf(
+      editCanvas(missingKind.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "reference",
+        target: "notealpha",
+      })
+    );
+    expect(kindError).toContain("targetKind");
+    expect(missingKind.nodes.add).not.toHaveBeenCalled();
+
+    const missingTarget = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+    const targetError = await refusalOf(
+      editCanvas(missingTarget.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "reference",
+        targetKind: "note",
+      })
+    );
+    expect(targetError).toContain("target");
+    expect(missingTarget.nodes.add).not.toHaveBeenCalled();
+  });
+
+  it("updates a Canvas Reference's label only", async () => {
+    const stub = stubCanvas(makeCanvas(), REFERENCE_LIBRARY);
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "refnode0",
+      label: "New label",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Updated Canvas Reference refnode0");
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "refnode001",
+      patch: { kind: "reference", label: "New label" },
+    });
+  });
+
+  it("retargets a Canvas Reference after resolving the new target", async () => {
+    const stub = stubCanvas(makeCanvas(), REFERENCE_LIBRARY);
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "refnode0",
+      targetKind: "chapter",
+      target: "chaptera",
+      label: "New target",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "refnode001",
+      patch: {
+        kind: "reference",
+        source: "chapter",
+        targetId: "chapteralpha1",
+        label: "New target",
+      },
+    });
+  });
+
+  it("refuses an unknown target on update_node and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas(), REFERENCE_LIBRARY);
+    const error = await refusalOf(
+      editCanvas(stub.client, {
         canvas: "canvasalpha1",
         action: "update_node",
         expectedLastEdited: TOKEN,
         node: "refnode0",
-        label: "New label",
+        targetKind: "book",
+        target: "zzzzzzzz",
       })
     );
-    expect(updateError).toContain("reference");
-    expect(updateError).toContain("not supported");
-    expect(updateStub.nodes.update).not.toHaveBeenCalled();
+    expect(error).toContain("No Book has the id zzzzzzzz");
+    expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+});
 
-    const removeStub = stubCanvas(makeCanvas());
-    const removeError = await refusalOf(
-      editCanvas(removeStub.client, {
-        canvas: "canvasalpha1",
-        action: "remove_node",
-        expectedLastEdited: TOKEN,
-        node: "refnode0",
-      })
-    );
-    expect(removeError).toContain("reference");
-    expect(removeError).toContain("not supported");
-    expect(removeStub.nodes.remove).not.toHaveBeenCalled();
+describe("edit_canvas Canvas Images", () => {
+  it("adds a Canvas Image from imageBase64, decoding its bytes", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "add_node",
+      expectedLastEdited: TOKEN,
+      kind: "image",
+      imageBase64: "AQID",
+      alt: "Map sketch",
+      fileName: "map.png",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Added Canvas Image newnode0");
+    const input = stub.nodes.add.mock.calls[0]?.[0];
+    expect(input).toMatchObject({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      position: { x: 0, y: 0 },
+      kind: "image",
+      alt: "Map sketch",
+      fileName: "map.png",
+    });
+    expect(input.bytes).toBeInstanceOf(ArrayBuffer);
+    expect(Array.from(new Uint8Array(input.bytes))).toEqual([1, 2, 3]);
   });
 
-  it("refuses Text Box find, replace, and append until they are available", async () => {
+  it("refuses a Canvas Image without imageBase64 and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "image",
+      })
+    );
+    expect(error).toContain("imageBase64");
+    expect(stub.nodes.add).not.toHaveBeenCalled();
+  });
+
+  it("refuses an invalid imageBase64 and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "image",
+        imageBase64: "!!!!",
+      })
+    );
+    expect(error).toContain("base64");
+    expect(stub.nodes.add).not.toHaveBeenCalled();
+  });
+
+  it("updates a Canvas Image's alt and fileName without new bytes", async () => {
     const stub = stubCanvas(makeCanvas());
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "imgnode0",
+      alt: "New alt",
+      fileName: "new.png",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Updated Canvas Image imgnode0");
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "imgnode001",
+      patch: { kind: "image", alt: "New alt", fileName: "new.png" },
+    });
+  });
+
+  it("replaces a Canvas Image's bytes on update_node", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "imgnode0",
+      imageBase64: "BAUG",
+    });
+
+    expect(result.isError).toBeUndefined();
+    const input = stub.nodes.update.mock.calls[0]?.[0];
+    expect(input.patch).toMatchObject({ kind: "image" });
+    expect(input.patch.bytes).toBeInstanceOf(ArrayBuffer);
+    expect(Array.from(new Uint8Array(input.patch.bytes))).toEqual([4, 5, 6]);
+  });
+
+  it("relays a host refusal for an image in plain words", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    stub.nodes.add.mockRejectedValueOnce(
+      new PluginApiError({
+        code: "invalid-params",
+        message: "Node newnode0001 is not a valid Canvas node",
+      })
+    );
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "image",
+        imageBase64: "AQID",
+      })
+    );
+    expect(error).toContain("Node newnode0001 is not a valid Canvas node");
+    expect(stub.nodes.add).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("edit_canvas Canvas Widgets", () => {
+  const FIT_LIMITS = { minWidth: 200, maxWidth: 800, minHeight: 120, maxHeight: 600 };
+  const PERMISSIONS = {
+    network: false,
+    forms: true,
+    modals: false,
+    popups: false,
+    downloads: true,
+  };
+
+  it("adds a Canvas Widget with html, size, live, fitLimits, and permissions", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "add_node",
+      expectedLastEdited: TOKEN,
+      kind: "widget",
+      html: "<p>Hi</p>",
+      width: 320,
+      height: 200,
+      live: true,
+      fitLimits: FIT_LIMITS,
+      permissions: PERMISSIONS,
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Added Canvas Widget newnode0");
+    expect(stub.nodes.add).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      position: { x: 0, y: 0 },
+      kind: "widget",
+      html: "<p>Hi</p>",
+      width: 320,
+      height: 200,
+      live: true,
+      fitLimits: FIT_LIMITS,
+      permissions: PERMISSIONS,
+    });
+  });
+
+  it("refuses a Canvas Widget without html and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "widget",
+        width: 320,
+      })
+    );
+    expect(error).toContain("html");
+    expect(stub.nodes.add).not.toHaveBeenCalled();
+  });
+
+  it("updates a Canvas Widget's html, size, live, fitLimits, and permissions", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "widgetno",
+      html: "<p>Changed</p>",
+      width: 400,
+      height: 250,
+      live: false,
+      fitLimits: FIT_LIMITS,
+      permissions: PERMISSIONS,
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Updated Canvas Widget widgetno");
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "widgetnode1",
+      patch: {
+        kind: "widget",
+        html: "<p>Changed</p>",
+        width: 400,
+        height: 250,
+        live: false,
+        fitLimits: FIT_LIMITS,
+        permissions: PERMISSIONS,
+      },
+    });
+  });
+
+  it("turns a host network permission denial on add_node into a message that only the author can turn Network on in the app", async () => {
+    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }));
+    stub.nodes.add.mockRejectedValueOnce(
+      new PluginApiError({
+        code: "permission-denied",
+        message: "Setting a Widget's Network permission requires a network: Permission",
+      })
+    );
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "widget",
+        html: "<p>Hi</p>",
+        permissions: { network: true },
+      })
+    );
+    expect(error).toContain("Only the author can turn Network on");
+    expect(error).toContain("in the app");
+    expect(error).not.toContain("Setting a Widget's Network permission");
+  });
+
+  it("turns a host network permission denial on update_node into the same message", async () => {
+    const stub = stubCanvas(makeCanvas());
+    stub.nodes.update.mockRejectedValueOnce(
+      new PluginApiError({
+        code: "permission-denied",
+        message: "Setting a Widget's Network permission requires a network: Permission",
+      })
+    );
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "update_node",
+        expectedLastEdited: TOKEN,
+        node: "widgetno",
+        permissions: { network: true },
+      })
+    );
+    expect(error).toContain("Only the author can turn Network on");
+    expect(error).toContain("in the app");
+    expect(error).not.toContain("Setting a Widget's Network permission");
+  });
+
+  it("keeps no network: Permission in the Plugin manifest", () => {
+    const manifest = mcpManifest();
+    const permissions = [
+      ...(manifest.permissions?.required ?? []),
+      ...(manifest.permissions?.optional ?? []),
+    ];
+    expect(permissions.some((permission) => permission.startsWith("network:"))).toBe(false);
+  });
+});
+
+describe("edit_canvas Text Box edits", () => {
+  it("replaces one match in a Text Box and writes its html", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "textnode",
+      find: "Opening",
+      replace: "Closing",
+    });
+
+    expect(result.isError).toBeUndefined();
+    const text = textOf(result);
+    expect(text).toContain("Replaced 1 match in Text Box textnode");
+    expect(lastEditedOf(text)).toBe(`Last Edited: ${new Date(UPDATED_AT + 1000).toISOString()}`);
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "textnode01",
+      patch: { kind: "text", content: { html: "<p>Closing beat</p>" } },
+    });
+  });
+
+  it("appends text to a Text Box as paragraphs", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "textnode",
+      append: "New line",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(textOf(result)).toContain("Appended to Text Box textnode");
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "textnode01",
+      patch: { kind: "text", content: { html: "<p>Opening beat</p><p>New line</p>" } },
+    });
+  });
+
+  it("appends an HTML fragment to a Text Box as given", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const result = await editCanvas(stub.client, {
+      canvas: "canvasalpha1",
+      action: "update_node",
+      expectedLastEdited: TOKEN,
+      node: "textnode",
+      append: "<p>More</p>",
+      format: "html",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(stub.nodes.update).toHaveBeenCalledWith({
+      canvasId: "canvasalpha1",
+      expectedUpdatedAt: UPDATED_AT,
+      nodeId: "textnode01",
+      patch: { kind: "text", content: { html: "<p>Opening beat</p><p>More</p>" } },
+    });
+  });
+
+  it("refuses find and replace combined with text or html and writes nothing", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "update_node",
+        expectedLastEdited: TOKEN,
+        node: "textnode",
+        find: "Opening",
+        replace: "Closing",
+        text: "Whole replacement",
+      })
+    );
+    expect(error).toContain("not both");
+    expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["find and replace with append", { find: "a", replace: "b", append: "c" }, /not both/],
+    ["find without replace", { find: "a" }, /find and replace together/],
+    ["replace without find", { replace: "b" }, /find and replace together/],
+    ["format without find or append", { format: "html" }, /find and replace together, or append/],
+    ["empty append", { append: "" }, /Give the text to append/],
+    ["empty find", { find: "", replace: "x" }, /Give the exact text to find/],
+  ] as const)("refuses %s like edit_note", async (_case, args, message) => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "update_node",
+        expectedLastEdited: TOKEN,
+        node: "textnode",
+        ...args,
+      })
+    );
+    expect(error).toMatch(message);
+    expect(error).toContain("read_canvas");
+    expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a find with no match and points at the HTML read", async () => {
+    const stub = stubCanvas(makeCanvas());
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "update_node",
+        expectedLastEdited: TOKEN,
+        node: "textnode",
+        find: "missing",
+        replace: "found",
+      })
+    );
+    expect(error).toContain("No match for that find text");
+    expect(error).toContain("read_canvas with format html");
+    expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a find that matches several places", async () => {
+    const stub = stubCanvas(
+      makeCanvas({
+        nodes: [textNode("textnode01", { text: "echo echo", html: "<p>echo echo</p>" })],
+        edges: [],
+      })
+    );
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "update_node",
+        expectedLastEdited: TOKEN,
+        node: "textnode",
+        find: "echo",
+        replace: "done",
+      })
+    );
+    expect(error).toContain("matches 2 places");
+    expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a find that crosses formatting", async () => {
+    const stub = stubCanvas(
+      makeCanvas({
+        nodes: [
+          textNode("textnode01", {
+            text: "hello world",
+            html: "<p>hello <strong>world</strong></p>",
+          }),
+        ],
+        edges: [],
+      })
+    );
+    const error = await refusalOf(
+      editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "update_node",
+        expectedLastEdited: TOKEN,
+        node: "textnode",
+        find: "hello world",
+        replace: "goodbye world",
+      })
+    );
+    expect(error).toContain("That text crosses formatting");
+    expect(error).toContain("read_canvas with format html");
+    expect(stub.nodes.update).not.toHaveBeenCalled();
+  });
+
+  it("attempts a Text Box edit write once and does not retry on conflict", async () => {
+    const stub = stubCanvas(makeCanvas());
+    stub.nodes.update.mockRejectedValueOnce(conflictError());
     const error = await refusalOf(
       editCanvas(stub.client, {
         canvas: "canvasalpha1",
@@ -718,8 +1381,10 @@ describe("edit_canvas nodes", () => {
         replace: "Closing",
       })
     );
-    expect(error).toContain("not available yet");
-    expect(stub.nodes.update).not.toHaveBeenCalled();
+    expect(error).toBe(
+      `The Canvas changed since you read it (Last Edited is now ${TOKEN}); call read_canvas again and redo the change.`
+    );
+    expect(stub.nodes.update).toHaveBeenCalledTimes(1);
   });
 });
 

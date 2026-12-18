@@ -396,7 +396,7 @@ export function buildMcpServer(
       {
         title: "Edit canvas",
         description:
-          "Add, update, or remove a Canvas's nodes and Connections. Give expectedLastEdited from read_canvas; the edit is refused if the Canvas changed since, or if the node is locked. remove_node also removes the node's Connections, and remove_node and remove_connection are permanent: nothing restores them, and Canvas edits cannot be rolled back from Version history.",
+          "Add, update, or remove a Canvas's nodes and Connections. Node kinds are text (Text Box), label (Canvas Label), reference (Canvas Reference), image (Canvas Image), and widget (Canvas Widget). A Canvas Reference takes targetKind (note, book, chapter, or canvas) and an 8+ character target id, resolved to the full id before the write; an unknown target is refused and nothing is written. A Canvas Image takes imageBase64, decoded to bytes by the Host; a Canvas Widget takes html, size, live, fitLimits, and permissions, and only the author can turn its Network permission on, in the app. On update_node a Text Box also takes find and replace, or append, instead of text or html. Give expectedLastEdited from read_canvas; the edit is refused if the Canvas changed since, or if the node is locked. remove_node also removes the node's Connections, and remove_node and remove_connection are permanent: nothing restores them, and Canvas edits cannot be rolled back from Version history.",
         inputSchema: z.object({
           canvas: z.string().min(8),
           action: z.enum([
@@ -422,16 +422,17 @@ export function buildMcpServer(
               "The Connection's short id from read_canvas; used by update_connection and remove_connection."
             ),
           kind: z
-            .string()
+            .enum(["text", "label", "reference", "image", "widget"])
             .optional()
             .describe(
-              "On add_node: text or label. On update_node the kind comes from the existing node; give it only to confirm."
+              "On add_node: text (Text Box), label (Canvas Label), reference (Canvas Reference), image (Canvas Image), or widget (Canvas Widget). On update_node the kind comes from the existing node; give it only to confirm."
             ),
           text: z.string().optional(),
           html: z.string().optional(),
           textColor: z.string().optional(),
           backgroundColor: z.string().optional(),
           width: z.number().optional(),
+          height: z.number().optional().describe("A Canvas Widget's height."),
           font: z.string().optional(),
           size: z.number().optional(),
           color: z.string().optional(),
@@ -440,6 +441,48 @@ export function buildMcpServer(
           sizing: z.enum(["auto", "fixed"]).optional(),
           bend: z.number().optional(),
           rotation: z.number().optional(),
+          targetKind: z
+            .enum(["note", "book", "chapter", "canvas"])
+            .optional()
+            .describe(
+              "On a Canvas Reference: the kind of the Library item the target id points at."
+            ),
+          target: z
+            .string()
+            .optional()
+            .describe(
+              "On a Canvas Reference: an 8+ character prefix of the target's id; resolved to the full id before the write and refused when unknown."
+            ),
+          imageBase64: z
+            .string()
+            .optional()
+            .describe(
+              "On an image node: the image file as base64, decoded to bytes and encoded by the Host; the tool applies no size cap."
+            ),
+          alt: z.string().optional().describe("A Canvas Image's alt text."),
+          fileName: z.string().optional().describe("A Canvas Image's file name."),
+          live: z.boolean().optional().describe("Whether a Canvas Widget is live."),
+          fitLimits: z
+            .object({
+              minWidth: z.number(),
+              maxWidth: z.number(),
+              minHeight: z.number(),
+              maxHeight: z.number(),
+            })
+            .optional()
+            .describe("A Canvas Widget's fit limits."),
+          permissions: z
+            .object({
+              network: z.boolean().optional(),
+              forms: z.boolean().optional(),
+              modals: z.boolean().optional(),
+              popups: z.boolean().optional(),
+              downloads: z.boolean().optional(),
+            })
+            .optional()
+            .describe(
+              "A Canvas Widget's permissions. Network can only be turned on by the author, in the app; the Plugin holds no network: Permission."
+            ),
           x: z
             .number()
             .optional()
@@ -456,14 +499,31 @@ export function buildMcpServer(
           to: z.string().optional().describe("The target node's short id for a Connection."),
           sourceHandle: z.string().optional(),
           targetHandle: z.string().optional(),
-          label: z.string().optional().describe("A Connection's caption."),
+          label: z
+            .string()
+            .optional()
+            .describe("A Connection's caption or a Canvas Reference's label."),
           directed: z.boolean().optional(),
           thickness: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(6)]).optional(),
           lineStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
-          find: z.string().optional(),
-          replace: z.string().optional(),
-          append: z.string().optional(),
-          format: z.enum(["text", "html"]).optional(),
+          find: z
+            .string()
+            .optional()
+            .describe("On update_node for a Text Box: the exact text to replace once."),
+          replace: z
+            .string()
+            .optional()
+            .describe("On update_node for a Text Box: the text to put in place of find."),
+          append: z
+            .string()
+            .optional()
+            .describe("On update_node for a Text Box: text or HTML to append to its end."),
+          format: z
+            .enum(["text", "html"])
+            .optional()
+            .describe(
+              "The format of a Text Box append; text becomes paragraphs, html is as given."
+            ),
         }),
         annotations: {
           readOnlyHint: false,
