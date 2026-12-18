@@ -2094,6 +2094,39 @@ describe("createTestHost() Library writes", () => {
     }
   });
 
+  it("adds a Text Box to a Canvas, stamps updatedAt, and refuses a stale token", async () => {
+    const { host, canvas } = canvasesHost();
+    try {
+      const client = createPluginClient(host.port);
+      const expected = canvas.updatedAt;
+
+      await expect(
+        client.library.canvases.nodes.add({
+          canvasId: "cv1",
+          expectedUpdatedAt: expected - 1,
+          position: { x: 0, y: 0 },
+          kind: "text",
+          content: { text: "Stale" },
+        })
+      ).rejects.toMatchObject({ code: "conflict" });
+
+      const added = await client.library.canvases.nodes.add({
+        canvasId: "cv1",
+        expectedUpdatedAt: expected,
+        position: { x: 10, y: 20 },
+        kind: "text",
+        content: { text: "Hello" },
+      });
+      expect(added.updatedAt).toBeGreaterThan(expected);
+      const full = await client.library.canvases.get({ canvasId: "cv1" });
+      expect(full?.nodes).toMatchObject([
+        { id: added.id, kind: "text", text: "Hello", position: { x: 10, y: 20 } },
+      ]);
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("updates a Canvas title when expectedUpdatedAt matches and refuses a stale one", async () => {
     const { host, canvas } = canvasesHost();
     try {
