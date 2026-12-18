@@ -115,12 +115,21 @@ export function clonePluginId(from: PluginSeed, index: number): string {
 
 export function clonePluginManifest(manifestText: string, id: string, name: string): string {
   const manifest = JSON.parse(manifestText) as Record<string, unknown>;
+  const ownPrefix = `plugin.${String(manifest.id)}.`;
+  const reprefix = (value: string): string =>
+    value.startsWith(ownPrefix) ? `plugin.${id}.${value.slice(ownPrefix.length)}` : value;
   manifest.id = id;
   manifest.name = name;
-  const contributes = manifest.contributes as { commands?: Record<string, unknown>[] } | undefined;
+  const contributes = manifest.contributes as
+    | {
+        commands?: { defaults?: unknown; web?: unknown; contexts?: string[]; targets?: string[] }[];
+      }
+    | undefined;
   for (const command of contributes?.commands ?? []) {
     delete command.defaults;
     delete command.web;
+    if (command.contexts !== undefined) command.contexts = command.contexts.map(reprefix);
+    if (command.targets !== undefined) command.targets = command.targets.map(reprefix);
   }
   return JSON.stringify(manifest, null, 2);
 }

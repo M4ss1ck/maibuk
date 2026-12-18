@@ -715,6 +715,12 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     summary: "One row of a `Collection`, with an optional Item Menu and expanded panel.",
     props: {
       id: { kind: "string", required: true, maxLength: 512, description: "Stable row identity." },
+      itemKind: {
+        kind: "string",
+        maxLength: 256,
+        description:
+          "One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; the row's id is the item id. Maibuk adds this Plugin's Commands for the kind to the row's Item Menu and runs them on the focused row.",
+      },
       label: {
         kind: "string",
         required: true,

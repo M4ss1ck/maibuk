@@ -46,6 +46,12 @@
         "defaults": [["Mod+Alt+e"]]
       },
       {
+        "id": "stampEntry",
+        "label": "Stamp entry",
+        "contexts": ["plugin.fixture-everything.entry"],
+        "targets": ["plugin.fixture-everything.entry"]
+      },
+      {
         "id": "englishOnly",
         "label": "English only",
         "contexts": ["global"],
@@ -78,6 +84,7 @@
       }
     ],
     "toolbarButtons": [{ "id": "stampButton", "command": "stamp", "icon": "stamp" }],
-    "itemMenuEntries": [{ "command": "stamp" }]
+    "itemMenuEntries": [{ "command": "stamp" }, { "command": "stampEntry" }],
+    "itemKinds": [{ "id": "entry" }]
   }
 }

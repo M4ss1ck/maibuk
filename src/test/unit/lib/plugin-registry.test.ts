@@ -165,6 +165,33 @@ describe("registerPluginCommands", () => {
     ).toThrow(/Context/);
   });
 
+  it("admits a Command Context naming a declared Plugin Item Kind", () => {
+    register("echoes", {
+      defaultLanguage: "en",
+      itemKinds: ["row"],
+      commands: [{ ...base, contexts: ["plugin.echoes.row"] }],
+    });
+
+    const definition = getCommand("plugin.echoes.showReport");
+    expect(definition.contexts).toEqual(["plugin.echoes.row"]);
+  });
+
+  it("refuses a Command Context naming an undeclared Plugin Item Kind", () => {
+    expect(() =>
+      register("echoes", {
+        defaultLanguage: "en",
+        itemKinds: ["row"],
+        commands: [{ ...base, contexts: ["plugin.echoes.missing"] }],
+      })
+    ).toThrow(/Context/);
+    expect(() =>
+      register("echoes", {
+        defaultLanguage: "en",
+        commands: [{ ...base, contexts: ["plugin.echoes.row"] }],
+      })
+    ).toThrow(/Context/);
+  });
+
   it("refuses a rename whose target is not declared in this Plugin", () => {
     expect(() =>
       register("echoes", {

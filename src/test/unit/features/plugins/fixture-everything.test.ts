@@ -23,10 +23,12 @@ function parseManifest(name: string): PluginManifest {
 }
 
 function withoutIdentity(manifest: PluginManifest): Record<string, unknown> {
+  const prefix = `plugin.${manifest.id}.`;
   const copy: Record<string, unknown> = { ...manifest };
   delete copy.id;
   delete copy.lifecycle;
-  return copy;
+  const normalized = JSON.stringify(copy).split(prefix).join("plugin.<id>.");
+  return JSON.parse(normalized) as Record<string, unknown>;
 }
 
 describe("fixture-everything Plugin source", () => {

@@ -271,8 +271,16 @@
                 "minItems": 1,
                 "type": "array",
                 "items": {
-                  "type": "string",
-                  "enum": ["selection", "book", "chapter", "note", "canvas", "canvasNode"]
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": ["selection", "book", "chapter", "note", "canvas", "canvasNode"]
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^plugin\\.[a-z0-9-]{3,64}\\.[a-z][a-zA-Z0-9]{0,47}$"
+                    }
+                  ]
                 }
               },
               "navigates": {
@@ -561,6 +569,24 @@
               }
             },
             "required": ["command"],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
+          }
+        },
+        "itemKinds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-zA-Z0-9]{0,47}$",
+                "description": "A camelCase id, unique within its contribution kind for this Plugin."
+              }
+            },
+            "required": ["id"],
             "additionalProperties": false,
             "patternProperties": {
               "^x-": {}

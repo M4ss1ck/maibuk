@@ -24,6 +24,7 @@ export function usePluginRemoteUi(
     const created = createPluginRemoteUi({
       onViolation: (violation) => handler.current(violation),
       frameHost: runtime,
+      pluginId: runtime.manifest.id,
     });
     const mount = openPluginUiMount(runtime.broker, pageId, kind);
     mount.port.start();

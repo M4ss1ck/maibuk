@@ -734,6 +734,14 @@ _Avoid_: extension UI, add-on UI, mod UI
 **Plugin Command**:
 A Command a Plugin declares, with the same identity, Shortcuts, Voice Commands, availability, and Command Palette behavior as a Maibuk Command. The host derives its id as `plugin.<pluginId>.<localId>`, so no Plugin can claim Maibuk's or another Plugin's ids. (ADR 0022)
 
+**Plugin Item**:
+One thing a Plugin keeps and shows as its own, such as a Map or a Reader Document. Only the Plugin that keeps it can put Commands in its Item Menu. (ADR 0090)
+_Avoid_: plugin entity, plugin object, plugin record
+
+**Plugin Item Kind**:
+A category of Plugin Items that one Plugin declares, such as "map", named `plugin.<pluginId>.<localId>`. While one of its Plugin Items has focus, the Plugin's Commands for that kind can run on it. (ADR 0090)
+_Avoid_: target kind (a code word for what a Command accepts), item type
+
 **Toggle Button**:
 A Plugin's editor toolbar button that shows whether what it switches is on or off. The Plugin sets that state; Maibuk shows it as off until the Plugin says otherwise and again once the Plugin stops.
 _Avoid_: switch button, stateful button, checkbox button
@@ -769,6 +777,7 @@ A Custom Shortcut or custom Voice Command under `plugin.<pluginId>.` kept on thi
 - The **Tutorial** runs in a **Tutorial Library**, never in the author's **Library**; ending it brings back the author's own.
 - A **Dictation Session** uses one **Dictation Model** and inserts into whichever editor or text field has the caret.
 - A **Command** may also have **Voice Commands**; **Spoken Punctuation** and the **Dictation Vocabulary** are not Commands, and all three are kept per **Dictation Language**.
+- A **Plugin** declares zero or more **Plugin Item Kinds**; each **Plugin Item** has one kind, and only that **Plugin**'s **Commands** run on it.
 - A **Plugin** is loaded from the **Plugin Directory** and reaches the **Library** only through its **Plugin Permissions**; the data it keeps is in the **Library** and its **Backups**, but it is not a **Synced Item**.
 
 ## Anticipated

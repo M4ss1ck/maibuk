@@ -999,15 +999,16 @@ export function createTestHost(options: TestHostOptions): TestHost {
   function renderSurface(
     name: string,
     kind: PluginUiMountKind,
-    options: TestPageOptions = {}
+    surfaceOptions: TestPageOptions = {}
   ): Promise<TestPage> {
     const violations: PluginUiViolation[] = [];
-    const failsOnRefusal = options.allowViolations !== true;
+    const failsOnRefusal = surfaceOptions.allowViolations !== true;
     const ui = createPluginRemoteUi({
       onViolation: (violation) => {
         violations.push(violation);
         if (failsOnRefusal) console.error(describeRefusal(name, violation));
       },
+      pluginId: options.manifest.id,
     });
     const mount = openPluginUiMount(broker, name, kind);
     mount.port.start();

@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { normalizeVoicePhraseList } from "@/features/dictation/voice-commands";
-import { PluginRenameError, collapseContributionRenames } from "@/features/plugins/ids";
+import {
+  PLUGIN_PREFIX,
+  PluginRenameError,
+  collapseContributionRenames,
+  localIdOfContribution,
+  pluginIdOfContribution,
+} from "@/features/plugins/ids";
 import LUCIDE_ICON_NAMES from "@/features/plugins/lucide-icon-names.json";
 import {
   NETWORK_PERMISSION_PREFIX,
+  PLUGIN_TARGETS,
   isPluginPermissionId,
   localeField,
 } from "@/features/plugins/manifest-constants";
@@ -45,10 +52,12 @@ export const CONTRIBUTION_LIMITS = {
   settingsRows: 50,
   toolbarButtons: 20,
   itemMenuEntries: 50,
+  itemKinds: 20,
   canvasReferenceSources: 20,
 } as const;
 
 const LUCIDE_ICON_NAMES_SET: ReadonlySet<string> = new Set(LUCIDE_ICON_NAMES);
+const BUILTIN_TARGETS: ReadonlySet<string> = new Set(PLUGIN_TARGETS);
 
 function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
@@ -345,10 +354,15 @@ function collectProblems(
   const toolbarButtons = contributes?.toolbarButtons ?? [];
   const sidebarEntries = contributes?.sidebarEntries ?? [];
   const itemMenuEntries = contributes?.itemMenuEntries ?? [];
+  const itemKinds = contributes?.itemKinds ?? [];
   const canvasReferenceSources = contributes?.canvasReferenceSources ?? [];
   const commandById = new Map(commands.map((command) => [command.id, command]));
   const pageIds = new Set(pages.map((page) => page.id));
   const pageById = new Map(pages.map((page) => [page.id, page]));
+  const itemKindIds = new Set(itemKinds.map((kind) => kind.id));
+  const itemKindContextIds = new Set(
+    itemKinds.map((kind) => `${PLUGIN_PREFIX}${manifest.id}.${kind.id}`)
+  );
 
   const checkCount = <K extends keyof typeof CONTRIBUTION_LIMITS>(
     kind: K,
@@ -365,15 +379,26 @@ function collectProblems(
   checkCount("settingsRows", settingsRows);
   checkCount("toolbarButtons", toolbarButtons);
   checkCount("itemMenuEntries", itemMenuEntries);
+  checkCount("itemKinds", itemKinds);
   checkCount("canvasReferenceSources", canvasReferenceSources);
 
   checkDuplicateIds(commands, "contributes.commands", "Command", add);
+  checkDuplicateIds(itemKinds, "contributes.itemKinds", "item kind", add);
+  itemKinds.forEach((kind, index) => {
+    if (pageIds.has(kind.id)) {
+      add(`contributes.itemKinds[${index}].id`, `"${kind.id}" is already a page id`);
+    }
+  });
   commands.forEach((command, commandIndex) => {
     const base = `contributes.commands[${commandIndex}]`;
     const seenContexts = new Set<string>();
     command.contexts.forEach((context, contextIndex) => {
       const contextPath = `${base}.contexts[${contextIndex}]`;
-      if (!isCoreContextName(context) && !pageIds.has(context)) {
+      if (
+        !isCoreContextName(context) &&
+        !pageIds.has(context) &&
+        !itemKindContextIds.has(context)
+      ) {
         add(contextPath, `"${context}" is not a core Shortcut Context or a declared page`);
       } else if (seenContexts.has(context)) {
         add(contextPath, `duplicate Shortcut Context "${context}"`);
@@ -391,11 +416,21 @@ function collectProblems(
       const declaresEditorRead =
         required.includes("editor:read") || optional.includes("editor:read");
       command.targets.forEach((target, targetIndex) => {
+        const targetPath = `${base}.targets[${targetIndex}]`;
         if (seen.has(target)) {
-          add(`${base}.targets[${targetIndex}]`, `duplicate target "${target}"`);
+          add(targetPath, `duplicate target "${target}"`);
         }
         if (target === "selection" && !declaresEditorRead) {
-          add(`${base}.targets[${targetIndex}]`, `"selection" needs the editor:read permission`);
+          add(targetPath, `"selection" needs the editor:read permission`);
+        }
+        if (!BUILTIN_TARGETS.has(target)) {
+          const owner = pluginIdOfContribution(target);
+          const localId = localIdOfContribution(target);
+          if (owner !== manifest.id) {
+            add(targetPath, `"${target}" belongs to another Plugin`);
+          } else if (localId === null || !itemKindIds.has(localId)) {
+            add(targetPath, `"${target}" is not one of this Plugin's itemKinds`);
+          }
         }
         seen.add(target);
       });

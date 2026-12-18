@@ -10,8 +10,10 @@ import {
   currentUILanguage,
   getPluginItemMenuEntries,
   onPluginContributionsChange,
+  type PluginItemMenuEntryDef,
   type PluginTarget,
 } from "@/features/plugins/contributions-registry";
+import { isPluginItemRendered } from "@/features/plugins/plugin-items";
 import { useBookStore } from "@/features/books/store";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useChapterStore } from "@/features/chapters/store";
@@ -31,18 +33,25 @@ export function pluginTargetIsLive(target: PluginItemTarget): boolean {
       return useBookStore.getState().books.some((book) => book.id === target.id);
     case "canvas":
       return useCanvasStore.getState().canvases.some((canvas) => canvas.id === target.id);
-    default:
+    case "selection":
       return true;
+    default:
+      return isPluginItemRendered(target.kind, target.id);
   }
 }
 
+const NO_ENTRIES: PluginItemMenuEntryDef[] = [];
+
 export function usePluginItemMenuActions(
-  kind: PluginTarget
+  kind: PluginTarget | null
 ): (target: PluginItemTarget) => ItemAction[] {
   const { t } = useTranslation();
   const lifecycle = useInstalledPluginLifecycle();
   const lifecycleRevision = usePluginLifecycleRevision(lifecycle);
-  const getSnapshot = useCallback(() => getPluginItemMenuEntries(kind), [kind]);
+  const getSnapshot = useCallback(
+    () => (kind === null ? NO_ENTRIES : getPluginItemMenuEntries(kind)),
+    [kind]
+  );
   const entries = useSyncExternalStore(onPluginContributionsChange, getSnapshot, getSnapshot);
   const language = currentUILanguage();
 

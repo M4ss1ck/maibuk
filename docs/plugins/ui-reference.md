@@ -801,6 +801,7 @@ Props:
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `id` | `string` | yes | At most 512 characters. Stable row identity. |
+| `itemKind` | `string` | no | At most 256 characters. One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; the row's id is the item id. Maibuk adds this Plugin's Commands for the kind to the row's Item Menu and runs them on the focused row. |
 | `label` | `string` | yes | At most 512 characters. The row's primary text. It keeps its width; the description truncates first. |
 | `description` | `string` | no | At most 1024 characters. Secondary text. When the label or description is cut off, hovering or focusing the row shows both in full; an expanded row shows it wrapped. |
 | `isExpandable` | `boolean` | no | Shows a toggle that reveals the row's panel. |

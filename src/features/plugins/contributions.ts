@@ -15,6 +15,7 @@ import {
   type PluginItemMenuEntryDef,
   type PluginPageDef,
   type PluginSidebarEntryDef,
+  type PluginTarget,
 } from "@/features/plugins/contributions-registry";
 import type {
   PluginContributionId,
@@ -138,6 +139,7 @@ export function registerPluginContributions(source: PluginContributionsSource): 
       );
       const itemMenuEntries = (contributes.itemMenuEntries ?? []).filter(onPlatform);
       const canvasReferenceSources = contributes.canvasReferenceSources ?? [];
+      const itemKinds = (manifest.contributes?.itemKinds ?? []).map((kind) => kind.id);
 
       if (defaultLanguageCommands.length > 0) {
         const declarations: PluginCommandDeclaration[] = defaultLanguageCommands.map((command) => ({
@@ -159,6 +161,7 @@ export function registerPluginContributions(source: PluginContributionsSource): 
             commands: declarations,
             defaultLanguage: manifest.defaultLanguage,
             ...(pages.length > 0 ? { pages: pages.map((page) => page.id) } : {}),
+            ...(itemKinds.length > 0 ? { itemKinds } : {}),
             ...(manifest.commandRenames !== undefined
               ? { commandRenames: manifest.commandRenames }
               : {}),
@@ -232,7 +235,7 @@ export function registerPluginContributions(source: PluginContributionsSource): 
           commandId: `${PLUGIN_COMMAND_PREFIX}${manifest.id}.${command.id}` as PluginCommandId,
           localId: command.id,
           label: command.label,
-          targets: command.targets,
+          targets: command.targets as readonly PluginTarget[],
         });
       }
       const pageLocalIds = new Set(pageDefs.map((page) => page.localId));
@@ -244,7 +247,9 @@ export function registerPluginContributions(source: PluginContributionsSource): 
           pluginId: manifest.id,
           localId: command.id,
           contexts: deriveCommandContexts(manifest.id, command.contexts, pageLocalIds),
-          ...(command.targets !== undefined ? { targets: command.targets } : {}),
+          ...(command.targets !== undefined
+            ? { targets: command.targets as readonly PluginTarget[] }
+            : {}),
           ...(page !== undefined ? { pageId: page.localId } : {}),
         };
       });

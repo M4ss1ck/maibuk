@@ -6,7 +6,8 @@ import type { PluginContributionId } from "@/features/plugins/types";
 import type { Language } from "@/features/settings/types";
 import type { PluginCommandId } from "@/lib/shortcut-registry";
 
-export type PluginTarget = (typeof PLUGIN_TARGETS)[number];
+export type BuiltInPluginTarget = (typeof PLUGIN_TARGETS)[number];
+export type PluginTarget = BuiltInPluginTarget | `plugin.${string}.${string}`;
 
 export interface PluginPageDef {
   pluginId: string;
