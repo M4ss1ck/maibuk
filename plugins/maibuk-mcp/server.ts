@@ -4,7 +4,7 @@ import type { PluginClient } from "@/plugin-sdk";
 import type { ActivityRecorder } from "./activity";
 import { listBooks, getBook } from "./books";
 import { readCanvas } from "./canvas";
-import { createCanvas, editCanvas, renameCanvas } from "./canvas-edit";
+import { createCanvas, deleteCanvas, editCanvas, renameCanvas } from "./canvas-edit";
 import { readChapter } from "./chapters";
 import { editChapter, writeChapter, type WriteGuard } from "./edits";
 import { deleteNote, editNote, listNotes, readNote, writeNote } from "./notes";
@@ -574,6 +574,30 @@ export function buildMcpServer(
         },
       },
       recorded(record, "rename_canvas", async (args) => renameCanvas(client, args as any))
+    );
+    server.registerTool(
+      "delete_canvas",
+      {
+        title: "Delete canvas",
+        description:
+          "Delete one Canvas through the normal Delete path, so a Synced Item is confirmed in Deletion Review before a sync carries it, and return the whole Canvas as read_canvas prints it in one result. Give expectedLastEdited from read_canvas; the delete is refused if the Canvas changed since. A Canvas cannot be restored from Version history, and Drawings, the viewport and Widget storage are not in the output and cannot be rebuilt. Nodes and Connections can be rebuilt with create_canvas then edit_canvas. Canvas Widget HTML and Canvas Image src appear only with includeWidgetHtml and includeImageSrc. A Canvas has no Checkpoint, so none is taken.",
+        inputSchema: z.object({
+          canvas: z.string().min(8),
+          expectedLastEdited: z
+            .string()
+            .optional()
+            .describe("The full ISO Last Edited read_canvas prints; required."),
+          includeWidgetHtml: z.boolean().optional().describe("same meaning as on read_canvas"),
+          includeImageSrc: z.boolean().optional().describe("same meaning as on read_canvas"),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      recorded(record, "delete_canvas", async (args) => deleteCanvas(client, args as any))
     );
   }
   return server;

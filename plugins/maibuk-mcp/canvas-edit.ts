@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
-import { nodeShortId } from "./canvas";
+import { canvasBodyLines, nodeShortId } from "./canvas";
 import { chapterCandidate } from "./chapters";
 import { applyEdit, changedSinceMessage, editModeOf, type EditTerms } from "./edits";
 import {
@@ -122,7 +122,7 @@ async function resolveCanvas(
   client: PluginClient,
   ref: string,
   tool: string
-): Promise<{ full: CanvasContent } | { result: CallToolResult }> {
+): Promise<{ full: CanvasContent; allCanvasIds: string[] } | { result: CallToolResult }> {
   const canvases = await client.library.canvases.list();
   const allCanvasIds = canvases.map((canvas) => canvas.id);
 
@@ -152,7 +152,7 @@ async function resolveCanvas(
       result: errorResult(`No Canvas has the id ${ref}; call search_library to find one.`),
     };
   }
-  return { full };
+  return { full, allCanvasIds };
 }
 
 function resolveNode(
@@ -1010,6 +1010,70 @@ export async function createCanvas(
       `Created Canvas ${titleOrUntitled(title)}; its id is ${created.id}.`,
       created.updatedAt
     );
+  });
+}
+
+export interface DeleteCanvasArgs {
+  canvas: string;
+  expectedLastEdited?: string;
+  includeWidgetHtml?: boolean;
+  includeImageSrc?: boolean;
+}
+
+const DELETE_CANVAS_NOTICE =
+  "Deleted through the normal Delete path: a Synced Item is confirmed in Deletion Review before a sync carries it. A Canvas cannot be restored from Version history. Drawings, the viewport and Widget storage are not in this output and cannot be rebuilt. Nodes and Connections can be rebuilt with create_canvas then edit_canvas. Canvas Widget HTML appears only with includeWidgetHtml, and Canvas Image src appears only with includeImageSrc; otherwise Canvas Images show by file name and alt.";
+
+export async function deleteCanvas(
+  client: PluginClient,
+  args: DeleteCanvasArgs
+): Promise<CallToolResult> {
+  const token = validateToken(args.expectedLastEdited);
+  if ("result" in token) return token.result;
+
+  return libraryCall(async () => {
+    const resolved = await resolveCanvas(client, args.canvas.trim(), "delete_canvas");
+    if ("result" in resolved) return resolved.result;
+    const { full, allCanvasIds } = resolved;
+
+    const current = new Date(full.updatedAt).toISOString();
+    if (token.value !== current) {
+      return errorResult(changedSinceMessage(current, CANVAS_TERMS));
+    }
+
+    const includeImageSrc = args.includeImageSrc === true;
+    let content = full;
+    if (includeImageSrc) {
+      const withSrc = await client.library.canvases.get({
+        canvasId: full.id,
+        includeImageSrc: true,
+      });
+      if (!withSrc) {
+        return errorResult(
+          `No Canvas has the id ${args.canvas.trim()}; call search_library to find one.`
+        );
+      }
+      content = withSrc;
+    }
+
+    try {
+      await client.library.canvases.delete({
+        canvasId: full.id,
+        expectedUpdatedAt: full.updatedAt,
+      });
+    } catch (error) {
+      return writeConflict(client, full.id, full.updatedAt, error);
+    }
+
+    const header = [
+      `Canvas ${shortId(full.id, allCanvasIds)}: ${titleOrUntitled(full.title)}`,
+      `Last Edited: ${current}`,
+      `Nodes: ${full.nodes.length}`,
+      `Connections: ${full.edges.length}`,
+    ];
+    const bodyLines = canvasBodyLines(content, args.includeWidgetHtml === true, includeImageSrc);
+    return {
+      content: [{ type: "text", text: [...header, ...bodyLines, DELETE_CANVAS_NOTICE].join("\n") }],
+    };
   });
 }
 
