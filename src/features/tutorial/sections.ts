@@ -272,6 +272,10 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Diagnostic Log": "a Settings section for fixing problems, not a step in learning to write",
   "Problem Report":
     "shared from the Settings Diagnostics section, which the Tutorial does not open",
+  "Data Table":
+    "decided, not built (#1494): a table of Backups or Plugin data in Settings and on Plugin pages, not a step in learning to write",
+  "Table View":
+    "decided, not built (#1494): the saved sort, filters, and columns of a Data Table, which the Tutorial does not show",
   "Retained Plugin Preference":
     "device-local settings inside the Shortcut Editor, which the Tutorial does not open",
   "Host-rendered UI":
