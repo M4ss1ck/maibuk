@@ -1,6 +1,6 @@
 import { matchPath } from "react-router-dom";
 import type { PluginItemTarget, PluginSelectionTarget } from "@/features/plugins/commands";
-import type { PluginTarget } from "@/features/plugins/contributions-registry";
+import type { BuiltInPluginTarget, PluginTarget } from "@/features/plugins/contributions-registry";
 
 export interface PluginItemContext {
   book: string | null;
@@ -20,7 +20,7 @@ export const EMPTY_PLUGIN_ITEM_CONTEXT: PluginItemContext = {
   selection: null,
 };
 
-const TARGET_PRIORITY: readonly PluginTarget[] = [
+const TARGET_PRIORITY: readonly BuiltInPluginTarget[] = [
   "selection",
   "canvasNode",
   "chapter",

@@ -42,6 +42,15 @@ const localId = z
   .regex(new RegExp(`^${LOCAL_ID_SOURCE}$`), "must be a camelCase Plugin-local id")
   .describe("A camelCase id, unique within its contribution kind for this Plugin.");
 
+const pluginItemKindIdPattern = new RegExp(
+  `^plugin\\.${PLUGIN_ID_SOURCE}\\.${LOCAL_ID_SOURCE}$`,
+  "u"
+);
+
+const pluginItemKindTarget = z
+  .string()
+  .regex(pluginItemKindIdPattern, "must be a plugin.<pluginId>.<localId> item kind id");
+
 const shortcutStep = z.string().min(1);
 const shortcut = z.array(shortcutStep).min(1).max(2);
 const shortcuts = z.array(shortcut);
@@ -93,7 +102,10 @@ const commandContribution = strictObject({
   ),
   web: shortcutList("Shortcuts that replace the defaults on the web build."),
   voice: voiceSpec.optional(),
-  targets: z.array(z.enum(PLUGIN_TARGETS)).min(1).optional(),
+  targets: z
+    .array(z.union([z.enum(PLUGIN_TARGETS), pluginItemKindTarget]))
+    .min(1)
+    .optional(),
   navigates: z.literal(true).optional(),
   opensDialog: z.literal(true).optional(),
   platforms: contributionPlatforms.optional(),
@@ -155,6 +167,10 @@ const itemMenuEntryContribution = strictObject({
   platforms: contributionPlatforms.optional(),
 });
 
+const itemKindContribution = strictObject({
+  id: localId,
+});
+
 const canvasReferenceSourceContribution = strictObject({
   id: localId,
   label: z.string().min(1).describe("The source's label in the Plugin's default language."),
@@ -174,6 +190,7 @@ const contributes = strictObject({
   settingsRows: z.array(settingsRowContribution).optional(),
   toolbarButtons: z.array(toolbarButtonContribution).optional(),
   itemMenuEntries: z.array(itemMenuEntryContribution).optional(),
+  itemKinds: z.array(itemKindContribution).optional(),
   canvasReferenceSources: z.array(canvasReferenceSourceContribution).optional(),
 });
 

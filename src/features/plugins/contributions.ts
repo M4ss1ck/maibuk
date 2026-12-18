@@ -15,6 +15,7 @@ import {
   type PluginItemMenuEntryDef,
   type PluginPageDef,
   type PluginSidebarEntryDef,
+  type PluginTarget,
 } from "@/features/plugins/contributions-registry";
 import type {
   PluginContributionId,
@@ -232,7 +233,7 @@ export function registerPluginContributions(source: PluginContributionsSource): 
           commandId: `${PLUGIN_COMMAND_PREFIX}${manifest.id}.${command.id}` as PluginCommandId,
           localId: command.id,
           label: command.label,
-          targets: command.targets,
+          targets: command.targets as readonly PluginTarget[],
         });
       }
       const pageLocalIds = new Set(pageDefs.map((page) => page.localId));
@@ -244,7 +245,9 @@ export function registerPluginContributions(source: PluginContributionsSource): 
           pluginId: manifest.id,
           localId: command.id,
           contexts: deriveCommandContexts(manifest.id, command.contexts, pageLocalIds),
-          ...(command.targets !== undefined ? { targets: command.targets } : {}),
+          ...(command.targets !== undefined
+            ? { targets: command.targets as readonly PluginTarget[] }
+            : {}),
           ...(page !== undefined ? { pageId: page.localId } : {}),
         };
       });

@@ -78,6 +78,7 @@
       }
     ],
     "toolbarButtons": [{ "id": "stampButton", "command": "stamp", "icon": "stamp" }],
-    "itemMenuEntries": [{ "command": "stamp" }]
+    "itemMenuEntries": [{ "command": "stamp" }],
+    "itemKinds": [{ "id": "entry" }]
   }
 }

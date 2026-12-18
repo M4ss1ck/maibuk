@@ -1417,3 +1417,100 @@ describe("validateManifestValue: inline icon elements (#531)", () => {
     );
   });
 });
+
+describe("validateManifestValue: Plugin Item Kinds", () => {
+  it("accepts and keeps itemKinds", () => {
+    const result = validateManifestValue(
+      baseManifestWith((m) => (m.contributes.itemKinds = [{ id: "row" }]))
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    expect(result.manifest.contributes?.itemKinds).toEqual([{ id: "row" }]);
+  });
+
+  it("refuses a duplicate item kind id", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.itemKinds = [{ id: "row" }, { id: "row" }])),
+      "contributes.itemKinds[1].id",
+      /duplicate/i
+    );
+  });
+
+  it("refuses an item kind id that is already a page id", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.itemKinds = [{ id: "report" }])),
+      "contributes.itemKinds[0].id",
+      /^"report" is already a page id$/u
+    );
+  });
+
+  it("refuses more item kinds than the cap allows", () => {
+    const kinds = Array.from({ length: CONTRIBUTION_LIMITS.itemKinds + 1 }, (_, index) => ({
+      id: `row${index}`,
+    }));
+    expectProblem(
+      problemsFor((m) => (m.contributes.itemKinds = kinds)),
+      "contributes.itemKinds",
+      /at most 20/
+    );
+  });
+
+  it("accepts a Command target naming one of the Plugin's itemKinds", () => {
+    const result = validateManifestValue(
+      baseManifestWith((m) => {
+        m.contributes.itemKinds = [{ id: "row" }];
+        m.contributes.commands[0].targets = ["chapter", "plugin.echoes.row"];
+      })
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    expect(result.manifest.contributes?.commands?.[0].targets).toEqual([
+      "chapter",
+      "plugin.echoes.row",
+    ]);
+  });
+
+  it("refuses a Command target that belongs to another Plugin", () => {
+    expectProblem(
+      problemsFor((m) => {
+        m.contributes.itemKinds = [{ id: "row" }];
+        m.contributes.commands[0].targets = ["plugin.other.row"];
+      }),
+      "contributes.commands[0].targets[0]",
+      /^"plugin\.other\.row" belongs to another Plugin$/u
+    );
+  });
+
+  it("refuses a Command target that is not one of the Plugin's declared itemKinds", () => {
+    expectProblem(
+      problemsFor((m) => {
+        m.contributes.itemKinds = [{ id: "row" }];
+        m.contributes.commands[0].targets = ["plugin.echoes.missing"];
+      }),
+      "contributes.commands[0].targets[0]",
+      /^"plugin\.echoes\.missing" is not one of this Plugin's itemKinds$/u
+    );
+  });
+
+  it("accepts a Command context naming one of the Plugin's itemKinds", () => {
+    const result = validateManifestValue(
+      baseManifestWith((m) => {
+        m.contributes.itemKinds = [{ id: "row" }];
+        m.contributes.commands[0].contexts = ["plugin.echoes.row"];
+      })
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    expect(result.manifest.contributes?.commands?.[0].contexts).toEqual(["plugin.echoes.row"]);
+  });
+
+  it("refuses a Command context under plugin. that is foreign or undeclared", () => {
+    for (const context of ["plugin.other.row", "plugin.echoes.missing"]) {
+      expectProblem(
+        problemsFor((m) => {
+          m.contributes.itemKinds = [{ id: "row" }];
+          m.contributes.commands[0].contexts = [context];
+        }),
+        "contributes.commands[0].contexts[0]",
+        /is not a core Shortcut Context or a declared page/u
+      );
+    }
+  });
+});
