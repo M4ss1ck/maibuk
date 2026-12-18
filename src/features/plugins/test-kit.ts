@@ -123,6 +123,13 @@ function noteNotFound(noteId: string): PluginApiError {
   });
 }
 
+function canvasNotFound(canvasId: string): PluginApiError {
+  return new PluginApiError({
+    code: "invalid-params",
+    message: `Canvas ${canvasId} does not exist`,
+  });
+}
+
 type TestSearchKind = "book" | "chapter" | "note" | "canvas";
 
 interface TestSearchRowBase {
@@ -271,6 +278,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
   let nextCreatedBook = 1;
   let nextCreatedChapter = 1;
   let nextCreatedNote = 1;
+  let nextCreatedCanvas = 1;
   const storage = options.storage ?? new Map<string, unknown>();
   const secrets = options.secrets ?? new Map<string, string>();
   const pdfFonts = options.pdfFonts ?? [];
@@ -659,6 +667,43 @@ export function createTestHost(options: TestHostOptions): TestHost {
     "library.canvases.get": ({ canvasId }) => {
       const canvas = canvases.find((entry) => entry.id === canvasId);
       return canvas === undefined ? null : { nodes: [], edges: [], ...canvas };
+    },
+    "library.canvases.create": ({ title }) => {
+      const canvas = {
+        id: `canvas-created-${nextCreatedCanvas}`,
+        bookId: null,
+        title: title ?? "",
+        updatedAt: Date.now(),
+      };
+      nextCreatedCanvas += 1;
+      canvases.push(canvas);
+      return { id: canvas.id, updatedAt: canvas.updatedAt };
+    },
+    "library.canvases.update": ({ canvasId, expectedUpdatedAt, title }) => {
+      const canvas = canvases.find((entry) => entry.id === canvasId);
+      if (canvas === undefined) throw canvasNotFound(canvasId);
+      if (canvas.updatedAt !== expectedUpdatedAt) {
+        throw new PluginApiError({
+          code: "conflict",
+          message: `Canvas ${canvasId} changed since it was read`,
+        });
+      }
+      canvas.title = title;
+      stampRow(canvas);
+      return { id: canvas.id, updatedAt: canvas.updatedAt };
+    },
+    "library.canvases.delete": ({ canvasId, expectedUpdatedAt }) => {
+      const index = canvases.findIndex((entry) => entry.id === canvasId);
+      const canvas = canvases[index];
+      if (canvas === undefined) throw canvasNotFound(canvasId);
+      if (canvas.updatedAt !== expectedUpdatedAt) {
+        throw new PluginApiError({
+          code: "conflict",
+          message: `Canvas ${canvasId} changed since it was read`,
+        });
+      }
+      canvases.splice(index, 1);
+      return null;
     },
     "library.search": ({ query, matchCase, wholeWord, regex, kinds, bookId, limit, cursor }) =>
       searchTestLibrary(

@@ -5,6 +5,9 @@ import type { PluginApproval, PluginManifest, PluginPermissionId } from "@/featu
 import { PLUGIN_MANIFEST } from "@/test/support/plugin-fixtures";
 
 const library = vi.hoisted(() => ({
+  createPluginCanvas: vi.fn(),
+  updatePluginCanvas: vi.fn(),
+  deletePluginCanvas: vi.fn(),
   addPluginCanvasNode: vi.fn(),
   updatePluginCanvasNode: vi.fn(),
   removePluginCanvasNode: vi.fn(),
@@ -104,5 +107,44 @@ describe("library.canvases.nodes.add canSetWidgetNetwork", () => {
 
     await add(input, { pluginId: "other" });
     expect(library.addPluginCanvasNode).toHaveBeenCalledWith(input, false);
+  });
+});
+
+describe("Canvas create, update, and delete handlers (#1483)", () => {
+  const handlers = createPluginHandlers(manifest());
+
+  it("wires library.canvases.create to createPluginCanvas and passes params through", async () => {
+    const handler = handlers["library.canvases.create"];
+    if (!handler) throw new Error("library.canvases.create is not wired");
+    library.createPluginCanvas.mockResolvedValue({ id: "cv-created", updatedAt: 2000 });
+
+    await expect(handler({ title: "Board" }, context)).resolves.toEqual({
+      id: "cv-created",
+      updatedAt: 2000,
+    });
+    expect(library.createPluginCanvas).toHaveBeenCalledWith({ title: "Board" });
+
+    await handler({}, context);
+    expect(library.createPluginCanvas).toHaveBeenLastCalledWith({ title: undefined });
+  });
+
+  it("wires library.canvases.update to updatePluginCanvas and passes params through", async () => {
+    const handler = handlers["library.canvases.update"];
+    if (!handler) throw new Error("library.canvases.update is not wired");
+    const input = { canvasId: "cv1", expectedUpdatedAt: 1000, title: "Renamed" };
+    library.updatePluginCanvas.mockResolvedValue({ id: "cv1", updatedAt: 2000 });
+
+    await expect(handler(input, context)).resolves.toEqual({ id: "cv1", updatedAt: 2000 });
+    expect(library.updatePluginCanvas).toHaveBeenCalledWith(input);
+  });
+
+  it("wires library.canvases.delete to deletePluginCanvas and passes params through", async () => {
+    const handler = handlers["library.canvases.delete"];
+    if (!handler) throw new Error("library.canvases.delete is not wired");
+    const input = { canvasId: "cv1", expectedUpdatedAt: 1000 };
+    library.deletePluginCanvas.mockResolvedValue(null);
+
+    await expect(handler(input, context)).resolves.toBeNull();
+    expect(library.deletePluginCanvas).toHaveBeenCalledWith(input);
   });
 });

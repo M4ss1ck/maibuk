@@ -269,6 +269,57 @@ describe("Canvas write rows (#1457)", () => {
   });
 });
 
+describe("Canvas create, update, and delete rows (#1483)", () => {
+  const row = (id: string) => {
+    const found = PLUGIN_API_TABLE.find((entry) => entry.id === id);
+    if (!found) throw new Error(`${id} is missing from the table`);
+    return found;
+  };
+  const target = { canvasId: "cv1", expectedUpdatedAt: 1000 };
+
+  it("lists the three rows as library writes", () => {
+    for (const id of [
+      "library.canvases.create",
+      "library.canvases.update",
+      "library.canvases.delete",
+    ]) {
+      const entry = row(id);
+      expect(entry.effect, id).toBe("write");
+      expect(entry.permission, id).toBe("library:write");
+      expect(entry.requiresLibrary, id).toBe(true);
+    }
+  });
+
+  it("accepts a title-less create and refuses unknown fields", () => {
+    const create = row("library.canvases.create");
+    expect(create.input.safeParse({}).success).toBe(true);
+    expect(create.input.safeParse({ title: "Board" }).success).toBe(true);
+    expect(create.input.safeParse({ unknown: true }).success).toBe(false);
+    expect(create.output.safeParse({ id: "cv2", updatedAt: 2000 }).success).toBe(true);
+    expect(create.output.safeParse({ id: "cv2" }).success).toBe(false);
+  });
+
+  it("requires canvasId, expectedUpdatedAt, and title on update, refusing unknown fields", () => {
+    const update = row("library.canvases.update");
+    expect(update.input.safeParse({ ...target, title: "Renamed" }).success).toBe(true);
+    expect(update.input.safeParse({ ...target }).success).toBe(false);
+    expect(update.input.safeParse({ canvasId: "cv1", title: "Renamed" }).success).toBe(false);
+    expect(update.input.safeParse({ ...target, title: "Renamed", extra: 1 }).success).toBe(false);
+    expect(update.output.safeParse({ id: "cv1", updatedAt: 2000 }).success).toBe(true);
+    expect(update.output.safeParse({ id: "cv1" }).success).toBe(false);
+  });
+
+  it("requires canvasId and expectedUpdatedAt on delete, refusing unknown fields", () => {
+    const remove = row("library.canvases.delete");
+    expect(remove.input.safeParse(target).success).toBe(true);
+    expect(remove.input.safeParse({ canvasId: "cv1" }).success).toBe(false);
+    expect(remove.input.safeParse({ expectedUpdatedAt: 1000 }).success).toBe(false);
+    expect(remove.input.safeParse({ ...target, extra: 1 }).success).toBe(false);
+    expect(remove.output.safeParse(null).success).toBe(true);
+    expect(remove.output.safeParse({ ok: true }).success).toBe(false);
+  });
+});
+
 function propertyNames(schema: unknown): string[] {
   if (typeof schema !== "object" || schema === null) return [];
   const own = Object.keys((schema as { properties?: object }).properties ?? {});

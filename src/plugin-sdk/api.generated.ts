@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.26";
+export const PLUGIN_API_VERSION = "0.1.27";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -13,6 +13,9 @@ export const PLUGIN_API_METHODS = [
   "library.notes.get",
   "library.canvases.list",
   "library.canvases.get",
+  "library.canvases.create",
+  "library.canvases.update",
+  "library.canvases.delete",
   "library.canvases.nodes.add",
   "library.canvases.nodes.update",
   "library.canvases.nodes.remove",
@@ -344,6 +347,41 @@ export interface PluginApiMethods {
         lineStyle?: "solid" | "dashed" | "dotted";
       }[];
     } | null;
+  };
+  /** Creates an empty Canvas (untitled when no title is given) through the Canvas write path and returns its id and updatedAt to use as expectedUpdatedAt for a node write. */
+  "library.canvases.create": {
+    input: {
+      /** The Canvas title; empty when omitted. */
+      title?: string;
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Changes a Canvas's title through the Canvas write path; title is the only field for now. A stale expectedUpdatedAt is refused with code conflict. */
+  "library.canvases.update": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+      title: string;
+    };
+    output: {
+      id: string;
+      /** Milliseconds since the Unix epoch. */
+      updatedAt: number;
+    };
+  };
+  /** Deletes a Canvas through the normal Delete path, so a Synced Item leaves a Tombstone and Deletion Review lists it. A stale expectedUpdatedAt is refused with code conflict. */
+  "library.canvases.delete": {
+    input: {
+      canvasId: string;
+      /** Milliseconds since the Unix epoch: the updatedAt the Plugin read. The write is refused with code conflict if the Canvas changed since, including by the author's typing flushed just before the write. */
+      expectedUpdatedAt: number;
+    };
+    output: null;
   };
   /** Adds one Text Box, Canvas Reference, Canvas Image, Canvas Label, or Canvas Widget to a Canvas through the Canvas write path and returns the id the host generates. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. Image bytes are encoded like an image the author adds. */
   "library.canvases.nodes.add": {
@@ -1498,6 +1536,12 @@ export interface PluginApi {
       list(params?: PluginApiMethods["library.canvases.list"]["input"]): Promise<PluginApiMethods["library.canvases.list"]["output"]>;
       /** Reads one Canvas with its nodes and Connections, or null when it does not exist. Image src is omitted unless includeImageSrc is true. */
       get(params: PluginApiMethods["library.canvases.get"]["input"]): Promise<PluginApiMethods["library.canvases.get"]["output"]>;
+      /** Creates an empty Canvas (untitled when no title is given) through the Canvas write path and returns its id and updatedAt to use as expectedUpdatedAt for a node write. */
+      create(params?: PluginApiMethods["library.canvases.create"]["input"]): Promise<PluginApiMethods["library.canvases.create"]["output"]>;
+      /** Changes a Canvas's title through the Canvas write path; title is the only field for now. A stale expectedUpdatedAt is refused with code conflict. */
+      update(params: PluginApiMethods["library.canvases.update"]["input"]): Promise<PluginApiMethods["library.canvases.update"]["output"]>;
+      /** Deletes a Canvas through the normal Delete path, so a Synced Item leaves a Tombstone and Deletion Review lists it. A stale expectedUpdatedAt is refused with code conflict. */
+      delete(params: PluginApiMethods["library.canvases.delete"]["input"]): Promise<PluginApiMethods["library.canvases.delete"]["output"]>;
       nodes: {
         /** Adds one Text Box, Canvas Reference, Canvas Image, Canvas Label, or Canvas Widget to a Canvas through the Canvas write path and returns the id the host generates. Reference targets are not validated. Setting a Canvas Widget Network permission needs a network: Plugin Permission, otherwise permission-denied. Image bytes are encoded like an image the author adds. */
         add(params?: PluginApiMethods["library.canvases.nodes.add"]["input"]): Promise<PluginApiMethods["library.canvases.nodes.add"]["output"]>;
