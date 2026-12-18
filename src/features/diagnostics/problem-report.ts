@@ -58,7 +58,6 @@ export interface ProblemReportVersions {
 export interface ProblemReportSyncStateEntry {
   entityType: DiagnosticSyncEntityType;
   entityId: string;
-  /** Epoch seconds, matching sync_state.synced_at. */
   syncedAt?: number;
   baseLocalChecksum?: string;
   baseRemoteChecksum?: string;
@@ -67,7 +66,6 @@ export interface ProblemReportSyncStateEntry {
 export interface ProblemReportTombstoneEntry {
   entityType: DiagnosticSyncEntityType;
   entityId: string;
-  /** Epoch seconds, matching sync_tombstones.deleted_at. */
   deletedAt?: number;
 }
 

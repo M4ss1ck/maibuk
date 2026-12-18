@@ -159,7 +159,7 @@ describe("DiagnosticsSection", () => {
     expect(parsed.schemaVersion).toBe(1);
     expect(parsed.events).toHaveLength(1);
     expect(parsed.events[0]).toMatchObject({ kind: "sync-run", errorCode: "SYNC_FAILED" });
-    expect(await screen.findByText("Problem report copied")).toBeInTheDocument();
+    await screen.findByText("Problem report copied");
   });
 
   it("saves the Problem Report as a dated JSON file by keyboard", async () => {
@@ -178,7 +178,7 @@ describe("DiagnosticsSection", () => {
       events: Array<{ kind: string }>;
     };
     expect(saved.events[0]?.kind).toBe("sync-run");
-    expect(await screen.findByText("Problem report saved")).toBeInTheDocument();
+    await screen.findByText("Problem report saved");
   });
 
   it("opens the GitHub issue URL by keyboard without putting the whole report in it", async () => {
@@ -205,7 +205,7 @@ describe("DiagnosticsSection", () => {
     await activateByKeyboard(user, "Clear");
 
     await waitFor(async () => expect(await listDiagnosticEvents()).toEqual([]));
-    expect(await screen.findByText("Diagnostic log cleared")).toBeInTheDocument();
+    await screen.findByText("Diagnostic log cleared");
   });
 
   it("flips diagnosticLogEnabled with Space and records nothing while it is off", async () => {
@@ -319,7 +319,7 @@ describe("DiagnosticsSection", () => {
 
       await activateByKeyboard(user, "Copy");
 
-      expect(await screen.findByText(/could not be completed/i)).toBeInTheDocument();
+      await screen.findByText(/could not be completed/i);
       expect(screen.queryByText(/secret database detail/i)).not.toBeInTheDocument();
     } finally {
       consoleErrorSpy.mockRestore();
