@@ -273,6 +273,10 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
     "device-local settings inside the Shortcut Editor, which the Tutorial does not open",
   "Host-rendered UI":
     "decided, not built (ADR 0021); it draws inside a Plugin's own page, and there is no Plugin in the app to point at",
+  "Plugin Item":
+    "decided, not built (ADR 0090); it is a row inside a Plugin's own page, and the Tutorial Library has no Plugin to point at",
+  "Plugin Item Kind":
+    "decided, not built (ADR 0090); a manifest declaration of a Plugin, and the Tutorial Library has no Plugin to point at",
   Pane: "a keyboard concept: F6 and the arrow keys move between Panes, and a Tutorial run keeps the app inert, so no step can show focus travelling",
   "Command Palette":
     "Opened from any screen with F1, Mod+Shift+P, or the Search Library Command; the Tutorial runs keep the app inert and the palette refuses to open during a run, so no step can show it.",

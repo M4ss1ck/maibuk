@@ -22,6 +22,10 @@ Decided in [Plugin API surface v1](https://github.com/M4ss1ck/maibuk/issues/396#
 - Adding a method is adding a table row; the SDK types, docs, and broker check follow from it.
 - Built-in Plugins ship in lockstep with Maibuk, so they always match the current API.
 
+## Pointer: Plugin Item Kinds (2026-12-18)
+
+`contributes.itemKinds` ids are derived the same way, as `plugin.<pluginId>.<localId>`, and a Command may target only its own Plugin's kinds. See ADR 0090.
+
 ## Amendment: Canvas content crosses the API as a Canvas DTO (2026-12-17)
 
 Decided in the #1457 grilling. Canvas content now crosses the API, but never as `CanvasDoc`: `library.canvases.get` returns a versioned Canvas DTO of nodes and edges, and six rows (`library.canvases.nodes.add`, `.update`, `.remove`, `library.canvases.edges.add`, `.update`, `.remove`) write one node or edge at a time. The reason in the first Consequence still holds: the DTO is mapped from `CanvasDoc` in `src/features/plugins/canvas.ts`, so the internal shape can change behind it.
