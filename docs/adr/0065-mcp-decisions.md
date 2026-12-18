@@ -230,11 +230,29 @@ The canWrite null branch in the endpoint handler in plugins/maibuk-mcp/plugin.ts
 
 Governs: `plugins/maibuk-mcp/plugin.ts`
 
-### Canvas search hits name the Canvas alone because no read tool takes a card
+### Canvas search hits name the node because read_canvas takes one
 
-searchLine in plugins/maibuk-mcp/search.ts prints a Canvas hit with its Canvas reference, title, count, and snippet, and no card reference. Canvas content is not part of the Plugin API, which exposes Canvas metadata only, so no MCP read tool takes a card. Emitting a card reference gives the Agent an id no tool accepts.
+searchLine in plugins/maibuk-mcp/search.ts prints a Canvas hit with its Canvas reference, title, count, and snippet, and appends the node's short id when the hit carries a `cardId`. The short id is the one `nodeShortId` gives against every node id of that Canvas, which is the one `read_canvas` prints, so an Agent feeds the Canvas and node from a hit straight to `read_canvas`. A title hit has no `cardId` and prints no node reference. The earlier reason for leaving the reference out (no read tool took one) ended when `library.canvases.get` put Canvas nodes on the Plugin API (ADR 0022 amendment, #1457).
 
 Governs: `plugins/maibuk-mcp/search.ts`
+
+### read_canvas withholds Canvas Widget HTML unless includeWidgetHtml is true
+
+readCanvas in plugins/maibuk-mcp/canvas.ts prints a Canvas Widget as its kind, id, position, size, `live`, and permissions. The stored HTML is raw and unsanitized, so it is code the author or another Agent wrote, and showing it by default hands that code to an Agent that only asked to read the Canvas. `includeWidgetHtml: true` returns it under a line that labels it untrusted code.
+
+Governs: `plugins/maibuk-mcp/canvas.ts`
+
+### read_canvas asks the host for Canvas Image src only when includeImageSrc is true
+
+readCanvas in plugins/maibuk-mcp/canvas.ts passes `includeImageSrc: true` to `library.canvases.get` only when the caller sets it, and prints each Canvas Image's data URL then. A data URL is megabytes of base64 that fills the Agent's window with no readable content, so the default call does not ask the host for it.
+
+Governs: `plugins/maibuk-mcp/canvas.ts`
+
+### read_canvas prints one line per node and Connection with short ids unique within the Canvas
+
+readCanvas in plugins/maibuk-mcp/canvas.ts prints each node as its glossary kind (Text Box, Canvas Label, Canvas Reference, Canvas Image, Canvas Widget), its short id, position, size where the node has one, and its content, then one line per Connection with both endpoint short ids, direction, caption, color, thickness, and line style. Short ids are disambiguated against the node ids of that Canvas alone, not the Library, so a node reference stays short and unambiguous in a Canvas of many nodes. The header carries Last Edited as an ISO date, which a Canvas write tool can take as its conflict token.
+
+Governs: `plugins/maibuk-mcp/canvas.ts`
 
 ### buildMcpServer runs fresh for every request because the SDK stateless legs share no protocol state
 
@@ -244,7 +262,7 @@ Governs: `plugins/maibuk-mcp/server.ts`
 
 ### itemOf keeps only the most specific item id for the Activity log
 
-itemOf in plugins/maibuk-mcp/server.ts returns a Note id in preference to a Chapter id in preference to a Book id, and nothing else from the tool arguments. No Chapter or Note text, title, find string, or tool output reaches the Activity log. Keeping the arguments themselves writes the author content into a log the page renders.
+itemOf in plugins/maibuk-mcp/server.ts returns a Note id in preference to a Chapter id in preference to a Book id in preference to a Canvas id, and nothing else from the tool arguments. No Chapter, Note, or Canvas text, title, HTML, find string, or tool output reaches the Activity log. Keeping the arguments themselves writes the author content into a log the page renders.
 
 Governs: `plugins/maibuk-mcp/server.ts`
 
@@ -295,9 +313,3 @@ Governs: `plugins/maibuk-mcp/test-support.ts`
 startHost in plugins/maibuk-mcp/test-support.ts starts the Plugin on a test host and returns without waiting for the stored Key, unlike connect in the same file. A start with the Library unavailable stores no Key until a request asks for one, the way the Tutorial leaves the Library. Waiting in startHost makes those suites exhaust the Key poll and throw instead of driving the first request.
 
 Governs: `plugins/maibuk-mcp/test-support.ts`
-
-### Amendment: the Plugin API now exposes Canvas content (2026-12-17)
-
-The ADR 0022 amendment (#1457) puts Canvas nodes on the Plugin API, and `library.search` results carry a `cardId` that matches a node id in `library.canvases.get`. The reason above no longer holds; the MCP Plugin keeps printing Canvas hits without a card reference until its own follow-up adds a tool that takes one.
-
-Governs: `plugins/maibuk-mcp/search.ts`
