@@ -108,6 +108,7 @@ interface SettingsStore extends Settings {
   setBackupListPageSize: (pageSize: number) => void;
   setLanguage: (language: Language) => void;
   setSpellCheckEnabled: (enabled: boolean) => void;
+  setDiagnosticLogEnabled: (enabled: boolean) => void;
   addCustomWord: (word: string) => void;
   removeCustomWord: (word: string) => void;
   setDictionaryOpenInBrowser: (enabled: boolean) => void;
@@ -391,6 +392,7 @@ export const useSettingsStore = create<SettingsStore>()(
         set({ language });
       },
       setSpellCheckEnabled: (spellCheckEnabled) => set({ spellCheckEnabled }),
+      setDiagnosticLogEnabled: (diagnosticLogEnabled) => set({ diagnosticLogEnabled }),
       setDictionaryOpenInBrowser: (dictionaryOpenInBrowser) => set({ dictionaryOpenInBrowser }),
       setShowInlineFootnotes: (showInlineFootnotes) => set({ showInlineFootnotes }),
       setShowOutlineRail: (showOutlineRail) => set({ showOutlineRail }),

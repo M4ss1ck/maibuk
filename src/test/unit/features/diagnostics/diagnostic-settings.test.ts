@@ -20,6 +20,6 @@ const { useSettingsStore } = await import("@/features/settings/store");
 describe("diagnosticLogEnabled", () => {
   it("is on by default and device local", () => {
     expect(useSettingsStore.getState().diagnosticLogEnabled).toBe(true);
-    expect(SETTINGS_KEY_ROWS.diagnosticLogEnabled).toBe("internal");
+    expect(SETTINGS_KEY_ROWS.diagnosticLogEnabled).toBe("diagnosticLogEnabled");
   });
 });

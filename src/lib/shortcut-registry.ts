@@ -358,6 +358,31 @@ export const COMMANDS = {
     contexts: ["settings"],
     defaults: [],
   },
+  "settings.diagnosticsPreview": {
+    labelKey: "settings.diagnostics.previewLabel",
+    contexts: ["settings"],
+    defaults: [],
+  },
+  "settings.diagnosticsCopy": {
+    labelKey: "settings.diagnostics.copyLabel",
+    contexts: ["settings"],
+    defaults: [],
+  },
+  "settings.diagnosticsSave": {
+    labelKey: "settings.diagnostics.saveLabel",
+    contexts: ["settings"],
+    defaults: [],
+  },
+  "settings.diagnosticsReport": {
+    labelKey: "settings.diagnostics.reportLabel",
+    contexts: ["settings"],
+    defaults: [],
+  },
+  "settings.diagnosticsClear": {
+    labelKey: "settings.diagnostics.clearLabel",
+    contexts: ["settings"],
+    defaults: [],
+  },
 
   "dictation.toggle": {
     labelKey: "dictation.toggle",

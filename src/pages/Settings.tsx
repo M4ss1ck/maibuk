@@ -10,6 +10,7 @@ import { GeneralSection } from "@/components/settings/GeneralSection";
 import { ShortcutsSection } from "@/components/settings/ShortcutsSection";
 import { SyncSection } from "@/components/settings/SyncSection";
 import { BackupsSection } from "@/components/settings/BackupsSection";
+import { DiagnosticsSection } from "@/components/settings/DiagnosticsSection";
 import { MetricsSettingsSection } from "@/components/settings/MetricsSettingsSection";
 import { EditorSection } from "@/components/settings/EditorSection";
 import { DictationSettingsSection } from "@/components/settings/DictationSettingsSection";
@@ -29,6 +30,7 @@ const SECTION_COMPONENTS = {
   shortcuts: ShortcutsSection,
   sync: SyncSection,
   backups: BackupsSection,
+  diagnostics: DiagnosticsSection,
   metrics: MetricsSettingsSection,
   editor: EditorSection,
   dictation: DictationSettingsSection,

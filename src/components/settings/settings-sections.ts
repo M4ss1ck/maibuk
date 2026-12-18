@@ -20,6 +20,7 @@ import { GENERAL_SECTION } from "@/components/settings/GeneralSection.rows";
 import { SHORTCUTS_SECTION } from "@/components/settings/ShortcutsSection.rows";
 import { SYNC_SECTION } from "@/components/settings/SyncSection.rows";
 import { BACKUP_SECTION } from "@/components/settings/BackupSection.rows";
+import { DIAGNOSTICS_SECTION } from "@/components/settings/DiagnosticsSection.rows";
 import { METRICS_SECTION } from "@/components/settings/MetricsSection.rows";
 import { EDITOR_SECTION } from "@/components/settings/EditorSection.rows";
 import { DICTATION_SECTION } from "@/components/settings/DictationSection.rows";
@@ -36,6 +37,7 @@ export const SETTINGS_SECTIONS = [
   SHORTCUTS_SECTION,
   SYNC_SECTION,
   BACKUP_SECTION,
+  DIAGNOSTICS_SECTION,
   METRICS_SECTION,
   EDITOR_SECTION,
   DICTATION_SECTION,
