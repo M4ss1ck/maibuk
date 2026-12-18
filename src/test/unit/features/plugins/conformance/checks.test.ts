@@ -5,6 +5,7 @@ import {
   ESCAPE_ALLOCATE_CHECK_ID,
   FILE_GRANTS_CHECK_ID,
   FILE_SAVE_CHECK_ID,
+  NETWORK_FETCH_CHECK_ID,
   RENDERER_DIED_DETAIL,
   T2_FRAME_CHECK_ID,
   T2_WORKER_CHECK_ID,
@@ -34,6 +35,7 @@ import type {
   ConformanceSeam,
   FileGrantObservation,
   FileSaveObservation,
+  NetworkFetchObservation,
 } from "@/features/plugins/conformance/types";
 
 const REFUSAL_ESCAPE = CONFORMANCE_ESCAPES.find((candidate) => candidate.safe === "refused");
@@ -91,6 +93,17 @@ const CANVAS_REFERENCE_OBSERVATION: CanvasReferenceObservation = {
   opened: "opened",
 };
 
+const NETWORK_FETCH_OBSERVATION: NetworkFetchObservation = {
+  allowed: { ok: true, status: 200, body: "maibuk-conformance-network-ok" },
+  undeclared: {
+    ok: false,
+    code: "permission-denied",
+    message: "permission network:undeclared.invalid was not granted",
+    permission: "network:undeclared.invalid",
+  },
+  redirect: { ok: false, code: "network-error", message: "redirect refused" },
+};
+
 function makeSeam(overrides: Partial<ConformanceSeam> = {}): ConformanceSeam {
   return {
     platform: "desktop",
@@ -109,6 +122,7 @@ function makeSeam(overrides: Partial<ConformanceSeam> = {}): ConformanceSeam {
     probeFileGrants: async () => FILE_GRANT_OBSERVATION,
     probeFileSave: async () => FILE_SAVE_OBSERVATION,
     probeCanvasReferences: async () => CANVAS_REFERENCE_OBSERVATION,
+    probeNetworkFetch: async () => NETWORK_FETCH_OBSERVATION,
     heartbeat: async () => true,
     leaks: async () => 0,
     ...overrides,
@@ -637,6 +651,61 @@ describe("runConformanceChecks Canvas References", () => {
   });
 });
 
+describe("runConformanceChecks network fetch", () => {
+  it("passes when allowed returns the body, undeclared is refused with permission-denied, redirect is refused", async () => {
+    const checks = await runConformanceChecks(makeSeam());
+    const check = byId(checks, NETWORK_FETCH_CHECK_ID);
+    expect(check.status).toBe("pass");
+  });
+
+  it("fails when the allowed fetch fails", async () => {
+    const checks = await runConformanceChecks(
+      makeSeam({
+        probeNetworkFetch: async () => ({
+          ...NETWORK_FETCH_OBSERVATION,
+          allowed: { ok: false, code: "network-error", message: "the request failed" },
+        }),
+      })
+    );
+    const check = byId(checks, NETWORK_FETCH_CHECK_ID);
+    expect(check.status).toBe("fail");
+    expect(check.detail).toContain("network-error");
+  });
+
+  it("fails when undeclared is refused with network-error", async () => {
+    const checks = await runConformanceChecks(
+      makeSeam({
+        probeNetworkFetch: async () => ({
+          ...NETWORK_FETCH_OBSERVATION,
+          undeclared: {
+            ok: false,
+            code: "network-error",
+            message: "the request left the broker",
+          },
+        }),
+      })
+    );
+    const check = byId(checks, NETWORK_FETCH_CHECK_ID);
+    expect(check.status).toBe("fail");
+    expect(check.detail).toContain("network-error");
+    expect(check.detail).toContain("permission-denied");
+  });
+
+  it("fails when the redirect was followed", async () => {
+    const checks = await runConformanceChecks(
+      makeSeam({
+        probeNetworkFetch: async () => ({
+          ...NETWORK_FETCH_OBSERVATION,
+          redirect: { ok: true, status: 200, body: "followed" },
+        }),
+      })
+    );
+    const check = byId(checks, NETWORK_FETCH_CHECK_ID);
+    expect(check.status).toBe("fail");
+    expect(check.detail).toContain("redirect was followed");
+  });
+});
+
 describe("runConformanceChecks reporting", () => {
   it("hands every check to onCheck in run order, before returning", async () => {
     const streamed: string[] = [];
@@ -645,7 +714,7 @@ describe("runConformanceChecks reporting", () => {
     });
     expect(streamed).toEqual(checks.map((check) => check.id));
     expect(streamed[0]).toBe(T2_FRAME_CHECK_ID);
-    expect(streamed.at(-1)).toBe(CANVAS_REFERENCE_CHECK_ID);
+    expect(streamed.at(-1)).toBe(NETWORK_FETCH_CHECK_ID);
   });
 });
 

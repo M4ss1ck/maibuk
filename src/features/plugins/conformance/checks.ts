@@ -9,6 +9,7 @@ import {
   CONFORMANCE_FILE_TAIL,
 } from "@/features/plugins/conformance/file-grants";
 import { CONFORMANCE_SAVE, CONFORMANCE_SAVE_HEX } from "@/features/plugins/conformance/file-save";
+import { NETWORK_FETCH_BODY } from "@/features/plugins/conformance/network-fetch";
 import {
   type CanvasReferenceObservation,
   type CommandObservation,
@@ -17,6 +18,7 @@ import {
   type ConformanceSeam,
   type FileGrantObservation,
   type FileSaveObservation,
+  type NetworkFetchObservation,
   T8_ALLOCATION_CAP_MB,
 } from "@/features/plugins/conformance/types";
 
@@ -37,6 +39,8 @@ export const FILE_GRANTS_CHECK_ID = "files-read-stat-release";
 export const FILE_SAVE_CHECK_ID = "files-save";
 
 export const CANVAS_REFERENCE_CHECK_ID = "canvas-reference-requests";
+
+export const NETWORK_FETCH_CHECK_ID = "network-fetch";
 
 const CANVAS_REFERENCE_ROW = { id: "one", title: "One" };
 
@@ -224,6 +228,49 @@ function canvasReferenceCheck(observation: CanvasReferenceObservation): Conforma
     : pass(CANVAS_REFERENCE_CHECK_ID, "list, resolve, and open agree with the fixture's one row");
 }
 
+function networkFetchCheck(observation: NetworkFetchObservation): ConformanceCheck {
+  const problems: string[] = [];
+  const { allowed, undeclared, redirect } = observation;
+  if (!allowed.ok) {
+    problems.push(`the allowed fetch failed with ${allowed.code}: ${allowed.message}`);
+  } else {
+    if (allowed.status !== 200) {
+      problems.push(`the allowed fetch answered ${allowed.status}, expected 200`);
+    }
+    if (allowed.body !== NETWORK_FETCH_BODY) {
+      problems.push(`the allowed fetch returned ${allowed.body}, expected ${NETWORK_FETCH_BODY}`);
+    }
+  }
+  if (undeclared.ok) {
+    problems.push(`the undeclared fetch was allowed with status ${undeclared.status}`);
+  } else {
+    if (undeclared.code !== "permission-denied") {
+      problems.push(`the undeclared fetch answered ${undeclared.code}, expected permission-denied`);
+    }
+    if (undeclared.permission !== "network:undeclared.invalid") {
+      problems.push(
+        `the undeclared fetch denied ${undeclared.permission ?? "nothing"}, expected network:undeclared.invalid`
+      );
+    }
+  }
+  if (redirect.ok) {
+    problems.push(`the redirect was followed with status ${redirect.status}`);
+  } else {
+    if (redirect.code !== "network-error") {
+      problems.push(`the redirect answered ${redirect.code}, expected network-error`);
+    }
+    if (redirect.message !== "redirect refused") {
+      problems.push(`the redirect said ${redirect.message}, expected redirect refused`);
+    }
+  }
+  return problems.length > 0
+    ? fail(NETWORK_FETCH_CHECK_ID, problems.join("; "))
+    : pass(
+        NETWORK_FETCH_CHECK_ID,
+        "the allowed fetch returned the body, the undeclared fetch was refused, and the redirect was refused"
+      );
+}
+
 export interface RunConformanceOptions {
   plan?: Exclude<ConformanceLaunchPlan, "launch-only">;
 }
@@ -336,6 +383,12 @@ export async function runConformanceChecks(
   await record(
     await measure(CANVAS_REFERENCE_CHECK_ID, async () =>
       canvasReferenceCheck(await seam.probeCanvasReferences())
+    )
+  );
+
+  await record(
+    await measure(NETWORK_FETCH_CHECK_ID, async () =>
+      networkFetchCheck(await seam.probeNetworkFetch())
     )
   );
 

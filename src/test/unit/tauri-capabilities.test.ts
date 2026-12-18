@@ -42,3 +42,34 @@ describe("tauri sql capabilities", () => {
     expect(plugins).not.toHaveProperty("sql");
   });
 });
+
+describe("tauri http capabilities", () => {
+  function httpEntry(file: string): unknown {
+    const permissions = (readJson(file).permissions ?? []) as unknown[];
+    return permissions.find(
+      (permission) =>
+        typeof permission === "object" &&
+        permission !== null &&
+        (permission as { identifier?: unknown }).identifier === "http:default"
+    );
+  }
+
+  it("grants Plugin network.fetch the same http scope on Android as on desktop", () => {
+    const desktop = httpEntry("src-tauri/capabilities/desktop.json");
+
+    expect(desktop).toEqual({
+      identifier: "http:default",
+      allow: [{ url: "https://*:*" }, { url: "http://*:*" }],
+    });
+    expect(httpEntry("src-tauri/capabilities/android.json")).toEqual(desktop);
+  });
+
+  it("pins the http npm package to the exact Rust crate version, since their IPC changes within a minor", () => {
+    const pkg = readJson("package.json") as { dependencies?: Record<string, string> };
+    const lock = readFileSync(join(process.cwd(), "src-tauri/Cargo.lock"), "utf-8");
+    const crate = lock.match(/name = "tauri-plugin-http"\nversion = "([^"]+)"/)?.[1];
+
+    expect(crate).toBeDefined();
+    expect(pkg.dependencies?.["@tauri-apps/plugin-http"]).toBe(crate);
+  });
+});

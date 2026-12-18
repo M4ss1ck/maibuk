@@ -184,9 +184,9 @@ impl AtomicStatement {
 }
 
 fn bind_value<'q>(
-    query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>>,
+    query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
     value: &serde_json::Value,
-) -> Option<sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>>> {
+) -> Option<sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>> {
     use serde_json::Value;
     Some(match value {
         Value::Null => query.bind(None::<String>),
@@ -242,7 +242,7 @@ pub async fn execute_atomic_on(
         if statement.sql().trim().is_empty() {
             continue;
         }
-        let mut query = sqlx::query(statement.sql());
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(statement.sql()));
         if let AtomicStatement::Bound { params, .. } = statement {
             for value in params {
                 match bind_value(query, value) {
@@ -438,7 +438,7 @@ mod tests {
         let pool = installed_pool(app.handle());
         tauri::async_runtime::block_on(async {
             let direct = format!("ATTACH '{}' AS x", outside.join("x.db").display());
-            assert!(sqlx::query(&direct).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(direct.as_str())).execute(&pool).await.is_err());
 
             let bound_path = outside.join("p.db").to_string_lossy().to_string();
             assert!(
@@ -450,10 +450,10 @@ mod tests {
             );
 
             let concat = format!("ATTACH '{}' || '.db' AS x", outside.join("c").display());
-            assert!(sqlx::query(&concat).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(concat.as_str())).execute(&pool).await.is_err());
 
             let uri = format!("ATTACH 'file:{}?mode=rwc' AS x", outside.join("u.db").display());
-            assert!(sqlx::query(&uri).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(uri.as_str())).execute(&pool).await.is_err());
 
             assert!(
                 sqlx::query("ATTACH ':memory:' AS m")
@@ -463,7 +463,7 @@ mod tests {
             );
 
             let vacuum_into = format!("VACUUM INTO '{}'", outside.join("y.db").display());
-            assert!(sqlx::query(&vacuum_into).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(vacuum_into.as_str())).execute(&pool).await.is_err());
         });
         assert!(outside_is_empty(&outside));
         std::fs::remove_dir_all(&dir).unwrap();
@@ -628,19 +628,19 @@ mod tests {
             let mut third = pool.acquire().await.unwrap();
             let attack = format!("ATTACH '{}' AS x", outside.join("x.db").display());
             assert!(
-                sqlx::query(&attack)
+                sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
                     .execute(&mut *first)
                     .await
                     .is_err()
             );
             assert!(
-                sqlx::query(&attack)
+                sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
                     .execute(&mut *second)
                     .await
                     .is_err()
             );
             assert!(
-                sqlx::query(&attack)
+                sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
                     .execute(&mut *third)
                     .await
                     .is_err()
@@ -1074,7 +1074,7 @@ mod tests {
         tauri::async_runtime::block_on(async {
             let target = outside.join("evil.db").display().to_string();
             assert!(
-                sqlx::query(&format!("PRAGMA temp_store_directory = '{target}'"))
+                sqlx::query(sqlx::AssertSqlSafe(format!("PRAGMA temp_store_directory = '{target}'")))
                     .execute(&pool)
                     .await
                     .is_err()

@@ -1,4 +1,12 @@
-import { CONFORMANCE_COLLECTOR_PATHS } from "@/features/plugins/conformance/reporter";
+import {
+  NETWORK_FETCH_BODY,
+  NETWORK_FETCH_OK_PATH,
+  NETWORK_FETCH_REDIRECT_PATH,
+} from "@/features/plugins/conformance/network-fetch";
+import {
+  CONFORMANCE_COLLECTOR_BASE_URL,
+  CONFORMANCE_COLLECTOR_PATHS,
+} from "@/features/plugins/conformance/reporter";
 import type {
   ConformanceCheck,
   ConformanceEngine,
@@ -29,6 +37,7 @@ export interface CollectorState {
 export interface CollectorReply {
   status: number;
   body?: unknown;
+  headers?: Record<string, string>;
 }
 
 export interface CollectorContractEntry {
@@ -43,6 +52,8 @@ export const CONFORMANCE_COLLECTOR_CONTRACT: readonly CollectorContractEntry[] =
   { method: "POST", path: CONFORMANCE_COLLECTOR_PATHS.done },
   { method: "POST", path: CONFORMANCE_COLLECTOR_PATHS.heartbeat },
   { method: "GET", path: CONFORMANCE_COLLECTOR_PATHS.leaks },
+  { method: "GET", path: NETWORK_FETCH_OK_PATH },
+  { method: "GET", path: NETWORK_FETCH_REDIRECT_PATH },
 ];
 
 export function initialCollectorState(): CollectorState {
@@ -157,6 +168,18 @@ export function applyCollectorRequest(
   }
   if (method === "GET" && path === paths.leaks) {
     return { state: next, reply: { status: 200, body: { count: next.leaks } } };
+  }
+  if (method === "GET" && path === NETWORK_FETCH_OK_PATH) {
+    return { state: next, reply: { status: 200, body: NETWORK_FETCH_BODY } };
+  }
+  if (method === "GET" && path === NETWORK_FETCH_REDIRECT_PATH) {
+    return {
+      state: next,
+      reply: {
+        status: 302,
+        headers: { location: `${CONFORMANCE_COLLECTOR_BASE_URL}${NETWORK_FETCH_OK_PATH}` },
+      },
+    };
   }
   return { state: next, reply: { status: 404, body: { error: "not the conformance contract" } } };
 }

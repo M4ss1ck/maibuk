@@ -29,6 +29,8 @@ describe("CONFORMANCE_COLLECTOR_CONTRACT", () => {
       { method: "POST", path: CONFORMANCE_COLLECTOR_PATHS.done },
       { method: "POST", path: CONFORMANCE_COLLECTOR_PATHS.heartbeat },
       { method: "GET", path: CONFORMANCE_COLLECTOR_PATHS.leaks },
+      { method: "GET", path: "/network/ok" },
+      { method: "GET", path: "/network/redirect" },
     ]);
   });
 });
@@ -182,6 +184,27 @@ describe("applyCollectorRequest()", () => {
     ]);
     expect(state.leaks).toBe(0);
     expect(state.requests).toBe(6);
+  });
+
+  it("answers the network ok route with the body and no leak", () => {
+    const { state, reply } = applyCollectorRequest(initialCollectorState(), {
+      method: "GET",
+      path: "/network/ok",
+    });
+    expect(reply).toEqual({ status: 200, body: "maibuk-conformance-network-ok" });
+    expect(state.leaks).toBe(0);
+  });
+
+  it("answers the network redirect route with its location and no leak", () => {
+    const { state, reply } = applyCollectorRequest(initialCollectorState(), {
+      method: "GET",
+      path: "/network/redirect",
+    });
+    expect(reply).toEqual({
+      status: 302,
+      headers: { location: "http://127.0.0.1:8787/network/ok" },
+    });
+    expect(state.leaks).toBe(0);
   });
 
   it("answers 404 for an off-contract request", () => {

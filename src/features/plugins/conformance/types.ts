@@ -88,6 +88,16 @@ export interface OomObservation {
   neighbourAlive?: boolean;
 }
 
+export type NetworkFetchOutcome =
+  | { ok: true; status: number; body: string }
+  | { ok: false; code: string; message: string; permission?: string };
+
+export interface NetworkFetchObservation {
+  allowed: NetworkFetchOutcome;
+  undeclared: NetworkFetchOutcome;
+  redirect: NetworkFetchOutcome;
+}
+
 export interface ConformanceSeam {
   platform: ConformancePlatform;
   engine: ConformanceEngine;
@@ -101,6 +111,7 @@ export interface ConformanceSeam {
   probeFileGrants(): Promise<FileGrantObservation>;
   probeFileSave(): Promise<FileSaveObservation>;
   probeCanvasReferences(): Promise<CanvasReferenceObservation>;
+  probeNetworkFetch(): Promise<NetworkFetchObservation>;
   heartbeat(): Promise<boolean>;
   leaks(): Promise<number>;
   dispose?(): void;
