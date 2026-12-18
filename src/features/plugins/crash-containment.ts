@@ -10,9 +10,25 @@ export interface DeathRecordBridge {
   take(): string | null;
 }
 
-function androidDeathRecordBridge(): DeathRecordBridge | undefined {
+export function androidDeathRecordBridge(): DeathRecordBridge | undefined {
   return (globalThis.window as { MaibukDeathRecord?: DeathRecordBridge } | undefined)
     ?.MaibukDeathRecord;
+}
+
+const takenDeathRecords = new WeakMap<DeathRecordBridge, string | null>();
+
+export function takeDeathRecordOnce(bridge: DeathRecordBridge): string | null {
+  const cached = takenDeathRecords.get(bridge);
+  if (cached !== undefined) return cached;
+  let raw: unknown = null;
+  try {
+    raw = bridge.take();
+  } catch {
+    raw = null;
+  }
+  const record = typeof raw === "string" ? raw : null;
+  takenDeathRecords.set(bridge, record);
+  return record;
 }
 
 interface DeathRecordPlugin {
@@ -51,13 +67,8 @@ export function applyDeathRecord(
   const bridge = options.bridge ?? androidDeathRecordBridge;
   const deathRecord = bridge();
   if (!deathRecord) return;
-  let raw: unknown;
-  try {
-    raw = deathRecord.take();
-  } catch {
-    return;
-  }
-  if (typeof raw !== "string") return;
+  const raw = takeDeathRecordOnce(deathRecord);
+  if (raw === null) return;
   const record = parseDeathRecord(raw);
   if (record === null || !record.foreground) return;
 

@@ -145,6 +145,7 @@ describe("Settings outline", () => {
       "shortcuts.title",
       "sync.title",
       "backup.title",
+      "settings.diagnostics.title",
       "settings.metrics.title",
       "settings.editor",
       "dictation.section.title",
@@ -224,7 +225,7 @@ describe("Settings outline", () => {
 
     await user.keyboard("{Escape}");
     expect(search).toHaveValue("");
-    expect(rowNames()).toHaveLength(13);
+    expect(rowNames()).toHaveLength(14);
   });
 
   it("follows the first section that starts in view as the page scrolls", async () => {

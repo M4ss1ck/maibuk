@@ -7,6 +7,12 @@ const mockDeleteRemoteNote = vi.hoisted(() => vi.fn());
 const mockMarkTombstonePushed = vi.hoisted(() => vi.fn());
 const mockClearSyncBase = vi.hoisted(() => vi.fn());
 const mockListPendingTombstones = vi.hoisted(() => vi.fn());
+const mockRecordDiagnostic = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock("../../../../features/diagnostics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/diagnostics")>();
+  return { ...actual, recordDiagnostic: mockRecordDiagnostic };
+});
 
 vi.mock("../../../../features/sync/tombstones", () => ({
   listPendingTombstones: mockListPendingTombstones,

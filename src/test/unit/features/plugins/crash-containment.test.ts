@@ -152,6 +152,18 @@ describe("Plugin crash containment (#927)", () => {
     expect(take).toHaveBeenCalledTimes(2);
   });
 
+  it("shares one take() across applyDeathRecord calls on the same bridge object", async () => {
+    const take = vi.fn(() => recordJson());
+    vi.resetModules();
+    const { applyDeathRecord } = await import("@/features/plugins/crash-containment");
+    const bridgeObject = { take };
+
+    applyDeathRecord({ bridge: () => bridgeObject });
+    applyDeathRecord({ bridge: () => bridgeObject });
+
+    expect(take).toHaveBeenCalledTimes(1);
+  });
+
   it("withdraws the blamed Plugin's System Notifications, and only the blamed one", async () => {
     approve("alpha");
     approve("idle");

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "@/App";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { ingestDeathRecord, installUnhandledErrorHandlers } from "@/features/diagnostics";
 import { AppSettingsProvider } from "@/features/settings";
 import { seedPluginSidebarFromSnapshot } from "@/features/plugins/sidebar-snapshot";
 import { IS_ANDROID, IS_DESKTOP, IS_WEB } from "@/lib/platform";
@@ -14,6 +15,9 @@ import "@/i18n";
 seedPluginSidebarFromSnapshot();
 
 captureStartupScreen();
+
+installUnhandledErrorHandlers();
+void ingestDeathRecord();
 
 const router = createBrowserRouter([
   {

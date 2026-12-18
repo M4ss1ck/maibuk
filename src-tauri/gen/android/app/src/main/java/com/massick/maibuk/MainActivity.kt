@@ -46,6 +46,12 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(pluginActivity, "MaibukPluginActivity")
     webView.addJavascriptInterface(systemBars, "MaibukSystemBars")
     webView.addJavascriptInterface(volumeKeys, "MaibukVolumeKeys")
+    webView.addJavascriptInterface(
+      WebViewDebugging(
+        apply = { on -> runOnUiThread { WebView.setWebContentsDebuggingEnabled(on) } },
+      ),
+      "MaibukWebViewDebugging",
+    )
     val deathRecords = getSharedPreferences(DEATH_RECORD_PREFS, MODE_PRIVATE)
     webView.addJavascriptInterface(
       DeathRecordBridge(

@@ -222,6 +222,7 @@ export interface Settings {
   metrics: MetricsSettings;
 
   autoSync: boolean;
+  diagnosticLogEnabled: boolean;
 }
 
 export const PASTE_STRUCTURAL_OPTION_KEYS: PasteStructuralOptionKey[] = [

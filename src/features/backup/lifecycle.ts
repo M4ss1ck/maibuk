@@ -3,6 +3,7 @@ import { waitForDatabaseReady } from "@/lib/db";
 import { useSettingsStore } from "@/features/settings/store";
 import { BackupService } from "@/features/backup/backup-service";
 import { isTutorialLibraryActive } from "@/features/tutorial/library-switch";
+import { errorFields, recordDiagnostic } from "@/features/diagnostics";
 
 let dailyBackupStarted = false;
 let launchBackupSettled = false;
@@ -46,6 +47,11 @@ export async function createPreRestoreBackupOrThrow(): Promise<void> {
     if (error instanceof Error && error.message === "BACKUP_EMPTY") {
       return;
     }
+    void recordDiagnostic({
+      kind: "backup-failure",
+      trigger: "pre-restore",
+      ...errorFields(error),
+    });
     throw error;
   }
 }
@@ -62,6 +68,9 @@ export async function createDailyBackup(): Promise<void> {
     await service.pruneBackups(retention);
   } catch (error) {
     console.warn("Failed to create daily backup:", error);
+    if (!(error instanceof Error && error.message === "BACKUP_EMPTY")) {
+      void recordDiagnostic({ kind: "backup-failure", trigger: "daily", ...errorFields(error) });
+    }
   }
 }
 
@@ -76,6 +85,9 @@ export async function runBackgroundBackup(): Promise<void> {
     await service.pruneBackups(getRetention());
   } catch (error) {
     console.warn("Failed to create background backup:", error);
+    if (!(error instanceof Error && error.message === "BACKUP_EMPTY")) {
+      void recordDiagnostic({ kind: "backup-failure", trigger: "close", ...errorFields(error) });
+    }
   }
 }
 

@@ -83,6 +83,7 @@ import { benchMarksEnabled, pluginHeartbeatMissMarkName } from "@/lib/bench-mark
 import { waitForDatabaseReady } from "@/lib/db";
 import { getPluginDirectory } from "@/lib/platform";
 import { PLUGIN_MIGRATE_DATA_REQUEST } from "@/plugin-sdk/protocol";
+import { recordDiagnostic } from "@/features/diagnostics";
 
 export const HEARTBEAT_INTERVAL_MS = 1_000;
 export const HEARTBEAT_MISS_LIMIT = 5;
@@ -350,6 +351,10 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     }, RESTART_DELAY_MS);
   }
 
+  function recordPluginStopped(entry: Entry, reason: PluginLifecycleStopReason): void {
+    void recordDiagnostic({ kind: "plugin-stopped", pluginId: entry.installed.pluginId, reason });
+  }
+
   function stopEntry(entry: Entry, reason: PluginLifecycleStopReason): void {
     if (entry.state.status === "stopped") return;
     const wasStarting = entry.state.status === "starting";
@@ -359,6 +364,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.pendingStart = null;
     clearTimers(entry);
     setState(entry, { status: "stopped", reason, refusal: null });
+    recordPluginStopped(entry, reason);
     runtime?.stop();
     if (!wasStarting) applyStopPolicy(entry, reason);
   }
@@ -381,6 +387,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
     entry.pendingStart = null;
     clearTimers(entry);
     setState(entry, { status: "stopped", reason, refusal });
+    recordPluginStopped(entry, reason);
     applyStopPolicy(entry, reason);
   }
 

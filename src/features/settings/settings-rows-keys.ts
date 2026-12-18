@@ -58,4 +58,5 @@ export const SETTINGS_KEY_ROWS = {
   promptMarkdownOnPaste: "pasteCleanupPromptMarkdown",
   metrics: "metricsWriting",
   autoSync: "syncAutoSync",
+  diagnosticLogEnabled: "diagnosticLogEnabled",
 } as const satisfies Record<keyof Settings, SettingsRowId | "internal">;

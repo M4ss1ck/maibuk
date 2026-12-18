@@ -329,4 +329,13 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
   );
 
   await ensureSearchSchema(adapter);
+
+  await adapter.execute(`
+    CREATE TABLE IF NOT EXISTS diagnostic_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      data TEXT NOT NULL
+    )
+  `);
 }

@@ -108,6 +108,7 @@ interface SettingsStore extends Settings {
   setBackupListPageSize: (pageSize: number) => void;
   setLanguage: (language: Language) => void;
   setSpellCheckEnabled: (enabled: boolean) => void;
+  setDiagnosticLogEnabled: (enabled: boolean) => void;
   addCustomWord: (word: string) => void;
   removeCustomWord: (word: string) => void;
   setDictionaryOpenInBrowser: (enabled: boolean) => void;
@@ -263,6 +264,7 @@ const defaultSettings: Settings = {
     enabled: { ...DEFAULT_METRICS_SETTINGS.enabled },
   },
   autoSync: true,
+  diagnosticLogEnabled: true,
 };
 
 export function normalizePasteCleanup(value: unknown): PasteCleanupSettings {
@@ -390,6 +392,7 @@ export const useSettingsStore = create<SettingsStore>()(
         set({ language });
       },
       setSpellCheckEnabled: (spellCheckEnabled) => set({ spellCheckEnabled }),
+      setDiagnosticLogEnabled: (diagnosticLogEnabled) => set({ diagnosticLogEnabled }),
       setDictionaryOpenInBrowser: (dictionaryOpenInBrowser) => set({ dictionaryOpenInBrowser }),
       setShowInlineFootnotes: (showInlineFootnotes) => set({ showInlineFootnotes }),
       setShowOutlineRail: (showOutlineRail) => set({ showOutlineRail }),

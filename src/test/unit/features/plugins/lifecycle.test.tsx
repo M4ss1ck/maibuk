@@ -73,6 +73,13 @@ import {
   type FakePluginFrame,
 } from "@/test/support/plugin-fixtures";
 
+const mockRecordDiagnostic = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock("@/features/diagnostics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/diagnostics")>();
+  return { ...actual, recordDiagnostic: mockRecordDiagnostic };
+});
+
 const realSetTimeout = globalThis.setTimeout;
 
 function flushTasks(): Promise<void> {
@@ -829,6 +836,45 @@ describe("Plugin lifecycle: stop reasons", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("records a plugin-stopped event with only pluginId and reason", async () => {
+    const h = await createHarness({ approved: [makePlugin("alpha")] });
+    await launchAll(h);
+
+    h.lifecycle.stop("alpha", "crashed");
+    await advance(0);
+
+    expect(mockRecordDiagnostic).toHaveBeenLastCalledWith({
+      kind: "plugin-stopped",
+      pluginId: "alpha",
+      reason: "crashed",
+    });
+  });
+
+  it("records a plugin-stopped event when a Plugin fails to start on a Worker error", async () => {
+    const h = await createHarness({ approved: [makePlugin("alpha")], deferReady: true });
+    render(<ToastViewport />);
+    const launching = h.lifecycle.launch();
+    await advanceUntil(
+      () => Boolean(h.framesFor("alpha")[0]?.entryUrl),
+      'the "alpha" Worker starting'
+    );
+
+    h.framesFor("alpha")[0].signalError("boom");
+    await advance(0);
+
+    expect(h.lifecycle.state("alpha")).toEqual({
+      status: "stopped",
+      reason: "crashed",
+      refusal: { code: "worker-error", message: "boom" },
+    });
+    expect(mockRecordDiagnostic).toHaveBeenLastCalledWith({
+      kind: "plugin-stopped",
+      pluginId: "alpha",
+      reason: "crashed",
+    });
+    await advanceUntilSettled(launching, "lifecycle.launch()");
+  });
+
   it("stops a Plugin that missed the startup limit, with the startup reason", async () => {
     const h = await createHarness({ approved: [makePlugin("slow")], deferReady: true });
     render(<ToastViewport />);
@@ -850,6 +896,11 @@ describe("Plugin lifecycle: stop reasons", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "slow took too long to start and was stopped."
     );
+    expect(mockRecordDiagnostic).toHaveBeenLastCalledWith({
+      kind: "plugin-stopped",
+      pluginId: "slow",
+      reason: "startup-timeout",
+    });
     await advanceUntilSettled(launching, "lifecycle.launch()");
   });
 });

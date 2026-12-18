@@ -1,4 +1,12 @@
-import { decideSyncAction } from "@/features/sync/sync-decision";
+import {
+  errorFields,
+  recordDiagnostic,
+  type DiagnosticSyncEntityType,
+  type SyncItemChoice,
+  type SyncItemDecision,
+  type SyncItemDiagnosticEvent,
+} from "@/features/diagnostics";
+import { decideSyncAction, type SyncBase } from "@/features/sync/sync-decision";
 import { clearSyncBase, getSyncBase, setSyncBase } from "@/features/sync/sync-state";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
 import { isContentSizeLimitError } from "@/features/sync/client";
@@ -51,6 +59,71 @@ export interface EntitySyncContext {
   ensureBackup(): Promise<void>;
   emitLog(entry: Omit<SyncLogEntry, "id" | "timestamp">): void;
   queueRemoteDeletionReview(item: SyncDeletionReviewItem): void;
+  onItemDecision?(decision: SyncItemDecision): void;
+}
+
+interface ItemDiagnostic {
+  decision: SyncItemDecision;
+  choice?: SyncItemChoice;
+  errorCode?: string;
+}
+
+interface ItemSyncResult {
+  action: SyncAction;
+  diagnostic?: ItemDiagnostic;
+  base?: SyncBase | null;
+}
+
+interface ItemDiagnosticFields extends ItemDiagnostic {
+  entityType: DiagnosticSyncEntityType;
+  entityId: string;
+  localChecksum?: string;
+  base?: SyncBase | null;
+  remoteChecksum?: string;
+}
+
+type ItemDecisionListener = (decision: SyncItemDecision) => void;
+
+const CHECKSUM_HEX_PATTERN = /^[0-9a-f]{8,}$/;
+
+function checksumPrefix(checksum: string | null | undefined): string | undefined {
+  return typeof checksum === "string" && CHECKSUM_HEX_PATTERN.test(checksum)
+    ? checksum.slice(0, 8)
+    : undefined;
+}
+
+async function recordItemDiagnostic(
+  onItemDecision: ItemDecisionListener | undefined,
+  fields: ItemDiagnosticFields
+): Promise<void> {
+  onItemDecision?.(fields.decision);
+  const event: SyncItemDiagnosticEvent = {
+    kind: "sync-item",
+    entityType: fields.entityType,
+    entityId: fields.entityId,
+    decision: fields.decision,
+  };
+  if (fields.choice !== undefined) event.choice = fields.choice;
+  const localChecksum = checksumPrefix(fields.localChecksum);
+  if (localChecksum !== undefined) event.localChecksum = localChecksum;
+  const baseLocalChecksum = checksumPrefix(fields.base?.localChecksum);
+  if (baseLocalChecksum !== undefined) event.baseLocalChecksum = baseLocalChecksum;
+  const baseRemoteChecksum = checksumPrefix(fields.base?.remoteChecksum);
+  if (baseRemoteChecksum !== undefined) event.baseRemoteChecksum = baseRemoteChecksum;
+  const remoteChecksum = checksumPrefix(fields.remoteChecksum);
+  if (remoteChecksum !== undefined) event.remoteChecksum = remoteChecksum;
+  if (fields.errorCode !== undefined) event.errorCode = fields.errorCode;
+  await recordDiagnostic(event);
+}
+
+function errorDiagnostic(error: unknown): ItemDiagnostic {
+  const { errorCode } = errorFields(error);
+  return errorCode === undefined ? { decision: "error" } : { decision: "error", errorCode };
+}
+
+function conflictChoiceDiagnostic(result: ItemSyncResult, choice: SyncItemChoice): ItemSyncResult {
+  if (result.diagnostic?.decision === "error") return result;
+  return { ...result, diagnostic: { decision: "conflict", choice } };
 }
 
 export function canPull(direction: SyncDirection): boolean {
@@ -132,7 +205,7 @@ interface RemoteDeletionContext<TSnapshot> {
 async function removeDeletedElsewhere<TSnapshot>(
   ctx: EntitySyncContext,
   deletionCtx: RemoteDeletionContext<TSnapshot>
-): Promise<SyncAction> {
+): Promise<ItemSyncResult> {
   const { adapter, entityId, title } = deletionCtx;
   await ctx.ensureBackup();
   await adapter.removeLocal(entityId);
@@ -144,20 +217,21 @@ async function removeDeletedElsewhere<TSnapshot>(
     entityType: adapter.entityType,
     entityId,
   });
-  return "pulled";
+  return { action: "pulled", diagnostic: { decision: "pull" } };
 }
 
 async function resolveRemoteDeletion<TSnapshot>(
   ctx: EntitySyncContext,
   deletionCtx: RemoteDeletionContext<TSnapshot>,
-  revive: (remoteId: string) => Promise<SyncAction>,
+  revive: (remoteId: string) => Promise<ItemSyncResult>,
   canPushItem: boolean
-): Promise<SyncAction> {
+): Promise<ItemSyncResult> {
   const { adapter, entityId, title, localChecksum, localUpdatedAt, deletion } = deletionCtx;
   const { label } = adapter;
   const { options } = ctx;
   const base = await getSyncBase(adapter.entityType, entityId);
   const editedHere = !base || base.localChecksum !== localChecksum;
+  const finish = (result: ItemSyncResult): ItemSyncResult => ({ ...result, base });
 
   if (!editedHere || options.direction === "pull") {
     if (!canPull(options.direction)) {
@@ -168,7 +242,7 @@ async function resolveRemoteDeletion<TSnapshot>(
         entityType: adapter.entityType,
         entityId,
       });
-      return "skipped";
+      return finish({ action: "skipped", diagnostic: { decision: "review" } });
     }
 
     const reviewId = tombstoneId(adapter.entityType, entityId);
@@ -189,7 +263,7 @@ async function resolveRemoteDeletion<TSnapshot>(
         entityType: adapter.entityType,
         entityId,
       });
-      return "skipped";
+      return finish({ action: "skipped", diagnostic: { decision: "review" } });
     }
 
     await flushPendingEdits();
@@ -201,9 +275,9 @@ async function resolveRemoteDeletion<TSnapshot>(
         entityType: adapter.entityType,
         entityId,
       });
-      return "deferred";
+      return finish({ action: "deferred", diagnostic: { decision: "deferred" } });
     }
-    return removeDeletedElsewhere(ctx, deletionCtx);
+    return finish(await removeDeletedElsewhere(ctx, deletionCtx));
   }
 
   if (!canPushItem) {
@@ -214,7 +288,7 @@ async function resolveRemoteDeletion<TSnapshot>(
       entityType: adapter.entityType,
       entityId,
     });
-    return removeDeletedElsewhere(ctx, deletionCtx);
+    return finish(await removeDeletedElsewhere(ctx, deletionCtx));
   }
 
   ctx.emitLog({
@@ -235,7 +309,12 @@ async function resolveRemoteDeletion<TSnapshot>(
     remoteDeleted: true,
   });
 
-  if (choice === "cancel") return "cancelled";
+  if (choice === "cancel") {
+    return finish({
+      action: "cancelled",
+      diagnostic: { decision: "cancelled", choice: "cancel" },
+    });
+  }
   if (choice === "skip") {
     ctx.emitLog({
       level: "warning",
@@ -244,10 +323,15 @@ async function resolveRemoteDeletion<TSnapshot>(
       entityType: adapter.entityType,
       entityId,
     });
-    return "deferred";
+    return finish({
+      action: "deferred",
+      diagnostic: { decision: "deferred", choice: "skip" },
+    });
   }
-  if (choice === "push") return revive(deletion.remoteId);
-  return removeDeletedElsewhere(ctx, deletionCtx);
+  if (choice === "push") {
+    return finish(conflictChoiceDiagnostic(await revive(deletion.remoteId), "push"));
+  }
+  return finish(conflictChoiceDiagnostic(await removeDeletedElsewhere(ctx, deletionCtx), "pull"));
 }
 
 export interface BatchSeen {
@@ -262,192 +346,249 @@ export async function syncEntity<TSnapshot>(
   seen: BatchSeen,
   precomputedLocalUpdatedAt?: number
 ): Promise<SyncAction> {
-  assertOnline();
-  const { options, onConflict } = ctx;
+  let itemLocalChecksum: string | undefined;
+  let itemBase: SyncBase | null | undefined;
+  let itemRemoteChecksum: string | undefined;
 
-  const { json, checksum: localChecksum } = await adapter.snapshotChecksums(id);
-  const title = await adapter.getTitle(id);
-  const canPushItem = adapter.canPush ? await adapter.canPush(id) : true;
-  const localUpdatedAt = precomputedLocalUpdatedAt ?? (await adapter.getLocalUpdatedAt(id));
+  const run = async (): Promise<ItemSyncResult> => {
+    assertOnline();
+    const { options, onConflict } = ctx;
 
-  const remote = seen.remotes.find((r) => r.entityId === id);
+    const snapshot = await adapter.snapshotChecksums(id);
+    const json = snapshot.json;
+    const localChecksum = snapshot.checksum;
+    itemLocalChecksum = localChecksum;
+    const title = await adapter.getTitle(id);
+    const canPushItem = adapter.canPush ? await adapter.canPush(id) : true;
+    const localUpdatedAt = precomputedLocalUpdatedAt ?? (await adapter.getLocalUpdatedAt(id));
 
-  function logPushRefused(): void {
-    ctx.emitLog({
-      level: "warning",
-      event: "skip",
-      message: `Skipped ${adapter.entityType} ${displayTitle(title)}: it uses a newer format than this device understands and will not be uploaded`,
-      entityType: adapter.entityType,
-      entityId: id,
-    });
-  }
+    const remote = seen.remotes.find((r) => r.entityId === id);
+    itemRemoteChecksum = remote?.checksum;
 
-  const push = async (remoteId?: string): Promise<SyncAction> => {
-    if (!canPushItem) {
-      logPushRefused();
-      return "skipped";
-    }
-    const encrypted = await encryptToBuffer(json, ctx.passphrase);
-    const blob = new Blob([encrypted]);
-    try {
-      await ctx.remote.pushBlob(adapter.entityType, id, blob, localChecksum, remoteId);
-    } catch (error) {
-      if (isContentSizeLimitError(error)) {
-        ctx.emitLog({
-          level: "error",
-          event: "error",
-          message: `${adapter.label} "${displayTitle(title)}" exceeds the sync server's 50 MB limit and was not uploaded`,
-          entityType: adapter.entityType,
-          entityId: id,
-        });
-        return "skipped";
-      }
-      throw error;
-    }
-    await setSyncBase(adapter.entityType, id, {
-      localChecksum,
-      remoteChecksum: localChecksum,
-    });
-    ctx.emitLog({
-      level: "success",
-      event: "push",
-      message: `Pushed ${adapter.entityType} ${displayTitle(title)}`,
-      entityType: adapter.entityType,
-      entityId: id,
-    });
-    return "pushed";
-  };
-
-  if (!remote) {
-    const deletion = seen.deletions.find((d) => d.entityId === id);
-    if (deletion) {
-      return resolveRemoteDeletion(
-        ctx,
-        { adapter, entityId: id, title, localChecksum, localUpdatedAt, deletion },
-        push,
-        canPushItem
-      );
-    }
-    if (!canPush(options.direction)) {
+    function logPushRefused(): void {
       ctx.emitLog({
-        level: "info",
+        level: "warning",
         event: "skip",
-        message: `Skipped local-only ${adapter.entityType} ${displayTitle(title)} in pull-only sync`,
+        message: `Skipped ${adapter.entityType} ${displayTitle(title)}: it uses a newer format than this device understands and will not be uploaded`,
         entityType: adapter.entityType,
         entityId: id,
       });
-      return "skipped";
     }
-    return push();
-  }
 
-  const base = await getSyncBase(adapter.entityType, id);
+    const push = async (remoteId?: string): Promise<ItemSyncResult> => {
+      if (!canPushItem) {
+        logPushRefused();
+        return { action: "skipped", diagnostic: { decision: "deferred" } };
+      }
+      const encrypted = await encryptToBuffer(json, ctx.passphrase);
+      const blob = new Blob([encrypted]);
+      try {
+        await ctx.remote.pushBlob(adapter.entityType, id, blob, localChecksum, remoteId);
+      } catch (error) {
+        if (isContentSizeLimitError(error)) {
+          ctx.emitLog({
+            level: "error",
+            event: "error",
+            message: `${adapter.label} "${displayTitle(title)}" exceeds the sync server's 50 MB limit and was not uploaded`,
+            entityType: adapter.entityType,
+            entityId: id,
+          });
+          return { action: "skipped", diagnostic: errorDiagnostic(error) };
+        }
+        throw error;
+      }
+      await setSyncBase(adapter.entityType, id, {
+        localChecksum,
+        remoteChecksum: localChecksum,
+      });
+      ctx.emitLog({
+        level: "success",
+        event: "push",
+        message: `Pushed ${adapter.entityType} ${displayTitle(title)}`,
+        entityType: adapter.entityType,
+        entityId: id,
+      });
+      return { action: "pushed", diagnostic: { decision: "push" } };
+    };
 
-  if (
-    !base &&
-    remote.checksum !== localChecksum &&
-    remote.checksum === (await adapter.legacyRawChecksum(json))
-  ) {
-    await setSyncBase(adapter.entityType, id, {
-      localChecksum,
-      remoteChecksum: remote.checksum,
-    });
-    ctx.emitLog({
-      level: "info",
-      event: "skip",
-      message: `Skipped unchanged ${adapter.entityType} ${displayTitle(title)}`,
-      entityType: adapter.entityType,
-      entityId: id,
-    });
-    return "skipped";
-  }
+    const pull = async (remoteMeta: RemoteItemMeta): Promise<ItemSyncResult> => {
+      const action = await pullEntity(adapter, id, remoteMeta, ctx, {
+        title,
+        remoteOnly: false,
+      });
+      return action === "pulled"
+        ? { action, diagnostic: { decision: "pull" } }
+        : { action, diagnostic: { decision: "skipped" } };
+    };
 
-  const decision = decideSyncAction({
-    localChecksum,
-    remoteChecksum: remote.checksum,
-    base,
-    direction: options.direction,
-    localUpdatedAt,
-    remoteUpdatedAt: remote.updatedAt,
-  });
+    if (!remote) {
+      const deletion = seen.deletions.find((d) => d.entityId === id);
+      if (deletion) {
+        const result = await resolveRemoteDeletion(
+          ctx,
+          { adapter, entityId: id, title, localChecksum, localUpdatedAt, deletion },
+          push,
+          canPushItem
+        );
+        itemBase = result.base;
+        return result;
+      }
+      if (!canPush(options.direction)) {
+        ctx.emitLog({
+          level: "info",
+          event: "skip",
+          message: `Skipped local-only ${adapter.entityType} ${displayTitle(title)} in pull-only sync`,
+          entityType: adapter.entityType,
+          entityId: id,
+        });
+        return { action: "skipped", diagnostic: { decision: "skipped" } };
+      }
+      return push();
+    }
 
-  if (decision === "in-sync" || decision === "unchanged") {
+    const currentBase = await getSyncBase(adapter.entityType, id);
+    itemBase = currentBase;
+
     if (
-      decision === "in-sync" &&
-      (base?.localChecksum !== localChecksum || base?.remoteChecksum !== remote.checksum)
+      !currentBase &&
+      remote.checksum !== localChecksum &&
+      remote.checksum === (await adapter.legacyRawChecksum(json))
     ) {
       await setSyncBase(adapter.entityType, id, {
         localChecksum,
         remoteChecksum: remote.checksum,
       });
+      ctx.emitLog({
+        level: "info",
+        event: "skip",
+        message: `Skipped unchanged ${adapter.entityType} ${displayTitle(title)}`,
+        entityType: adapter.entityType,
+        entityId: id,
+      });
+      return { action: "skipped", diagnostic: { decision: "skipped" } };
     }
-    ctx.emitLog({
-      level: "info",
-      event: "skip",
-      message: `Skipped unchanged ${adapter.entityType} ${displayTitle(title)}`,
-      entityType: adapter.entityType,
-      entityId: id,
+
+    const decision = decideSyncAction({
+      localChecksum,
+      remoteChecksum: remote.checksum,
+      base: currentBase,
+      direction: options.direction,
+      localUpdatedAt,
+      remoteUpdatedAt: remote.updatedAt,
     });
-    return "skipped";
-  }
 
-  if (decision === "push") return push(remote.remoteId);
-
-  if (decision === "pull") {
-    if (options.direction === "bidirectional") {
-      await flushPendingEdits();
-      if ((await adapter.currentChecksum(id)) !== localChecksum) {
-        ctx.emitLog({
-          level: "warning",
-          event: "skip",
-          message: `${adapter.label} ${displayTitle(title)} changed during sync; it will sync next time`,
-          entityType: adapter.entityType,
-          entityId: id,
+    if (decision === "in-sync" || decision === "unchanged") {
+      const healedBase =
+        decision === "in-sync" &&
+        (currentBase?.localChecksum !== localChecksum ||
+          currentBase?.remoteChecksum !== remote.checksum);
+      if (healedBase) {
+        await setSyncBase(adapter.entityType, id, {
+          localChecksum,
+          remoteChecksum: remote.checksum,
         });
-        return "deferred";
       }
+      ctx.emitLog({
+        level: "info",
+        event: "skip",
+        message: `Skipped unchanged ${adapter.entityType} ${displayTitle(title)}`,
+        entityType: adapter.entityType,
+        entityId: id,
+      });
+      return decision === "unchanged" || healedBase
+        ? { action: "skipped", diagnostic: { decision: "skipped" } }
+        : { action: "skipped" };
     }
-    return pullEntity(adapter, id, remote, ctx, { title, remoteOnly: false });
-  }
 
-  if (!canPushItem) {
-    logPushRefused();
-    return pullEntity(adapter, id, remote, ctx, { title, remoteOnly: false });
-  }
-  ctx.emitLog({
-    level: "warning",
-    event: "conflict",
-    message: `${adapter.label} conflict: ${displayTitle(title)}`,
-    entityType: adapter.entityType,
-    entityId: id,
-  });
-  const choice = await onConflict({
-    entityType: adapter.entityType,
-    entityId: id,
-    entityTitle: title,
-    bookId: id,
-    bookTitle: title,
-    localUpdatedAt,
-    remoteUpdatedAt: remote.updatedAt,
-  });
+    if (decision === "push") return push(remote.remoteId);
 
-  if (choice === "cancel") {
-    return "cancelled";
-  }
-  if (choice === "skip") {
+    if (decision === "pull") {
+      if (options.direction === "bidirectional") {
+        await flushPendingEdits();
+        if ((await adapter.currentChecksum(id)) !== localChecksum) {
+          ctx.emitLog({
+            level: "warning",
+            event: "skip",
+            message: `${adapter.label} ${displayTitle(title)} changed during sync; it will sync next time`,
+            entityType: adapter.entityType,
+            entityId: id,
+          });
+          return { action: "deferred", diagnostic: { decision: "deferred" } };
+        }
+      }
+      return pull(remote);
+    }
+
+    if (!canPushItem) {
+      logPushRefused();
+      return pull(remote);
+    }
     ctx.emitLog({
       level: "warning",
-      event: "skip",
-      message: `${adapter.label} ${displayTitle(title)} changed here and on another device; run a manual sync to choose`,
+      event: "conflict",
+      message: `${adapter.label} conflict: ${displayTitle(title)}`,
       entityType: adapter.entityType,
       entityId: id,
     });
-    return "deferred";
+    const choice = await onConflict({
+      entityType: adapter.entityType,
+      entityId: id,
+      entityTitle: title,
+      bookId: id,
+      bookTitle: title,
+      localUpdatedAt,
+      remoteUpdatedAt: remote.updatedAt,
+    });
+
+    if (choice === "cancel") {
+      return {
+        action: "cancelled",
+        diagnostic: { decision: "cancelled", choice: "cancel" },
+      };
+    }
+    if (choice === "skip") {
+      ctx.emitLog({
+        level: "warning",
+        event: "skip",
+        message: `${adapter.label} ${displayTitle(title)} changed here and on another device; run a manual sync to choose`,
+        entityType: adapter.entityType,
+        entityId: id,
+      });
+      return {
+        action: "deferred",
+        diagnostic: { decision: "deferred", choice: "skip" },
+      };
+    }
+    if (choice === "push") {
+      return conflictChoiceDiagnostic(await push(remote.remoteId), "push");
+    }
+    return conflictChoiceDiagnostic(await pull(remote), "pull");
+  };
+
+  try {
+    const result = await run();
+    if (result.diagnostic !== undefined) {
+      await recordItemDiagnostic(ctx.onItemDecision, {
+        entityType: adapter.entityType,
+        entityId: id,
+        ...result.diagnostic,
+        localChecksum: itemLocalChecksum,
+        base: itemBase,
+        remoteChecksum: itemRemoteChecksum,
+      });
+    }
+    return result.action;
+  } catch (error) {
+    await recordItemDiagnostic(ctx.onItemDecision, {
+      entityType: adapter.entityType,
+      entityId: id,
+      ...errorDiagnostic(error),
+      localChecksum: itemLocalChecksum,
+      base: itemBase,
+      remoteChecksum: itemRemoteChecksum,
+    });
+    throw error;
   }
-  if (choice === "push") {
-    return push(remote.remoteId);
-  }
-  return pullEntity(adapter, id, remote, ctx, { title, remoteOnly: false });
 }
 
 export async function syncEntityBatch<TSnapshot>(
@@ -493,14 +634,37 @@ export async function syncEntityBatch<TSnapshot>(
             entityType: adapter.entityType,
             entityId: remote.entityId,
           });
+          await recordItemDiagnostic(ctx.onItemDecision, {
+            entityType: adapter.entityType,
+            entityId: remote.entityId,
+            decision: "skipped",
+            remoteChecksum: remote.checksum,
+          });
           actions.push("skipped");
           continue;
         }
         await deleteTombstone(adapter.entityType, remote.entityId);
       }
 
-      const action = await pullEntity(adapter, remote.entityId, remote, ctx, {
-        remoteOnly: true,
+      let action: SyncAction;
+      try {
+        action = await pullEntity(adapter, remote.entityId, remote, ctx, {
+          remoteOnly: true,
+        });
+      } catch (error) {
+        await recordItemDiagnostic(ctx.onItemDecision, {
+          entityType: adapter.entityType,
+          entityId: remote.entityId,
+          ...errorDiagnostic(error),
+          remoteChecksum: remote.checksum,
+        });
+        throw error;
+      }
+      await recordItemDiagnostic(ctx.onItemDecision, {
+        entityType: adapter.entityType,
+        entityId: remote.entityId,
+        decision: action === "pulled" ? "pull" : "skipped",
+        remoteChecksum: remote.checksum,
       });
       if (action === "skipped") continue;
       await hooks?.afterItem?.(remote.entityId, action, seen);
@@ -537,7 +701,8 @@ export async function processPendingDeletions(
   registry: EntityDeletionRegistry,
   entityTypes: SyncEntityType[],
   options: SyncOptions,
-  emitLog: EntitySyncContext["emitLog"]
+  emitLog: EntitySyncContext["emitLog"],
+  onItemDecision?: ItemDecisionListener
 ): Promise<{
   actions: SyncAction[];
   pendingDeletions: SyncDeletionReviewItem[];
@@ -561,6 +726,11 @@ export async function processPendingDeletions(
         entityType: tombstone.entityType,
         entityId: tombstone.entityId,
       });
+      await recordItemDiagnostic(onItemDecision, {
+        entityType: tombstone.entityType,
+        entityId: tombstone.entityId,
+        decision: "skipped",
+      });
       continue;
     }
 
@@ -574,12 +744,26 @@ export async function processPendingDeletions(
         entityId: tombstone.entityId,
       });
       pendingDeletions.push(toDeletionReviewItem(tombstone));
+      await recordItemDiagnostic(onItemDecision, {
+        entityType: tombstone.entityType,
+        entityId: tombstone.entityId,
+        decision: "review",
+      });
       continue;
     }
 
-    await handler.deleteRemote(tombstone.entityId);
-    await markTombstonePushed(tombstone.entityType, tombstone.entityId);
-    await clearSyncBase(tombstone.entityType, tombstone.entityId);
+    try {
+      await handler.deleteRemote(tombstone.entityId);
+      await markTombstonePushed(tombstone.entityType, tombstone.entityId);
+      await clearSyncBase(tombstone.entityType, tombstone.entityId);
+    } catch (error) {
+      await recordItemDiagnostic(onItemDecision, {
+        entityType: tombstone.entityType,
+        entityId: tombstone.entityId,
+        ...errorDiagnostic(error),
+      });
+      throw error;
+    }
     emitLog({
       level: "success",
       event: "delete-pushed",
@@ -588,6 +772,11 @@ export async function processPendingDeletions(
       entityId: tombstone.entityId,
     });
     actions.push("pushed");
+    await recordItemDiagnostic(onItemDecision, {
+      entityType: tombstone.entityType,
+      entityId: tombstone.entityId,
+      decision: "push",
+    });
   }
 
   return { actions, pendingDeletions };

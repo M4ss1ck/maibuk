@@ -45,13 +45,6 @@ export const EXCLUSIONS: Exclusion[] = [
   },
   {
     kind: "term",
-    items: ["Diagnostic Log", "Problem Report"],
-    reason:
-      "Decided, not built (ADR 0091, #921): no screen shows either term yet. The build ticket replaces this exclusion with a row and a tagged spec for the Diagnostics section",
-    owner: "#921, which ships the Diagnostics section with its own E2E row",
-  },
-  {
-    kind: "term",
     items: ["Plugin Platforms"],
     reason:
       "A manifest field the Plugin author writes, never shown on screen; Android Plugins are not shown to users yet (#516), so no workflow reaches the term",
@@ -4270,6 +4263,22 @@ export const ROWS: MatrixRow[] = [
       "PageDown through Settings: the outline never overflows its box, so no scrollbar flickers mid-motion",
     ],
     terms: [],
+    shortcuts: [],
+    routes: ["/settings"],
+    fixture: "oneBookThreeChapters",
+    tags: [],
+    status: "accepted",
+  },
+  {
+    id: "settings-diagnostics",
+    area: "settings",
+    workflow:
+      "Settings → Diagnostics: the outline jumps to the Diagnostics heading; Tab reaches Preview, which opens the Problem Report in a dialog with focus on the report and Tab contained; Escape closes it and returns focus to Preview; Clear runs by keyboard and shows its confirmation toast; asserts: dialog focus, the serialized report schema with no Library titles or content, toast; persists: no",
+    edges: [
+      "Escape closes the Problem Report and returns focus to Preview",
+      "Clear empties the Diagnostic Log and shows its confirmation toast",
+    ],
+    terms: ["Diagnostic Log", "Problem Report"],
     shortcuts: [],
     routes: ["/settings"],
     fixture: "oneBookThreeChapters",

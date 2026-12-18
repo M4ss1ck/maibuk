@@ -688,6 +688,16 @@ A per-device switch that suits Maibuk to an e-ink screen: the app's own colors t
 _UI_: en "E-ink mode" / es "Modo tinta electrónica"
 _Avoid_: e-paper mode, paper mode, reading mode, monochrome theme
 
+**Diagnostic Log**:
+The bounded record, kept on this device only, of what went wrong or what sync decided: ids, codes, counts, and versions, never titles or content. It is in no Backup and never syncs. (ADR 0091)
+_UI_: en "Diagnostic log" / es "Registro de diagnóstico"
+_Avoid_: crash log, telemetry, console log (the Sync Log is a separate list of one run)
+
+**Problem Report**:
+What the author shares from the Diagnostic Log: a previewed, redacted copy that leaves the device only by Copy, Save file, or a prefilled GitHub issue the author submits. (ADR 0091)
+_UI_: en "Problem report" / es "Informe de problema"
+_Avoid_: crash report, bug report (it can describe a sync decision with nothing broken)
+
 ## Decided, not built
 
 Accepted in `docs/adr/`; the app does not work this way yet. ADR 0004 also widens Reading Position to cover the Last Opened Chapter.
@@ -758,16 +768,6 @@ _Avoid_: broken plugin, plugin issue, error state, crashed plugin (a crash is on
 On Android, Maibuk restarting because the page ran out of memory while visible. At the next launch, before any Plugin starts, each Plugin active in the 10 seconds before it is disabled, and one notice names them with a way to Plugin settings; with no active Plugin the notice only says Maibuk restarted. A death in the background is silent.
 _UI_: en "Maibuk restarted because it ran out of memory."
 _Avoid_: crash (the page died, not a Plugin), quarantine, blocked plugin
-
-**Diagnostic Log**:
-The bounded record, kept on this device only, of what went wrong or what sync decided: ids, codes, counts, and versions, never titles or content. It is in no Backup and never syncs. (ADR 0091)
-_UI_: en "Diagnostic log" / es "Registro de diagnóstico"
-_Avoid_: crash log, telemetry, console log (the Sync Log is a separate list of one run)
-
-**Problem Report**:
-What the author shares from the Diagnostic Log: a previewed, redacted copy that leaves the device only by Copy, Save file, or a prefilled GitHub issue the author submits. (ADR 0091)
-_UI_: en "Problem report" / es "Informe de problema"
-_Avoid_: crash report, bug report (it can describe a sync decision with nothing broken)
 
 **Retained Plugin Preference**:
 A Custom Shortcut or custom Voice Command under `plugin.<pluginId>.` kept on this device while its Plugin is away, inactive until it returns. Removing a Plugin offers to erase it, Reset all always does, and a Shortcut File carries it like any other preference. (ADR 0024)

@@ -233,6 +233,7 @@ describe("Settings page — container-aware layout", () => {
       "shortcuts",
       "sync",
       "backups",
+      "diagnostics",
       "metrics",
       "editor",
       "dictation",

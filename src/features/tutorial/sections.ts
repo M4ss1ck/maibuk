@@ -269,10 +269,9 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
     "a failure state of a Plugin, and the Tutorial Library has no Plugin to point at",
   "Out-of-Memory Restart":
     "an Android-only restart notice shown once at launch, before any step runs, and the Tutorial Library has no Plugin to point at",
-  "Diagnostic Log":
-    "decided, not built (ADR 0091): a Settings section for fixing problems, not a step in learning to write",
+  "Diagnostic Log": "a Settings section for fixing problems, not a step in learning to write",
   "Problem Report":
-    "decided, not built (ADR 0091): shared from the Settings Diagnostics section, which the Tutorial does not open",
+    "shared from the Settings Diagnostics section, which the Tutorial does not open",
   "Retained Plugin Preference":
     "device-local settings inside the Shortcut Editor, which the Tutorial does not open",
   "Host-rendered UI":
