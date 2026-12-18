@@ -2,11 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasNode } from "@/features/canvas/types";
 import { isValidCanvasNode, parseCanvasDoc } from "@/features/canvas/serialization";
-import { resetChangeFeedForTests } from "@/features/sync/change-feed";
+import {
+  isEntityChange,
+  onChange,
+  resetChangeFeedForTests,
+  type Change,
+} from "@/features/sync/change-feed";
 import {
   registerPendingEditsFlush,
   resetPendingEditsForTests,
 } from "@/features/sync/pending-edits";
+import { getTombstone } from "@/features/sync/tombstones";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
@@ -23,9 +29,12 @@ vi.mock("@/features/canvas/encodeCanvasImage", () => ({
 const {
   addPluginCanvasEdge,
   addPluginCanvasNode,
+  createPluginCanvas,
+  deletePluginCanvas,
   getPluginCanvas,
   removePluginCanvasEdge,
   removePluginCanvasNode,
+  updatePluginCanvas,
   updatePluginCanvasEdge,
   updatePluginCanvasNode,
 } = await import("@/features/plugins/library");
@@ -121,6 +130,7 @@ function seedDoc(): string {
 
 describe("Plugin Library Canvas writes", () => {
   let testDb: DatabaseAdapter;
+  let changes: Change[];
 
   async function canvasUpdatedAt(): Promise<number> {
     return (await getPluginCanvas("cv1"))?.updatedAt ?? 0;
@@ -140,6 +150,10 @@ describe("Plugin Library Canvas writes", () => {
     mockGetDatabase.mockResolvedValue(testDb);
     resetChangeFeedForTests();
     resetPendingEditsForTests();
+    changes = [];
+    onChange((signal) => {
+      if (isEntityChange(signal)) changes.push(signal);
+    });
     mockEncodeCanvasImage.mockReset();
     mockEncodeCanvasImage.mockResolvedValue({
       src: "data:image/png;base64,AAAA",
@@ -150,6 +164,10 @@ describe("Plugin Library Canvas writes", () => {
       `INSERT INTO canvases (id, title, doc, pinned, "order", created_at, updated_at, content_updated_at)
        VALUES ('cv1', 'Board', ?, 0, 0, 100, 5000, 5000)`,
       [seedDoc()]
+    );
+    await testDb.execute(
+      `INSERT INTO search_text (item_kind, item_id, book_id, field, block_index, text, updated_at)
+       VALUES ('canvas', 'cv1', NULL, 'title', 0, 'Board', 5000)`
     );
   });
 
@@ -1059,5 +1077,249 @@ describe("Plugin Library Canvas writes", () => {
       kind: "text",
     });
     expect(canvas?.updatedAt).toBe(updatedAt);
+  });
+
+  it("creates a Canvas with the given or empty title and returns a token node writes accept", async () => {
+    const titled = await createPluginCanvas({ title: "Sketch" });
+    expect(titled.id).toBeTypeOf("string");
+    expect(titled.updatedAt).toBeGreaterThan(0);
+    expect(await getPluginCanvas(titled.id)).toMatchObject({
+      id: titled.id,
+      bookId: null,
+      title: "Sketch",
+      updatedAt: titled.updatedAt,
+      nodes: [],
+      edges: [],
+    });
+    expect(changes).toEqual([
+      { entity: "canvas", id: titled.id, origin: "local", kind: "content" },
+    ]);
+
+    changes = [];
+    const untitled = await createPluginCanvas({});
+    expect((await getPluginCanvas(untitled.id))?.title).toBe("");
+    expect(changes).toEqual([
+      { entity: "canvas", id: untitled.id, origin: "local", kind: "content" },
+    ]);
+
+    changes = [];
+    const added = await addPluginCanvasNode(
+      {
+        canvasId: untitled.id,
+        expectedUpdatedAt: untitled.updatedAt,
+        kind: "text",
+        position: { x: 0, y: 0 },
+        content: { text: "Hi" },
+      },
+      false
+    );
+    expect((await getPluginCanvas(untitled.id))?.nodes.map((node) => node.id)).toContain(added.id);
+    expect(changes).toEqual([
+      { entity: "canvas", id: untitled.id, origin: "local", kind: "content" },
+    ]);
+  });
+
+  it("updates a Canvas's title and returns the new updatedAt", async () => {
+    const read = await getPluginCanvas("cv1");
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(6_000_000);
+    try {
+      const result = await updatePluginCanvas({
+        canvasId: "cv1",
+        expectedUpdatedAt: read?.updatedAt ?? 0,
+        title: "Renamed",
+      });
+      expect(result).toEqual({ id: "cv1", updatedAt: 6_000_000 });
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    const canvas = await getPluginCanvas("cv1");
+    expect(canvas?.title).toBe("Renamed");
+    expect(canvas?.updatedAt).toBe(6_000_000);
+    expect(changes).toEqual([{ entity: "canvas", id: "cv1", origin: "local", kind: "content" }]);
+  });
+
+  it("refuses an update with a stale expectedUpdatedAt and leaves the title unchanged", async () => {
+    const read = await getPluginCanvas("cv1");
+    await testDb.execute("UPDATE canvases SET updated_at = ? WHERE id = 'cv1'", [5001]);
+
+    await expect(
+      updatePluginCanvas({
+        canvasId: "cv1",
+        expectedUpdatedAt: read?.updatedAt ?? 0,
+        title: "No",
+      })
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "conflict",
+      message: "Canvas cv1 changed since it was read",
+    });
+
+    const canvas = await getPluginCanvas("cv1");
+    expect(canvas?.title).toBe("Board");
+    expect(canvas?.updatedAt).toBe(5_001_000);
+    expect(changes).toEqual([]);
+  });
+
+  it("refuses an update with conflict when the flush changed the Canvas doc", async () => {
+    const read = await getPluginCanvas("cv1");
+    const off = registerPendingEditsFlush(async () => {
+      const rows = await testDb.select<{ doc: string }[]>(
+        "SELECT doc FROM canvases WHERE id = 'cv1'"
+      );
+      const raw = rows[0]?.doc;
+      if (raw === undefined) throw new Error("missing Canvas row");
+      const parsed = JSON.parse(raw) as { nodes: Array<Record<string, unknown>> };
+      parsed.nodes.push({
+        id: "intruder",
+        kind: "text",
+        position: { x: 0, y: 0 },
+        html: "<p>x</p>",
+      });
+      await testDb.execute("UPDATE canvases SET doc = ? WHERE id = 'cv1'", [
+        JSON.stringify(parsed),
+      ]);
+    });
+    try {
+      await expect(
+        updatePluginCanvas({
+          canvasId: "cv1",
+          expectedUpdatedAt: read?.updatedAt ?? 0,
+          title: "No",
+        })
+      ).rejects.toMatchObject({
+        name: "PluginApiError",
+        code: "conflict",
+        message: "Canvas cv1 changed since it was read",
+      });
+    } finally {
+      off();
+    }
+
+    const canvas = await getPluginCanvas("cv1");
+    expect(canvas?.title).toBe("Board");
+    expect(canvas?.nodes).toHaveLength(7);
+    expect(changes).toEqual([]);
+  });
+
+  it("refuses an update of a missing Canvas with invalid-params", async () => {
+    await expect(
+      updatePluginCanvas({ canvasId: "ghost", expectedUpdatedAt: 1, title: "No" })
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "invalid-params",
+      message: "Canvas ghost does not exist",
+    });
+    expect(changes).toEqual([]);
+  });
+
+  it("refuses an update on a Tutorial Canvas id without writing", async () => {
+    await expect(
+      updatePluginCanvas({ canvasId: "tutorial-canvas", expectedUpdatedAt: 1, title: "No" })
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "library-unavailable",
+    });
+    expect(changes).toEqual([]);
+  });
+
+  it("deletes a Canvas, removes its search row, records a tombstone and emits one local Change", async () => {
+    const read = await getPluginCanvas("cv1");
+    const beforeSearch = await testDb.select<{ count: number }[]>(
+      "SELECT COUNT(*) AS count FROM search_text WHERE item_kind = 'canvas' AND item_id = 'cv1'"
+    );
+    expect(beforeSearch[0]?.count).toBe(1);
+
+    const result = await deletePluginCanvas({
+      canvasId: "cv1",
+      expectedUpdatedAt: read?.updatedAt ?? 0,
+    });
+
+    expect(result).toBeNull();
+    expect(await getPluginCanvas("cv1")).toBeNull();
+    const rows = await testDb.select<{ count: number }[]>(
+      "SELECT COUNT(*) AS count FROM canvases WHERE id = 'cv1'"
+    );
+    expect(rows[0]?.count ?? 0).toBe(0);
+    const searchRows = await testDb.select<{ count: number }[]>(
+      "SELECT COUNT(*) AS count FROM search_text WHERE item_kind = 'canvas' AND item_id = 'cv1'"
+    );
+    expect(searchRows[0]?.count ?? 0).toBe(0);
+    expect(await getTombstone("canvas", "cv1")).toMatchObject({
+      entityType: "canvas",
+      entityId: "cv1",
+      title: "Board",
+    });
+    expect(changes).toEqual([{ entity: "canvas", id: "cv1", origin: "local", kind: "content" }]);
+  });
+
+  it("refuses a delete with a stale expectedUpdatedAt and leaves the Canvas", async () => {
+    const read = await getPluginCanvas("cv1");
+    await testDb.execute("UPDATE canvases SET updated_at = ? WHERE id = 'cv1'", [5001]);
+
+    await expect(
+      deletePluginCanvas({ canvasId: "cv1", expectedUpdatedAt: read?.updatedAt ?? 0 })
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "conflict",
+      message: "Canvas cv1 changed since it was read",
+    });
+
+    expect((await getPluginCanvas("cv1"))?.title).toBe("Board");
+    expect(await getTombstone("canvas", "cv1")).toBeNull();
+    expect(changes).toEqual([]);
+  });
+
+  it("refuses a delete of a missing or Tutorial Canvas without writing", async () => {
+    await expect(
+      deletePluginCanvas({ canvasId: "ghost", expectedUpdatedAt: 1 })
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "invalid-params",
+      message: "Canvas ghost does not exist",
+    });
+    await expect(
+      deletePluginCanvas({ canvasId: "tutorial-canvas", expectedUpdatedAt: 1 })
+    ).rejects.toMatchObject({
+      name: "PluginApiError",
+      code: "library-unavailable",
+    });
+    expect(changes).toEqual([]);
+    const rows = await testDb.select<{ count: number }[]>(
+      "SELECT COUNT(*) AS count FROM canvases WHERE id IN ('ghost', 'tutorial-canvas')"
+    );
+    expect(rows[0]?.count ?? 0).toBe(0);
+  });
+
+  it("chains create, node add, title update and delete with each returned token", async () => {
+    const created = await createPluginCanvas({ title: "Chain" });
+    const added = await addPluginCanvasNode(
+      {
+        canvasId: created.id,
+        expectedUpdatedAt: created.updatedAt,
+        kind: "text",
+        position: { x: 1, y: 2 },
+        content: { text: "One" },
+      },
+      false
+    );
+    const updated = await updatePluginCanvas({
+      canvasId: created.id,
+      expectedUpdatedAt: added.updatedAt,
+      title: "Chained",
+    });
+    await deletePluginCanvas({
+      canvasId: created.id,
+      expectedUpdatedAt: updated.updatedAt,
+    });
+
+    expect(await getPluginCanvas(created.id)).toBeNull();
+    expect(await getTombstone("canvas", created.id)).not.toBeNull();
+    expect(changes).toEqual([
+      { entity: "canvas", id: created.id, origin: "local", kind: "content" },
+      { entity: "canvas", id: created.id, origin: "local", kind: "content" },
+      { entity: "canvas", id: created.id, origin: "local", kind: "content" },
+      { entity: "canvas", id: created.id, origin: "local", kind: "content" },
+    ]);
   });
 });

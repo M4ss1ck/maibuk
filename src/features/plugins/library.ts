@@ -13,7 +13,12 @@ import { importEpubProject } from "@/features/import/epub-import-service";
 import { scanEpub } from "@/features/import/epub-scanner";
 import { parseCanvasDoc } from "@/features/canvas/serialization";
 import type { CanvasDoc } from "@/features/canvas/types";
-import { updateCanvasDocRow } from "@/features/canvas/write";
+import {
+  createCanvasRow,
+  deleteCanvasRow,
+  updateCanvasDocRow,
+  updateCanvasRow,
+} from "@/features/canvas/write";
 import {
   applyPluginCanvasEdgePatch,
   buildPluginCanvasEdge,
@@ -38,10 +43,13 @@ import type {
   PluginCanvas,
   PluginCanvasAddEdgeInput,
   PluginCanvasAddNodeInput,
+  PluginCanvasCreateInput,
+  PluginCanvasDeleteInput,
   PluginCanvasRemoveEdgeInput,
   PluginCanvasRemoveNodeInput,
   PluginCanvasSummary,
   PluginCanvasUpdateEdgeInput,
+  PluginCanvasUpdateInput,
   PluginCanvasUpdateNodeInput,
   PluginChapterSummary,
   PluginContent,
@@ -650,10 +658,10 @@ async function readCanvasWriteRow(canvasId: string): Promise<CanvasWriteRow | nu
   };
 }
 
-async function loadWritableCanvasDoc(
+async function assertWritableCanvasRow(
   canvasId: string,
   expectedUpdatedAt: number
-): Promise<CanvasDoc> {
+): Promise<CanvasWriteRow> {
   assertWritableId(canvasId);
   const before = await readCanvasWriteRow(canvasId);
   if (!before) throw notFound("Canvas", canvasId);
@@ -666,6 +674,14 @@ async function loadWritableCanvasDoc(
       message: `Canvas ${canvasId} changed since it was read`,
     });
   }
+  return after;
+}
+
+async function loadWritableCanvasDoc(
+  canvasId: string,
+  expectedUpdatedAt: number
+): Promise<CanvasDoc> {
+  const after = await assertWritableCanvasRow(canvasId, expectedUpdatedAt);
   const parsed = parseCanvasDoc(after.doc);
   if (!parsed.ok) {
     throw new PluginApiError({
@@ -816,5 +832,36 @@ export async function removePluginCanvasEdge(
       edges: doc.edges.filter((edge) => edge.id !== input.edgeId),
     });
     return persistCanvasWrite(input.canvasId, next, input.edgeId);
+  });
+}
+
+export async function createPluginCanvas(
+  input: PluginCanvasCreateInput
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    const canvas = await createCanvasRow(
+      input.title === undefined ? {} : { title: input.title },
+      "local"
+    );
+    return { id: canvas.id, updatedAt: toMillis(canvas.updatedAt) };
+  });
+}
+
+export async function updatePluginCanvas(
+  input: PluginCanvasUpdateInput
+): Promise<{ id: string; updatedAt: number }> {
+  return libraryWrite(async () => {
+    await assertWritableCanvasRow(input.canvasId, input.expectedUpdatedAt);
+    const canvas = await updateCanvasRow(input.canvasId, { title: input.title }, "local");
+    if (!canvas) throw notFound("Canvas", input.canvasId);
+    return { id: canvas.id, updatedAt: toMillis(canvas.updatedAt) };
+  });
+}
+
+export async function deletePluginCanvas(input: PluginCanvasDeleteInput): Promise<null> {
+  return libraryWrite(async () => {
+    await assertWritableCanvasRow(input.canvasId, input.expectedUpdatedAt);
+    await deleteCanvasRow(input.canvasId, "local");
+    return null;
   });
 }
