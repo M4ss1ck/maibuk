@@ -1,6 +1,6 @@
-export const FIXED_COST = 2_514;
+export const FIXED_COST = 2_692;
 
-export const FIXED_COST_READ_ONLY = 979;
+export const FIXED_COST_READ_ONLY = 1_157;
 
 import { countWords } from "@/features/metrics/word-count";
 import { htmlToPlainText } from "@/features/plugins/library";
