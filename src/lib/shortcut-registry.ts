@@ -97,6 +97,7 @@ export interface PluginRegistration {
   commands: readonly PluginCommandDeclaration[];
   defaultLanguage: DictationLanguage;
   pages?: readonly string[];
+  itemKinds?: readonly string[];
   commandRenames?: Readonly<Record<string, string>>;
 }
 
@@ -1875,6 +1876,14 @@ export function registerPluginCommands(
     pageSet.add(page);
   }
 
+  const itemKindContexts = new Set<string>();
+  for (const kind of registration.itemKinds ?? []) {
+    if (!LOCAL_ID_PATTERN.test(kind)) throw new Error(`Invalid Plugin item kind id "${kind}"`);
+    const context = `${PLUGIN_COMMAND_PREFIX}${pluginId}.${kind}`;
+    if (itemKindContexts.has(context)) throw new Error(`Duplicate Plugin item kind id "${kind}"`);
+    itemKindContexts.add(context);
+  }
+
   const declared = new Set<string>();
   const liftedArrows = new Map<string, Set<string>>();
   const defs: PluginCommandDef[] = [];
@@ -1898,6 +1907,7 @@ export function registerPluginCommands(
       if (pageSet.has(context)) {
         return `${PLUGIN_COMMAND_PREFIX}${pluginId}.${context}` as PluginContext;
       }
+      if (itemKindContexts.has(context)) return context as PluginContext;
       throw new Error(`Plugin Command "${declaration.id}" declares unknown Context "${context}"`);
     });
 

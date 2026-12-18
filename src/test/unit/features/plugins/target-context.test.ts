@@ -1,11 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { PluginSelectionTarget } from "@/features/plugins/commands";
+import { registerRenderedPluginItem, type PluginItemKind } from "@/features/plugins/plugin-items";
 import {
   EMPTY_PLUGIN_ITEM_CONTEXT,
   pluginItemContextForPath,
   resolvePluginTarget,
   type PluginItemContext,
 } from "@/features/plugins/target-context";
+
+const rowKind: PluginItemKind = "plugin.echoes.row";
+
+const releases: Array<() => void> = [];
+
+function render(kind: PluginItemKind, id: string): () => void {
+  const release = registerRenderedPluginItem({ kind, id });
+  releases.push(release);
+  return release;
+}
+
+afterEach(() => {
+  while (releases.length > 0) releases.pop()?.();
+});
 
 const selection: PluginSelectionTarget = {
   kind: "selection",
@@ -28,6 +43,7 @@ const full: PluginItemContext = {
   canvas: "v1",
   canvasNode: "node1",
   selection,
+  pluginItem: null,
 };
 
 describe("resolvePluginTarget", () => {
@@ -92,6 +108,37 @@ describe("resolvePluginTarget", () => {
     expect(resolvePluginTarget([], full)).toBeNull();
     expect(resolvePluginTarget(undefined, full)).toBeNull();
   });
+
+  it("prefers a focused rendered Plugin Item over every built-in target", () => {
+    render(rowKind, "r1");
+    const context: PluginItemContext = {
+      ...full,
+      pluginItem: { kind: rowKind, id: "r1" },
+    };
+    expect(resolvePluginTarget(["book", "chapter", rowKind], context)).toEqual({
+      kind: rowKind,
+      id: "r1",
+    });
+    expect(resolvePluginTarget(["selection", rowKind], context)).toEqual({
+      kind: rowKind,
+      id: "r1",
+    });
+    expect(resolvePluginTarget(["chapter"], context)).toEqual({ kind: "chapter", id: "c1" });
+  });
+
+  it("falls through when the focused Plugin Item is no longer rendered", () => {
+    const release = render(rowKind, "r1");
+    release();
+    const context: PluginItemContext = {
+      ...full,
+      pluginItem: { kind: rowKind, id: "r1" },
+    };
+    expect(resolvePluginTarget([rowKind, "chapter"], context)).toEqual({
+      kind: "chapter",
+      id: "c1",
+    });
+    expect(resolvePluginTarget([rowKind], context)).toBeNull();
+  });
 });
 
 describe("pluginItemContextForPath", () => {
@@ -105,6 +152,7 @@ describe("pluginItemContextForPath", () => {
       canvas: null,
       canvasNode: null,
       selection: null,
+      pluginItem: null,
     });
     expect(pluginItemContextForPath("/book/b1/cover", EMPTY_PLUGIN_ITEM_CONTEXT)).toEqual({
       book: "b1",
@@ -113,6 +161,7 @@ describe("pluginItemContextForPath", () => {
       canvas: null,
       canvasNode: null,
       selection: null,
+      pluginItem: null,
     });
     expect(pluginItemContextForPath("/notes/n1", EMPTY_PLUGIN_ITEM_CONTEXT)).toEqual({
       book: null,
@@ -121,6 +170,7 @@ describe("pluginItemContextForPath", () => {
       canvas: null,
       canvasNode: null,
       selection: null,
+      pluginItem: null,
     });
     expect(
       pluginItemContextForPath("/canvas/v1", {
@@ -134,7 +184,18 @@ describe("pluginItemContextForPath", () => {
       canvas: "v1",
       canvasNode: "node1",
       selection: null,
+      pluginItem: null,
     });
+  });
+
+  it("passes the focused Plugin Item through unchanged", () => {
+    const pluginItem = { kind: rowKind, id: "r1" };
+    expect(
+      pluginItemContextForPath("/", { ...EMPTY_PLUGIN_ITEM_CONTEXT, pluginItem }).pluginItem
+    ).toEqual(pluginItem);
+    expect(
+      pluginItemContextForPath("/notes/n1", { ...EMPTY_PLUGIN_ITEM_CONTEXT, pluginItem }).pluginItem
+    ).toEqual(pluginItem);
   });
 
   it("keeps a selection only on the editor route its entity belongs to", () => {

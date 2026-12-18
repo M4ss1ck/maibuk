@@ -1,6 +1,7 @@
 import { matchPath } from "react-router-dom";
 import type { PluginItemTarget, PluginSelectionTarget } from "@/features/plugins/commands";
 import type { BuiltInPluginTarget, PluginTarget } from "@/features/plugins/contributions-registry";
+import { isPluginItemRendered, type PluginItemRef } from "@/features/plugins/plugin-items";
 
 export interface PluginItemContext {
   book: string | null;
@@ -9,6 +10,7 @@ export interface PluginItemContext {
   canvas: string | null;
   canvasNode: string | null;
   selection: PluginSelectionTarget | null;
+  pluginItem: PluginItemRef | null;
 }
 
 export const EMPTY_PLUGIN_ITEM_CONTEXT: PluginItemContext = {
@@ -18,6 +20,7 @@ export const EMPTY_PLUGIN_ITEM_CONTEXT: PluginItemContext = {
   canvas: null,
   canvasNode: null,
   selection: null,
+  pluginItem: null,
 };
 
 const TARGET_PRIORITY: readonly BuiltInPluginTarget[] = [
@@ -34,6 +37,14 @@ export function resolvePluginTarget(
   context: PluginItemContext
 ): PluginItemTarget | null {
   if (targets === undefined || targets.length === 0) return null;
+  const pluginItem = context.pluginItem;
+  if (
+    pluginItem !== null &&
+    targets.includes(pluginItem.kind) &&
+    isPluginItemRendered(pluginItem.kind, pluginItem.id)
+  ) {
+    return { kind: pluginItem.kind, id: pluginItem.id };
+  }
   for (const kind of TARGET_PRIORITY) {
     if (!targets.includes(kind)) continue;
     if (kind === "selection") {
@@ -68,5 +79,6 @@ export function pluginItemContextForPath(
     canvas: canvas?.params.canvasId ?? null,
     canvasNode: canvas !== null ? items.canvasNode : null,
     selection: selectionInRoute ? selection : null,
+    pluginItem: items.pluginItem,
   };
 }

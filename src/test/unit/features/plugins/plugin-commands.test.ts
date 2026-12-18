@@ -35,11 +35,14 @@ import type {
 } from "@/features/plugins/types";
 import { registerCommandSource, runCommand } from "@/lib/command-runner";
 import type { PluginCommandId } from "@/lib/shortcut-registry";
+import { registerRenderedPluginItem, type PluginItemKind } from "@/features/plugins/plugin-items";
 import {
   EMPTY_PLUGIN_ITEM_CONTEXT,
   type PluginItemContext,
 } from "@/features/plugins/target-context";
 import { pluginFolder } from "@/test/support/plugin-fixtures";
+
+const rowKind: PluginItemKind = "plugin.sample.row";
 
 const source = pluginFolder(
   {},
@@ -49,6 +52,7 @@ const source = pluginFolder(
     platforms: ["desktop"],
     permissions: { required: ["editor:read"], optional: [] },
     contributes: {
+      itemKinds: [{ id: "row" }],
       commands: [
         { id: "open", label: "Open report", contexts: ["global"], navigates: true },
         { id: "report", label: "Report", contexts: ["global"] },
@@ -62,8 +66,23 @@ const source = pluginFolder(
           contexts: ["editor"],
           defaults: [["Alt+F7"]],
         },
+        {
+          id: "rowOnly",
+          label: "Row only",
+          contexts: ["plugin.sample.row"],
+          targets: ["plugin.sample.row"],
+        },
+        {
+          id: "rowFromPage",
+          label: "Row from page",
+          contexts: ["rows"],
+          targets: ["plugin.sample.row"],
+        },
       ],
-      pages: [{ id: "report", title: "Report", command: "open" }],
+      pages: [
+        { id: "report", title: "Report", command: "open" },
+        { id: "rows", title: "Rows", command: "open" },
+      ],
       itemMenuEntries: [{ command: "tag" }],
     },
   }
@@ -338,6 +357,66 @@ describe("pluginCommandBindings", () => {
     expect(tag?.enabled).toBe(false);
   });
 
+  it("keeps an item-only Plugin Item Kind Command out of the global bindings", () => {
+    const runtime = {
+      broker: { request: vi.fn(async () => null) },
+      stop: vi.fn(),
+    } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+    const release = registerRenderedPluginItem({ kind: rowKind, id: "r1" });
+    try {
+      const context: PluginItemContext = {
+        ...EMPTY_PLUGIN_ITEM_CONTEXT,
+        pluginItem: { kind: rowKind, id: "r1" },
+      };
+      const binding = pluginCommandBindings(lifecycle, vi.fn(), () => context).find(
+        (candidate) => candidate.id === "plugin.sample.rowOnly"
+      );
+      expect(binding?.enabled).toBe(false);
+    } finally {
+      release();
+    }
+  });
+
+  it("enables a page-context Plugin Item Kind Command only while the focused item is rendered", () => {
+    const request = vi.fn(async () => null);
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+    const context: PluginItemContext = {
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+      pluginItem: { kind: rowKind, id: "r1" },
+    };
+
+    const withoutFocus = pluginCommandBindings(lifecycle, vi.fn(), () => ({
+      ...EMPTY_PLUGIN_ITEM_CONTEXT,
+    })).find((binding) => binding.id === "plugin.sample.rowFromPage");
+    expect(withoutFocus?.enabled).toBe(false);
+
+    const release = registerRenderedPluginItem({ kind: rowKind, id: "r1" });
+    try {
+      const enabled = pluginCommandBindings(lifecycle, vi.fn(), () => context).find(
+        (binding) => binding.id === "plugin.sample.rowFromPage"
+      );
+      expect(enabled?.enabled).toBe(true);
+      enabled?.onTrigger();
+      expect(request).toHaveBeenCalledWith("command.run", {
+        id: "rowFromPage",
+        target: { kind: rowKind, id: "r1" },
+      });
+
+      release();
+      const disabled = pluginCommandBindings(lifecycle, vi.fn(), () => context).find(
+        (binding) => binding.id === "plugin.sample.rowFromPage"
+      );
+      expect(disabled?.enabled).toBe(false);
+      request.mockClear();
+      disabled?.onTrigger();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
+  });
+
   it("captures the target at trigger time and never redirects it when the context changes", async () => {
     let release: () => void = () => {};
     const request = vi.fn(
@@ -544,6 +623,38 @@ describe("runPluginCommand", () => {
     expect(request).toHaveBeenCalledWith("command.run", {
       id: "tag",
       target: { kind: "chapter", id: "A" },
+    });
+  });
+
+  it("cancels only when the focused Plugin Item target's id changes while pending", async () => {
+    let release: () => void = () => {};
+    const request = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        })
+    );
+    const runtime = { broker: { request }, stop: vi.fn() } as unknown as PluginRuntime;
+    const lifecycle = stubLifecycle({ status: "ready", startReason: "launch" }, runtime);
+
+    const unchangedTarget: PluginItemTarget = { kind: rowKind, id: "r1" };
+    const unchanged = runPluginCommand(lifecycle, "sample", "rowFromPage", {
+      readTarget: () => unchangedTarget,
+    });
+    release();
+    await expect(unchanged).resolves.toBe("ran");
+
+    request.mockClear();
+    let current: PluginItemTarget | null = { kind: rowKind, id: "r1" };
+    const changed = runPluginCommand(lifecycle, "sample", "rowFromPage", {
+      readTarget: () => current,
+    });
+    current = { kind: rowKind, id: "r2" };
+    release();
+    await expect(changed).resolves.toBe("cancelled");
+    expect(request).toHaveBeenCalledWith("command.run", {
+      id: "rowFromPage",
+      target: { kind: rowKind, id: "r1" },
     });
   });
 });

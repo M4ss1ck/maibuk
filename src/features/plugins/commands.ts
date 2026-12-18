@@ -4,6 +4,7 @@ import {
   pluginPageRoute,
   type PluginTarget,
 } from "@/features/plugins/contributions-registry";
+import { PLUGIN_TARGETS } from "@/features/plugins/manifest-constants";
 import {
   EMPTY_PLUGIN_ITEM_CONTEXT,
   resolvePluginTarget,
@@ -103,9 +104,22 @@ export async function runPluginCommandWarm(
 }
 
 const ITEM_COMMAND_CONTEXTS = new Set<string>(["chapterItem", "noteItem", "canvasNode"]);
+const BUILTIN_TARGETS: ReadonlySet<string> = new Set(PLUGIN_TARGETS);
 
-function isItemOnlyContext(contexts: readonly string[]): boolean {
-  return contexts.length > 0 && contexts.every((context) => ITEM_COMMAND_CONTEXTS.has(context));
+function isItemContext(context: string, targets: readonly PluginTarget[] | undefined): boolean {
+  if (ITEM_COMMAND_CONTEXTS.has(context)) return true;
+  return (
+    !BUILTIN_TARGETS.has(context) &&
+    targets !== undefined &&
+    targets.some((target) => target === context)
+  );
+}
+
+function isItemOnlyContext(
+  contexts: readonly string[],
+  targets: readonly PluginTarget[] | undefined
+): boolean {
+  return contexts.length > 0 && contexts.every((context) => isItemContext(context, targets));
 }
 
 function runCommandFor(
@@ -139,11 +153,11 @@ export function pluginCommandBindings(
       const allowInInput = command.contexts.includes("editor");
       const targets = command.targets;
       const hasTargets = (targets?.length ?? 0) > 0;
-      if (hasTargets && !isItemOnlyContext(command.contexts)) {
+      if (hasTargets && !isItemOnlyContext(command.contexts, command.targets)) {
         const target = resolvePluginTarget(targets, readContext());
         if (target === null && targets?.every((candidate) => candidate === "selection")) continue;
         const hasItemContext = command.contexts.some((context) =>
-          ITEM_COMMAND_CONTEXTS.has(context)
+          isItemContext(context, command.targets)
         );
         bindings.push({
           id: command.id,
