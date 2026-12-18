@@ -8,7 +8,7 @@ Command targets and Item Menu entries only covered Maibuk's own items (Book, Cha
 
 The rules:
 
-- A Plugin declares `contributes.itemKinds: [{ id, label }]`. The host derives the kind's full id as `plugin.<pluginId>.<id>` (ADR 0022). `label` is the kind's name in the Plugin's default language, localized like a Command label, and shown where Maibuk names a Shortcut Context.
+- A Plugin declares `contributes.itemKinds: [{ id }]`. The host derives the kind's full id as `plugin.<pluginId>.<id>` (ADR 0022). A kind id may not equal one of the Plugin's page ids, because both become Shortcut Contexts. There is no `label`: Maibuk names no Shortcut Context in its UI today, so a label would show nowhere.
 - A Command's `targets` names a Plugin Item Kind by its full id, beside the built-in kinds. Validation refuses a bare name that is not a built-in kind, another Plugin's kind, and a kind the manifest does not declare. Commands from other Plugins never target a Plugin's kinds; opening that up later would need its own decision and probably a Plugin Permission.
 - Each Plugin Item Kind is also a Shortcut Context with the same full id, active while one of its Plugin Items has focus, the way `noteItem` is for Notes. A Command that lists it in `contexts` and `targets` has a Shortcut that works only then.
 - Host-rendered UI marks a Plugin Item with an `itemKind` prop on `CollectionRow`; the row's `id` is the item id. Maibuk adds the Commands that target that kind to the row's Item Menu (⋯, long-press, right click), after the Plugin's own `menuItems`, and shows ⋯ even when `menuItems` is empty. A row with `isDisabled` offers no Plugin Commands and is never a target.
