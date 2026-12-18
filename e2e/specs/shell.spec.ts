@@ -384,7 +384,7 @@ test.describe("main sidebar display modes @wf:shell-nav-sidebar-modes", () => {
     await expect(restore).toBeVisible();
     await expect(restore).not.toBeFocused();
     await expect(main).toBeFocused();
-    await expect(main).toHaveCSS("padding-left", "40px");
+    await expect(main).toHaveCSS("padding-left", "0px");
     await capture(page, "sidebar-hidden");
 
     await page.keyboard.press("ControlOrMeta+Shift+Backslash");
