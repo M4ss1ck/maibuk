@@ -185,7 +185,7 @@ describe("read_canvas", () => {
       expect(isError(answer)).toBe(false);
       const header = headerOf(answer).split("\n");
       expect(header).toContain("Canvas canvasal: Plot Board");
-      expect(header).toContain("Last Edited: 2026-06-04");
+      expect(header).toContain("Last Edited: 2026-06-04T03:02:01.000Z");
       expect(header).toContain("Nodes: 5");
       expect(header).toContain("Connections: 1");
       expect(header[header.length - 1]).toBe("End of Canvas.");
@@ -197,13 +197,36 @@ describe("read_canvas", () => {
         "Canvas Reference refnode0  at (50,60)  source: book  target: bookalpha1  label: The Book",
         "Canvas Image imgnode0  at (70,80)  width 120  height 90  alt: Map sketch  fileName: map.png",
         "Canvas Widget widgetno  at (90,100)  width 320  height 200  live: true  permissions: network=false forms=true modals=false popups=false downloads=false",
-        "Connection textnode to imgnode0  directed: true  label: Links to map  color: #123456  thickness: 2  lineStyle: dashed",
+        "Connection edge0000 textnode to imgnode0  directed: true  label: Links to map  color: #123456  thickness: 2  lineStyle: dashed",
       ]);
       const visible = headerOf(answer) + windowOf(answer);
       expect(visible).not.toContain("data:image");
       expect(visible).not.toContain("<script>");
       expect(visible).not.toContain("card");
       expect(visible).not.toContain("\u2014");
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("extends a Connection short id past a shared prefix among the Canvas edges", async () => {
+    const edgeA = "edgeprefix1a";
+    const edgeB = "edgeprefix1b";
+    const canvases = [
+      makeCanvas({
+        edges: [
+          { id: edgeA, source: "textnode01", target: "imgnode001", directed: true },
+          { id: edgeB, source: "imgnode001", target: "widgetnode1", directed: true },
+        ],
+      }),
+    ];
+    const { host, key } = await connect({ library: { canvases } as any });
+    try {
+      const answer = await callTool(host, key, "read_canvas", { canvas: "canvasalpha1" });
+      expect(isError(answer)).toBe(false);
+      const lines = windowOf(answer).split("\n");
+      expect(lines[5]).toContain(`Connection ${edgeA} textnode to imgnode0`);
+      expect(lines[6]).toContain(`Connection ${edgeB} imgnode0 to widgetno`);
     } finally {
       await host.stop();
     }

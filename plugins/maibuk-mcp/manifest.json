@@ -4,7 +4,7 @@
   "name": "MCP Server",
   "description": "Let outside AI tools read and change the Library through the Model Context Protocol.",
   "author": "Maibuk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "apiVersion": "^0.1.8",
   "entry": "index.js",
   "platforms": ["desktop"],

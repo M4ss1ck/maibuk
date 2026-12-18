@@ -4,6 +4,7 @@ import type { PluginClient } from "@/plugin-sdk";
 import type { ActivityRecorder } from "./activity";
 import { listBooks, getBook } from "./books";
 import { readCanvas } from "./canvas";
+import { editCanvas } from "./canvas-edit";
 import { readChapter } from "./chapters";
 import { editChapter, writeChapter, type WriteGuard } from "./edits";
 import { deleteNote, editNote, listNotes, readNote, writeNote } from "./notes";
@@ -389,6 +390,149 @@ export function buildMcpServer(
         },
       },
       recorded(record, "delete_note", async (args) => deleteNote(client, args as any, writeGuard))
+    );
+    server.registerTool(
+      "edit_canvas",
+      {
+        title: "Edit canvas",
+        description:
+          "Add, update, or remove a Canvas's nodes and Connections. Node kinds are text (Text Box), label (Canvas Label), reference (Canvas Reference), image (Canvas Image), and widget (Canvas Widget). A Canvas Reference takes targetKind (note, book, chapter, or canvas) and an 8+ character target id, resolved to the full id before the write; an unknown target is refused and nothing is written. A Canvas Image takes imageBase64, decoded to bytes by the Host; a Canvas Widget takes html, size, live, fitLimits, and permissions, and only the author can turn its Network permission on, in the app. On update_node a Text Box also takes find and replace, or append, instead of text or html. Give expectedLastEdited from read_canvas; the edit is refused if the Canvas changed since, or if the node is locked. remove_node also removes the node's Connections, and remove_node and remove_connection are permanent: nothing restores them, and Canvas edits cannot be rolled back from Version history.",
+        inputSchema: z.object({
+          canvas: z.string().min(8),
+          action: z.enum([
+            "add_node",
+            "update_node",
+            "remove_node",
+            "add_connection",
+            "update_connection",
+            "remove_connection",
+          ]),
+          expectedLastEdited: z
+            .string()
+            .optional()
+            .describe("The full ISO Last Edited read_canvas prints; required."),
+          node: z
+            .string()
+            .optional()
+            .describe("The node's short id from read_canvas; used by update_node and remove_node."),
+          connection: z
+            .string()
+            .optional()
+            .describe(
+              "The Connection's short id from read_canvas; used by update_connection and remove_connection."
+            ),
+          kind: z
+            .enum(["text", "label", "reference", "image", "widget"])
+            .optional()
+            .describe(
+              "On add_node: text (Text Box), label (Canvas Label), reference (Canvas Reference), image (Canvas Image), or widget (Canvas Widget). On update_node the kind comes from the existing node; give it only to confirm."
+            ),
+          text: z.string().optional(),
+          html: z.string().optional(),
+          textColor: z.string().optional(),
+          backgroundColor: z.string().optional(),
+          width: z.number().optional(),
+          height: z.number().optional().describe("A Canvas Widget's height."),
+          font: z.string().optional(),
+          size: z.number().optional(),
+          color: z.string().optional(),
+          weight: z.enum(["normal", "bold"]).optional(),
+          align: z.enum(["left", "center", "right"]).optional(),
+          sizing: z.enum(["auto", "fixed"]).optional(),
+          bend: z.number().optional(),
+          rotation: z.number().optional(),
+          targetKind: z
+            .enum(["note", "book", "chapter", "canvas"])
+            .optional()
+            .describe(
+              "On a Canvas Reference: the kind of the Library item the target id points at."
+            ),
+          target: z
+            .string()
+            .optional()
+            .describe(
+              "On a Canvas Reference: an 8+ character prefix of the target's id; resolved to the full id before the write and refused when unknown."
+            ),
+          imageBase64: z
+            .string()
+            .optional()
+            .describe(
+              "On an image node: the image file as base64, decoded to bytes and encoded by the Host; the tool applies no size cap."
+            ),
+          alt: z.string().optional().describe("A Canvas Image's alt text."),
+          fileName: z.string().optional().describe("A Canvas Image's file name."),
+          live: z.boolean().optional().describe("Whether a Canvas Widget is live."),
+          fitLimits: z
+            .object({
+              minWidth: z.number(),
+              maxWidth: z.number(),
+              minHeight: z.number(),
+              maxHeight: z.number(),
+            })
+            .optional()
+            .describe("A Canvas Widget's fit limits."),
+          permissions: z
+            .object({
+              network: z.boolean().optional(),
+              forms: z.boolean().optional(),
+              modals: z.boolean().optional(),
+              popups: z.boolean().optional(),
+              downloads: z.boolean().optional(),
+            })
+            .optional()
+            .describe(
+              "A Canvas Widget's permissions. Network can only be turned on by the author, in the app; the Plugin holds no network: Permission."
+            ),
+          x: z
+            .number()
+            .optional()
+            .describe(
+              "A node's x position. On add_node, omitted lines up with the leftmost node; on update_node, omitted keeps the node's current x."
+            ),
+          y: z
+            .number()
+            .optional()
+            .describe(
+              "A node's y position. On add_node, omitted places it below the lowest node; on update_node, omitted keeps the node's current y."
+            ),
+          from: z.string().optional().describe("The source node's short id for a Connection."),
+          to: z.string().optional().describe("The target node's short id for a Connection."),
+          sourceHandle: z.string().optional(),
+          targetHandle: z.string().optional(),
+          label: z
+            .string()
+            .optional()
+            .describe("A Connection's caption or a Canvas Reference's label."),
+          directed: z.boolean().optional(),
+          thickness: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(6)]).optional(),
+          lineStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+          find: z
+            .string()
+            .optional()
+            .describe("On update_node for a Text Box: the exact text to replace once."),
+          replace: z
+            .string()
+            .optional()
+            .describe("On update_node for a Text Box: the text to put in place of find."),
+          append: z
+            .string()
+            .optional()
+            .describe("On update_node for a Text Box: text or HTML to append to its end."),
+          format: z
+            .enum(["text", "html"])
+            .optional()
+            .describe(
+              "The format of a Text Box append; text becomes paragraphs, html is as given."
+            ),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      recorded(record, "edit_canvas", async (args) => editCanvas(client, args as any))
     );
   }
   return server;
