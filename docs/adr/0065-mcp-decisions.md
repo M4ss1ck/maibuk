@@ -343,3 +343,39 @@ Governs: `plugins/maibuk-mcp/canvas-edit.ts`
 When `x` is omitted a new node takes the smallest x on the Canvas, and when `y` is omitted it takes the bottom of the lowest node plus 40, using the node's stored height or an estimate for Text Boxes, Canvas Labels, and Canvas References. An empty Canvas uses 0. A given position is used as given. The estimate keeps a new node from overlapping an existing one without a host layout call.
 
 Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### create_canvas, rename_canvas and delete_canvas are three tools, not one manage_canvas
+
+`manage_chapter` takes no `action`, so a single `manage_canvas` would have invented a new shape. Each of `create_canvas`, `rename_canvas` and `delete_canvas` has a strict input schema of its own, registers under the same `library:write` gating as the other write tools, and calls exactly one of `library.canvases.create`, `.update` and `.delete`. `delete_canvas` is annotated destructive; the other two are not.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`, `plugins/maibuk-mcp/server.ts`
+
+### create_canvas takes an optional title and prints the Last Edited edit_canvas accepts
+
+`create_canvas` takes an optional `title` and prints the new Canvas's full id, its title or untitled, and `Last Edited` in the millisecond ISO form `read_canvas` prints, so `edit_canvas` can follow in the same session. It takes no Checkpoint and its Activity log entry records no item, because the Canvas does not exist before the call.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### rename_canvas refuses an empty title and a stale token before writing
+
+`rename_canvas` requires `expectedLastEdited` and a `title` of at least one character after trimming. An empty or whitespace-only title is refused with a plain message and nothing is written. A missing, malformed or stale token, and a `conflict` from the host on the write, get the same plain message `edit_canvas` uses (call `read_canvas` again) and are never retried. It takes no Checkpoint.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`
+
+### delete_canvas is offered, returns the whole Canvas, and says it cannot be restored
+
+`delete_canvas` resolves and reads the Canvas, refuses a missing, malformed or stale `expectedLastEdited` before deleting, then deletes through `library.canvases.delete` with the token so the host's own conflict check closes the gap between the read and the delete. It returns the Canvas as `read_canvas` prints it, in one whole result with no window, reusing `read_canvas`'s node and Connection lines. Widget HTML and Canvas Image `src` appear only with `includeWidgetHtml` and `includeImageSrc`. The result and the tool description both say that the delete went through the normal Delete path (a Synced Item is confirmed in Deletion Review before a sync carries it), that a Canvas cannot be restored from Version history, that Drawings, the viewport and Widget storage are not in the output and cannot be rebuilt, and that nodes and Connections can be rebuilt with `create_canvas` then `edit_canvas`. It takes no Checkpoint, because a Canvas has no Book.
+
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`, `plugins/maibuk-mcp/canvas.ts`, `plugins/maibuk-mcp/server.ts`
+
+### The Activity log records the Canvas reference for rename and delete, never the title
+
+`rename_canvas` and `delete_canvas` record the existing `canvas` argument through `itemOf`; `create_canvas` records no item. No title text, node text, HTML or image bytes reach the log.
+
+Governs: `plugins/maibuk-mcp/server.ts`
+
+### The MCP Plugin needs Plugin API 0.1.27
+
+The three tools call `library.canvases.create`, `.update` and `.delete`, which Plugin API 0.1.27 added. The manifest `apiVersion` rises from `^0.1.8` to `^0.1.27` so the Plugin does not load on a host that lacks those rows, and the Plugin version rises by a minor.
+
+Governs: `plugins/maibuk-mcp/manifest.json`
