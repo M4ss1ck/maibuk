@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.1] - 2026-12-18
+
+### Added
+- When text is selected, Plugin commands that act on the selection appear in a single menu
+- Plugins can ask you to approve a web address, and approved addresses are listed in Settings
+- MCP Server Plugin: `read_canvas` and `edit_canvas` tools let MCP clients inspect and update Canvas items and connections
+- MCP Server Plugin: Canvas search results now include enough information to locate the matching item
+- Plugin API: Plugins can add commands that target their own item kinds or the current selection, which needs `editor:read`
+- Plugin API: Plugins can read Canvas items and connections and update individual items through `library.canvases`
+- Plugin API: `library.books.create` adds a book, and `library.books.importEpub` imports an EPUB from a file grant
+- Plugin API: `network.requestHost` lets Plugins ask for a network host; approved hosts remain while `hosts:request` is held
+- Plugin API: `network.fetch` adds binary `responseType` and `secretPlaceholders` for saved secrets in the URL path, query, and body
+- Plugin API: Plugins can show bar, line, area, pie, donut, and radar charts, plus Stat, Badge, Card, and Timeline components
+- Plugin API: Plugins can use Strong, Emphasis, Code, and Link inline marks inside Text
+
+### Changed
+- The hidden sidebar now opens from a slim edge handle, and resting the pointer on it opens it without moving focus
+
+### Fixed
+- Link previews no longer vanish when the interface language changes while one is loading
+- Plugins with ongoing work no longer stop after five idle minutes in the middle of a task
+- Plugin API: `network.fetch` now works on Android and desktop, including hosts on non-default ports
+
 ## [0.30.0] - 2026-12-16
 
 ### Added

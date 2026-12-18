@@ -5,6 +5,29 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.1] - 2026-12-18
+
+### Added
+- Cuando se selecciona texto, los comandos de Plugin que actúan sobre la selección aparecen en un único menú
+- Los Plugins pueden pedir que apruebes una dirección web, y las direcciones aprobadas se muestran en Ajustes
+- Plugin MCP Server: las herramientas `read_canvas` y `edit_canvas` permiten a los clientes MCP inspeccionar y actualizar elementos y conexiones de Canvas
+- Plugin MCP Server: los resultados de búsqueda de Canvas ahora incluyen suficiente información para localizar el elemento coincidente
+- API de Plugin: Los Plugins pueden añadir comandos que se dirijan a sus propios tipos de elemento o a la selección actual, lo que requiere `editor:read`
+- API de Plugin: Los Plugins pueden leer elementos y conexiones de Canvas y actualizar elementos individuales mediante `library.canvases`
+- API de Plugin: `library.books.create` añade un libro y `library.books.importEpub` importa un EPUB a partir de un permiso de archivo
+- API de Plugin: `network.requestHost` permite a los Plugins solicitar un host de red; los hosts aprobados permanecen mientras se mantenga `hosts:request`
+- API de Plugin: `network.fetch` añade `responseType` binario y `secretPlaceholders` para secretos guardados en la ruta de la URL, la consulta y el cuerpo
+- API de Plugin: Los Plugins pueden mostrar gráficos de barras, de líneas, de áreas, circulares, de anillos y de radar, además de los componentes Stat, Badge, Card y Timeline
+- API de Plugin: Los Plugins pueden usar las marcas en línea Strong, Emphasis, Code y Link dentro de Text
+
+### Changed
+- La barra lateral oculta ahora se abre desde un fino control en el borde, y al posar el puntero sobre él se abre sin mover el foco
+
+### Fixed
+- Las vistas previas de enlaces ya no desaparecen cuando cambia el idioma de la interfaz mientras se carga una de ellas
+- Los Plugins con trabajo en curso ya no se detienen tras cinco minutos de inactividad en mitad de una tarea
+- API de Plugin: `network.fetch` ahora funciona en Android y escritorio, incluidos los hosts en puertos no predeterminados
+
 ## [0.30.0] - 2026-12-16
 
 ### Added
