@@ -55,7 +55,7 @@ import { Chart, type ChartSeries, type ChartType } from "@/components/ui/Chart";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { ColorPickerControl } from "@/components/ui/ColorPickerControl";
 import { Combobox } from "@/components/ui/Combobox";
-import { ItemActionsMenu } from "@/components/ui/ItemActionsMenu";
+import { ItemActionsMenu, type ItemAction } from "@/components/ui/ItemActionsMenu";
 import { Modal } from "@/components/ui/Modal";
 import { MultiSelectCombobox } from "@/components/ui/MultiSelectCombobox";
 import { Select } from "@/components/ui/Select";
@@ -67,7 +67,14 @@ import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { PluginFrame, type PluginFrameHost } from "@/components/plugins/PluginFrame";
 import { scopePluginCss } from "@/features/plugins/remote-ui/css-scope";
 import { createEchoTracker, type PluginEchoTracker } from "@/features/plugins/remote-ui/echo";
+import {
+  registerRenderedPluginItem,
+  setFocusedPluginItem,
+  type PluginItemKind,
+} from "@/features/plugins/plugin-items";
 import { useItemContextMenu, useRestoreFocus } from "@/hooks";
+import { useItemCommands } from "@/hooks/useItemCommands";
+import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 import { normalizeHexColor } from "@/lib/color";
 import { openExternal } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
@@ -1173,6 +1180,7 @@ interface CollectionRowHostProps {
   id: string;
   label: string;
   description?: string;
+  itemKind?: string;
   isExpandable?: boolean;
   isExpanded?: boolean;
   isDisabled?: boolean;
@@ -1181,12 +1189,25 @@ interface CollectionRowHostProps {
   onExpandedChange?: (expanded: boolean) => void;
   onAction?: () => void;
   onMenuAction?: (value: string) => void;
+  pluginId?: string;
+}
+
+function ownPluginItemKind(
+  pluginId: string | undefined,
+  itemKind: string | undefined,
+  isDisabled: boolean | undefined
+): PluginItemKind | null {
+  if (isDisabled === true || pluginId === undefined || itemKind === undefined) return null;
+  const prefix = `plugin.${pluginId}.`;
+  if (!itemKind.startsWith(prefix) || itemKind.length === prefix.length) return null;
+  return itemKind as PluginItemKind;
 }
 
 function CollectionRowHost({
   id,
   label,
   description,
+  itemKind,
   isExpandable,
   isExpanded,
   isDisabled,
@@ -1195,6 +1216,7 @@ function CollectionRowHost({
   onExpandedChange,
   onAction,
   onMenuAction,
+  pluginId,
 }: CollectionRowHostProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useMirroredOpen(isExpanded, onExpandedChange);
@@ -1230,7 +1252,12 @@ function CollectionRowHost({
     row.setAttribute("aria-describedby", tipId);
     return () => row.removeAttribute("aria-describedby");
   }, [tip.refs.domReference, tipOpen, truncated, tipId]);
-  const actions = (menuItems ?? []).map(
+  const ownKind = ownPluginItemKind(pluginId, itemKind, isDisabled);
+  useEffect(() => {
+    if (ownKind === null) return;
+    return registerRenderedPluginItem({ kind: ownKind, id });
+  }, [ownKind, id]);
+  const ownActions: ItemAction[] = (menuItems ?? []).map(
     // command-exempt: a Plugin row action runs the Plugin's own event, not a Maibuk Command (ADR 0019).
     (item) => ({
       id: item.value,
@@ -1238,11 +1265,24 @@ function CollectionRowHost({
       onAction: () => onMenuAction?.(item.value),
     })
   );
+  const buildPluginActions = usePluginItemMenuActions(ownKind);
+  const pluginActions: ItemAction[] =
+    ownKind === null || pluginId === undefined
+      ? []
+      : buildPluginActions({ kind: ownKind, id }).filter(
+          (action) => action.commandId?.startsWith(`plugin.${pluginId}.`) ?? false
+        );
+  const actions = [...ownActions, ...pluginActions];
   const { itemProps, setOwnerRef } = useItemContextMenu({
     onOpen: () => setMenuOpen(true),
     isDisabled: actions.length === 0,
   });
-  const setRowRef = useMergeRefs([setOwnerRef, tip.refs.setReference]);
+  const commandRef = useRef<HTMLElement | null>(null);
+  const setCommandRef = useCallback((node: HTMLElement | null) => {
+    commandRef.current = node;
+  }, []);
+  useItemCommands(commandRef, pluginActions);
+  const setRowRef = useMergeRefs([setOwnerRef, tip.refs.setReference, setCommandRef]);
   return (
     <ListBoxItem
       key={id}
@@ -1254,14 +1294,26 @@ function CollectionRowHost({
       aria-expanded={isExpandable ? expanded : undefined}
       onHoverStart={() => setTipOpen(true)}
       onHoverEnd={() => setTipOpen(false)}
-      onFocus={() => setTipOpen(true)}
-      onBlur={() => setTipOpen(false)}
+      onFocus={() => {
+        setTipOpen(true);
+        if (ownKind !== null) setFocusedPluginItem({ kind: ownKind, id });
+      }}
+      onBlur={(event) => {
+        setTipOpen(false);
+        if (ownKind === null) return;
+        const next = event.relatedTarget;
+        if (!(next instanceof Node)) return;
+        const row = event.currentTarget;
+        if (row.contains(next)) return;
+        const surface = row.closest("[data-plugin-ui-surface]");
+        if (surface !== null && surface.contains(next)) setFocusedPluginItem(null);
+      }}
       onAction={() => {
         if (isExpandable) {
           setExpanded(!expanded);
           return;
         }
-        if (actions.length > 0) {
+        if (ownActions.length > 0) {
           setMenuOpen(true);
           return;
         }
@@ -1763,7 +1815,10 @@ function FrameHost({
   return <PluginFrame runtime={host} src={src} title={title} variant="embedded" fill={fill} />;
 }
 
-export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponentRendererMap {
+export function createPluginUiComponents(
+  host?: PluginFrameHost,
+  pluginId?: string
+): RemoteComponentRendererMap {
   const components: RemoteComponentRendererMap = new Map();
   const hosts: Record<string, ComponentType<any>> = {
     View: ViewHost,
@@ -1794,7 +1849,9 @@ export function createPluginUiComponents(host?: PluginFrameHost): RemoteComponen
     Tabs: TabsHost,
     Disclosure: DisclosureHost,
     Collection: CollectionHost,
-    CollectionRow: CollectionRowHost,
+    CollectionRow: (props: Omit<CollectionRowHostProps, "pluginId">) => (
+      <CollectionRowHost {...props} pluginId={pluginId} />
+    ),
     Table: TableHost,
     TableRow: TableRowHost,
     Modal: ModalHost,

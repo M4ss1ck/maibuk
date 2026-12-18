@@ -42,7 +42,9 @@ export function PluginRemoteUiSurface({
         </p>
       }
     >
-      <RemoteRootRenderer receiver={ui.receiver} components={ui.components} />
+      <div data-plugin-ui-surface="" className="contents">
+        <RemoteRootRenderer receiver={ui.receiver} components={ui.components} />
+      </div>
     </RemoteUiErrorBoundary>
   );
 }

@@ -341,6 +341,8 @@ export interface PluginUiElementProps {
   "maibuk-collection-row": {
     /** Stable row identity. */
     id: string;
+    /** One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; the row's id is the item id. Maibuk adds this Plugin's Commands for the kind to the row's Item Menu and runs them on the focused row. */
+    itemKind?: string;
     /** The row's primary text. It keeps its width; the description truncates first. */
     label: string;
     /** Secondary text. When the label or description is cut off, hovering or focusing the row shows both in full; an expanded row shows it wrapped. */

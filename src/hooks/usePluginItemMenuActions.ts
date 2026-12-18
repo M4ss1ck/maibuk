@@ -10,6 +10,7 @@ import {
   currentUILanguage,
   getPluginItemMenuEntries,
   onPluginContributionsChange,
+  type PluginItemMenuEntryDef,
   type PluginTarget,
 } from "@/features/plugins/contributions-registry";
 import { isPluginItemRendered } from "@/features/plugins/plugin-items";
@@ -39,13 +40,18 @@ export function pluginTargetIsLive(target: PluginItemTarget): boolean {
   }
 }
 
+const NO_ENTRIES: PluginItemMenuEntryDef[] = [];
+
 export function usePluginItemMenuActions(
-  kind: PluginTarget
+  kind: PluginTarget | null
 ): (target: PluginItemTarget) => ItemAction[] {
   const { t } = useTranslation();
   const lifecycle = useInstalledPluginLifecycle();
   const lifecycleRevision = usePluginLifecycleRevision(lifecycle);
-  const getSnapshot = useCallback(() => getPluginItemMenuEntries(kind), [kind]);
+  const getSnapshot = useCallback(
+    () => (kind === null ? NO_ENTRIES : getPluginItemMenuEntries(kind)),
+    [kind]
+  );
   const entries = useSyncExternalStore(onPluginContributionsChange, getSnapshot, getSnapshot);
   const language = currentUILanguage();
 

@@ -20,6 +20,7 @@ export interface PluginRemoteUi {
 export function createPluginRemoteUi(options: {
   onViolation: (violation: PluginUiViolation) => void;
   frameHost?: PluginFrameHost;
+  pluginId?: string;
   now?: () => number;
 }): PluginRemoteUi {
   const receiver = new RemoteReceiver({ retain, release });
@@ -32,7 +33,7 @@ export function createPluginRemoteUi(options: {
     },
     ...(options.now === undefined ? {} : { now: options.now }),
   });
-  const components = createPluginUiComponents(options.frameHost);
+  const components = createPluginUiComponents(options.frameHost, options.pluginId);
   return {
     receiver,
     connection,
