@@ -164,7 +164,7 @@ export function buildMcpServer(
     {
       title: "Search library",
       description:
-        "Search the Library's Books, Chapters, Notes, and Canvases for a word, name, or passage, instead of reading every Chapter; at most 50 hits per page. Each hit carries the id its read tool takes: a Chapter hit feeds read_chapter, a Note hit read_note, a Book hit get_book.",
+        "Search the Library's Books, Chapters, Notes, and Canvases for a word, name, or passage, instead of reading every Chapter; at most 50 hits per page. Each hit carries the id its read tool takes: a Chapter hit feeds read_chapter, a Note hit read_note, a Book hit get_book, a Canvas hit feeds read_canvas.",
       inputSchema: z.object({
         query: z.string().min(1).max(500),
         matchCase: z.boolean().optional(),
