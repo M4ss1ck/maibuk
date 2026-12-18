@@ -45,6 +45,13 @@ export const EXCLUSIONS: Exclusion[] = [
   },
   {
     kind: "term",
+    items: ["Diagnostic Log", "Problem Report"],
+    reason:
+      "Decided, not built (ADR 0091, #921): no screen shows either term yet. The build ticket replaces this exclusion with a row and a tagged spec for the Diagnostics section",
+    owner: "#921, which ships the Diagnostics section with its own E2E row",
+  },
+  {
+    kind: "term",
     items: ["Plugin Platforms"],
     reason:
       "A manifest field the Plugin author writes, never shown on screen; Android Plugins are not shown to users yet (#516), so no workflow reaches the term",
