@@ -23,7 +23,13 @@ import {
   CONFORMANCE_SAVE,
   FILE_SAVE_PROBE_PLUGIN_ID,
 } from "@/features/plugins/conformance/file-save";
+import {
+  NETWORK_FETCH_OK_PATH,
+  NETWORK_FETCH_REDIRECT_PATH,
+  NETWORK_FETCH_UNDECLARED_URL,
+} from "@/features/plugins/conformance/network-fetch";
 import { waitForReasonWithinGrace } from "@/features/plugins/conformance/oom-grace";
+import { CONFORMANCE_COLLECTOR_BASE_URL } from "@/features/plugins/conformance/reporter";
 import {
   type CanvasReferenceObservation,
   type CommandObservation,
@@ -33,6 +39,8 @@ import {
   type FileGrantObservation,
   type FileSaveObservation,
   type IpcObservation,
+  type NetworkFetchObservation,
+  type NetworkFetchOutcome,
   type OomObservation,
   type PluginTimings,
   type StopObservation,
@@ -46,11 +54,13 @@ import {
 import { createMemoryPluginFileGrantStore } from "@/features/plugins/file-grants";
 import { createPluginHandlers } from "@/features/plugins/handlers";
 import { createPluginLifecycle, HEARTBEAT_INTERVAL_MS } from "@/features/plugins/lifecycle";
+import { pluginFetch } from "@/features/plugins/network";
 import { openPluginUiMount } from "@/features/plugins/remote-ui/mount";
 import { createPluginRemoteUi } from "@/features/plugins/remote-ui/receiver";
 import type { PluginUiViolation } from "@/features/plugins/remote-ui/validate";
 import { readPluginManifest } from "@/features/plugins/runtime";
 import { BOOTSTRAP_HTML } from "@/features/plugins/sandbox";
+import { getPluginSecretStore, type PluginSecretStore } from "@/features/plugins/secret-store";
 import type {
   BuiltInPluginSource,
   PluginApiHandlers,
@@ -59,13 +69,14 @@ import type {
   PluginManifest,
   PluginRuntime,
 } from "@/features/plugins/types";
-import { IS_ANDROID, IS_DESKTOP } from "@/lib/platform";
+import { getPluginFetch, IS_ANDROID, IS_DESKTOP } from "@/lib/platform";
 import type { PluginDirectoryAdapter } from "@/lib/platform/types";
 import {
   PLUGIN_CANVAS_REFERENCE_LIST_REQUEST,
   PLUGIN_CANVAS_REFERENCE_OPEN_REQUEST,
   PLUGIN_CANVAS_REFERENCE_RESOLVE_REQUEST,
   PLUGIN_COMMAND_RUN_REQUEST,
+  PluginApiError,
 } from "@/plugin-sdk/protocol";
 
 const CANVAS_REFERENCE_SOURCE_ID = "items";
@@ -79,6 +90,17 @@ const FILE_SAVE_PROBE_MANIFEST: Pick<PluginManifest, "id" | "name"> = {
   id: FILE_SAVE_PROBE_PLUGIN_ID,
   name: "Conformance file save",
 };
+
+function pluginSecretStore(): PluginSecretStore {
+  const store = getPluginSecretStore();
+  if (!store) {
+    throw new PluginApiError({
+      code: "internal-error",
+      message: "No Plugin secret store is registered in Maibuk",
+    });
+  }
+  return store;
+}
 
 const YIELDING_ALLOCATION_COMMAND = "escapeAllocateYielding";
 const LATENCY_COMMAND = "escapeAfterRevoke";
@@ -224,7 +246,7 @@ export async function createRuntimeSeam(
   savePluginApproval({
     pluginId: FIXTURE_HEALTHY_ID,
     pinnedHash: healthy.pinnedHash,
-    granted: [],
+    granted: [...healthyManifest.permissions.required],
     enabled: true,
     approvedVersion: healthyManifest.version,
     approvedPermissions: {
@@ -258,6 +280,12 @@ export async function createRuntimeSeam(
     },
     "storage.delete": () => null,
     "toolbar.setPressed": () => null,
+    "network.fetch": async (params, { pluginId }) =>
+      pluginFetch(params, {
+        pluginId,
+        store: pluginSecretStore(),
+        fetch: await getPluginFetch(),
+      }),
   };
 
   const dataVersions = new Map<string, number>();
@@ -616,6 +644,25 @@ export async function createRuntimeSeam(
     };
   }
 
+  async function probeNetworkFetch(): Promise<NetworkFetchObservation> {
+    const runtime = await awaitHealthyRuntime();
+    if (runtime === null) throw new Error("the fixture-healthy Plugin did not become ready");
+    const allowed = await runtime.broker.request("conformance.networkFetch", {
+      url: `${CONFORMANCE_COLLECTOR_BASE_URL}${NETWORK_FETCH_OK_PATH}`,
+    });
+    const undeclared = await runtime.broker.request("conformance.networkFetch", {
+      url: NETWORK_FETCH_UNDECLARED_URL,
+    });
+    const redirect = await runtime.broker.request("conformance.networkFetch", {
+      url: `${CONFORMANCE_COLLECTOR_BASE_URL}${NETWORK_FETCH_REDIRECT_PATH}`,
+    });
+    return {
+      allowed: allowed as NetworkFetchOutcome,
+      undeclared: undeclared as NetworkFetchOutcome,
+      redirect: redirect as NetworkFetchOutcome,
+    };
+  }
+
   async function probeFrameIpc(): Promise<IpcObservation> {
     let heard = false;
     let unlisten: (() => void) | null = null;
@@ -707,9 +754,7 @@ export async function createRuntimeSeam(
     probeFileGrants,
     probeFileSave,
     probeCanvasReferences,
-    probeNetworkFetch: async () => {
-      throw new Error("network-fetch probe not wired yet");
-    },
+    probeNetworkFetch,
     heartbeat,
     leaks,
     dispose() {

@@ -44,6 +44,7 @@ export interface HttpCollectorRequest {
 export interface HttpCollectorReply {
   status: number;
   body?: unknown;
+  headers?: Record<string, string>;
 }
 
 export interface HttpCollector {
@@ -68,10 +69,23 @@ export function startHttpCollector(options: HttpCollectorOptions): Promise<HttpC
           path: request.url ?? "",
           ...(body === undefined ? {} : { body }),
         });
-        const headers =
-          reply.status === 204 ? CORS : { ...CORS, "content-type": "application/json" };
+        const headers = {
+          ...(reply.status === 204
+            ? CORS
+            : {
+                ...CORS,
+                "content-type": typeof reply.body === "string" ? "text/plain" : "application/json",
+              }),
+          ...reply.headers,
+        };
         response.writeHead(reply.status, headers);
-        response.end(reply.body === undefined ? undefined : JSON.stringify(reply.body));
+        response.end(
+          reply.body === undefined
+            ? undefined
+            : typeof reply.body === "string"
+              ? reply.body
+              : JSON.stringify(reply.body)
+        );
       });
     });
     server.on("upgrade", (request, socket) => {
