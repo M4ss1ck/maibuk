@@ -160,9 +160,9 @@ export const ROWS: MatrixRow[] = [
     id: "shell-nav-sidebar-modes",
     area: "shell",
     workflow:
-      "The Sidebar display menu switches Full, Compact, and Hidden by keyboard; Compact is a 64px icon rail with tooltips and no resize handle, Hidden removes the nav pane and shows a focused Show sidebar button, restoring returns the last visible mode and focuses the current destination, the default shortcut toggles Hidden, the explicit mode Commands run from the Command Palette, and the stored mode and width persist across reloads and the mobile breakpoint; asserts: menu radio state, sidebar width, accessible destinations, tooltip text, focus, Show sidebar button, mobile drawer full labels; persists: yes",
+      "The Sidebar display menu switches Full, Compact, and Hidden by keyboard; Compact is a 64px icon rail with tooltips and no resize handle, Hidden removes the nav pane, reserves no page space, moves focus to the main content, and leaves a Show sidebar handle on the left edge, the handle and the default shortcut open a temporary floating sidebar that focuses the current destination and keeps the stored mode, the explicit mode Commands run from the Command Palette, and the stored mode and width persist across reloads and the mobile breakpoint; asserts: menu radio state, sidebar width, accessible destinations, tooltip text, focus, main content padding, Show sidebar handle, mobile drawer full labels; persists: yes",
     edges: [
-      "Hiding from Compact moves focus to Show sidebar; restoring via the shortcut returns Compact and focuses the current destination",
+      "Closing the temporary sidebar with Escape or its close button returns focus to the main content, never to Show sidebar",
       "The mobile drawer stays full below md without changing the stored desktop mode",
     ],
     terms: [],

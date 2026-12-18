@@ -177,13 +177,13 @@ Governs: `e2e/specs/shell.spec.ts`, `src/components/Layout.tsx`
 
 ### The main sidebar has Full, Compact, and Hidden desktop modes, and mobile ignores them
 
-In src/components/Layout.tsx the main sidebar renders Full, a fixed 64px icon-only Compact rail, or Hidden, all from one navigation list. The mode is device-local. Below md the existing mobile drawer stays full and never reads the desktop mode. Full keeps its resize handle and saved width; Compact omits the handle and shows controlled tooltips. Hidden unmounts the navigation sidebar and Plugin sidebar surfaces, and reserves a 40px top-left workspace clearance so the Show sidebar button never covers Ephemeral or Plugin page controls.
+In src/components/Layout.tsx the main sidebar renders Full, a fixed 64px icon-only Compact rail, or Hidden, all from one navigation list. The mode is device-local. Below md the existing mobile drawer stays full and never reads the desktop mode. Full keeps its resize handle and saved width; Compact omits the handle and shows controlled tooltips. Hidden unmounts the navigation sidebar and Plugin sidebar surfaces, and reserves no workspace space. Show sidebar is an 8px handle centered on the left edge that grows on hover or focus, so it stays inside the gutter that Ephemeral and Plugin pages already have. A button in the top-left corner needed a 40px clearance on two sides, which read as two empty stripes around Plugin pages.
 
 Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
 
-### Show sidebar opens a temporary desktop drawer without changing Hidden
+### Show sidebar opens a temporary floating sidebar without changing Hidden
 
-In src/components/Layout.tsx Show sidebar and the toggle Command open a desktop drawer with the Full sidebar while mainSidebarMode stays hidden. Its close button, Escape, backdrop, back dismiss, or choosing a destination closes it; choosing Full or Compact from its display menu persists that mode. Writing the last visible mode from Show sidebar turned a temporary reveal into a preference change, so mainSidebarLastVisibleMode is gone.
+In src/components/Layout.tsx Show sidebar and the toggle Command open the Full sidebar as a floating panel over an undimmed page while mainSidebarMode stays hidden. Its close button, Escape, a click outside, back dismiss, or choosing a destination closes it; choosing Full or Compact from its display menu persists that mode. Writing the last visible mode from Show sidebar turned a temporary reveal into a preference change, so mainSidebarLastVisibleMode is gone. Resting the mouse on the handle for 400ms also opens the panel, and leaving the panel closes it unless one of its menus is open. That route leaves focus on the page, because moving it would interrupt an author typing in Ephemeral. Click and keyboard move focus into the panel and keep it open when the pointer leaves.
 
 Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
 
