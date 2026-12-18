@@ -5,11 +5,6 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-- Plugin MCP Server: las herramientas `create_canvas`, `rename_canvas` y `delete_canvas` permiten a los clientes MCP crear, renombrar y eliminar un Canvas; un Canvas eliminado no se puede restaurar desde el historial de versiones
-
 ## [0.30.1] - 2026-12-18
 
 ### Added
