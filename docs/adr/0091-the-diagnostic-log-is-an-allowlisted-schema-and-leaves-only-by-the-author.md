@@ -1,5 +1,5 @@
 ---
-status: accepted (not implemented)
+status: accepted
 ---
 
 # The Diagnostic Log is an allowlisted schema and leaves only by the author
