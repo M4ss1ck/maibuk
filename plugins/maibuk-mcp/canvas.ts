@@ -74,12 +74,16 @@ function nodeLines(
   }
 }
 
-function edgeLine(edge: CanvasEdge, allNodeIds: readonly string[]): string {
+function edgeLine(
+  edge: CanvasEdge,
+  allNodeIds: readonly string[],
+  allEdgeIds: readonly string[]
+): string {
   const label = edge.label === undefined ? "none" : edge.label;
   const color = edge.color === undefined ? "none" : edge.color;
   const thickness = edge.width === undefined ? "none" : String(edge.width);
   const lineStyle = edge.lineStyle === undefined ? "none" : edge.lineStyle;
-  return `Connection ${nodeShortId(edge.source, allNodeIds)} to ${nodeShortId(edge.target, allNodeIds)}  directed: ${edge.directed}  label: ${label}  color: ${color}  thickness: ${thickness}  lineStyle: ${lineStyle}`;
+  return `Connection ${shortId(edge.id, allEdgeIds)} ${nodeShortId(edge.source, allNodeIds)} to ${nodeShortId(edge.target, allNodeIds)}  directed: ${edge.directed}  label: ${label}  color: ${color}  thickness: ${thickness}  lineStyle: ${lineStyle}`;
 }
 
 export async function readCanvas(
@@ -120,12 +124,13 @@ export async function readCanvas(
     }
 
     const allNodeIds = full.nodes.map((node) => node.id);
+    const allEdgeIds = full.edges.map((edge) => edge.id);
     const includeWidgetHtml = args.includeWidgetHtml === true;
     const bodyLines = [
       ...full.nodes.flatMap((node) =>
         nodeLines(node, allNodeIds, includeWidgetHtml, includeImageSrc)
       ),
-      ...full.edges.map((edge) => edgeLine(edge, allNodeIds)),
+      ...full.edges.map((edge) => edgeLine(edge, allNodeIds, allEdgeIds)),
     ];
     const windowed = readWindow(bodyLines.join("\n"), args.offset, args.length);
     if ("pastEnd" in windowed) {
@@ -136,7 +141,7 @@ export async function readCanvas(
 
     const header = [
       `Canvas ${shortId(full.id, allCanvasIds)}: ${titleOrUntitled(full.title)}`,
-      `Last Edited: ${isoDate(full.updatedAt)}`,
+      `Last Edited: ${new Date(full.updatedAt).toISOString()}`,
       `Nodes: ${full.nodes.length}`,
       `Connections: ${full.edges.length}`,
       `Characters ${windowed.start}-${windowed.end} of ${windowed.total}`,
