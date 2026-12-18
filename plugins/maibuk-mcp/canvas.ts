@@ -86,6 +86,21 @@ function edgeLine(
   return `Connection ${shortId(edge.id, allEdgeIds)} ${nodeShortId(edge.source, allNodeIds)} to ${nodeShortId(edge.target, allNodeIds)}  directed: ${edge.directed}  label: ${label}  color: ${color}  thickness: ${thickness}  lineStyle: ${lineStyle}`;
 }
 
+export function canvasBodyLines(
+  full: CanvasContent,
+  includeWidgetHtml: boolean,
+  includeImageSrc: boolean
+): string[] {
+  const allNodeIds = full.nodes.map((node) => node.id);
+  const allEdgeIds = full.edges.map((edge) => edge.id);
+  return [
+    ...full.nodes.flatMap((node) =>
+      nodeLines(node, allNodeIds, includeWidgetHtml, includeImageSrc)
+    ),
+    ...full.edges.map((edge) => edgeLine(edge, allNodeIds, allEdgeIds)),
+  ];
+}
+
 export async function readCanvas(
   client: PluginClient,
   args: ReadCanvasArgs
@@ -123,15 +138,8 @@ export async function readCanvas(
       return errorResult(`No Canvas has the id ${ref}; call search_library to find one.`);
     }
 
-    const allNodeIds = full.nodes.map((node) => node.id);
-    const allEdgeIds = full.edges.map((edge) => edge.id);
     const includeWidgetHtml = args.includeWidgetHtml === true;
-    const bodyLines = [
-      ...full.nodes.flatMap((node) =>
-        nodeLines(node, allNodeIds, includeWidgetHtml, includeImageSrc)
-      ),
-      ...full.edges.map((edge) => edgeLine(edge, allNodeIds, allEdgeIds)),
-    ];
+    const bodyLines = canvasBodyLines(full, includeWidgetHtml, includeImageSrc);
     const windowed = readWindow(bodyLines.join("\n"), args.offset, args.length);
     if ("pastEnd" in windowed) {
       return errorResult(

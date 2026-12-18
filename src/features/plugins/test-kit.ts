@@ -279,6 +279,7 @@ export function createTestHost(options: TestHostOptions): TestHost {
   let nextCreatedChapter = 1;
   let nextCreatedNote = 1;
   let nextCreatedCanvas = 1;
+  let nextCreatedNode = 1;
   const storage = options.storage ?? new Map<string, unknown>();
   const secrets = options.secrets ?? new Map<string, string>();
   const pdfFonts = options.pdfFonts ?? [];
@@ -704,6 +705,37 @@ export function createTestHost(options: TestHostOptions): TestHost {
       }
       canvases.splice(index, 1);
       return null;
+    },
+    "library.canvases.nodes.add": (params) => {
+      const canvas = canvases.find((entry) => entry.id === params.canvasId);
+      if (canvas === undefined) throw canvasNotFound(params.canvasId);
+      if (canvas.updatedAt !== params.expectedUpdatedAt) {
+        throw new PluginApiError({
+          code: "conflict",
+          message: `Canvas ${params.canvasId} changed since it was read`,
+        });
+      }
+      if (params.kind !== "text") {
+        throw new PluginApiError({
+          code: "invalid-params",
+          message: "The test host adds Text Boxes only",
+        });
+      }
+      const text = "text" in params.content ? params.content.text : params.content.html;
+      const nodeId = `node-created-${nextCreatedNode}`;
+      nextCreatedNode += 1;
+      const node = {
+        id: nodeId,
+        position: params.position,
+        locked: false,
+        kind: "text" as const,
+        text,
+        html: `<p>${text}</p>`,
+        ...(params.width === undefined ? {} : { width: params.width }),
+      };
+      canvas.nodes = [...(canvas.nodes ?? []), node];
+      stampRow(canvas);
+      return { id: nodeId, updatedAt: canvas.updatedAt };
     },
     "library.search": ({ query, matchCase, wholeWord, regex, kinds, bookId, limit, cursor }) =>
       searchTestLibrary(

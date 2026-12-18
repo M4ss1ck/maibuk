@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { PluginClient } from "@/plugin-sdk";
-import { nodeShortId } from "./canvas";
+import { canvasBodyLines, nodeShortId } from "./canvas";
 import { chapterCandidate } from "./chapters";
 import { applyEdit, changedSinceMessage, editModeOf, type EditTerms } from "./edits";
 import {
@@ -120,8 +120,9 @@ function validateToken(value: string | undefined): { value: string } | { result:
 
 async function resolveCanvas(
   client: PluginClient,
-  ref: string
-): Promise<{ full: CanvasContent } | { result: CallToolResult }> {
+  ref: string,
+  tool: string
+): Promise<{ full: CanvasContent; allCanvasIds: string[] } | { result: CallToolResult }> {
   const canvases = await client.library.canvases.list();
   const allCanvasIds = canvases.map((canvas) => canvas.id);
 
@@ -139,7 +140,7 @@ async function resolveCanvas(
     rows: canvases,
     noun: "Canvas",
     listTool: "search_library",
-    tool: "edit_canvas",
+    tool,
     line: (canvas) =>
       `${shortId(canvas.id, allCanvasIds)}  ${titleOrUntitled(canvas.title)}  ${isoDate(canvas.updatedAt)}`,
   });
@@ -151,7 +152,7 @@ async function resolveCanvas(
       result: errorResult(`No Canvas has the id ${ref}; call search_library to find one.`),
     };
   }
-  return { full };
+  return { full, allCanvasIds };
 }
 
 function resolveNode(
@@ -950,6 +951,132 @@ async function removeConnection(
   }
 }
 
+export interface CreateCanvasArgs {
+  title?: string;
+}
+
+export interface RenameCanvasArgs {
+  canvas: string;
+  expectedLastEdited?: string;
+  title: string;
+}
+
+export async function renameCanvas(
+  client: PluginClient,
+  args: RenameCanvasArgs
+): Promise<CallToolResult> {
+  const title = args.title.trim();
+  if (title === "") {
+    return errorResult(
+      "Give a title of at least one character; call read_canvas to see the Canvas's current title."
+    );
+  }
+  const token = validateToken(args.expectedLastEdited);
+  if ("result" in token) return token.result;
+
+  return libraryCall(async () => {
+    const resolved = await resolveCanvas(client, args.canvas.trim(), "rename_canvas");
+    if ("result" in resolved) return resolved.result;
+    const full = resolved.full;
+
+    const current = new Date(full.updatedAt).toISOString();
+    if (token.value !== current) {
+      return errorResult(changedSinceMessage(current, CANVAS_TERMS));
+    }
+
+    try {
+      const updated = await client.library.canvases.update({
+        canvasId: full.id,
+        expectedUpdatedAt: full.updatedAt,
+        title,
+      });
+      return successResult(`Renamed Canvas ${titleOrUntitled(title)}.`, updated.updatedAt);
+    } catch (error) {
+      return writeConflict(client, full.id, full.updatedAt, error);
+    }
+  });
+}
+
+export async function createCanvas(
+  client: PluginClient,
+  args: CreateCanvasArgs
+): Promise<CallToolResult> {
+  const title = args.title ?? "";
+  return libraryCall(async () => {
+    const created = await client.library.canvases.create(
+      args.title === undefined ? {} : { title: args.title }
+    );
+    return successResult(
+      `Created Canvas ${titleOrUntitled(title)}; its id is ${created.id}.`,
+      created.updatedAt
+    );
+  });
+}
+
+export interface DeleteCanvasArgs {
+  canvas: string;
+  expectedLastEdited?: string;
+  includeWidgetHtml?: boolean;
+  includeImageSrc?: boolean;
+}
+
+const DELETE_CANVAS_NOTICE =
+  "Deleted through the normal Delete path: a Synced Item is confirmed in Deletion Review before a sync carries it. A Canvas cannot be restored from Version history. Drawings, the viewport and Widget storage are not in this output and cannot be rebuilt. Nodes and Connections can be rebuilt with create_canvas then edit_canvas. Canvas Widget HTML appears only with includeWidgetHtml, and Canvas Image src appears only with includeImageSrc; otherwise Canvas Images show by file name and alt.";
+
+export async function deleteCanvas(
+  client: PluginClient,
+  args: DeleteCanvasArgs
+): Promise<CallToolResult> {
+  const token = validateToken(args.expectedLastEdited);
+  if ("result" in token) return token.result;
+
+  return libraryCall(async () => {
+    const resolved = await resolveCanvas(client, args.canvas.trim(), "delete_canvas");
+    if ("result" in resolved) return resolved.result;
+    const { full, allCanvasIds } = resolved;
+
+    const current = new Date(full.updatedAt).toISOString();
+    if (token.value !== current) {
+      return errorResult(changedSinceMessage(current, CANVAS_TERMS));
+    }
+
+    const includeImageSrc = args.includeImageSrc === true;
+    let content = full;
+    if (includeImageSrc) {
+      const withSrc = await client.library.canvases.get({
+        canvasId: full.id,
+        includeImageSrc: true,
+      });
+      if (!withSrc) {
+        return errorResult(
+          `No Canvas has the id ${args.canvas.trim()}; call search_library to find one.`
+        );
+      }
+      content = withSrc;
+    }
+
+    try {
+      await client.library.canvases.delete({
+        canvasId: full.id,
+        expectedUpdatedAt: full.updatedAt,
+      });
+    } catch (error) {
+      return writeConflict(client, full.id, full.updatedAt, error);
+    }
+
+    const header = [
+      `Canvas ${shortId(full.id, allCanvasIds)}: ${titleOrUntitled(full.title)}`,
+      `Last Edited: ${current}`,
+      `Nodes: ${full.nodes.length}`,
+      `Connections: ${full.edges.length}`,
+    ];
+    const bodyLines = canvasBodyLines(content, args.includeWidgetHtml === true, includeImageSrc);
+    return {
+      content: [{ type: "text", text: [...header, ...bodyLines, DELETE_CANVAS_NOTICE].join("\n") }],
+    };
+  });
+}
+
 export async function editCanvas(
   client: PluginClient,
   args: EditCanvasArgs
@@ -966,7 +1093,7 @@ export async function editCanvas(
   }
 
   return libraryCall(async () => {
-    const resolved = await resolveCanvas(client, ref);
+    const resolved = await resolveCanvas(client, ref, "edit_canvas");
     if ("result" in resolved) return resolved.result;
     const full = resolved.full;
 
