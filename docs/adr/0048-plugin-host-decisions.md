@@ -46,7 +46,7 @@ Governs: `src/lib/platform/tauri/file-save.ts`
 
 ### The Tauri Plugin fetch passes maxRedirections 0
 
-Amended 2026-12-18 (#1465): this holds on every Tauri build, desktop and Android. Android now grants `http:default` with the same scope as desktop, and a guard test keeps the two capability files equal.
+Amended 2026-12-18 (#1465): this holds on every Tauri build, desktop and Android. Android now grants `http:default` with the same scope as desktop, and a guard test keeps the two capability files equal. The scope is `http://*:*` and `https://*:*`: in a URL pattern a missing port means the default port only, so `http://*` refused every non-default port while the broker's `network:<host>` check ignores ports.
 
 src/lib/platform/tauri/network.ts tauriPluginFetch sets `maxRedirections: 0` because the Tauri http plugin ignores the standard `redirect` option; only this setting turns redirects off in its Rust reqwest client. Without it a redirect would carry an injected secret header to a host the broker never approved.
 

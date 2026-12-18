@@ -59,7 +59,7 @@ describe("tauri http capabilities", () => {
 
     expect(desktop).toEqual({
       identifier: "http:default",
-      allow: [{ url: "https://*" }, { url: "http://*" }],
+      allow: [{ url: "https://*:*" }, { url: "http://*:*" }],
     });
     expect(httpEntry("src-tauri/capabilities/android.json")).toEqual(desktop);
   });
