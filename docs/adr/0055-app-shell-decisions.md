@@ -183,9 +183,15 @@ Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/fea
 
 ### Show sidebar opens a temporary floating sidebar without changing Hidden
 
-In src/components/Layout.tsx Show sidebar and the toggle Command open the Full sidebar as a floating panel over an undimmed page while mainSidebarMode stays hidden. Its close button, Escape, a click outside, back dismiss, or choosing a destination closes it; choosing Full or Compact from its display menu persists that mode. Writing the last visible mode from Show sidebar turned a temporary reveal into a preference change, so mainSidebarLastVisibleMode is gone. Resting the mouse on the handle for 400ms also opens the panel, and leaving the panel closes it unless one of its menus is open. That route leaves focus on the page, because moving it would interrupt an author typing in Ephemeral. Click and keyboard move focus into the panel and keep it open when the pointer leaves.
+In src/components/Layout.tsx Show sidebar and the toggle Command open the Full sidebar as a floating panel over an undimmed page while mainSidebarMode stays hidden. Its close button, Escape, a click outside, back dismiss, or choosing a destination closes it; choosing Full or Compact from its display menu persists that mode. Writing the last visible mode from Show sidebar turned a temporary reveal into a preference change, so mainSidebarLastVisibleMode is gone.
 
 Governs: `src/components/Layout.tsx`, `src/features/settings/types.ts`, `src/features/settings/store.ts`, `e2e/specs/shell.spec.ts`
+
+### Resting the mouse on the Show sidebar handle opens the sidebar without moving focus
+
+In src/components/Layout.tsx, resting the mouse on the handle for 400ms opens the temporary sidebar, and leaving the panel closes it unless one of its menus is open. Focus stays on the page, because moving it would interrupt an author typing in Ephemeral. Click and keyboard move focus into the panel and keep it open when the pointer leaves. The timer starts on pointer movement, not on pointer enter: closing the panel under a still mouse fires pointer enter, which reopened it.
+
+Governs: `src/components/Layout.tsx`
 
 ### A Tutorial temporarily shows the Full sidebar without changing the stored mode
 
