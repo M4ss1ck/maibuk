@@ -4,6 +4,7 @@ import type { PluginClient } from "@/plugin-sdk";
 import type { ActivityRecorder } from "./activity";
 import { listBooks, getBook } from "./books";
 import { readCanvas } from "./canvas";
+import { editCanvas } from "./canvas-edit";
 import { readChapter } from "./chapters";
 import { editChapter, writeChapter, type WriteGuard } from "./edits";
 import { deleteNote, editNote, listNotes, readNote, writeNote } from "./notes";
@@ -389,6 +390,89 @@ export function buildMcpServer(
         },
       },
       recorded(record, "delete_note", async (args) => deleteNote(client, args as any, writeGuard))
+    );
+    server.registerTool(
+      "edit_canvas",
+      {
+        title: "Edit canvas",
+        description:
+          "Add, update, or remove a Canvas's nodes and Connections. Give expectedLastEdited from read_canvas; the edit is refused if the Canvas changed since, or if the node is locked. remove_node also removes the node's Connections, and remove_node and remove_connection are permanent: nothing restores them, and Canvas edits cannot be rolled back from Version history.",
+        inputSchema: z.object({
+          canvas: z.string().min(8),
+          action: z.enum([
+            "add_node",
+            "update_node",
+            "remove_node",
+            "add_connection",
+            "update_connection",
+            "remove_connection",
+          ]),
+          expectedLastEdited: z
+            .string()
+            .optional()
+            .describe("The full ISO Last Edited read_canvas prints; required."),
+          node: z
+            .string()
+            .optional()
+            .describe("The node's short id from read_canvas; used by update_node and remove_node."),
+          connection: z
+            .string()
+            .optional()
+            .describe(
+              "The Connection's short id from read_canvas; used by update_connection and remove_connection."
+            ),
+          kind: z
+            .string()
+            .optional()
+            .describe(
+              "On add_node: text or label. On update_node the kind comes from the existing node; give it only to confirm."
+            ),
+          text: z.string().optional(),
+          html: z.string().optional(),
+          textColor: z.string().optional(),
+          backgroundColor: z.string().optional(),
+          width: z.number().optional(),
+          font: z.string().optional(),
+          size: z.number().optional(),
+          color: z.string().optional(),
+          weight: z.enum(["normal", "bold"]).optional(),
+          align: z.enum(["left", "center", "right"]).optional(),
+          sizing: z.enum(["auto", "fixed"]).optional(),
+          bend: z.number().optional(),
+          rotation: z.number().optional(),
+          x: z
+            .number()
+            .optional()
+            .describe(
+              "A node's x position. On add_node, omitted lines up with the leftmost node; on update_node, omitted keeps the node's current x."
+            ),
+          y: z
+            .number()
+            .optional()
+            .describe(
+              "A node's y position. On add_node, omitted places it below the lowest node; on update_node, omitted keeps the node's current y."
+            ),
+          from: z.string().optional().describe("The source node's short id for a Connection."),
+          to: z.string().optional().describe("The target node's short id for a Connection."),
+          sourceHandle: z.string().optional(),
+          targetHandle: z.string().optional(),
+          label: z.string().optional().describe("A Connection's caption."),
+          directed: z.boolean().optional(),
+          thickness: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(6)]).optional(),
+          lineStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+          find: z.string().optional(),
+          replace: z.string().optional(),
+          append: z.string().optional(),
+          format: z.enum(["text", "html"]).optional(),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: false,
+        },
+      },
+      recorded(record, "edit_canvas", async (args) => editCanvas(client, args as any))
     );
   }
   return server;
