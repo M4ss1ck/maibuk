@@ -44,7 +44,9 @@ In src/lib/platform/tauri/file-save.ts a failed save calls plugin_files_save_abo
 
 Governs: `src/lib/platform/tauri/file-save.ts`
 
-### The desktop Plugin fetch passes maxRedirections 0
+### The Tauri Plugin fetch passes maxRedirections 0
+
+Amended 2026-12-18 (#1465): this holds on every Tauri build, desktop and Android. Android now grants `http:default` with the same scope as desktop, and a guard test keeps the two capability files equal.
 
 src/lib/platform/tauri/network.ts tauriPluginFetch sets `maxRedirections: 0` because the Tauri http plugin ignores the standard `redirect` option; only this setting turns redirects off in its Rust reqwest client. Without it a redirect would carry an injected secret header to a host the broker never approved.
 
@@ -52,7 +54,7 @@ Governs: `src/lib/platform/tauri/network.ts`
 
 ### The broker's host check, not the fetch adapter, is the only gate on Plugin network requests
 
-`PluginFetchAdapter` in `src/lib/platform/types.ts` is called only for hosts the broker already allowed. The web build uses the browser `fetch`, which is subject to CORS, but the desktop build uses the http plugin's `fetch`, which runs outside the webview and has no CORS. A caller that skips the broker's host check therefore reaches any host from desktop.
+`PluginFetchAdapter` in `src/lib/platform/types.ts` is called only for hosts the broker already allowed. The web build uses the browser `fetch`, which is subject to CORS, but the Tauri builds (desktop and Android) use the http plugin's `fetch`, which runs outside the webview and has no CORS. A caller that skips the broker's host check therefore reaches any host from desktop or Android.
 
 Governs: `src/lib/platform/types.ts`
 
