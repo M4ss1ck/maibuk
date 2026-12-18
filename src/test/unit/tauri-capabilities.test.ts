@@ -63,4 +63,13 @@ describe("tauri http capabilities", () => {
     });
     expect(httpEntry("src-tauri/capabilities/android.json")).toEqual(desktop);
   });
+
+  it("pins the http npm package to the exact Rust crate version, since their IPC changes within a minor", () => {
+    const pkg = readJson("package.json") as { dependencies?: Record<string, string> };
+    const lock = readFileSync(join(process.cwd(), "src-tauri/Cargo.lock"), "utf-8");
+    const crate = lock.match(/name = "tauri-plugin-http"\nversion = "([^"]+)"/)?.[1];
+
+    expect(crate).toBeDefined();
+    expect(pkg.dependencies?.["@tauri-apps/plugin-http"]).toBe(crate);
+  });
 });
