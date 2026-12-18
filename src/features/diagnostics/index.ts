@@ -31,6 +31,11 @@ export {
   listDiagnosticEvents,
   recordDiagnostic,
 } from "@/features/diagnostics/repo";
+export { ingestDeathRecord } from "@/features/diagnostics/death-record";
+export {
+  installUnhandledErrorHandlers,
+  UNHANDLED_ERROR_FLOOD_WINDOW_MS,
+} from "@/features/diagnostics/global-handlers";
 export {
   buildProblemReport,
   collectProblemReport,
