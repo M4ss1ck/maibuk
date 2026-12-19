@@ -126,7 +126,7 @@ function SelectionHeaderCell({
         focusProps.onFocus?.(event);
         onFocusCell(0);
       }}
-      className={`flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
+      className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
