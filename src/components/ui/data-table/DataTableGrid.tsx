@@ -37,11 +37,10 @@ import { DataTableRowMenu, ROW_ACTIONS_COLUMN_WIDTH } from "./DataTableRowMenu";
 import { DataTableToolbar } from "./DataTableToolbar";
 import type { DataTableBulkAction, DataTableColumnDef, DataTableProps } from "./types";
 import { useResponsiveColumns } from "./useResponsiveColumns";
+import { useColumnResize, COLUMN_WIDTH_STEP, MIN_COLUMN_WIDTH } from "./useColumnResize";
 import { type DataTableModelColumn, orderColumns, useDataTableModel } from "./useDataTableModel";
 import { useTypeahead } from "./useTypeahead";
 
-const WIDTH_STEP = 16;
-const MIN_COLUMN_WIDTH = 48;
 const ROW_HEIGHTS = { compact: 32, comfortable: 44 } as const;
 const OVERSCAN = 5;
 const SELECTION_COLUMN_ID = "__data_table_selection__";
@@ -200,9 +199,12 @@ interface HeaderCellProps {
   sortAnnouncement: string | undefined;
   triggerLabel: string;
   menuOpen: boolean;
+  resizing: boolean;
+  resizeAnnouncement: string | undefined;
   onFocusCell: (columnIndex: number) => void;
   onActivate: () => void;
   onOpenMenu: () => void;
+  onEndResize: () => void;
   onPointerColumn: () => void;
   registerRef: (node: HTMLElement | null) => void;
 }
@@ -220,9 +222,12 @@ function HeaderCell({
   sortAnnouncement,
   triggerLabel,
   menuOpen,
+  resizing,
+  resizeAnnouncement,
   onFocusCell,
   onActivate,
   onOpenMenu,
+  onEndResize,
   onPointerColumn,
   registerRef,
 }: HeaderCellProps) {
@@ -245,6 +250,10 @@ function HeaderCell({
         focusProps.onFocus?.(event);
         onFocusCell(columnIndex);
       }}
+      onBlur={(event) => {
+        focusProps.onBlur?.(event);
+        if (resizing) onEndResize();
+      }}
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
@@ -254,6 +263,18 @@ function HeaderCell({
       style={style}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
+      {resizing ? (
+        <span
+          aria-hidden="true"
+          data-resize-indicator=""
+          className="h-4 w-0.5 shrink-0 bg-primary"
+        />
+      ) : null}
+      {resizeAnnouncement === undefined ? null : (
+        <span aria-live="polite" className="sr-only">
+          {resizeAnnouncement}
+        </span>
+      )}
       {sortAnnouncement === undefined ? null : <span className="sr-only">{sortAnnouncement}</span>}
       {sortable ? <SortIcon className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
       <button
@@ -344,6 +365,13 @@ export default function DataTableGrid<Row>({
     () => (selectable ? [selectionColumn, ...renderedDataColumns] : renderedDataColumns),
     [selectable, selectionColumn, renderedDataColumns]
   );
+  const columnResize = useColumnResize({
+    widthOf: (columnId) => visibleColumns.find((entry) => entry.column.id === columnId)?.width,
+    onWidthChange: (columnId, width) =>
+      setView(tableId, {
+        columnWidths: { ...view.columnWidths, [columnId]: width },
+      }),
+  });
   const fullOrderedColumns = useMemo(
     () => orderColumns(columns, view.columnOrder),
     [columns, view.columnOrder]
@@ -668,11 +696,21 @@ export default function DataTableGrid<Row>({
     });
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
+      id: "resize",
+      label: t("dataTable.resizeColumn"),
+      onAction: () => {
+        setMenuColumnId(null);
+        columnResize.startResize(column.id);
+        headerCellRefs.current.get(column.id)?.focus();
+      },
+    });
+    // command-exempt: Data Table Commands land in the Commands ticket
+    actions.push({
       id: "wider",
       label: t("dataTable.wider"),
       onAction: () =>
         setView(tableId, {
-          columnWidths: { ...view.columnWidths, [column.id]: width + WIDTH_STEP },
+          columnWidths: { ...view.columnWidths, [column.id]: width + COLUMN_WIDTH_STEP },
         }),
     });
     // command-exempt: Data Table Commands land in the Commands ticket
@@ -683,7 +721,7 @@ export default function DataTableGrid<Row>({
         setView(tableId, {
           columnWidths: {
             ...view.columnWidths,
-            [column.id]: Math.max(MIN_COLUMN_WIDTH, width - WIDTH_STEP),
+            [column.id]: Math.max(MIN_COLUMN_WIDTH, width - COLUMN_WIDTH_STEP),
           },
         }),
     });
@@ -767,6 +805,7 @@ export default function DataTableGrid<Row>({
         event.continuePropagation();
         return;
       }
+      if (columnResize.handleResizeKey(event)) return;
       const { key } = event;
       if (
         (key === "Enter" || key === " ") &&
@@ -1012,9 +1051,19 @@ export default function DataTableGrid<Row>({
                   sortAnnouncement={sortAnnouncement}
                   triggerLabel={t("dataTable.columnOptions", { column: column.header })}
                   menuOpen={menuColumnId === column.id}
+                  resizing={columnResize.resizingColumnId === column.id}
+                  resizeAnnouncement={
+                    columnResize.resizingColumnId === column.id
+                      ? t("dataTable.resizingColumn", {
+                          column: column.header,
+                          width: entry.width,
+                        })
+                      : undefined
+                  }
                   onFocusCell={(nextColumnIndex) => handleCellFocus(0, nextColumnIndex)}
                   onActivate={() => cycleSort(column, false)}
                   onOpenMenu={() => toggleColumnMenu(column.id)}
+                  onEndResize={columnResize.endResize}
                   onPointerColumn={() => {
                     pressedHeaderColumnRef.current = column.id;
                   }}

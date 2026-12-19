@@ -43,6 +43,9 @@ const STRINGS: Record<string, string> = {
   "dataTable.pagerPrevious": "Previous",
   "dataTable.pagerNext": "Next",
   "dataTable.pagerPage": "Page {{page}} of {{pages}}",
+  "dataTable.confirmBulk": "{{action}} {{count}} rows?",
+  "dataTable.confirm": "Confirm",
+  "dataTable.cancel": "Cancel",
 };
 
 vi.mock("react-i18next", () => ({
@@ -284,6 +287,12 @@ describe("DataTable selection", () => {
     deleteButton.focus();
     await user.keyboard("{Enter}");
 
+    expect(onAction).not.toHaveBeenCalled();
+    expect(bar).toHaveTextContent("Delete 2 rows?");
+    expect(within(bar).getByRole("button", { name: "Confirm" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({
       ids: ["row-1", "row-2"],
       filter: { search: "", columns: {} },
