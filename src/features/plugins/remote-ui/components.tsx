@@ -65,6 +65,25 @@ import { Switch } from "@/components/ui/Switch";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { PluginFrame, type PluginFrameHost } from "@/components/plugins/PluginFrame";
+import { DataTable } from "@/components/ui/data-table/DataTable";
+import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import {
+  clearSelection,
+  emptySelection,
+  filterRows,
+  formatCell,
+  reconcileSelection,
+  resolveSelectedIds,
+  resolveTableView,
+  selectPage,
+  serializeFilterModel,
+  sortRows,
+  toggleRow,
+  useDataTableViewStore,
+  type FilterModel,
+  type Selection,
+  type SortEntry,
+} from "@/features/data-table";
 import { scopePluginCss } from "@/features/plugins/remote-ui/css-scope";
 import { createEchoTracker, type PluginEchoTracker } from "@/features/plugins/remote-ui/echo";
 import {
@@ -79,7 +98,11 @@ import { normalizeHexColor } from "@/lib/color";
 import { openExternal } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { PLUGIN_UI_TABLE } from "@/plugin-sdk/ui-table";
-import type { PluginUiOption } from "@/plugin-sdk/ui.generated";
+import type {
+  PluginUiDataTableColumn,
+  PluginUiDataTableRow,
+  PluginUiOption,
+} from "@/plugin-sdk/ui.generated";
 
 const INPUT_CLASS =
   "w-full px-3 py-2 border rounded-lg bg-background text-foreground transition-colors border-border focus:border-primary focus:ring-primary focus:outline-none focus:ring-2 focus:ring-offset-0 placeholder:text-muted-foreground";
@@ -1414,6 +1437,201 @@ function TableRowHost({ cells }: { cells: readonly PluginUiOption[] }) {
   );
 }
 
+interface DataTableHostProps {
+  label: string;
+  columns: readonly PluginUiDataTableColumn[];
+  rows: readonly PluginUiDataTableRow[];
+  selectable?: boolean;
+  onSortChange?: (detail: { sort: SortEntry[] }) => void;
+  onFilterChange?: (detail: FilterModel) => void;
+  onSelectionChange?: (keys: readonly string[]) => void;
+  pluginId?: string;
+}
+
+function dataTableRowId(row: PluginUiDataTableRow): string {
+  return row.id;
+}
+
+function gridCellPosition(target: EventTarget): { rowIndex: number; columnIndex: number } | null {
+  if (!(target instanceof Element)) return null;
+  const cell = target.closest("[data-row-index]");
+  if (cell === null) return null;
+  return {
+    rowIndex: Number(cell.getAttribute("data-row-index")),
+    columnIndex: Number(cell.getAttribute("data-col-index")),
+  };
+}
+
+function DataTableHost({
+  label,
+  columns,
+  rows,
+  selectable = false,
+  onSortChange,
+  onFilterChange,
+  onSelectionChange,
+  pluginId,
+}: DataTableHostProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const fallbackTableId = useId();
+  const tableId =
+    pluginId === undefined
+      ? `plugin.data-table.${label}.${fallbackTableId}`
+      : `plugin.${pluginId}.${label}`;
+  const views = useDataTableViewStore((state) => state.views);
+  const resetView = useDataTableViewStore((state) => state.resetView);
+  const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
+
+  const columnDefs = useMemo<readonly DataTableColumnDef<PluginUiDataTableRow>[]>(() => {
+    const formatContext = {
+      locale,
+      now: Date.now(),
+      labels: { true: t("common.yes"), false: t("common.no") },
+    };
+    return columns.map((column) => {
+      const kind = column.kind ?? "text";
+      if (column.sortable === false) {
+        return {
+          id: column.id,
+          kind: "custom" as const,
+          header: column.header,
+          searchable: false,
+          cell: (row: PluginUiDataTableRow) =>
+            formatCell({ id: column.id, kind }, row[column.id], formatContext),
+        };
+      }
+      return {
+        id: column.id,
+        kind,
+        header: column.header,
+        value: (row: PluginUiDataTableRow) => row[column.id],
+        searchable: column.filterable ?? kind === "text",
+      };
+    });
+  }, [columns, locale, t]);
+
+  const sortJson = JSON.stringify(view.sort);
+  const filterJson = serializeFilterModel(view.filter);
+  const previousSortJson = useRef(sortJson);
+  const previousFilterJson = useRef(filterJson);
+  useEffect(() => {
+    if (previousSortJson.current === sortJson) return;
+    previousSortJson.current = sortJson;
+    onSortChange?.({ sort: JSON.parse(sortJson) as SortEntry[] });
+  }, [sortJson, onSortChange]);
+  useEffect(() => {
+    if (previousFilterJson.current === filterJson) return;
+    previousFilterJson.current = filterJson;
+    onFilterChange?.(JSON.parse(filterJson) as FilterModel);
+  }, [filterJson, onFilterChange]);
+  useEffect(() => {
+    if (pluginId !== undefined) return;
+    return () => resetView(tableId);
+  }, [pluginId, resetView, tableId]);
+
+  const selectionRef = useRef<Selection>(emptySelection());
+  const displayedRows = useMemo(
+    () =>
+      sortRows(
+        filterRows([...rows], [...columnDefs], view.filter),
+        [...columnDefs],
+        view.sort,
+        locale
+      ),
+    [rows, columnDefs, view.filter, view.sort, locale]
+  );
+  const liveRowIds = useMemo(() => rows.map(dataTableRowId), [rows]);
+  const emitSelection = useCallback(
+    (selection: Selection) => {
+      onSelectionChange?.(
+        resolveSelectedIds(selection, [...rows], [...columnDefs], dataTableRowId)
+      );
+    },
+    [onSelectionChange, rows, columnDefs]
+  );
+  const applySelection = useCallback(
+    (next: Selection) => {
+      selectionRef.current = next;
+      emitSelection(next);
+    },
+    [emitSelection]
+  );
+  useEffect(() => {
+    const next = reconcileSelection(selectionRef.current, liveRowIds);
+    if (next === selectionRef.current) return;
+    selectionRef.current = next;
+    emitSelection(next);
+  }, [liveRowIds, emitSelection]);
+
+  function toggleDisplayedRow(index: number) {
+    const row = displayedRows[index];
+    if (row === undefined) return;
+    applySelection(toggleRow(reconcileSelection(selectionRef.current, liveRowIds), row.id));
+  }
+
+  function toggleDisplayedPage() {
+    const pageIds = displayedRows.map(dataTableRowId);
+    if (pageIds.length === 0) return;
+    const live = reconcileSelection(selectionRef.current, liveRowIds);
+    const selected = new Set(resolveSelectedIds(live, [...rows], [...columnDefs], dataTableRowId));
+    applySelection(
+      pageIds.every((id) => selected.has(id)) ? clearSelection() : selectPage(live, pageIds)
+    );
+  }
+
+  return (
+    <div
+      onKeyDownCapture={(event) => {
+        if (!selectable || event.key !== " " || event.altKey || event.ctrlKey || event.metaKey) {
+          return;
+        }
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest("input, textarea, select, button, [contenteditable='true']") !== null) {
+          return;
+        }
+        const position = gridCellPosition(target);
+        if (position === null) return;
+        if (position.rowIndex === 0) {
+          if (position.columnIndex === 0) toggleDisplayedPage();
+          return;
+        }
+        toggleDisplayedRow(position.rowIndex - 1);
+      }}
+      onChangeCapture={(event) => {
+        if (!selectable) return;
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
+        const position = gridCellPosition(target);
+        if (position === null || position.columnIndex !== 0) return;
+        if (position.rowIndex === 0) toggleDisplayedPage();
+        else toggleDisplayedRow(position.rowIndex - 1);
+      }}
+      onClickCapture={(event) => {
+        if (!selectable) return;
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const button = target.closest("button");
+        if (button === null) return;
+        if (button.textContent?.trim() === t("dataTable.clearSelection")) {
+          applySelection(clearSelection());
+        }
+      }}
+    >
+      <DataTable
+        tableId={tableId}
+        label={label}
+        columns={columnDefs}
+        rows={rows}
+        getRowId={dataTableRowId}
+        locale={locale}
+        selectable={selectable}
+      />
+    </div>
+  );
+}
+
 interface ModalHostProps {
   title: string;
   isOpen?: boolean;
@@ -1851,6 +2069,9 @@ export function createPluginUiComponents(
       <CollectionRowHost {...props} pluginId={pluginId} />
     ),
     Table: TableHost,
+    DataTable: (props: Omit<DataTableHostProps, "pluginId">) => (
+      <DataTableHost {...props} pluginId={pluginId} />
+    ),
     TableRow: TableRowHost,
     Modal: ModalHost,
     ConfirmDialog: ConfirmDialogHost,

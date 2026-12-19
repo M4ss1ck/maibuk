@@ -2,10 +2,12 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement, useState } from "react";
 import { RouterProvider } from "react-aria-components";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@/i18n";
+import { useDataTableViewStore } from "@/features/data-table";
 import { ui } from "@/plugin-sdk/ui";
 import { renderRemoteUi, type RemoteUiHarness } from "@/test/support/plugin-remote-ui";
+import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
 const { mockOpenExternal } = vi.hoisted(() => ({ mockOpenExternal: vi.fn() }));
 vi.mock("@/lib/platform", async (importOriginal) => ({
@@ -865,6 +867,145 @@ describe("the Remote UI renderer", () => {
       expect(link).toHaveFocus();
       await userEvent.keyboard("{Enter}");
       expect(mockOpenExternal).toHaveBeenCalledWith("https://example.com/docs");
+    });
+  });
+
+  describe("data table", () => {
+    const COLUMNS = [
+      { id: "name", header: "Name", kind: "text" as const },
+      { id: "words", header: "Words", kind: "number" as const },
+      { id: "created", header: "Created", kind: "date" as const },
+      { id: "done", header: "Done", kind: "boolean" as const },
+    ];
+    const ROWS = [
+      { id: "b", name: "Beta", words: 200, created: "2024-03-16T12:00:00Z", done: false },
+      { id: "a", name: "Alpha", words: 12345, created: "2024-03-15T12:00:00Z", done: true },
+    ];
+
+    function resetViews() {
+      useDataTableViewStore.setState({ views: {} });
+    }
+
+    let restoreVirtualizer = () => {};
+    beforeAll(() => {
+      restoreVirtualizer = mockVirtualizer({ rowHeight: 44, height: 440, width: 800 });
+    });
+    afterAll(() => restoreVirtualizer());
+
+    async function tabToGridBody() {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        await userEvent.tab();
+        const active = document.activeElement;
+        if (active instanceof Element && active.closest('[role="grid"]') !== null) return active;
+      }
+      throw new Error("Tab never reached the data table grid");
+    }
+
+    function bodyRowTexts(grid: HTMLElement): string[] {
+      return within(grid)
+        .getAllByRole("row")
+        .filter((row) => row.getAttribute("aria-rowindex") !== "1")
+        .sort(
+          (left, right) =>
+            Number(left.getAttribute("aria-rowindex")) - Number(right.getAttribute("aria-rowindex"))
+        )
+        .map((row) => row.textContent ?? "");
+    }
+
+    it("renders rows with host-formatted number, date, and boolean cells @ui:maibuk-data-table", async () => {
+      resetViews();
+      harness = renderRemoteUi();
+      await harness.mount(<ui.DataTable label="Words by chapter" columns={COLUMNS} rows={ROWS} />);
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(2);
+      expect(within(grid).getByText("Alpha")).toBeInTheDocument();
+      expect(within(grid).getByText("12,345")).toBeInTheDocument();
+      expect(
+        within(grid).getByText(
+          new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+            new Date("2024-03-15T12:00:00Z")
+          )
+        )
+      ).toBeInTheDocument();
+      expect(within(grid).getByText("Yes")).toBeInTheDocument();
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("sorts from the header keyboard and fires the sort event @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const sorts: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          onSortChange={(event) => sorts.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      const bodyCell = await tabToGridBody();
+      expect(bodyCell.textContent).toContain("Beta");
+
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+
+      expect(sorts).toEqual([{ sort: [{ columnId: "name", direction: "asc" }] }]);
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+      expect(bodyRowTexts(grid)[1]).toContain("Beta");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("selects a row with Space and fires the selection event with its id @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const selections: string[][] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          selectable
+          onSelectionChange={(event) => selections.push([...event.detail])}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+
+      await userEvent.keyboard(" ");
+
+      expect(selections.at(-1)).toEqual(["b"]);
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      const firstBodyRow = within(grid)
+        .getAllByRole("row")
+        .find((row) => row.getAttribute("aria-rowindex") === "2");
+      expect(firstBodyRow).toHaveAttribute("aria-selected", "true");
+
+      await userEvent.keyboard(" ");
+      expect(selections.at(-1)).toEqual([]);
+    });
+
+    it("filters from the search field keyboard and fires the filter event @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const filters: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          onFilterChange={(event) => filters.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "alp");
+
+      expect((filters.at(-1) as { search?: string } | undefined)?.search).toBe("alp");
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(1);
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
     });
   });
 

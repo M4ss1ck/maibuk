@@ -46,6 +46,23 @@ function setup(
   return { receiver, violations, connection };
 }
 
+const DATA_TABLE_COLUMNS: unknown[] = [
+  { id: "name", header: "Name", kind: "text", sortable: true, filterable: true },
+  { id: "words", header: "Words", kind: "number" },
+  { id: "created", header: "Created", kind: "date" },
+  { id: "done", header: "Done", kind: "boolean", sortable: false },
+];
+
+function dataTableElement(
+  rows: unknown,
+  columns: unknown = DATA_TABLE_COLUMNS,
+  extra: Record<string, unknown> = {}
+): RemoteNodeSerialization {
+  return element("1", "maibuk-data-table", {
+    properties: { label: "Words", columns, rows, selectable: true, ...extra },
+  });
+}
+
 describe("the connection validator", () => {
   it("accepts a supported tree and stores it", () => {
     const { receiver, violations, connection } = setup();
@@ -679,6 +696,126 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
+  it("accepts a data table with typed columns, rows, and its sort, filter, and selection events", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Words",
+            columns: DATA_TABLE_COLUMNS,
+            rows: [
+              { id: "c1", name: "Alpha", words: 1200, created: "2024-03-15", done: true },
+              { id: "c2", name: "Beta", words: null, created: 1_710_000_000_000, done: false },
+            ],
+            selectable: true,
+          },
+          eventListeners: { sort: () => {}, filter: () => {}, selection: () => {} },
+        })
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses data table rows over the row cap and names the cap", () => {
+    const rows = [
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+      { id: "c", name: "C" },
+    ];
+    const { receiver, violations, connection } = setup({ ...PLUGIN_UI_LIMITS, maxRows: 2 });
+    connection.mutate([insert(dataTableElement(rows))]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "rows",
+      message: "The prop maibuk-data-table.rows has more than 2 rows",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("accepts rows at exactly the JSON byte cap and refuses one byte over it", () => {
+    const rows = [{ id: "a", name: "Alpha" }];
+    const atCap = setup({
+      ...PLUGIN_UI_LIMITS,
+      maxRowsBytes: new TextEncoder().encode(JSON.stringify(rows)).length,
+    });
+    atCap.connection.mutate([insert(dataTableElement(rows))]);
+    expect(atCap.violations).toEqual([]);
+    expect(atCap.receiver.root.children).toHaveLength(1);
+
+    const { receiver, violations, connection } = setup({
+      ...PLUGIN_UI_LIMITS,
+      maxRowsBytes: new TextEncoder().encode(JSON.stringify(rows)).length - 1,
+    });
+    connection.mutate([insert(dataTableElement(rows))]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "rows",
+    });
+    expect(violations[0]?.message).toContain("bytes of JSON");
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it.each([
+    [{ id: 42, name: "Numeric" }],
+    [{ name: "Missing" }],
+    [{ id: "", name: "Empty" }],
+    [{ id: null, name: "Null" }],
+  ])("refuses data table rows with a bad id %j", (row) => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([insert(dataTableElement([row]))]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "rows",
+      message: "The prop maibuk-data-table.rows has a row without a string id",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses duplicate data table row ids and a non-JSON cell value", () => {
+    const duplicate = setup();
+    duplicate.connection.mutate([
+      insert(
+        dataTableElement([
+          { id: "a", name: "A" },
+          { id: "a", name: "Again" },
+        ])
+      ),
+    ]);
+    expect(duplicate.violations[0]).toMatchObject({
+      code: "invalid-prop",
+      prop: "rows",
+      message: "The prop maibuk-data-table.rows has duplicate row ids",
+    });
+
+    const nested = setup();
+    nested.connection.mutate([insert(dataTableElement([{ id: "a", name: { text: "A" } }]))]);
+    expect(nested.violations[0]?.code).toBe("invalid-prop");
+    expect(nested.violations[0]?.prop).toBe("rows");
+  });
+
+  it("refuses a data table column without an id, header, or a known kind", () => {
+    for (const columns of [
+      [{ header: "Name" }],
+      [{ id: "name" }],
+      [{ id: "name", header: "Name", kind: "bogus" }],
+      [{ id: "name", header: "Name", sortable: "yes" }],
+    ]) {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([insert(dataTableElement([{ id: "a", name: "A" }], columns))]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-data-table",
+        prop: "columns",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  });
+
   it("accepts inline text, strong, emphasis, code, and links inside Text", () => {
     const { receiver, violations, connection } = setup();
     connection.mutate([
@@ -1216,6 +1353,8 @@ describe("the connection validator", () => {
       maxRecordsPerBatch: 2_000,
       maxBatchesPerSecond: 120,
       maxOptions: 2_000,
+      maxRows: 10_000,
+      maxRowsBytes: 4_194_304,
     });
   });
 

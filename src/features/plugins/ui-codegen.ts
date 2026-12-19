@@ -30,6 +30,10 @@ function propType(prop: PluginUiProp): string {
       return "readonly string[]";
     case "series":
       return "readonly PluginUiChartSeries[]";
+    case "columns":
+      return "readonly PluginUiDataTableColumn[]";
+    case "rows":
+      return "readonly PluginUiDataTableRow[]";
     case "node":
       return "ReactNode";
   }
@@ -45,6 +49,8 @@ function eventDetailType(detail: PluginUiEventDetail): string {
       return "boolean";
     case "keys":
       return "readonly string[]";
+    case "object":
+      return "Record<string, unknown>";
     case "none":
       return "void";
   }
@@ -202,6 +208,23 @@ export interface PluginUiOption {
 export interface PluginUiChartSeries {
   name: string;
   values: readonly (number | null)[];
+}
+
+export interface PluginUiDataTableColumn {
+  id: string;
+  header: string;
+  /** Cell kind; defaults to \`text\`. Dates are ISO strings or epoch milliseconds. */
+  kind?: "text" | "number" | "date" | "boolean";
+  /** Whether the column can be sorted; defaults to true. */
+  sortable?: boolean;
+  /** Whether the column takes part in search and filtering; defaults to true. */
+  filterable?: boolean;
+}
+
+export interface PluginUiDataTableRow {
+  /** Stable row identity. */
+  id: string;
+  [columnId: string]: string | number | boolean | null | undefined;
 }
 
 /** The props and events of every element in the UI kit, by tag. */

@@ -142,7 +142,23 @@ function findParentId(children: Map<string, string[]>, id: string): string | und
   return undefined;
 }
 
-function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number): string | null {
+const DATA_TABLE_COLUMN_KINDS: ReadonlySet<string> = new Set(["text", "number", "date", "boolean"]);
+const JSON_ENCODER = new TextEncoder();
+
+function jsonByteLength(value: unknown): number | null {
+  try {
+    return JSON_ENCODER.encode(JSON.stringify(value)).length;
+  } catch {
+    return null;
+  }
+}
+
+function propertyProblem(
+  prop: PluginUiProp,
+  value: unknown,
+  limits: PluginUiLimits
+): string | null {
+  const maxOptions = limits.maxOptions;
   if (value === null || value === undefined) return null;
   switch (prop.kind) {
     case "string": {
@@ -232,6 +248,62 @@ function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number)
           )
         ) {
           return "has a series with a value that is not a finite number";
+        }
+      }
+      return null;
+    }
+    case "columns": {
+      if (!Array.isArray(value)) return "is not a valid column list";
+      if (value.length === 0) return "has no columns";
+      if (value.length > maxOptions) return `has more than ${maxOptions} entries`;
+      const ids = new Set<string>();
+      for (const column of value) {
+        if (!isRecord(column)) return "is not a valid column list";
+        if (typeof column.id !== "string" || column.id === "" || column.id.length > 512) {
+          return "has a column without a valid id";
+        }
+        if (ids.has(column.id)) return "has duplicate column ids";
+        ids.add(column.id);
+        if (typeof column.header !== "string" || column.header.length > 512) {
+          return "has a column without a header";
+        }
+        if (
+          column.kind !== undefined &&
+          (typeof column.kind !== "string" || !DATA_TABLE_COLUMN_KINDS.has(column.kind))
+        ) {
+          return "has a column with an unknown kind";
+        }
+        if (column.sortable !== undefined && typeof column.sortable !== "boolean") {
+          return "has a column whose sortable flag is not a boolean";
+        }
+        if (column.filterable !== undefined && typeof column.filterable !== "boolean") {
+          return "has a column whose filterable flag is not a boolean";
+        }
+      }
+      return null;
+    }
+    case "rows": {
+      if (!Array.isArray(value)) return "is not a valid row list";
+      if (value.length > limits.maxRows) return `has more than ${limits.maxRows} rows`;
+      const bytes = jsonByteLength(value);
+      if (bytes === null) return "has rows that are not JSON data";
+      if (bytes > limits.maxRowsBytes) {
+        return `is more than ${limits.maxRowsBytes} bytes of JSON`;
+      }
+      const ids = new Set<string>();
+      for (const row of value) {
+        if (!isRecord(row)) return "is not a valid row list";
+        if (typeof row.id !== "string" || row.id === "" || row.id.length > 512) {
+          return "has a row without a string id";
+        }
+        if (ids.has(row.id)) return "has duplicate row ids";
+        ids.add(row.id);
+        for (const [key, cell] of Object.entries(row)) {
+          if (key === "id") continue;
+          if (cell === null || cell === undefined) continue;
+          if (typeof cell === "string" || typeof cell === "boolean") continue;
+          if (typeof cell === "number" && Number.isFinite(cell)) continue;
+          return "has a row with a cell value that is not text, a number, a boolean, or null";
         }
       }
       return null;
@@ -329,7 +401,7 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
             prop: name,
           });
         }
-        const problem = propertyProblem(prop, value, limits.maxOptions);
+        const problem = propertyProblem(prop, value, limits);
         if (problem !== null) {
           return refuse({
             code: "invalid-prop",
@@ -455,7 +527,7 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
               prop: name,
             });
           }
-          const problem = propertyProblem(prop, value, limits.maxOptions);
+          const problem = propertyProblem(prop, value, limits);
           if (problem !== null) {
             return void refuse({
               code: "invalid-prop",
