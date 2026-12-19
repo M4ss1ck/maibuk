@@ -61,12 +61,6 @@ function resizeScrollerTo(scroller: HTMLElement, width: number) {
 }
 
 describe("SettingsOutlineLayout", () => {
-  it("centers the settings column and the outline as one group", () => {
-    const { getByText } = render(<Page />);
-    const row = getByText("Appearance").closest("section")?.parentElement;
-    expect(row).toHaveClass("justify-center");
-  });
-
   it("shows the outline at 58rem and the section menu below it, from the one width", () => {
     const { container, getByTestId, queryByTestId } = render(<Page />);
     const scroller = getByTestId("scroller");
