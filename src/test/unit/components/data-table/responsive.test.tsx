@@ -338,14 +338,14 @@ describe("DataTable row Item Menu", () => {
     act(() => {
       fireEvent.keyDown(cell, { key: "ContextMenu" });
     });
-    expect(await screen.findByRole("menu", { name: "Row actions" })).toBeInTheDocument();
+    await screen.findByRole("menu", { name: "Row actions" });
     act(() => {
       fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 
     fireEvent.contextMenu(cell);
-    expect(await screen.findByRole("menu", { name: "Row actions" })).toBeInTheDocument();
+    await screen.findByRole("menu", { name: "Row actions" });
   });
 
   it("opens from a long press on a body cell", async () => {

@@ -105,7 +105,6 @@ interface CellCheckboxProps {
 function CellCheckbox({ checked, indeterminate = false, label, onChange }: CellCheckboxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    // The grid keeps one Tab stop; the checkbox is operated from the focused cell.
     if (inputRef.current !== null) inputRef.current.tabIndex = -1;
   });
   return (

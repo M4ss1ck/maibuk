@@ -322,7 +322,7 @@ describe("DataTable header sorting and column menu", () => {
     trigger.focus();
     await user.keyboard("{Enter}");
 
-    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    await screen.findByRole("menu");
   });
 
   it("closes the menu with Escape and returns focus to the header cell", async () => {
