@@ -52,7 +52,7 @@ export function SettingsOutlineLayout({
           onJump={(section) => jumpTo(section)}
         />
       )}
-      <div className="relative z-10 flex items-start">
+      <div className="relative z-10 flex items-start justify-center">
         {children}
         {isWide && (
           <MemoizedSettingsOutline
