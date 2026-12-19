@@ -4194,6 +4194,24 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-data-table-tree",
+    area: "plugins",
+    workflow:
+      "The fixture Plugin's maibuk-data-table named Fixture tree draws lazy children and a Show more row: ArrowRight on the Alpha row loads Alpha one and Alpha two through upsertRows, ArrowDown focuses Alpha one, ArrowLeft returns focus to Alpha and collapses it; ArrowDown to Show 3 more and Enter appends Delta, Epsilon, and Zeta and removes the row; Shift+F10 on a root row opens its Item Menu listing Stamp entry while a child row opens no menu; the header and body line up in the real browser: the selection checkboxes share a centre x, the Actions columnheader shares a centre x with the Row actions button, each data columnheader matches its body cells in left and width, and the checkbox and Row actions button sit vertically centred in every row; asserts: the row names and focus, the menu and its entry, the measured boxes; persists: no",
+    edges: [
+      "ArrowRight expands Alpha into Alpha one and Alpha two, ArrowDown focuses Alpha one, and ArrowLeft returns to and collapses Alpha",
+      "Show 3 more appends Delta, Epsilon, and Zeta and disappears",
+      "Shift+F10 opens the root row's Item Menu with Stamp entry, and no menu opens on a child row",
+      "The header and body cells line up across the selection, Name, Size, and Actions columns",
+    ],
+    terms: ["Plugin", "Data Table", "Item Menu", "Plugin Command"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "plugins-clock-timer",
     area: "plugins",
     workflow:

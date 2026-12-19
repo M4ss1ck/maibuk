@@ -1,15 +1,56 @@
 import { servePluginUi } from "@/plugin-sdk/worker-ui";
-import { useState } from "react";
+import { type ComponentType, type Ref, useRef, useState } from "react";
 import {
   type CanvasReferenceSourceResolution,
   type CanvasReferenceSourceRequests,
   type CanvasReferenceSourceRow,
   PLUGIN_COMMAND_RUN_REQUEST,
   type PluginClient,
+  type PluginUiElementProps,
   canvasReferenceRequests,
   createPluginClient,
   ui,
 } from "@/plugin-sdk";
+
+type FixtureTableRow = PluginUiElementProps["maibuk-data-table"]["rows"][number];
+
+interface FixtureTableHandle {
+  upsertRows(rows: readonly FixtureTableRow[]): void;
+}
+
+const FIXTURE_TABLE_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
+  { id: "name", header: "Name", kind: "text" },
+  { id: "size", header: "Size", kind: "number" },
+];
+
+const FIXTURE_ROOT_ROWS: readonly FixtureTableRow[] = [
+  { id: "alpha", name: "Alpha", size: 10, parentId: null, hasChildren: true },
+  { id: "beta", name: "Beta", size: 20, parentId: null, hasChildren: true },
+  { id: "gamma", name: "Gamma", size: 30, parentId: null, hasChildren: true },
+];
+
+const FIXTURE_MORE_ROWS: readonly FixtureTableRow[] = [
+  { id: "delta", name: "Delta", size: 40, parentId: null, hasChildren: true },
+  { id: "epsilon", name: "Epsilon", size: 50, parentId: null, hasChildren: true },
+  { id: "zeta", name: "Zeta", size: 60, parentId: null, hasChildren: true },
+];
+
+const FIXTURE_ROW_NAMES: Readonly<Record<string, string>> = {
+  alpha: "Alpha",
+  beta: "Beta",
+  gamma: "Gamma",
+  delta: "Delta",
+  epsilon: "Epsilon",
+  zeta: "Zeta",
+};
+
+function fixtureChildren(id: string): readonly FixtureTableRow[] {
+  const name = FIXTURE_ROW_NAMES[id] ?? id;
+  return [
+    { id: `${id}-1`, name: `${name} one`, size: 11, parentId: id },
+    { id: `${id}-2`, name: `${name} two`, size: 12, parentId: id },
+  ];
+}
 
 const SECRET_NAME = "apiKey";
 const SECRET_HEADER = "x-api-key";
@@ -134,6 +175,24 @@ function Panel() {
   const [binary, setBinary] = useState("(not run)");
   const [runtimeHost, setRuntimeHost] = useState("(not run)");
   const [runtimeFetch, setRuntimeFetch] = useState("(not run)");
+  const [moreRows, setMoreRows] = useState(true);
+  const tableRef = useRef<FixtureTableHandle | null>(null);
+  const expandedIds = useRef(new Set<string>());
+  const FixtureDataTable = ui.DataTable as unknown as ComponentType<
+    PluginUiElementProps["maibuk-data-table"] & { ref?: Ref<FixtureTableHandle> }
+  >;
+
+  async function expandRow(id: string): Promise<void> {
+    if (expandedIds.current.has(id)) return;
+    expandedIds.current.add(id);
+    await Promise.resolve();
+    tableRef.current?.upsertRows(fixtureChildren(id));
+  }
+
+  function showMoreRows(): void {
+    tableRef.current?.upsertRows(FIXTURE_MORE_ROWS);
+    setMoreRows(false);
+  }
 
   async function runSave(): Promise<void> {
     if (pluginClient === null) return;
@@ -251,6 +310,19 @@ function Panel() {
           itemKind="plugin.fixture-everything.entry"
         />
       </ui.Collection>
+      <FixtureDataTable
+        ref={tableRef}
+        label="Fixture tree"
+        columns={FIXTURE_TABLE_COLUMNS}
+        rows={FIXTURE_ROOT_ROWS}
+        selectable
+        itemKind="plugin.fixture-everything.entry"
+        moreLabel={moreRows ? "Show 3 more" : undefined}
+        onExpand={(event) => {
+          void expandRow(event.detail);
+        }}
+        onMore={showMoreRows}
+      />
     </ui.View>
   );
 }

@@ -177,7 +177,7 @@ function SelectionHeaderCell({
         focusProps.onFocus?.(event);
         onFocusCell(0);
       }}
-      className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
+      className={`flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
@@ -201,6 +201,7 @@ interface GridCellProps {
   rowHeight: number;
   pin?: PinLayoutEntry;
   indent?: number;
+  centered?: boolean;
   onActivate?: () => void;
   children: ReactNode;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
@@ -215,6 +216,7 @@ function GridCell({
   rowHeight,
   pin,
   indent,
+  centered = false,
   onActivate,
   children,
   onFocusCell,
@@ -259,11 +261,13 @@ function GridCell({
             }
       }
       className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap px-2 text-sm text-foreground outline-none ${
-        pin === undefined ? "" : "z-10 bg-card"
-      } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
+        centered ? "justify-center" : ""
+      } ${pin === undefined ? "" : "z-10 bg-card"} ${
+        !readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
+      }`}
       style={style}
     >
-      <span className="truncate">{children}</span>
+      {centered ? children : <span className="truncate">{children}</span>}
     </div>
   );
 }
@@ -1619,6 +1623,7 @@ export default function DataTableGrid<Row>({
                             rowHeight={rowHeight}
                             pin={pinLayout.get(column.id)}
                             indent={isTreeLeadCell ? treeMeta?.depth : undefined}
+                            centered={isSelectionCell}
                             onActivate={
                               onRowAction === undefined || isSelectionCell
                                 ? undefined
