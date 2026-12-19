@@ -350,7 +350,10 @@ describe("DataTable selection", () => {
     const grid = await findGrid();
 
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Previous" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
     await user.tab();
