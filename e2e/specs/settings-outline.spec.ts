@@ -33,6 +33,26 @@ const entry = (page: Page, name: string) =>
   tree(page).getByRole("row", { name: new RegExp(`^${name}(, current)?$`) });
 
 test.describe("Settings outline @wf:settings-outline", () => {
+  test("centers the settings column and outline in the content area", async ({ page }) => {
+    await openSettings(page);
+    await expect(outline(page)).toBeVisible();
+
+    const row = await outline(page).locator("xpath=..").boundingBox();
+    const column = await page
+      .getByRole("heading", { name: "Settings", level: 1 })
+      .locator("xpath=..")
+      .boundingBox();
+    const nav = await outline(page).boundingBox();
+    expect(row && column && nav, "the row, the column and the outline have a box").toBeTruthy();
+
+    const left = column!.x - row!.x;
+    const right = row!.x + row!.width - (nav!.x + nav!.width);
+    expect(
+      Math.abs(left - right),
+      `the column's left gap (${left}) matches the outline's right gap (${right})`
+    ).toBeLessThanOrEqual(1);
+  });
+
   test("arrows move through the sections and Enter jumps to one", async ({ page }) => {
     await openSettings(page);
     await expect(outline(page)).toBeVisible();

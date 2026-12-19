@@ -134,7 +134,7 @@ export function SettingsOutline({ present, selection, jumping, onJump }: Setting
       data-settings-navigation
       data-jumping={jumping ? "true" : undefined}
       data-settled={settled ? "true" : undefined}
-      className="flex flex-col sticky top-8 mt-8 mx-auto w-64 shrink-0 max-h-[calc(100vh-4rem)]"
+      className="flex flex-col sticky top-8 mt-8 w-64 shrink-0 max-h-[calc(100vh-4rem)]"
     >
       <SearchField
         aria-label={t("settings.outline.searchLabel")}
