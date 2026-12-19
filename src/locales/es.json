@@ -2962,6 +2962,7 @@
     "pagerPage": "Página {{page}} de {{pages}}",
     "columnOptions": "Opciones de columna para {{column}}",
     "rowActions": "Acciones de fila",
+    "actionsHeader": "Acciones",
     "sortAscending": "Ordenar ascendente",
     "sortDescending": "Ordenar descendente",
     "clearSort": "Quitar orden",

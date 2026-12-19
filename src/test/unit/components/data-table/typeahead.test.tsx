@@ -339,7 +339,7 @@ describe("DataTable row actions cell", () => {
     const headerRow = within(grid).getAllByRole("row")[0] as HTMLElement;
     const headers = within(headerRow)
       .getAllByRole("columnheader")
-      .filter((header) => header.getAttribute("aria-label") !== "Row actions");
+      .slice(0, -1);
     const lastHeader = headers[headers.length - 1] as HTMLElement;
     expect(lastHeader).toHaveFocus();
 

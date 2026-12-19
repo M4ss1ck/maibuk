@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import type { ItemAction } from "@/components/ui";
 import { useDataTableViewStore } from "@/features/data-table";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
@@ -10,6 +11,8 @@ const STRINGS: Record<string, string> = {
   "common.yes": "Yes",
   "common.no": "No",
   "dataTable.columnOptions": "Column options for {{column}}",
+  "dataTable.rowActions": "Row actions",
+  "dataTable.actionsHeader": "Actions",
   "dataTable.sortAscending": "Sort ascending",
   "dataTable.sortDescending": "Sort descending",
   "dataTable.clearSort": "Clear sort",
@@ -82,7 +85,7 @@ const COLUMNS: DataTableColumnDef<TestRow>[] = [
   },
 ];
 
-function renderTable(rows: TestRow[] = ROWS) {
+function renderTable(rows: TestRow[] = ROWS, rowActions?: (row: TestRow) => ItemAction[]) {
   return render(
     <DataTable
       tableId={TABLE_ID}
@@ -91,6 +94,7 @@ function renderTable(rows: TestRow[] = ROWS) {
       rows={rows}
       getRowId={(row) => row.id}
       locale="en"
+      rowActions={rowActions}
     />
   );
 }
@@ -507,6 +511,21 @@ describe("DataTable header sorting and column menu", () => {
     await user.keyboard("{Enter}");
 
     await screen.findByRole("menu");
+  });
+
+  it("shows an Actions header for the row actions column and still opens the column menu by keyboard", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, () => [{ id: "open", label: "Open", onAction: vi.fn() }]);
+    const grid = await findGrid();
+
+    const actionsHeader = within(grid).getByRole("columnheader", { name: "Actions" });
+    expect(actionsHeader).toHaveTextContent("Actions");
+    expect(actionsHeader.className).toContain("text-xs");
+    expect(actionsHeader.className).toContain("font-medium");
+    expect(actionsHeader.className).toContain("text-muted-foreground");
+
+    await openMenuWithArrowDown(user, grid, 0);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
   it("closes the menu with Escape and returns focus to the header cell", async () => {

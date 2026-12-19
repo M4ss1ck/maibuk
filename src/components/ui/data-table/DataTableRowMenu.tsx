@@ -6,7 +6,7 @@ import type { ItemAction } from "@/components/ui";
 import type { RowId } from "@/features/data-table";
 import { useItemContextMenu } from "@/hooks";
 
-export const ROW_ACTIONS_COLUMN_WIDTH = 44;
+export const ROW_ACTIONS_COLUMN_WIDTH = 80;
 const COMMAND_EXEMPT = "Data Table Commands land in the Commands ticket";
 
 function closestCell(target: EventTarget | null): Element | null {

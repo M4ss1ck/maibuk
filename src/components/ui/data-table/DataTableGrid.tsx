@@ -421,7 +421,7 @@ function HeaderCell({
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
-      className={`flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
+      className={`group/header flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
@@ -454,7 +454,11 @@ function HeaderCell({
             event.stopPropagation();
             onOpenMenu();
           }}
-          className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+          className={`inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10 pointer-coarse:opacity-100 ${
+            menuOpen
+              ? "opacity-100"
+              : "opacity-0 group-hover/header:opacity-100 group-focus-within/header:opacity-100 focus-visible:opacity-100"
+          }`}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -1495,13 +1499,14 @@ export default function DataTableGrid<Row>({
                 // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup.
                 <div
                   role="columnheader"
-                  aria-label={t("dataTable.rowActions")}
                   data-row-index={0}
                   data-col-index={columnCount}
                   tabIndex={-1}
-                  className="flex shrink-0 items-center justify-center overflow-hidden px-1"
+                  className="flex shrink-0 items-center justify-center overflow-hidden px-1 text-xs font-medium text-muted-foreground"
                   style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight - 1 }}
-                />
+                >
+                  <span className="truncate">{t("dataTable.actionsHeader")}</span>
+                </div>
               )}
             </div>
             {displayedRows.length === 0 && showMore === undefined ? (
