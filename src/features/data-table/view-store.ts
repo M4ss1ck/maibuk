@@ -11,6 +11,7 @@ export interface TableView {
   columnOrder: string[];
   columnWidths: Record<string, number>;
   hiddenColumns: string[];
+  pinnedColumns: Record<string, "left" | "right">;
   density: "compact" | "comfortable";
 }
 
@@ -29,6 +30,7 @@ function defaultView(): TableView {
     columnOrder: [],
     columnWidths: {},
     hiddenColumns: [],
+    pinnedColumns: {},
     density: "comfortable",
   };
 }
@@ -65,6 +67,15 @@ function normalizeColumnWidths(raw: unknown): Record<string, number> {
   return widths;
 }
 
+function normalizePinnedColumns(raw: unknown): Record<string, "left" | "right"> {
+  if (!isRecord(raw)) return {};
+  const pinned: Record<string, "left" | "right"> = {};
+  for (const [columnId, side] of Object.entries(raw)) {
+    if (side === "left" || side === "right") pinned[columnId] = side;
+  }
+  return pinned;
+}
+
 function normalizeDensity(raw: unknown): TableView["density"] {
   return raw === "compact" || raw === "comfortable" ? raw : "comfortable";
 }
@@ -77,6 +88,7 @@ function normalizeView(raw: unknown): TableView {
     columnOrder: normalizeStringList(raw.columnOrder),
     columnWidths: normalizeColumnWidths(raw.columnWidths),
     hiddenColumns: normalizeStringList(raw.hiddenColumns),
+    pinnedColumns: normalizePinnedColumns(raw.pinnedColumns),
     density: normalizeDensity(raw.density),
   };
 }

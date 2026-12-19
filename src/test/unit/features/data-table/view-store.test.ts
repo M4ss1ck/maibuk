@@ -13,10 +13,19 @@ const DEFAULT_VIEW = {
   columnOrder: [],
   columnWidths: {},
   hiddenColumns: [],
+  pinnedColumns: {},
   density: "comfortable",
 };
 
-const VIEW_FIELDS = ["columnOrder", "columnWidths", "density", "filter", "hiddenColumns", "sort"];
+const VIEW_FIELDS = [
+  "columnOrder",
+  "columnWidths",
+  "density",
+  "filter",
+  "hiddenColumns",
+  "pinnedColumns",
+  "sort",
+];
 
 function views() {
   return useDataTableViewStore.getState().views;
@@ -30,6 +39,21 @@ beforeEach(() => {
 describe("the Table View store", () => {
   it("resolves the default view for an unknown table", () => {
     expect(resolveTableView(views(), "settings.backups")).toEqual(DEFAULT_VIEW);
+  });
+
+  it("normalizes pinned columns and clears them on resetView", () => {
+    useDataTableViewStore.getState().setView("settings.backups", {
+      pinnedColumns: { name: "left", size: "right", title: "middle", pages: 3 },
+    } as unknown as Partial<TableView>);
+
+    expect(resolveTableView(views(), "settings.backups").pinnedColumns).toEqual({
+      name: "left",
+      size: "right",
+    });
+
+    useDataTableViewStore.getState().resetView("settings.backups");
+
+    expect(resolveTableView(views(), "settings.backups").pinnedColumns).toEqual({});
   });
 
   it("merges a partial view onto the current view", () => {
@@ -161,6 +185,7 @@ describe("the Table View store", () => {
               columnOrder: ["date", 3, "name"],
               columnWidths: { date: 180, name: 0, size: -4, pages: null, title: "wide" },
               hiddenColumns: "size",
+              pinnedColumns: { date: "left", name: "middle", size: 3, pages: "right" },
               density: "roomy",
             },
             "settings.other": {
@@ -169,6 +194,7 @@ describe("the Table View store", () => {
               columnOrder: "date",
               columnWidths: [],
               hiddenColumns: 1,
+              pinnedColumns: "left",
               density: 3,
             },
           },
@@ -185,6 +211,7 @@ describe("the Table View store", () => {
         columnOrder: ["date", "name"],
         columnWidths: { date: 180 },
         hiddenColumns: [],
+        pinnedColumns: { date: "left", pages: "right" },
         density: "comfortable",
       },
       "settings.other": DEFAULT_VIEW,

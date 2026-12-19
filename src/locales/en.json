@@ -2911,6 +2911,23 @@
       }
     }
   },
+  "dataTable": {
+    "columnOptions": "Column options for {{column}}",
+    "sortAscending": "Sort ascending",
+    "sortDescending": "Sort descending",
+    "clearSort": "Clear sort",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "pinLeft": "Pin left",
+    "pinRight": "Pin right",
+    "unpin": "Unpin",
+    "hideColumn": "Hide",
+    "wider": "Wider",
+    "narrower": "Narrower",
+    "sortedAscending": "Sorted ascending",
+    "sortedDescending": "Sorted descending",
+    "sortPosition": "{{direction}}, sort {{position}}"
+  },
   "chart": {
     "showData": "Show data",
     "hideData": "Hide data",
