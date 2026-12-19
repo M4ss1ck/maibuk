@@ -1,6 +1,6 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, FocusEvent, ReactNode } from "react";
 import { useFocusRing, useKeyboard } from "react-aria";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal } from "lucide-react";
@@ -147,6 +147,7 @@ interface GridCellProps {
   rowIndex: number;
   columnIndex: number;
   focused: boolean;
+  readOnly: boolean;
   width: number;
   rowHeight: number;
   pin?: PinLayoutEntry;
@@ -158,6 +159,7 @@ function GridCell({
   rowIndex,
   columnIndex,
   focused,
+  readOnly,
   width,
   rowHeight,
   pin,
@@ -166,21 +168,25 @@ function GridCell({
 }: GridCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
   const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
+  const interactiveProps = readOnly
+    ? {}
+    : {
+        ...focusProps,
+        onFocus: (event: FocusEvent<HTMLDivElement>) => {
+          focusProps.onFocus?.(event);
+          onFocusCell(rowIndex, columnIndex);
+        },
+      };
   return (
-    // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized, so cells are positioned divs.
     <div
-      role="gridcell"
+      role={readOnly ? "cell" : "gridcell"}
       data-row-index={rowIndex}
       data-col-index={columnIndex}
-      tabIndex={focused ? 0 : -1}
-      {...focusProps}
-      onFocus={(event) => {
-        focusProps.onFocus?.(event);
-        onFocusCell(rowIndex, columnIndex);
-      }}
+      tabIndex={readOnly ? undefined : focused ? 0 : -1}
+      {...interactiveProps}
       className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap px-2 text-sm text-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
-      } ${isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
+      } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
     >
       <span className="truncate">{children}</span>
@@ -192,6 +198,7 @@ interface HeaderCellProps {
   columnIndex: number;
   label: string;
   focused: boolean;
+  readOnly: boolean;
   width: number;
   rowHeight: number;
   pin?: PinLayoutEntry;
@@ -199,13 +206,13 @@ interface HeaderCellProps {
   sortDirection: SortDirection | undefined;
   ariaSort: "ascending" | "descending" | undefined;
   sortAnnouncement: string | undefined;
-  triggerLabel: string;
-  menuOpen: boolean;
+  triggerLabel?: string;
+  menuOpen?: boolean;
   resizing: boolean;
   resizeAnnouncement: string | undefined;
   onFocusCell: (columnIndex: number) => void;
   onActivate: () => void;
-  onOpenMenu: () => void;
+  onOpenMenu?: () => void;
   onEndResize: () => void;
   onPointerColumn: () => void;
   registerRef: (node: HTMLElement | null) => void;
@@ -215,6 +222,7 @@ function HeaderCell({
   columnIndex,
   label,
   focused,
+  readOnly,
   width,
   rowHeight,
   pin,
@@ -235,6 +243,19 @@ function HeaderCell({
 }: HeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
   const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
+  const interactiveProps = readOnly
+    ? {}
+    : {
+        ...focusProps,
+        onFocus: (event: FocusEvent<HTMLDivElement>) => {
+          focusProps.onFocus?.(event);
+          onFocusCell(columnIndex);
+        },
+        onBlur: (event: FocusEvent<HTMLDivElement>) => {
+          focusProps.onBlur?.(event);
+          if (resizing) onEndResize();
+        },
+      };
   const SortIcon =
     sortDirection === "asc" ? ArrowUp : sortDirection === "desc" ? ArrowDown : ArrowUpDown;
   return (
@@ -245,23 +266,15 @@ function HeaderCell({
       ref={registerRef}
       data-row-index={0}
       data-col-index={columnIndex}
-      tabIndex={focused ? 0 : -1}
+      tabIndex={readOnly ? undefined : focused ? 0 : -1}
+      {...interactiveProps}
       aria-sort={ariaSort}
-      {...focusProps}
-      onFocus={(event) => {
-        focusProps.onFocus?.(event);
-        onFocusCell(columnIndex);
-      }}
-      onBlur={(event) => {
-        focusProps.onBlur?.(event);
-        if (resizing) onEndResize();
-      }}
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
       className={`flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
-      } ${isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
+      } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -279,22 +292,24 @@ function HeaderCell({
       )}
       {sortAnnouncement === undefined ? null : <span className="sr-only">{sortAnnouncement}</span>}
       {sortable ? <SortIcon className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
-      <button
-        type="button"
-        aria-label={triggerLabel}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        tabIndex={-1}
-        onPointerDownCapture={onPointerColumn}
-        onKeyDown={(event) => event.stopPropagation()}
-        onClick={(event) => {
-          event.stopPropagation();
-          onOpenMenu();
-        }}
-        className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
-      >
-        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-      </button>
+      {onOpenMenu === undefined ? null : (
+        <button
+          type="button"
+          aria-label={triggerLabel}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          tabIndex={-1}
+          onPointerDownCapture={onPointerColumn}
+          onKeyDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenMenu();
+          }}
+          className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+        >
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }
@@ -307,22 +322,31 @@ export default function DataTableGrid<Row>({
   getRowId,
   locale: localeProp,
   className,
-  selectable = false,
+  selectable: selectableProp = false,
+  readOnly = false,
   bulkActions,
   pageSize,
   rowActions,
   onExport,
+  onSelectionChange,
+  manual = false,
+  rowCount: totalRowCount,
+  onRangeChange,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
   const locale = localeProp ?? i18n.language;
+  const selectable = selectableProp && !readOnly;
 
   const views = useDataTableViewStore((state) => state.views);
   const setView = useDataTableViewStore((state) => state.setView);
   const resetView = useDataTableViewStore((state) => state.resetView);
-  const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
+  const view = useMemo(
+    () => (readOnly ? resolveTableView({}, tableId) : resolveTableView(views, tableId)),
+    [readOnly, views, tableId]
+  );
   const filteredRows = useMemo(
-    () => filterRows([...rows], [...columns], view.filter),
-    [rows, columns, view.filter]
+    () => (manual || readOnly ? [...rows] : filterRows([...rows], [...columns], view.filter)),
+    [manual, readOnly, rows, columns, view.filter]
   );
   const { rows: displayedRows, columns: modelColumns } = useDataTableModel({
     columns,
@@ -330,6 +354,7 @@ export default function DataTableGrid<Row>({
     getRowId,
     locale,
     view,
+    manualSorting: manual || readOnly,
   });
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectionColumn = useMemo<DataTableModelColumn<Row>>(
@@ -429,16 +454,16 @@ export default function DataTableGrid<Row>({
   useEffect(() => {
     setPage(1);
   }, [filterKey, sortKey]);
+  const reportedTotal = manual ? (totalRowCount ?? rows.length) : rows.length;
+  const pageTotal = manual ? (totalRowCount ?? displayedRows.length) : displayedRows.length;
   const pageCount =
-    pageSize !== undefined && pageSize > 0
-      ? Math.max(1, Math.ceil(displayedRows.length / pageSize))
-      : 1;
+    pageSize !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
   const currentPage = Math.min(Math.max(page, 1), pageCount);
   const gridRows = useMemo(() => {
-    if (pageSize === undefined || pageSize <= 0) return displayedRows;
+    if (manual || pageSize === undefined || pageSize <= 0) return displayedRows;
     const start = (currentPage - 1) * pageSize;
     return displayedRows.slice(start, start + pageSize);
-  }, [displayedRows, pageSize, currentPage]);
+  }, [manual, displayedRows, pageSize, currentPage]);
 
   const [selection, setSelection] = useState<Selection>(() => emptySelection());
   const liveRowIds = useMemo(() => rows.map(getRowId), [rows, getRowId]);
@@ -450,6 +475,18 @@ export default function DataTableGrid<Row>({
     () => (selectable ? resolveSelectedIds(selection, [...rows], [...columns], getRowId) : []),
     [selectable, selection, rows, columns, getRowId]
   );
+  const previousSelectedIdsRef = useRef<readonly RowId[]>([]);
+  useEffect(() => {
+    const previous = previousSelectedIdsRef.current;
+    if (
+      previous.length === selectedIds.length &&
+      previous.every((id, index) => id === selectedIds[index])
+    ) {
+      return;
+    }
+    previousSelectedIdsRef.current = selectedIds;
+    onSelectionChange?.(selectedIds);
+  }, [selectedIds, onSelectionChange]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectionCount = selectedIds.length;
   const pageRowIds = gridRows.map((row) => getRowId(row));
@@ -458,10 +495,7 @@ export default function DataTableGrid<Row>({
   const pagePartiallySelected = selectedOnPage > 0 && selectedOnPage < pageRowIds.length;
   const allMatchingSelected = selection.kind === "all-matching";
   const offerSelectAllMatching =
-    selectable &&
-    !allMatchingSelected &&
-    pageFullySelected &&
-    displayedRows.length > pageRowIds.length;
+    selectable && !allMatchingSelected && pageFullySelected && reportedTotal > pageRowIds.length;
 
   const rowCount = gridRows.length;
   const columnCount = visibleColumns.length;
@@ -507,6 +541,30 @@ export default function DataTableGrid<Row>({
   const virtualStart = virtualItems[0]?.index ?? -1;
   const virtualEnd = virtualItems[virtualItems.length - 1]?.index ?? -1;
 
+  const previousRangeKey = useRef<string | null>(null);
+  const onRangeChangeRef = useRef(onRangeChange);
+  onRangeChangeRef.current = onRangeChange;
+  useLayoutEffect(() => {
+    const callback = onRangeChangeRef.current;
+    if (callback === undefined) return;
+    const paged = pageSize !== undefined && pageSize > 0;
+    const pageOffset = paged ? (currentPage - 1) * pageSize : 0;
+    const viewportRowCount = Math.max(
+      1,
+      Math.floor((scrollRef.current?.clientHeight ?? rowHeight) / rowHeight)
+    );
+    const visibleRowCount = paged ? pageSize : viewportRowCount;
+    const firstVisibleRow = paged
+      ? 0
+      : Math.max(0, Math.floor((scrollRef.current?.scrollTop ?? 0) / rowHeight));
+    const rangeStart = pageOffset + firstVisibleRow;
+    const rangeEnd = rangeStart + visibleRowCount;
+    const rangeKey = `${rangeStart}:${rangeEnd}`;
+    if (previousRangeKey.current === rangeKey) return;
+    previousRangeKey.current = rangeKey;
+    callback({ start: rangeStart, end: rangeEnd });
+  }, [pageSize, currentPage, rowHeight, virtualStart, virtualEnd]);
+
   useLayoutEffect(() => {
     if (!pendingFocusRef.current) return;
     const element = gridRef.current?.querySelector<HTMLElement>(
@@ -518,12 +576,13 @@ export default function DataTableGrid<Row>({
   }, [focusedCell, virtualStart, virtualEnd, cellSelector]);
 
   const openColumnMenu = (columnId: string) => {
-    if (columnId === SELECTION_COLUMN_ID) return;
+    if (readOnly || columnId === SELECTION_COLUMN_ID) return;
     menuAnchorRef.current = headerCellRefs.current.get(columnId) ?? null;
     setMenuColumnId(columnId);
   };
 
   const toggleColumnMenu = (columnId: string) => {
+    if (readOnly) return;
     if (menuColumnId === columnId) {
       setMenuColumnId(null);
       return;
@@ -587,7 +646,7 @@ export default function DataTableGrid<Row>({
   };
 
   const cycleSort = (column: DataTableColumnDef<Row>, additive: boolean) => {
-    if (!canSort(column)) return;
+    if (readOnly || !canSort(column)) return;
     const current = view.sort.find((entry) => entry.columnId === column.id);
     const nextDirection: SortDirection | null =
       current === undefined ? "asc" : current.direction === "asc" ? "desc" : null;
@@ -746,6 +805,7 @@ export default function DataTableGrid<Row>({
       }
       if (columnId !== null) openColumnMenu(columnId);
     },
+    isDisabled: readOnly,
   });
 
   const toggleRowSelection = (rowId: RowId) => {
@@ -862,7 +922,7 @@ export default function DataTableGrid<Row>({
       if (key === "ArrowDown" && event.altKey) {
         if (focusedCell.rowIndex === 0) {
           const column = visibleColumns[activeColumnIndex]?.column;
-          if (column !== undefined) {
+          if (column !== undefined && !readOnly) {
             event.preventDefault();
             openColumnMenu(column.id);
             return;
@@ -970,58 +1030,64 @@ export default function DataTableGrid<Row>({
     );
   };
 
-  useItemCommands(tableScopeRef, [
-    {
-      commandId: "dataTable.focusFilter",
-      onAction: () => searchInputRef.current?.focus(),
-    },
-    {
-      commandId: "dataTable.selectAll",
-      isDisabled: !selectable,
-      onAction: handleSelectAllMatching,
-    },
-    {
-      commandId: "dataTable.clearSelection",
-      isDisabled: selectionCount === 0,
-      onAction: handleClearSelection,
-    },
-    {
-      commandId: "dataTable.toggleDensity",
-      onAction: () =>
-        setView(tableId, { density: view.density === "compact" ? "comfortable" : "compact" }),
-    },
-    {
-      commandId: "dataTable.export",
-      isDisabled: onExport === undefined,
-      onAction: handleExport,
-    },
-    {
-      commandId: "dataTable.resetView",
-      onAction: () => resetView(tableId),
-    },
-    {
-      commandId: "dataTable.openColumnMenu",
-      onAction: () => {
-        const column = visibleColumns[activeColumnIndex]?.column;
-        if (column !== undefined) openColumnMenu(column.id);
+  useItemCommands(
+    tableScopeRef,
+    [
+      {
+        commandId: "dataTable.focusFilter",
+        onAction: () => searchInputRef.current?.focus(),
       },
-    },
-  ]);
+      {
+        commandId: "dataTable.selectAll",
+        isDisabled: !selectable,
+        onAction: handleSelectAllMatching,
+      },
+      {
+        commandId: "dataTable.clearSelection",
+        isDisabled: selectionCount === 0,
+        onAction: handleClearSelection,
+      },
+      {
+        commandId: "dataTable.toggleDensity",
+        onAction: () =>
+          setView(tableId, { density: view.density === "compact" ? "comfortable" : "compact" }),
+      },
+      {
+        commandId: "dataTable.export",
+        isDisabled: onExport === undefined,
+        onAction: handleExport,
+      },
+      {
+        commandId: "dataTable.resetView",
+        onAction: () => resetView(tableId),
+      },
+      {
+        commandId: "dataTable.openColumnMenu",
+        onAction: () => {
+          const column = visibleColumns[activeColumnIndex]?.column;
+          if (column !== undefined) openColumnMenu(column.id);
+        },
+      },
+    ],
+    { enabled: !readOnly }
+  );
 
   return (
     <>
       <div ref={tableScopeRef} className="contents">
-        <DataTableToolbar
-          columns={columns}
-          rows={rows}
-          filter={view.filter}
-          onFilterChange={(filter) => setView(tableId, { filter })}
-          searchInputRef={searchInputRef}
-          onResetView={() => resetView(tableId)}
-        />
+        {readOnly ? null : (
+          <DataTableToolbar
+            columns={columns}
+            rows={rows}
+            filter={view.filter}
+            onFilterChange={(filter) => setView(tableId, { filter })}
+            searchInputRef={searchInputRef}
+            onResetView={() => resetView(tableId)}
+          />
+        )}
         <DataTableBulkBar
           selectedCount={selectionCount}
-          matchingCount={displayedRows.length}
+          matchingCount={manual ? reportedTotal : displayedRows.length}
           allMatchingSelected={allMatchingSelected}
           offerSelectAllMatching={offerSelectAllMatching}
           actions={bulkActions ?? []}
@@ -1030,19 +1096,19 @@ export default function DataTableGrid<Row>({
           onAction={handleBulkAction}
         />
         <p role="status" aria-live="polite" className="sr-only">
-          {t("dataTable.rowCount", { shown: rowCount, total: rows.length })}
+          {t("dataTable.rowCount", { shown: rowCount, total: reportedTotal })}
           {selectionCount > 0 ? ` ${t("dataTable.selected", { count: selectionCount })}` : ""}
         </p>
-        {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
+        {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: table and grid both accept an accessible name. */}
         <div
           ref={gridRef}
-          role="grid"
+          role={readOnly ? "table" : "grid"}
           aria-label={label}
           aria-multiselectable={selectable ? true : undefined}
-          aria-rowcount={rowCount + 1}
+          aria-rowcount={(manual ? reportedTotal : rowCount) + 1}
           aria-colcount={columnCount + (rowActions === undefined ? 0 : 1)}
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
-          {...keyboardProps}
+          {...(readOnly ? {} : keyboardProps)}
         >
           <div ref={scrollRef} className="max-h-[60vh] overflow-auto">
             {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
@@ -1100,21 +1166,22 @@ export default function DataTableGrid<Row>({
                     columnIndex={columnIndex}
                     label={column.header}
                     focused={displayedFocusedRow === 0 && activeColumnIndex === columnIndex}
+                    readOnly={readOnly}
                     width={entry.width}
                     rowHeight={rowHeight}
                     pin={pinLayout.get(column.id)}
-                    sortable={canSort(column)}
-                    sortDirection={sortDirection}
+                    sortable={!readOnly && canSort(column)}
+                    sortDirection={readOnly ? undefined : sortDirection}
                     ariaSort={
-                      sortEntry !== undefined && view.sort.length === 1
+                      !readOnly && sortEntry !== undefined && view.sort.length === 1
                         ? sortEntry.direction === "asc"
                           ? "ascending"
                           : "descending"
                         : undefined
                     }
-                    sortAnnouncement={sortAnnouncement}
+                    sortAnnouncement={readOnly ? undefined : sortAnnouncement}
                     triggerLabel={t("dataTable.columnOptions", { column: column.header })}
-                    menuOpen={menuColumnId === column.id}
+                    menuOpen={!readOnly && menuColumnId === column.id}
                     resizing={columnResize.resizingColumnId === column.id}
                     resizeAnnouncement={
                       columnResize.resizingColumnId === column.id
@@ -1126,7 +1193,7 @@ export default function DataTableGrid<Row>({
                     }
                     onFocusCell={(nextColumnIndex) => handleCellFocus(0, nextColumnIndex)}
                     onActivate={() => cycleSort(column, false)}
-                    onOpenMenu={() => toggleColumnMenu(column.id)}
+                    onOpenMenu={readOnly ? undefined : () => toggleColumnMenu(column.id)}
                     onEndResize={columnResize.endResize}
                     onPointerColumn={() => {
                       pressedHeaderColumnRef.current = column.id;
@@ -1152,20 +1219,22 @@ export default function DataTableGrid<Row>({
               )}
             </div>
             {displayedRows.length === 0 ? (
-              <div
-                className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground"
-                style={{ minWidth: totalWidth }}
-              >
-                <p>{t("dataTable.noRowsMatch")}</p>
-                <button
-                  type="button"
-                  data-command-exempt="Data Table Commands land in the Commands ticket"
-                  onClick={() => setView(tableId, { filter: emptyFilterModel() })}
-                  className="inline-flex items-center justify-center rounded-lg bg-muted px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:min-h-10"
+              readOnly ? null : (
+                <div
+                  className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground"
+                  style={{ minWidth: totalWidth }}
                 >
-                  {t("dataTable.clearFilters")}
-                </button>
-              </div>
+                  <p>{t("dataTable.noRowsMatch")}</p>
+                  <button
+                    type="button"
+                    data-command-exempt="Data Table Commands land in the Commands ticket"
+                    onClick={() => setView(tableId, { filter: emptyFilterModel() })}
+                    className="inline-flex items-center justify-center rounded-lg bg-muted px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:min-h-10"
+                  >
+                    {t("dataTable.clearFilters")}
+                  </button>
+                </div>
+              )
             ) : (
               // biome-ignore lint/a11y/useSemanticElements: the grid body is a virtualized positioned div.
               <div
@@ -1210,6 +1279,7 @@ export default function DataTableGrid<Row>({
                               focusedCell.rowIndex === rowIndex &&
                               focusedCell.columnIndex === columnIndex
                             }
+                            readOnly={readOnly}
                             width={entry.width}
                             rowHeight={rowHeight}
                             pin={pinLayout.get(column.id)}

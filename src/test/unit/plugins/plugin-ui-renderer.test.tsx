@@ -1,11 +1,15 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createElement, useState } from "react";
+import { createElement, useState, type ComponentType, type Ref } from "react";
 import { RouterProvider } from "react-aria-components";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@/i18n";
-import { ui } from "@/plugin-sdk/ui";
+import { useDataTableViewStore } from "@/features/data-table";
+import { ui, type PluginUiElementProps } from "@/plugin-sdk/ui";
+import { PLUGIN_UI_LIMITS } from "@/plugin-sdk/ui-table";
+import type { PluginUiDataTableRow } from "@/plugin-sdk/ui.generated";
 import { renderRemoteUi, type RemoteUiHarness } from "@/test/support/plugin-remote-ui";
+import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
 const { mockOpenExternal } = vi.hoisted(() => ({ mockOpenExternal: vi.fn() }));
 vi.mock("@/lib/platform", async (importOriginal) => ({
@@ -865,6 +869,411 @@ describe("the Remote UI renderer", () => {
       expect(link).toHaveFocus();
       await userEvent.keyboard("{Enter}");
       expect(mockOpenExternal).toHaveBeenCalledWith("https://example.com/docs");
+    });
+  });
+
+  describe("data table", () => {
+    const COLUMNS = [
+      { id: "name", header: "Name", kind: "text" as const },
+      { id: "words", header: "Words", kind: "number" as const },
+      { id: "created", header: "Created", kind: "date" as const },
+      { id: "done", header: "Done", kind: "boolean" as const },
+    ];
+    const ROWS = [
+      { id: "b", name: "Beta", words: 200, created: "2024-03-16T12:00:00Z", done: false },
+      { id: "a", name: "Alpha", words: 12345, created: "2024-03-15T12:00:00Z", done: true },
+    ];
+
+    type DataTableElement = HTMLElement & {
+      upsertRows(rows: readonly PluginUiDataTableRow[]): void;
+      removeRows(ids: readonly string[]): void;
+    };
+    const Table = ui.DataTable as unknown as ComponentType<
+      PluginUiElementProps["maibuk-data-table"] & { ref?: Ref<DataTableElement> }
+    >;
+
+    function resetViews() {
+      useDataTableViewStore.setState({ views: {} });
+    }
+
+    let restoreVirtualizer = () => {};
+    beforeAll(() => {
+      restoreVirtualizer = mockVirtualizer({ rowHeight: 44, height: 440, width: 800 });
+    });
+    afterAll(() => restoreVirtualizer());
+
+    async function tabToGridBody() {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        await userEvent.tab();
+        const active = document.activeElement;
+        if (active instanceof Element && active.closest('[role="grid"]') !== null) return active;
+      }
+      throw new Error("Tab never reached the data table grid");
+    }
+
+    function bodyRowTexts(grid: HTMLElement): string[] {
+      return within(grid)
+        .getAllByRole("row")
+        .filter((row) => row.getAttribute("aria-rowindex") !== "1")
+        .sort(
+          (left, right) =>
+            Number(left.getAttribute("aria-rowindex")) - Number(right.getAttribute("aria-rowindex"))
+        )
+        .map((row) => row.textContent ?? "");
+    }
+
+    it("renders rows with host-formatted number, date, and boolean cells @ui:maibuk-data-table", async () => {
+      resetViews();
+      harness = renderRemoteUi();
+      await harness.mount(<ui.DataTable label="Words by chapter" columns={COLUMNS} rows={ROWS} />);
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(2);
+      expect(within(grid).getByText("Alpha")).toBeInTheDocument();
+      expect(within(grid).getByText("12,345")).toBeInTheDocument();
+      expect(
+        within(grid).getByText(
+          new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+            new Date("2024-03-15T12:00:00Z")
+          )
+        )
+      ).toBeInTheDocument();
+      expect(within(grid).getByText("Yes")).toBeInTheDocument();
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("sorts from the header keyboard and fires the sort event @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const sorts: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          onSortChange={(event) => sorts.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      const bodyCell = await tabToGridBody();
+      expect(bodyCell.textContent).toContain("Beta");
+
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+
+      expect(sorts).toEqual([{ sort: [{ columnId: "name", direction: "asc" }] }]);
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+      expect(bodyRowTexts(grid)[1]).toContain("Beta");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("selects a row with Space and fires the selection event with its id @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const selections: string[][] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          selectable
+          onSelectionChange={(event) => selections.push([...event.detail])}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+
+      await userEvent.keyboard(" ");
+
+      expect(selections.at(-1)).toEqual(["b"]);
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      const firstBodyRow = within(grid)
+        .getAllByRole("row")
+        .find((row) => row.getAttribute("aria-rowindex") === "2");
+      expect(firstBodyRow).toHaveAttribute("aria-selected", "true");
+
+      await userEvent.keyboard(" ");
+      expect(selections.at(-1)).toEqual([]);
+    });
+
+    it("filters from the search field keyboard and fires the filter event @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const filters: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          onFilterChange={(event) => filters.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "alp");
+
+      expect((filters.at(-1) as { search?: string } | undefined)?.search).toBe("alp");
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(1);
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+    });
+
+    it("replaces a keyed row and appends new rows on upsertRows", async () => {
+      resetViews();
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      expect(typeof tableRef.current?.upsertRows).toBe("function");
+      expect(typeof tableRef.current?.removeRows).toBe("function");
+
+      await act(async () => {
+        tableRef.current?.upsertRows([
+          {
+            id: "a",
+            name: "Alpha revised",
+            words: 12345,
+            created: "2024-03-15T12:00:00Z",
+            done: true,
+          },
+          { id: "c", name: "Gamma", words: 5, created: "2024-03-17T12:00:00Z", done: false },
+        ]);
+      });
+
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(3);
+      expect(within(grid).getByText("Alpha revised")).toBeInTheDocument();
+      expect(within(grid).queryByText("Alpha")).not.toBeInTheDocument();
+      expect(within(grid).getByText("Gamma")).toBeInTheDocument();
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("removes a row and drops it from the selection on removeRows", async () => {
+      resetViews();
+      const selections: string[][] = [];
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          selectable
+          onSelectionChange={(event) => selections.push([...event.detail])}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+      await userEvent.keyboard(" ");
+      expect(selections.at(-1)).toEqual(["b"]);
+
+      await act(async () => {
+        tableRef.current?.removeRows(["b"]);
+      });
+
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(1);
+      expect(within(grid).queryByText("Beta")).not.toBeInTheDocument();
+      expect(selections.at(-1)).toEqual([]);
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("sends a 5,000-row upsert as one call, not a batch of records", async () => {
+      resetViews();
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      const rows = Array.from({ length: 5000 }, (_, index) => ({
+        id: `extra-${index}`,
+        name: `Row ${index}`,
+        words: index,
+        created: "2024-03-15T12:00:00Z",
+        done: false,
+      }));
+      const callSpy = vi.spyOn(harness.ui.connection, "call");
+      const mutateSpy = vi.spyOn(harness.ui.connection, "mutate");
+
+      await act(async () => {
+        tableRef.current?.upsertRows(rows);
+      });
+
+      expect(callSpy).toHaveBeenCalledTimes(1);
+      expect(callSpy.mock.calls[0]?.[1]).toBe("upsertRows");
+      expect(callSpy.mock.calls[0]?.[2]).toHaveLength(5000);
+      const recordsSent = mutateSpy.mock.calls.reduce(
+        (count, [records]) => count + records.length,
+        0
+      );
+      expect(recordsSent).toBeLessThan(PLUGIN_UI_LIMITS.maxRecordsPerBatch);
+      expect(harness.violations).toEqual([]);
+      callSpy.mockRestore();
+      mutateSpy.mockRestore();
+    });
+
+    interface ManualQueryDetail {
+      seq: number;
+      sort: { columnId: string; direction: "asc" | "desc" }[];
+      filter: { search: string; columns: Record<string, unknown> };
+      range: { start: number; end: number };
+      search: string;
+    }
+
+    it("emits a query on mount in manual mode", async () => {
+      resetViews();
+      const queries: ManualQueryDetail[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          mode="manual"
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={[]}
+          total={0}
+          querySeq={0}
+          onQuery={(event) => queries.push(event.detail as unknown as ManualQueryDetail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await waitFor(() => expect(queries).toHaveLength(1));
+      expect(queries[0]).toEqual({
+        seq: 1,
+        sort: [],
+        filter: { search: "", columns: {} },
+        range: { start: 0, end: 10 },
+        search: "",
+      });
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("sorts from a header by keyboard in manual mode, emits query with the sort and next seq, and keeps the row order as given", async () => {
+      resetViews();
+      const queries: ManualQueryDetail[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          mode="manual"
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          total={5}
+          querySeq={1}
+          onQuery={(event) => queries.push(event.detail as unknown as ManualQueryDetail)}
+        />
+      );
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      await waitFor(() => expect(queries).toHaveLength(1));
+      const bodyCell = await tabToGridBody();
+      expect(bodyCell.textContent).toContain("Beta");
+
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() => expect(queries).toHaveLength(2));
+      expect(queries[1]).toMatchObject({
+        seq: 2,
+        sort: [{ columnId: "name", direction: "asc" }],
+        filter: { search: "", columns: {} },
+        search: "",
+      });
+      expect(bodyRowTexts(grid)[0]).toContain("Beta");
+      expect(bodyRowTexts(grid)[1]).toContain("Alpha");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("drops a stale manual answer and renders a fresh one", async () => {
+      resetViews();
+      const queries: ManualQueryDetail[] = [];
+      const plugin = {
+        answer: (_answer: { rows: PluginUiDataTableRow[]; total: number; querySeq: number }) => {},
+      };
+      function ManualPlugin() {
+        const [answer, setAnswer] = useState<{
+          rows: PluginUiDataTableRow[];
+          total: number;
+          querySeq: number;
+        }>({ rows: ROWS, total: 5, querySeq: 0 });
+        plugin.answer = setAnswer;
+        return (
+          <Table
+            mode="manual"
+            label="Words by chapter"
+            columns={COLUMNS}
+            rows={answer.rows}
+            total={answer.total}
+            querySeq={answer.querySeq}
+            onQuery={(event) => queries.push(event.detail as unknown as ManualQueryDetail)}
+          />
+        );
+      }
+      harness = renderRemoteUi();
+      await harness.mount(<ManualPlugin />);
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      await waitFor(() => expect(queries).toHaveLength(1));
+      await tabToGridBody();
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(queries).toHaveLength(2));
+
+      await act(async () => {
+        plugin.answer({
+          rows: [
+            {
+              id: "stale",
+              name: "Stale",
+              words: 1,
+              created: "2024-03-15T12:00:00Z",
+              done: false,
+            },
+          ],
+          total: 99,
+          querySeq: 1,
+        });
+      });
+      expect(within(grid).queryByText("Stale")).not.toBeInTheDocument();
+      expect(within(grid).getByText("Beta")).toBeInTheDocument();
+      expect(screen.getByText("2 of 5 rows")).toBeInTheDocument();
+
+      await act(async () => {
+        plugin.answer({
+          rows: [
+            {
+              id: "fresh",
+              name: "Fresh",
+              words: 7,
+              created: "2024-03-15T12:00:00Z",
+              done: true,
+            },
+          ],
+          total: 42,
+          querySeq: 2,
+        });
+      });
+      expect(within(grid).getByText("Fresh")).toBeInTheDocument();
+      expect(screen.getByText("1 of 42 rows")).toBeInTheDocument();
+      expect(queries).toHaveLength(2);
+      expect(harness.violations).toEqual([]);
     });
   });
 

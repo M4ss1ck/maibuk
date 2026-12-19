@@ -6,6 +6,8 @@ export type PluginUiPropKind =
   | "options"
   | "keys"
   | "series"
+  | "columns"
+  | "rows"
   | "node";
 
 export interface PluginUiProp {
@@ -22,7 +24,7 @@ export interface PluginUiProp {
   description?: string;
 }
 
-export type PluginUiEventDetail = "string" | "number" | "boolean" | "keys" | "none";
+export type PluginUiEventDetail = "string" | "number" | "boolean" | "keys" | "object" | "none";
 
 export interface PluginUiEvent {
   prop: string;
@@ -768,7 +770,8 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     category: "organization",
     host: "Table",
     interactive: false,
-    summary: "A read-only table; children are `TableRow` elements.",
+    summary:
+      "Superseded by `maibuk-data-table`. A read-only table; children are `TableRow` elements.",
     props: {
       label: {
         kind: "string",
@@ -785,6 +788,91 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     },
     events: [],
     methods: [],
+  },
+  {
+    tag: "maibuk-data-table",
+    component: "DataTable",
+    category: "organization",
+    host: "DataTable",
+    interactive: true,
+    summary:
+      "A sortable, filterable table drawn from declared columns and rows; the host owns sort, filter, and selection state.",
+    props: {
+      label: {
+        kind: "string",
+        required: true,
+        maxLength: 512,
+        description: "Accessible name of the table.",
+      },
+      columns: {
+        kind: "columns",
+        required: true,
+        description:
+          "Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale.",
+      },
+      rows: {
+        kind: "rows",
+        required: true,
+        description:
+          "Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds.",
+      },
+      selectable: {
+        kind: "boolean",
+        description: "Whether rows can be selected; defaults to false.",
+      },
+      mode: {
+        kind: "enum",
+        values: ["client", "manual"],
+        description:
+          "`client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns.",
+      },
+      total: {
+        kind: "number",
+        minimum: 0,
+        maximum: Number.MAX_SAFE_INTEGER,
+        integer: true,
+        description:
+          "In manual mode, the total number of matching rows for the row count and pager.",
+      },
+      querySeq: {
+        kind: "number",
+        minimum: 0,
+        maximum: Number.MAX_SAFE_INTEGER,
+        integer: true,
+        description:
+          "In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped.",
+      },
+    },
+    events: [
+      {
+        prop: "onSortChange",
+        event: "sort",
+        detail: "object",
+        description:
+          "Fires with `{ sort }`, the sort entries in order, each `{ columnId, direction }` with direction `asc` or `desc`, when sorting changes.",
+      },
+      {
+        prop: "onFilterChange",
+        event: "filter",
+        detail: "object",
+        description:
+          "Fires with `{ search, columns }`, the current filter model, when the search or a column filter changes.",
+      },
+      {
+        prop: "onSelectionChange",
+        event: "selection",
+        detail: "keys",
+        description: "Fires with the selected rows' ids when the selection changes.",
+      },
+      {
+        prop: "onQuery",
+        event: "query",
+        detail: "object",
+        description:
+          "In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`.",
+      },
+    ],
+    methods: ["upsertRows", "removeRows"],
   },
   {
     tag: "maibuk-table-row",
@@ -1218,6 +1306,8 @@ export interface PluginUiLimits {
   maxRecordsPerBatch: number;
   maxBatchesPerSecond: number;
   maxOptions: number;
+  maxRows: number;
+  maxRowsBytes: number;
 }
 
 export const PLUGIN_UI_LIMITS: PluginUiLimits = {
@@ -1225,4 +1315,6 @@ export const PLUGIN_UI_LIMITS: PluginUiLimits = {
   maxRecordsPerBatch: 2_000,
   maxBatchesPerSecond: 120,
   maxOptions: 2_000,
+  maxRows: 10_000,
+  maxRowsBytes: 4 * 1024 * 1024,
 };

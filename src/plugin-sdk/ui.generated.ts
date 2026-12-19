@@ -33,6 +33,7 @@ export const PLUGIN_UI_TAGS = [
   "maibuk-collection",
   "maibuk-collection-row",
   "maibuk-table",
+  "maibuk-data-table",
   "maibuk-table-row",
   "maibuk-card",
   "maibuk-timeline",
@@ -63,6 +64,23 @@ export interface PluginUiOption {
 export interface PluginUiChartSeries {
   name: string;
   values: readonly (number | null)[];
+}
+
+export interface PluginUiDataTableColumn {
+  id: string;
+  header: string;
+  /** Cell kind; defaults to `text`. Dates are ISO strings or epoch milliseconds. */
+  kind?: "text" | "number" | "date" | "boolean";
+  /** Whether the column can be sorted; defaults to true. */
+  sortable?: boolean;
+  /** Whether the column takes part in search and filtering; defaults to true. */
+  filterable?: boolean;
+}
+
+export interface PluginUiDataTableRow {
+  /** Stable row identity. */
+  id: string;
+  [columnId: string]: string | number | boolean | null | undefined;
 }
 
 /** The props and events of every element in the UI kit, by tag. */
@@ -361,13 +379,38 @@ export interface PluginUiElementProps {
     /** Fires with the chosen Item Menu entry's value. */
     onMenuAction?: (event: { detail: string }) => void;
   };
-  /** A read-only table; children are `TableRow` elements. */
+  /** Superseded by `maibuk-data-table`. A read-only table; children are `TableRow` elements. */
   "maibuk-table": {
     /** Accessible name of the table. */
     label: string;
     /** Column keys and headers, in order. */
     columns: readonly PluginUiOption[];
     children?: ReactNode;
+  };
+  /** A sortable, filterable table drawn from declared columns and rows; the host owns sort, filter, and selection state. Keyboard-interactive. */
+  "maibuk-data-table": {
+    /** Accessible name of the table. */
+    label: string;
+    /** Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale. */
+    columns: readonly PluginUiDataTableColumn[];
+    /** Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. */
+    rows: readonly PluginUiDataTableRow[];
+    /** Whether rows can be selected; defaults to false. */
+    selectable?: boolean;
+    /** `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. */
+    mode?: "client" | "manual";
+    /** In manual mode, the total number of matching rows for the row count and pager. */
+    total?: number;
+    /** In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped. */
+    querySeq?: number;
+    /** Fires with `{ sort }`, the sort entries in order, each `{ columnId, direction }` with direction `asc` or `desc`, when sorting changes. */
+    onSortChange?: (event: { detail: Record<string, unknown> }) => void;
+    /** Fires with `{ search, columns }`, the current filter model, when the search or a column filter changes. */
+    onFilterChange?: (event: { detail: Record<string, unknown> }) => void;
+    /** Fires with the selected rows' ids when the selection changes. */
+    onSelectionChange?: (event: { detail: readonly string[] }) => void;
+    /** In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`. */
+    onQuery?: (event: { detail: Record<string, unknown> }) => void;
   };
   /** One row of a `Table`; its cells are keyed by column. */
   "maibuk-table-row": {
@@ -545,6 +588,7 @@ export interface PluginUiComponents {
   Collection: ComponentType<PluginUiElementProps["maibuk-collection"]>;
   CollectionRow: ComponentType<PluginUiElementProps["maibuk-collection-row"]>;
   Table: ComponentType<PluginUiElementProps["maibuk-table"]>;
+  DataTable: ComponentType<PluginUiElementProps["maibuk-data-table"]>;
   TableRow: ComponentType<PluginUiElementProps["maibuk-table-row"]>;
   Card: ComponentType<PluginUiElementProps["maibuk-card"]>;
   Timeline: ComponentType<PluginUiElementProps["maibuk-timeline"]>;

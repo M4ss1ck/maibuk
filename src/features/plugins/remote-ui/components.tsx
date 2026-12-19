@@ -1,7 +1,13 @@
 import {
+  Children,
+  createContext,
+  forwardRef,
+  isValidElement,
   useCallback,
+  useContext,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -65,6 +71,18 @@ import { Switch } from "@/components/ui/Switch";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { PluginFrame, type PluginFrameHost } from "@/components/plugins/PluginFrame";
+import { DataTable } from "@/components/ui/data-table/DataTable";
+import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import {
+  formatCell,
+  resolveTableView,
+  serializeFilterModel,
+  toManualQuery,
+  useDataTableViewStore,
+  type FilterModel,
+  type SortEntry,
+  type SortState,
+} from "@/features/data-table";
 import { scopePluginCss } from "@/features/plugins/remote-ui/css-scope";
 import { createEchoTracker, type PluginEchoTracker } from "@/features/plugins/remote-ui/echo";
 import {
@@ -79,7 +97,11 @@ import { normalizeHexColor } from "@/lib/color";
 import { openExternal } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { PLUGIN_UI_TABLE } from "@/plugin-sdk/ui-table";
-import type { PluginUiOption } from "@/plugin-sdk/ui.generated";
+import type {
+  PluginUiDataTableColumn,
+  PluginUiDataTableRow,
+  PluginUiOption,
+} from "@/plugin-sdk/ui.generated";
 
 const INPUT_CLASS =
   "w-full px-3 py-2 border rounded-lg bg-background text-foreground transition-colors border-border focus:border-primary focus:ring-primary focus:outline-none focus:ring-2 focus:ring-offset-0 placeholder:text-muted-foreground";
@@ -1384,35 +1406,277 @@ interface TableHostProps {
   children?: ReactNode;
 }
 
+interface TableRowRegistry {
+  register: (index: number, cells: readonly PluginUiOption[]) => void;
+  unregister: (index: number, cells: readonly PluginUiOption[]) => void;
+}
+
+const TableRowRegistryContext = createContext<TableRowRegistry | null>(null);
+const TableRowIndexContext = createContext(0);
+
 function TableHost({ label, columns, children }: TableHostProps) {
+  const tableId = `plugin.table.${useId()}`;
+  const [rowsByIndex, setRowsByIndex] = useState<ReadonlyMap<number, readonly PluginUiOption[]>>(
+    () => new Map()
+  );
+  const register = useCallback((index: number, cells: readonly PluginUiOption[]) => {
+    setRowsByIndex((current) => {
+      if (current.get(index) === cells) return current;
+      const next = new Map(current);
+      next.set(index, cells);
+      return next;
+    });
+  }, []);
+  const unregister = useCallback((index: number, cells: readonly PluginUiOption[]) => {
+    setRowsByIndex((current) => {
+      if (current.get(index) !== cells) return current;
+      const next = new Map(current);
+      next.delete(index);
+      return next;
+    });
+  }, []);
+  const registry = useMemo(() => ({ register, unregister }), [register, unregister]);
+  const rowElements = Children.toArray(children).map((child, index) => (
+    <TableRowIndexContext.Provider key={isValidElement(child) ? child.key : index} value={index}>
+      {child}
+    </TableRowIndexContext.Provider>
+  ));
+  const columnDefs = useMemo<readonly DataTableColumnDef<PluginUiDataTableRow>[]>(
+    () =>
+      columns.map((column) => ({
+        id: column.value,
+        kind: "custom" as const,
+        header: column.label,
+        searchable: false,
+        cell: (row: PluginUiDataTableRow) => row[column.value] ?? "",
+      })),
+    [columns]
+  );
+  const rows = useMemo<PluginUiDataTableRow[]>(
+    () =>
+      [...rowsByIndex.entries()]
+        .sort(([left], [right]) => left - right)
+        .map(([index, cells]) => {
+          const row: PluginUiDataTableRow = { id: `row-${index}` };
+          for (const cell of cells) row[cell.value] = cell.label;
+          return row;
+        }),
+    [rowsByIndex]
+  );
   return (
-    <table className="w-full border-collapse text-sm">
-      <caption className="sr-only">{label}</caption>
-      <thead>
-        <tr className="border-b border-border text-left">
-          {columns.map((column) => (
-            <th key={column.value} scope="col" className="px-2 py-1.5 font-medium text-foreground">
-              {column.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
+    <TableRowRegistryContext.Provider value={registry}>
+      {rowElements}
+      <DataTable
+        tableId={tableId}
+        label={label}
+        columns={columnDefs}
+        rows={rows}
+        getRowId={dataTableRowId}
+        readOnly
+      />
+    </TableRowRegistryContext.Provider>
   );
 }
 
 function TableRowHost({ cells }: { cells: readonly PluginUiOption[] }) {
-  return (
-    <tr className="border-b border-border last:border-b-0">
-      {cells.map((cell) => (
-        <td key={cell.value} className="px-2 py-1.5 text-foreground">
-          {cell.label}
-        </td>
-      ))}
-    </tr>
-  );
+  const registry = useContext(TableRowRegistryContext);
+  const index = useContext(TableRowIndexContext);
+  useLayoutEffect(() => {
+    if (registry === null) return;
+    registry.register(index, cells);
+    return () => registry.unregister(index, cells);
+  }, [registry, index, cells]);
+  return null;
 }
+
+interface DataTableQueryDetail {
+  seq: number;
+  sort: SortState;
+  filter: FilterModel;
+  range: { start: number; end: number };
+  search: string;
+}
+
+interface DataTableHostProps {
+  label: string;
+  columns: readonly PluginUiDataTableColumn[];
+  rows: readonly PluginUiDataTableRow[];
+  selectable?: boolean;
+  mode?: "client" | "manual";
+  total?: number;
+  querySeq?: number;
+  onSortChange?: (detail: { sort: SortEntry[] }) => void;
+  onFilterChange?: (detail: FilterModel) => void;
+  onSelectionChange?: (keys: readonly string[]) => void;
+  onQuery?: (detail: DataTableQueryDetail) => void;
+  pluginId?: string;
+}
+
+function dataTableRowId(row: PluginUiDataTableRow): string {
+  return row.id;
+}
+
+interface DataTableHandle {
+  upsertRows(rows: readonly PluginUiDataTableRow[]): void;
+  removeRows(ids: readonly string[]): void;
+}
+
+const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function DataTableHost(
+  {
+    label,
+    columns,
+    rows,
+    selectable = false,
+    mode = "client",
+    total,
+    querySeq,
+    onSortChange,
+    onFilterChange,
+    onSelectionChange,
+    onQuery,
+    pluginId,
+  },
+  ref
+) {
+  const { t, i18n } = useTranslation();
+  const isManual = mode === "manual";
+  const [currentRows, setCurrentRows] = useState<readonly PluginUiDataTableRow[]>(rows);
+  const [currentTotal, setCurrentTotal] = useState(total ?? rows.length);
+  const latestSeq = useRef(0);
+  const nextSeq = useRef(0);
+  const previousQueryKey = useRef<string | null>(null);
+  const [range, setRange] = useState<{ start: number; end: number } | null>(null);
+  const onQueryRef = useRef(onQuery);
+  onQueryRef.current = onQuery;
+  useEffect(() => {
+    if (!isManual) {
+      setCurrentRows(rows);
+      return;
+    }
+    if (querySeq !== undefined && querySeq < latestSeq.current) return;
+    setCurrentRows(rows);
+    setCurrentTotal(total ?? rows.length);
+  }, [isManual, rows, total, querySeq]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      upsertRows(next) {
+        setCurrentRows((current) => {
+          const merged = new Map(current.map((row) => [row.id, row]));
+          for (const row of next) merged.set(row.id, row);
+          return [...merged.values()];
+        });
+      },
+      removeRows(ids) {
+        const drop = new Set(ids);
+        setCurrentRows((current) => current.filter((row) => !drop.has(row.id)));
+      },
+    }),
+    []
+  );
+  const locale = i18n.language;
+  const fallbackTableId = useId();
+  const tableId =
+    pluginId === undefined
+      ? `plugin.data-table.${label}.${fallbackTableId}`
+      : `plugin.${pluginId}.${label}`;
+  const views = useDataTableViewStore((state) => state.views);
+  const resetView = useDataTableViewStore((state) => state.resetView);
+  const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
+
+  const handleRangeChange = useCallback((next: { start: number; end: number }) => {
+    setRange((current) =>
+      current !== null && current.start === next.start && current.end === next.end ? current : next
+    );
+  }, []);
+  const queryKey = useMemo(
+    () => JSON.stringify({ sort: view.sort, filter: view.filter, range }),
+    [view.sort, view.filter, range]
+  );
+  useEffect(() => {
+    if (!isManual) {
+      previousQueryKey.current = null;
+      return;
+    }
+    if (range === null) return;
+    if (previousQueryKey.current === queryKey) return;
+    previousQueryKey.current = queryKey;
+    nextSeq.current += 1;
+    const seq = nextSeq.current;
+    latestSeq.current = seq;
+    const query = toManualQuery({ sort: view.sort, filter: view.filter, range });
+    onQueryRef.current?.({
+      seq,
+      sort: query.sort,
+      filter: query.filter,
+      range: query.range ?? range,
+      search: query.filter.search,
+    });
+  }, [isManual, queryKey, range, view.sort, view.filter]);
+
+  const columnDefs = useMemo<readonly DataTableColumnDef<PluginUiDataTableRow>[]>(() => {
+    const formatContext = {
+      locale,
+      now: Date.now(),
+      labels: { true: t("common.yes"), false: t("common.no") },
+    };
+    return columns.map((column) => {
+      const kind = column.kind ?? "text";
+      if (column.sortable === false) {
+        return {
+          id: column.id,
+          kind: "custom" as const,
+          header: column.header,
+          searchable: false,
+          cell: (row: PluginUiDataTableRow) =>
+            formatCell({ id: column.id, kind }, row[column.id], formatContext),
+        };
+      }
+      return {
+        id: column.id,
+        kind,
+        header: column.header,
+        value: (row: PluginUiDataTableRow) => row[column.id],
+        searchable: column.filterable ?? kind === "text",
+      };
+    });
+  }, [columns, locale, t]);
+
+  const sortJson = JSON.stringify(view.sort);
+  const filterJson = serializeFilterModel(view.filter);
+  const previousSortJson = useRef(sortJson);
+  const previousFilterJson = useRef(filterJson);
+  useEffect(() => {
+    if (previousSortJson.current === sortJson) return;
+    previousSortJson.current = sortJson;
+    onSortChange?.({ sort: JSON.parse(sortJson) as SortEntry[] });
+  }, [sortJson, onSortChange]);
+  useEffect(() => {
+    if (previousFilterJson.current === filterJson) return;
+    previousFilterJson.current = filterJson;
+    onFilterChange?.(JSON.parse(filterJson) as FilterModel);
+  }, [filterJson, onFilterChange]);
+  useEffect(() => {
+    if (pluginId !== undefined) return;
+    return () => resetView(tableId);
+  }, [pluginId, resetView, tableId]);
+
+  return (
+    <DataTable
+      tableId={tableId}
+      label={label}
+      columns={columnDefs}
+      rows={currentRows}
+      getRowId={dataTableRowId}
+      locale={locale}
+      selectable={selectable}
+      onSelectionChange={onSelectionChange}
+      manual={isManual}
+      rowCount={isManual ? currentTotal : undefined}
+      onRangeChange={isManual ? handleRangeChange : undefined}
+    />
+  );
+});
 
 interface ModalHostProps {
   title: string;
@@ -1851,6 +2115,11 @@ export function createPluginUiComponents(
       <CollectionRowHost {...props} pluginId={pluginId} />
     ),
     Table: TableHost,
+    DataTable: forwardRef<DataTableHandle, Omit<DataTableHostProps, "pluginId">>(
+      function DataTableEntry(props, ref) {
+        return <DataTableHost {...props} ref={ref} pluginId={pluginId} />;
+      }
+    ),
     TableRow: TableRowHost,
     Modal: ModalHost,
     ConfirmDialog: ConfirmDialogHost,

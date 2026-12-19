@@ -33,8 +33,13 @@ export interface DataTableProps<Row> {
   locale?: string;
   className?: string;
   selectable?: boolean;
+  readOnly?: boolean;
   bulkActions?: readonly DataTableBulkAction[];
   pageSize?: number;
   rowActions?: (row: Row) => ItemAction[];
   onExport?: (csv: string) => void;
+  onSelectionChange?: (ids: readonly RowId[]) => void;
+  manual?: boolean;
+  rowCount?: number;
+  onRangeChange?: (range: { start: number; end: number }) => void;
 }

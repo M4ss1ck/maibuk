@@ -25,6 +25,7 @@ export interface DataTableModelInput<Row> {
   getRowId: (row: Row) => string;
   locale: string;
   view: TableView;
+  manualSorting?: boolean;
 }
 
 export interface DataTableModelColumn<Row> {
@@ -72,7 +73,7 @@ export function orderColumns<Row>(
 }
 
 export function useDataTableModel<Row>(input: DataTableModelInput<Row>): DataTableModel<Row> {
-  const { columns, rows, getRowId, locale, view } = input;
+  const { columns, rows, getRowId, locale, view, manualSorting = false } = input;
   const { sort, columnOrder, hiddenColumns, pinnedColumns, columnWidths } = view;
 
   const orderedVisibleColumns = useMemo(() => {
@@ -110,8 +111,8 @@ export function useDataTableModel<Row>(input: DataTableModelInput<Row>): DataTab
   }, [orderedVisibleColumns, effectivePinnedColumns]);
 
   const sortedRows = useMemo(
-    () => sortRows([...rows], [...columns], sort, locale),
-    [rows, columns, sort, locale]
+    () => (manualSorting ? [...rows] : sortRows([...rows], [...columns], sort, locale)),
+    [rows, columns, sort, locale, manualSorting]
   );
 
   const tableColumns = useMemo<Array<ColumnDef<Features, RowData>>>(

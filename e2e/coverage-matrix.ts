@@ -4171,6 +4171,29 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-mcp-activity-table",
+    area: "plugins",
+    workflow:
+      "The MCP Server Activity table, drawn from the Plugin's maibuk-data-table after an Agent initializes over the Endpoint with the page's Key and makes several calls (a get_book error for a missing Book, then successful list_books, list_notes, and search_library calls): the author focuses the Activity grid, arrows up to its column headers and across to Tool, and presses Enter to sort ascending, ordering the rows get_book, list_books, list_notes, search_library; the Filters button opens its popover with focus on the first field, and the author tabs to Filter by Result, types Error, and presses Escape, leaving only the get_book Error row and its Result: Error chip; a reload keeps that sort and filter from the device-local Table View; on a phone project the Built-in starts approved and the author opens its page from the navigation menu by tapping, taps the Tool header to sort, and taps the Filters button and Filter by Result field to type Error, with the same order and filtered row; asserts: the Tool header's aria-sort, the four sorted rows, the Filters dialog's focus, the active filter chip, and the one filtered Error row; persists: yes (the Table View, device-local; the Plugin's Activity in Plugin storage)",
+    edges: [
+      "Sorting the Activity table by Tool from the keyboard orders the calls, filtering by Result through the Filters popover keeps only the error call, and the Table View survives a reload",
+      "On a phone, tapping the Tool header sorts the Activity table and tapping through the Filters popover keeps only the error call",
+    ],
+    terms: [
+      "Plugin",
+      "Built-in Plugin",
+      "Plugin Endpoint",
+      "Plugin Command",
+      "Data Table",
+      "Table View",
+    ],
+    shortcuts: [],
+    routes: ["/settings", "/plugin/:pluginId/:pageId", "/book/:bookId"],
+    fixture: "oneBookThreeChapters",
+    tags: ["chromium-only"],
+    status: "accepted",
+  },
+  {
     id: "plugins-clock-timer",
     area: "plugins",
     workflow:

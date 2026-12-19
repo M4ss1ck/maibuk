@@ -100,11 +100,19 @@ interface RenderOptions {
   selectable?: boolean;
   pageSize?: number;
   bulkActions?: DataTableBulkAction[];
+  onSelectionChange?: (ids: readonly string[]) => void;
   after?: boolean;
 }
 
 function renderTable(options: RenderOptions = {}) {
-  const { rows = ROWS, columns = COLUMNS, selectable = true, pageSize, bulkActions } = options;
+  const {
+    rows = ROWS,
+    columns = COLUMNS,
+    selectable = true,
+    pageSize,
+    bulkActions,
+    onSelectionChange,
+  } = options;
   return render(
     <>
       <DataTable
@@ -117,6 +125,7 @@ function renderTable(options: RenderOptions = {}) {
         selectable={selectable}
         pageSize={pageSize}
         bulkActions={bulkActions}
+        onSelectionChange={onSelectionChange}
       />
       <button type="button">After</button>
     </>
@@ -328,6 +337,60 @@ describe("DataTable selection", () => {
 
     expect(screen.queryByRole("region", { name: "Selection actions" })).not.toBeInTheDocument();
     expect(cellAt(grid, 0, 0)).toHaveFocus();
+  });
+
+  it("reports selected ids on Space toggles and Clear selection", async () => {
+    const onSelectionChange = vi.fn();
+    const user = userEvent.setup();
+    renderTable({
+      onSelectionChange,
+      bulkActions: [{ id: "archive", label: "Archive", onAction: vi.fn() }],
+    });
+    await findGrid();
+    expect(onSelectionChange).not.toHaveBeenCalled();
+
+    await focusFirstGridCell(user);
+    await user.keyboard(" ");
+    expect(onSelectionChange).toHaveBeenLastCalledWith(["row-1"]);
+
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard(" ");
+    expect(onSelectionChange).toHaveBeenLastCalledWith(["row-1", "row-2"]);
+
+    await user.keyboard(" ");
+    expect(onSelectionChange).toHaveBeenLastCalledWith(["row-1"]);
+
+    const clear = screen.getByRole("button", { name: "Clear selection" });
+    await user.tab({ shift: true });
+    expect(clear).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("reports selected ids after a selected row leaves the rows prop", async () => {
+    const onSelectionChange = vi.fn();
+    const user = userEvent.setup();
+    const view = renderTable({ onSelectionChange });
+    await findGrid();
+    await focusFirstGridCell(user);
+    await user.keyboard(" ");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard(" ");
+    expect(onSelectionChange).toHaveBeenLastCalledWith(["row-1", "row-2"]);
+
+    view.rerender(
+      <DataTable
+        tableId={TABLE_ID}
+        label={LABEL}
+        columns={COLUMNS}
+        rows={ROWS.slice(1)}
+        getRowId={(row) => row.id}
+        locale="en"
+        selectable
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    await waitFor(() => expect(onSelectionChange).toHaveBeenLastCalledWith(["row-2"]));
   });
 
   it("does not add Tab stops: Tab leaves the grid", async () => {

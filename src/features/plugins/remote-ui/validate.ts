@@ -142,7 +142,23 @@ function findParentId(children: Map<string, string[]>, id: string): string | und
   return undefined;
 }
 
-function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number): string | null {
+const DATA_TABLE_COLUMN_KINDS: ReadonlySet<string> = new Set(["text", "number", "date", "boolean"]);
+const JSON_ENCODER = new TextEncoder();
+
+function jsonByteLength(value: unknown): number | null {
+  try {
+    return JSON_ENCODER.encode(JSON.stringify(value)).length;
+  } catch {
+    return null;
+  }
+}
+
+function propertyProblem(
+  prop: PluginUiProp,
+  value: unknown,
+  limits: PluginUiLimits
+): string | null {
+  const maxOptions = limits.maxOptions;
   if (value === null || value === undefined) return null;
   switch (prop.kind) {
     case "string": {
@@ -236,6 +252,62 @@ function propertyProblem(prop: PluginUiProp, value: unknown, maxOptions: number)
       }
       return null;
     }
+    case "columns": {
+      if (!Array.isArray(value)) return "is not a valid column list";
+      if (value.length === 0) return "has no columns";
+      if (value.length > maxOptions) return `has more than ${maxOptions} entries`;
+      const ids = new Set<string>();
+      for (const column of value) {
+        if (!isRecord(column)) return "is not a valid column list";
+        if (typeof column.id !== "string" || column.id === "" || column.id.length > 512) {
+          return "has a column without a valid id";
+        }
+        if (ids.has(column.id)) return "has duplicate column ids";
+        ids.add(column.id);
+        if (typeof column.header !== "string" || column.header.length > 512) {
+          return "has a column without a header";
+        }
+        if (
+          column.kind !== undefined &&
+          (typeof column.kind !== "string" || !DATA_TABLE_COLUMN_KINDS.has(column.kind))
+        ) {
+          return "has a column with an unknown kind";
+        }
+        if (column.sortable !== undefined && typeof column.sortable !== "boolean") {
+          return "has a column whose sortable flag is not a boolean";
+        }
+        if (column.filterable !== undefined && typeof column.filterable !== "boolean") {
+          return "has a column whose filterable flag is not a boolean";
+        }
+      }
+      return null;
+    }
+    case "rows": {
+      if (!Array.isArray(value)) return "is not a valid row list";
+      if (value.length > limits.maxRows) return `has more than ${limits.maxRows} rows`;
+      const bytes = jsonByteLength(value);
+      if (bytes === null) return "has rows that are not JSON data";
+      if (bytes > limits.maxRowsBytes) {
+        return `is more than ${limits.maxRowsBytes} bytes of JSON`;
+      }
+      const ids = new Set<string>();
+      for (const row of value) {
+        if (!isRecord(row)) return "is not a valid row list";
+        if (typeof row.id !== "string" || row.id === "" || row.id.length > 512) {
+          return "has a row without a string id";
+        }
+        if (ids.has(row.id)) return "has duplicate row ids";
+        ids.add(row.id);
+        for (const [key, cell] of Object.entries(row)) {
+          if (key === "id") continue;
+          if (cell === null || cell === undefined) continue;
+          if (typeof cell === "string" || typeof cell === "boolean") continue;
+          if (typeof cell === "number" && Number.isFinite(cell)) continue;
+          return "has a row with a cell value that is not text, a number, a boolean, or null";
+        }
+      }
+      return null;
+    }
     case "node":
       return "is a child slot, not a value";
   }
@@ -282,6 +354,7 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
   const now = options.now ?? (() => performance.now());
   let tags = new Map<string, string>();
   const batchTimes: number[] = [];
+  const methodRows = new Map<string, readonly unknown[]>();
   let tripped = false;
 
   function refuse(violation: PluginUiViolation): false {
@@ -329,7 +402,7 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
             prop: name,
           });
         }
-        const problem = propertyProblem(prop, value, limits.maxOptions);
+        const problem = propertyProblem(prop, value, limits);
         if (problem !== null) {
           return refuse({
             code: "invalid-prop",
@@ -455,7 +528,7 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
               prop: name,
             });
           }
-          const problem = propertyProblem(prop, value, limits.maxOptions);
+          const problem = propertyProblem(prop, value, limits);
           if (problem !== null) {
             return void refuse({
               code: "invalid-prop",
@@ -561,6 +634,66 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
 
     receiver.connection.mutate(records);
     tags = shadow.tags;
+    for (const id of methodRows.keys()) {
+      if (!shadow.tags.has(id)) methodRows.delete(id);
+    }
+    for (const [id, names] of tracking.setProps) {
+      if (names.has("rows")) methodRows.delete(id);
+    }
+  }
+
+  function dataTableRowsCall(
+    id: string,
+    method: string,
+    args: readonly unknown[],
+    element: PluginUiElement
+  ): { rows: readonly unknown[] } | { violation: PluginUiViolation } {
+    const rowsProp = element.props.rows;
+    const node = receiver.get({ id });
+    const nodeProps = node !== undefined && "properties" in node ? node.properties : undefined;
+    const tracked = methodRows.get(id);
+    const base = tracked ?? nodeProps?.rows;
+    const current = Array.isArray(base) ? base : [];
+    const invalid = (message: string): { violation: PluginUiViolation } => ({
+      violation: {
+        code: "invalid-prop",
+        message,
+        tag: "maibuk-data-table",
+        prop: "rows",
+      },
+    });
+    let result: unknown[];
+    if (method === "upsertRows") {
+      const incoming = args[0];
+      const incomingProblem =
+        rowsProp === undefined ? null : propertyProblem(rowsProp, incoming, limits);
+      if (incomingProblem !== null) {
+        return invalid(`The prop maibuk-data-table.rows ${incomingProblem}`);
+      }
+      const merged = new Map<string, unknown>();
+      for (const row of current) {
+        if (isRecord(row) && typeof row.id === "string") merged.set(row.id, row);
+      }
+      for (const row of incoming as readonly unknown[]) {
+        if (isRecord(row) && typeof row.id === "string") merged.set(row.id, row);
+      }
+      result = [...merged.values()];
+    } else {
+      const ids = args[0];
+      if (!Array.isArray(ids) || !ids.every((entry) => typeof entry === "string")) {
+        return invalid("The method maibuk-data-table.removeRows expects a list of row ids");
+      }
+      const drop = new Set(ids);
+      result = current.filter(
+        (row) => !(isRecord(row) && typeof row.id === "string" && drop.has(row.id))
+      );
+    }
+    const resultingProblem =
+      rowsProp === undefined ? null : propertyProblem(rowsProp, result, limits);
+    if (resultingProblem !== null) {
+      return invalid(`The prop maibuk-data-table.rows ${resultingProblem}`);
+    }
+    return { rows: result };
   }
 
   return {
@@ -600,7 +733,18 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
         });
         return undefined;
       }
-      return receiver.connection.call(id, method, ...args);
+      let nextRows: readonly unknown[] | undefined;
+      if (tag === "maibuk-data-table" && (method === "upsertRows" || method === "removeRows")) {
+        const outcome = dataTableRowsCall(id, method, args, element);
+        if ("violation" in outcome) {
+          refuse(outcome.violation);
+          return undefined;
+        }
+        nextRows = outcome.rows;
+      }
+      const result = receiver.connection.call(id, method, ...args);
+      if (nextRows !== undefined) methodRows.set(id, nextRows);
+      return result;
     },
   };
 }
