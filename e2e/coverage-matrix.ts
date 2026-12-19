@@ -45,13 +45,6 @@ export const EXCLUSIONS: Exclusion[] = [
   },
   {
     kind: "term",
-    items: ["Data Table", "Table View"],
-    reason:
-      "Decided, not built (#1494): no screen shows either term yet. The first build ticket replaces this exclusion with a row and a tagged spec for the Backups Data Table",
-    owner: "#1494, whose Backups slice ships its own E2E row",
-  },
-  {
-    kind: "term",
     items: ["Plugin Platforms"],
     reason:
       "A manifest field the Plugin author writes, never shown on screen; Android Plugins are not shown to users yet (#516), so no workflow reaches the term",
@@ -2793,6 +2786,19 @@ export const ROWS: MatrixRow[] = [
     shortcuts: [],
     routes: ["/settings"],
     fixture: "backupsPresent",
+    tags: [],
+    status: "accepted",
+  },
+  {
+    id: "settings-backups-data-table",
+    area: "settings",
+    workflow:
+      "Settings → Backups Data Table: Create Backup Now by keyboard lists the new Manual Backup beside the Daily one; sort by Date ascending via the column header menu by keyboard; filter by Trigger (Manual) through the Filters popover by keyboard; Reset view clears the filter; asserts: row visible/hidden, sort order (Date header aria-sort, Daily before Manual); persists: Table View yes",
+    edges: [],
+    terms: ["Data Table", "Table View"],
+    shortcuts: [],
+    routes: ["/settings"],
+    fixture: "oneBookThreeChapters",
     tags: [],
     status: "accepted",
   },
