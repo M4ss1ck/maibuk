@@ -53,7 +53,7 @@ const features = tableFeatures({
 
 type Features = typeof features;
 
-function orderColumns<Row>(
+export function orderColumns<Row>(
   columns: readonly DataTableColumnDef<Row>[],
   columnOrder: readonly string[]
 ): DataTableColumnDef<Row>[] {

@@ -21,7 +21,6 @@ import {
   selectAllMatching,
   selectPage,
   serializeFilterModel,
-  sortRows,
   toggleRow,
   useDataTableViewStore,
 } from "@/features/data-table";
@@ -38,8 +37,8 @@ import { DataTableRowMenu, ROW_ACTIONS_COLUMN_WIDTH } from "./DataTableRowMenu";
 import { DataTableToolbar } from "./DataTableToolbar";
 import type { DataTableBulkAction, DataTableColumnDef, DataTableProps } from "./types";
 import { useResponsiveColumns } from "./useResponsiveColumns";
+import { type DataTableModelColumn, orderColumns, useDataTableModel } from "./useDataTableModel";
 
-const DEFAULT_COLUMN_WIDTH = 160;
 const WIDTH_STEP = 16;
 const MIN_COLUMN_WIDTH = 48;
 const ROW_HEIGHTS = { compact: 32, comfortable: 44 } as const;
@@ -55,37 +54,6 @@ interface CellPosition {
 interface PinLayoutEntry {
   side: "left" | "right";
   offset: number;
-}
-
-function orderColumns<Row>(
-  columns: readonly DataTableColumnDef<Row>[],
-  columnOrder: readonly string[]
-): DataTableColumnDef<Row>[] {
-  const remaining = new Map(columns.map((column) => [column.id, column]));
-  const ordered: DataTableColumnDef<Row>[] = [];
-  for (const id of columnOrder) {
-    const column = remaining.get(id);
-    if (column === undefined) continue;
-    ordered.push(column);
-    remaining.delete(id);
-  }
-  for (const column of columns) {
-    if (remaining.delete(column.id)) ordered.push(column);
-  }
-  return ordered;
-}
-
-function resolveColumns<Row>(
-  columns: readonly DataTableColumnDef<Row>[],
-  columnOrder: readonly string[],
-  hiddenColumns: readonly string[]
-): DataTableColumnDef<Row>[] {
-  const hidden = new Set(hiddenColumns);
-  return orderColumns(columns, columnOrder).filter((column) => !hidden.has(column.id));
-}
-
-function columnWidth<Row>(column: DataTableColumnDef<Row>, widths: Record<string, number>): number {
-  return widths[column.id] ?? column.width ?? DEFAULT_COLUMN_WIDTH;
 }
 
 function pinStyle(pin: PinLayoutEntry | undefined): CSSProperties | undefined {
@@ -330,52 +298,36 @@ export default function DataTableGrid<Row>({
     () => filterRows([...rows], [...columns], view.filter),
     [rows, columns, view.filter]
   );
-  const displayedRows = useMemo(
-    () => sortRows(filteredRows, [...columns], view.sort, locale),
-    [filteredRows, columns, view.sort, locale]
-  );
+  const { rows: displayedRows, columns: modelColumns } = useDataTableModel({
+    columns,
+    rows: filteredRows,
+    getRowId,
+    locale,
+    view,
+  });
   const scrollRef = useRef<HTMLDivElement>(null);
-  const orderedVisibleColumns = useMemo(
-    () => resolveColumns(columns, view.columnOrder, view.hiddenColumns),
-    [columns, view.columnOrder, view.hiddenColumns]
-  );
-  const effectivePinnedColumns = useMemo(() => {
-    const hasLeftPin = Object.values(view.pinnedColumns).includes("left");
-    const firstDataColumn = orderedVisibleColumns[0];
-    if (hasLeftPin || firstDataColumn === undefined) return view.pinnedColumns;
-    if (view.pinnedColumns[firstDataColumn.id] !== undefined) return view.pinnedColumns;
-    return { ...view.pinnedColumns, [firstDataColumn.id]: "left" as const };
-  }, [orderedVisibleColumns, view.pinnedColumns]);
-  const dataColumns = useMemo(() => {
-    const left: DataTableColumnDef<Row>[] = [];
-    const middle: DataTableColumnDef<Row>[] = [];
-    const right: DataTableColumnDef<Row>[] = [];
-    for (const column of orderedVisibleColumns) {
-      const side = effectivePinnedColumns[column.id];
-      if (side === "left") left.push(column);
-      else if (side === "right") right.push(column);
-      else middle.push(column);
-    }
-    return [...left, ...middle, ...right];
-  }, [orderedVisibleColumns, effectivePinnedColumns]);
-  const selectionColumn = useMemo<DataTableColumnDef<Row>>(
+  const selectionColumn = useMemo<DataTableModelColumn<Row>>(
     () => ({
-      id: SELECTION_COLUMN_ID,
-      kind: "custom",
-      header: "",
+      column: {
+        id: SELECTION_COLUMN_ID,
+        kind: "custom",
+        header: "",
+        width: SELECTION_COLUMN_WIDTH,
+      },
+      side: "left",
       width: SELECTION_COLUMN_WIDTH,
     }),
     []
   );
   const responsiveColumns = useMemo(
     () =>
-      dataColumns.map((column) => ({
+      modelColumns.map(({ column, side, width }) => ({
         id: column.id,
-        width: columnWidth(column, view.columnWidths),
+        width,
         priority: column.priority,
-        pinned: effectivePinnedColumns[column.id] !== undefined,
+        pinned: side !== "center",
       })),
-    [dataColumns, view.columnWidths, effectivePinnedColumns]
+    [modelColumns]
   );
   const responsiveHidden = useResponsiveColumns(
     scrollRef,
@@ -384,8 +336,8 @@ export default function DataTableGrid<Row>({
       (rowActions === undefined ? 0 : ROW_ACTIONS_COLUMN_WIDTH)
   );
   const renderedDataColumns = useMemo(
-    () => dataColumns.filter((column) => !responsiveHidden.has(column.id)),
-    [dataColumns, responsiveHidden]
+    () => modelColumns.filter((entry) => !responsiveHidden.has(entry.column.id)),
+    [modelColumns, responsiveHidden]
   );
   const visibleColumns = useMemo(
     () => (selectable ? [selectionColumn, ...renderedDataColumns] : renderedDataColumns),
@@ -398,30 +350,24 @@ export default function DataTableGrid<Row>({
   const pinLayout = useMemo(() => {
     const layout = new Map<string, PinLayoutEntry>();
     let leftOffset = 0;
-    if (selectable) {
-      layout.set(SELECTION_COLUMN_ID, { side: "left", offset: 0 });
-      leftOffset = SELECTION_COLUMN_WIDTH;
-    }
-    for (const column of visibleColumns) {
-      if (effectivePinnedColumns[column.id] !== "left") continue;
-      layout.set(column.id, { side: "left", offset: leftOffset });
-      leftOffset += columnWidth(column, view.columnWidths);
+    for (const entry of visibleColumns) {
+      if (entry.side !== "left") continue;
+      layout.set(entry.column.id, { side: "left", offset: leftOffset });
+      leftOffset += entry.width;
     }
     let rightOffset = 0;
     for (let index = visibleColumns.length - 1; index >= 0; index -= 1) {
-      const column = visibleColumns[index];
-      if (column === undefined || effectivePinnedColumns[column.id] !== "right") continue;
-      layout.set(column.id, { side: "right", offset: rightOffset });
-      rightOffset += columnWidth(column, view.columnWidths);
+      const entry = visibleColumns[index];
+      if (entry === undefined || entry.side !== "right") continue;
+      layout.set(entry.column.id, { side: "right", offset: rightOffset });
+      rightOffset += entry.width;
     }
     return layout;
-  }, [selectable, visibleColumns, effectivePinnedColumns, view.columnWidths]);
+  }, [visibleColumns]);
 
   const rowHeight = ROW_HEIGHTS[view.density];
   const actionsWidth = rowActions === undefined ? 0 : ROW_ACTIONS_COLUMN_WIDTH;
-  const totalWidth =
-    visibleColumns.reduce((sum, column) => sum + columnWidth(column, view.columnWidths), 0) +
-    actionsWidth;
+  const totalWidth = visibleColumns.reduce((sum, entry) => sum + entry.width, 0) + actionsWidth;
 
   const [focusedCell, setFocusedCell] = useState<CellPosition>(() => ({
     rowIndex: rows.length === 0 ? 0 : 1,
@@ -634,7 +580,8 @@ export default function DataTableGrid<Row>({
     setView(tableId, { columnOrder: ids });
   };
 
-  const buildMenuActions = (column: DataTableColumnDef<Row>): ItemAction[] => {
+  const buildMenuActions = (entry: DataTableModelColumn<Row>): ItemAction[] => {
+    const { column, width } = entry;
     const actions: ItemAction[] = [];
     if (canSort(column)) {
       // command-exempt: Data Table Commands land in the Commands ticket
@@ -714,7 +661,6 @@ export default function DataTableGrid<Row>({
           hiddenColumns: [...view.hiddenColumns, column.id],
         }),
     });
-    const width = columnWidth(column, view.columnWidths);
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "wider",
@@ -744,7 +690,7 @@ export default function DataTableGrid<Row>({
       let columnId: string | null = null;
       if (source === "keyboard") {
         if (focusedCell.rowIndex === 0) {
-          columnId = visibleColumns[activeColumnIndex]?.id ?? null;
+          columnId = visibleColumns[activeColumnIndex]?.column.id ?? null;
         }
       } else {
         columnId = pressedHeaderColumnRef.current;
@@ -824,7 +770,7 @@ export default function DataTableGrid<Row>({
       }
       if (key === "ArrowDown" && event.altKey) {
         if (focusedCell.rowIndex === 0) {
-          const column = visibleColumns[activeColumnIndex];
+          const column = visibleColumns[activeColumnIndex]?.column;
           if (column !== undefined) {
             event.preventDefault();
             openColumnMenu(column.id);
@@ -853,7 +799,7 @@ export default function DataTableGrid<Row>({
       }
       if (key === "Enter" || key === " ") {
         if (focusedCell.rowIndex === 0) {
-          const column = visibleColumns[activeColumnIndex];
+          const column = visibleColumns[activeColumnIndex]?.column;
           if (
             column !== undefined &&
             canSort(column) &&
@@ -918,7 +864,9 @@ export default function DataTableGrid<Row>({
   };
 
   const menuColumn =
-    menuColumnId === null ? undefined : visibleColumns.find((column) => column.id === menuColumnId);
+    menuColumnId === null
+      ? undefined
+      : visibleColumns.find((entry) => entry.column.id === menuColumnId);
 
   return (
     <>
@@ -964,7 +912,8 @@ export default function DataTableGrid<Row>({
             className="sticky top-0 z-20 flex border-b border-border bg-card"
             style={{ height: rowHeight, minWidth: totalWidth }}
           >
-            {visibleColumns.map((column, columnIndex) => {
+            {visibleColumns.map((entry, columnIndex) => {
+              const column = entry.column;
               if (column.id === SELECTION_COLUMN_ID) {
                 return (
                   <SelectionHeaderCell
@@ -973,7 +922,7 @@ export default function DataTableGrid<Row>({
                     checked={pageFullySelected}
                     indeterminate={pagePartiallySelected}
                     label={t("dataTable.selectPage")}
-                    width={columnWidth(column, view.columnWidths)}
+                    width={entry.width}
                     rowHeight={rowHeight}
                     pin={pinLayout.get(column.id)}
                     onCheckedChange={togglePageSelection}
@@ -985,7 +934,7 @@ export default function DataTableGrid<Row>({
                   />
                 );
               }
-              const sortIndex = view.sort.findIndex((entry) => entry.columnId === column.id);
+              const sortIndex = view.sort.findIndex((sort) => sort.columnId === column.id);
               const sortEntry = sortIndex === -1 ? undefined : view.sort[sortIndex];
               const sortDirection = sortEntry?.direction;
               const sortAnnouncement =
@@ -1008,7 +957,7 @@ export default function DataTableGrid<Row>({
                   columnIndex={columnIndex}
                   label={column.header}
                   focused={displayedFocusedRow === 0 && activeColumnIndex === columnIndex}
-                  width={columnWidth(column, view.columnWidths)}
+                  width={entry.width}
                   rowHeight={rowHeight}
                   pin={pinLayout.get(column.id)}
                   sortable={canSort(column)}
@@ -1093,32 +1042,35 @@ export default function DataTableGrid<Row>({
                     menuOpen={rowMenu?.rowId === rowId}
                     onOpenMenu={openRowMenu}
                   >
-                    {visibleColumns.map((column, columnIndex) => (
-                      <GridCell
-                        key={column.id}
-                        rowIndex={rowIndex}
-                        columnIndex={columnIndex}
-                        focused={
-                          focusedCell.rowIndex === rowIndex && activeColumnIndex === columnIndex
-                        }
-                        width={columnWidth(column, view.columnWidths)}
-                        rowHeight={rowHeight}
-                        pin={pinLayout.get(column.id)}
-                        onFocusCell={handleCellFocus}
-                      >
-                        {column.id === SELECTION_COLUMN_ID ? (
-                          <CellCheckbox
-                            checked={selectedSet.has(rowId)}
-                            label={t("dataTable.selectRow")}
-                            onChange={() => toggleRowSelection(rowId)}
-                          />
-                        ) : column.cell ? (
-                          column.cell(row)
-                        ) : (
-                          formatCell(column, cellValue(column, row), formatContext)
-                        )}
-                      </GridCell>
-                    ))}
+                    {visibleColumns.map((entry, columnIndex) => {
+                      const column = entry.column;
+                      return (
+                        <GridCell
+                          key={column.id}
+                          rowIndex={rowIndex}
+                          columnIndex={columnIndex}
+                          focused={
+                            focusedCell.rowIndex === rowIndex && activeColumnIndex === columnIndex
+                          }
+                          width={entry.width}
+                          rowHeight={rowHeight}
+                          pin={pinLayout.get(column.id)}
+                          onFocusCell={handleCellFocus}
+                        >
+                          {column.id === SELECTION_COLUMN_ID ? (
+                            <CellCheckbox
+                              checked={selectedSet.has(rowId)}
+                              label={t("dataTable.selectRow")}
+                              onChange={() => toggleRowSelection(rowId)}
+                            />
+                          ) : column.cell ? (
+                            column.cell(row)
+                          ) : (
+                            formatCell(column, cellValue(column, row), formatContext)
+                          )}
+                        </GridCell>
+                      );
+                    })}
                   </DataTableRowMenu>
                 );
               })}
@@ -1131,7 +1083,7 @@ export default function DataTableGrid<Row>({
       ) : null}
       <ItemActionsPopover
         triggerRef={menuAnchorRef}
-        label={t("dataTable.columnOptions", { column: menuColumn?.header ?? "" })}
+        label={t("dataTable.columnOptions", { column: menuColumn?.column.header ?? "" })}
         actions={menuColumn === undefined ? [] : buildMenuActions(menuColumn)}
         isOpen={menuColumn !== undefined}
         onOpenChange={(open) => {
