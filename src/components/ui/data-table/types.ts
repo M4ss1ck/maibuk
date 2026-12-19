@@ -9,6 +9,11 @@ export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   cell?: (row: Row) => ReactNode;
 }
 
+export interface DataTablePageSizeOption {
+  value: number;
+  label: string;
+}
+
 export interface DataTableBulkActionTarget {
   ids: RowId[] | null;
   filter: FilterModel;
@@ -36,6 +41,9 @@ export interface DataTableProps<Row> {
   readOnly?: boolean;
   bulkActions?: readonly DataTableBulkAction[];
   pageSize?: number;
+  pageSizeLabel?: string;
+  pageSizeOptions?: readonly DataTablePageSizeOption[];
+  onPageSizeChange?: (pageSize: number) => void;
   rowActions?: (row: Row) => ItemAction[];
   onExport?: (csv: string) => void;
   onSelectionChange?: (ids: readonly RowId[]) => void;

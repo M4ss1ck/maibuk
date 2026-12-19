@@ -56,6 +56,7 @@ vi.mock("../../../../lib/platform", () => ({
   forgetBackupDirectory: mockForgetBackupDirectory,
   getOS: vi.fn().mockResolvedValue({ locale: vi.fn().mockResolvedValue("en-US") }),
   getDefaultBackupDirectory: mockGetDefaultBackupDirectory,
+  IS_ANDROID: false,
   IS_TAURI: true,
   get IS_DESKTOP() {
     return platformState.isDesktop;

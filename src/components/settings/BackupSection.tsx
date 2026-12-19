@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/Button";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
 import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
 import { filterRows } from "@/features/data-table";
 import type { BackupEntry } from "@/lib/platform/types";
@@ -423,65 +422,52 @@ export function BackupSection() {
         ) : totalCount === 0 ? (
           <p className="text-sm text-muted-foreground">{t("backup.noBackups")}</p>
         ) : (
-          <div className="space-y-3">
-            <DataTable
-              tableId="settings.backups"
-              label={t("backup.title")}
-              columns={columns}
-              rows={backups}
-              getRowId={(row) => row.filename}
-              selectable
-              pageSize={backupListPageSize}
-              rowActions={(row) => [
-                {
-                  id: "restore",
-                  label: t("backup.restoreBackup"),
-                  commandId: "settings.restoreBackup",
-                  onAction: () => setConfirmRestore(row.filename),
+          <DataTable
+            tableId="settings.backups"
+            label={t("backup.title")}
+            columns={columns}
+            rows={backups}
+            getRowId={(row) => row.filename}
+            selectable
+            pageSize={backupListPageSize}
+            pageSizeLabel={t("backup.itemsPerPage")}
+            pageSizeOptions={pageSizeOptions}
+            onPageSizeChange={setBackupListPageSize}
+            rowActions={(row) => [
+              {
+                id: "restore",
+                label: t("backup.restoreBackup"),
+                commandId: "settings.restoreBackup",
+                onAction: () => setConfirmRestore(row.filename),
+              },
+              {
+                id: "delete",
+                label: t("backup.deleteBackup"),
+                commandId: "settings.deleteBackup",
+                isDestructive: true,
+                onAction: () => {
+                  void handleDelete(row.filename);
                 },
-                {
-                  id: "delete",
-                  label: t("backup.deleteBackup"),
-                  commandId: "settings.deleteBackup",
-                  isDestructive: true,
-                  onAction: () => {
-                    void handleDelete(row.filename);
-                  },
+              },
+            ]}
+            bulkActions={[
+              // command-exempt: bulk actions are supplied by the Data Table owner, not menu entries
+              {
+                id: "delete",
+                label: t("backup.deleteBackup"),
+                isDestructive: true,
+                onAction: (target) => {
+                  const filenames =
+                    target.ids !== null
+                      ? [...target.ids]
+                      : filterRows([...backups], [...columns], target.filter).map(
+                          (backup) => backup.filename
+                        );
+                  void handleBulkDelete(filenames);
                 },
-              ]}
-              bulkActions={[
-                // command-exempt: bulk actions are supplied by the Data Table owner, not menu entries
-                {
-                  id: "delete",
-                  label: t("backup.deleteBackup"),
-                  isDestructive: true,
-                  onAction: (target) => {
-                    const filenames =
-                      target.ids !== null
-                        ? [...target.ids]
-                        : filterRows([...backups], [...columns], target.filter).map(
-                            (backup) => backup.filename
-                          );
-                    void handleBulkDelete(filenames);
-                  },
-                },
-              ]}
-            />
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span>{t("backup.itemsPerPage")}</span>
-                <Select
-                  ariaLabel={t("backup.itemsPerPage")}
-                  value={backupListPageSize}
-                  onChange={setBackupListPageSize}
-                  options={pageSizeOptions}
-                  minWidth="none"
-                  className="w-20"
-                />
-              </div>
-            </div>
-          </div>
+              },
+            ]}
+          />
         )}
       </SettingRow>
 

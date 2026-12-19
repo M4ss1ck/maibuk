@@ -40,8 +40,10 @@ const STRINGS: Record<string, string> = {
   "dataTable.selectRow": "Select row",
   "dataTable.selectPage": "Select all rows on this page",
   "dataTable.pagination": "Pagination",
+  "dataTable.pagerFirst": "First page",
   "dataTable.pagerPrevious": "Previous",
   "dataTable.pagerNext": "Next",
+  "dataTable.pagerLast": "Last page",
   "dataTable.pagerPage": "Page {{page}} of {{pages}}",
   "dataTable.confirmBulk": "{{action}} {{count}} rows?",
   "dataTable.confirm": "Confirm",
@@ -159,6 +161,20 @@ function cellAt(grid: HTMLElement, rowIndex: number, columnIndex: number): HTMLE
   const cell = row === undefined ? undefined : within(row).getAllByRole("gridcell")[columnIndex];
   if (cell === undefined) throw new Error(`Cell ${rowIndex},${columnIndex} is missing`);
   return cell;
+}
+
+async function tabTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
+  for (let attempt = 0; attempt < 20 && document.activeElement !== target; attempt++) {
+    await user.tab();
+  }
+  expect(target).toHaveFocus();
+}
+
+async function shiftTabTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
+  for (let attempt = 0; attempt < 20 && document.activeElement !== target; attempt++) {
+    await user.tab({ shift: true });
+  }
+  expect(target).toHaveFocus();
 }
 
 async function focusFirstGridCell(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
@@ -425,13 +441,8 @@ describe("DataTable selection", () => {
     await user.tab();
     const search = screen.getByRole("searchbox", { name: "Search" });
     expect(search).toHaveFocus();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
-    expect(next).toHaveFocus();
+    await tabTo(user, next);
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Gamma", "Delta"]);
@@ -441,14 +452,12 @@ describe("DataTable selection", () => {
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
     const previous = screen.getByRole("button", { name: "Previous" });
-    await user.tab({ shift: true });
-    expect(previous).toHaveFocus();
+    await shiftTabTo(user, previous);
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
-    await user.tab({ shift: true });
-    expect(cellAt(grid, 0, 0)).toHaveFocus();
+    await shiftTabTo(user, cellAt(grid, 0, 0));
     await user.keyboard("{ArrowUp}");
     expect(headerCells(grid)[0]).toHaveFocus();
     await user.keyboard(" ");
@@ -458,13 +467,23 @@ describe("DataTable selection", () => {
     expect(bodyRows(grid)[0]).toHaveAttribute("aria-selected", "true");
     expect(bodyRows(grid)[1]).toHaveAttribute("aria-selected", "true");
 
-    await user.tab();
-    await user.tab();
-    expect(next).toHaveFocus();
+    await tabTo(user, next);
     await user.keyboard("{Enter}");
     expect(firstTextColumnTexts(grid)).toEqual(["Gamma", "Delta"]);
     expect(bodyRows(grid)[0]).toHaveAttribute("aria-selected", "false");
     expect(bodyRows(grid)[1]).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("jumps to the first and last page from the pager", async () => {
+    const user = userEvent.setup();
+    renderTable({ pageSize: 2 });
+    await findGrid();
+
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Last page" }));
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "First page" }));
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
   });
 
   it("resets to the first page when the filter or sort changes", async () => {
@@ -481,39 +500,21 @@ describe("DataTable selection", () => {
     await user.tab();
     const search = screen.getByRole("searchbox", { name: "Search" });
     expect(search).toHaveFocus();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
-    expect(next).toHaveFocus();
+    await tabTo(user, next);
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
-    expect(search).toHaveFocus();
+    await shiftTabTo(user, search);
     await user.type(search, "a");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    expect(next).toHaveFocus();
+    await tabTo(user, next);
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
-    expect(cellAt(grid, 0, 0)).toHaveFocus();
+    await shiftTabTo(user, cellAt(grid, 0, 0));
     await user.keyboard("{ArrowUp}{ArrowRight}");
     const nameHeader = headerCells(grid)[1] as HTMLElement;
     expect(nameHeader).toHaveFocus();

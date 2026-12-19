@@ -484,6 +484,9 @@ export default function DataTableGrid<Row>({
   readOnly = false,
   bulkActions,
   pageSize,
+  pageSizeLabel,
+  pageSizeOptions,
+  onPageSizeChange,
   rowActions,
   onExport,
   onSelectionChange,
@@ -1683,7 +1686,15 @@ export default function DataTableGrid<Row>({
         </div>
       </div>
       {isPaged ? (
-        <DataTablePager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
+        <DataTablePager
+          page={currentPage}
+          pageCount={pageCount}
+          onPageChange={setPage}
+          pageSize={pageSize}
+          pageSizeLabel={pageSizeLabel}
+          pageSizeOptions={pageSizeOptions}
+          onPageSizeChange={onPageSizeChange}
+        />
       ) : null}
       <ItemActionsPopover
         triggerRef={menuAnchorRef}
