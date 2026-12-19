@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
+import { useFocusRing } from "react-aria";
 import type { ItemAction } from "@/components/ui";
 import type { RowId } from "@/features/data-table";
 import { useItemContextMenu } from "@/hooks";
@@ -21,6 +22,8 @@ interface DataTableRowMenuProps {
   actions?: ItemAction[];
   actionsLabel: string;
   actionsColumnIndex: number;
+  focused: boolean;
+  onFocusCell: (rowIndex: number, columnIndex: number) => void;
   menuOpen: boolean;
   onOpenMenu: (rowId: RowId, anchor: Element | null, actions: ItemAction[]) => void;
   children: ReactNode;
@@ -35,10 +38,13 @@ export function DataTableRowMenu({
   actions,
   actionsLabel,
   actionsColumnIndex,
+  focused,
+  onFocusCell,
   menuOpen,
   onOpenMenu,
   children,
 }: DataTableRowMenuProps) {
+  const { isFocusVisible, focusProps } = useFocusRing();
   const rowRef = useRef<HTMLDivElement>(null);
   const lastCellRef = useRef<Element | null>(null);
 
@@ -107,8 +113,15 @@ export function DataTableRowMenu({
           role="gridcell"
           data-row-index={rowIndex}
           data-col-index={actionsColumnIndex}
-          tabIndex={-1}
-          className="flex shrink-0 items-center justify-center overflow-hidden px-1 outline-none"
+          tabIndex={focused ? 0 : -1}
+          {...focusProps}
+          onFocus={(event) => {
+            focusProps.onFocus?.(event);
+            onFocusCell(rowIndex, actionsColumnIndex);
+          }}
+          className={`flex shrink-0 items-center justify-center overflow-hidden px-1 outline-none ${
+            isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
+          }`}
           style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight }}
         >
           <button

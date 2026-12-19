@@ -38,6 +38,7 @@ import { DataTableToolbar } from "./DataTableToolbar";
 import type { DataTableBulkAction, DataTableColumnDef, DataTableProps } from "./types";
 import { useResponsiveColumns } from "./useResponsiveColumns";
 import { type DataTableModelColumn, orderColumns, useDataTableModel } from "./useDataTableModel";
+import { useTypeahead } from "./useTypeahead";
 
 const WIDTH_STEP = 16;
 const MIN_COLUMN_WIDTH = 48;
@@ -523,11 +524,15 @@ export default function DataTableGrid<Row>({
     setRowMenu({ rowId, anchor, actions });
   };
 
+  const maxColumnIndex = (rowIndex: number): number =>
+    rowIndex > 0 && rowActions !== undefined ? columnCount : columnCount - 1;
+
   const moveFocus = (rowIndex: number, columnIndex: number): boolean => {
     if (columnCount === 0) return false;
+    const clampedRowIndex = Math.min(Math.max(rowIndex, 0), rowCount);
     const next: CellPosition = {
-      rowIndex: Math.min(Math.max(rowIndex, 0), rowCount),
-      columnIndex: Math.min(Math.max(columnIndex, 0), columnCount - 1),
+      rowIndex: clampedRowIndex,
+      columnIndex: Math.min(Math.max(columnIndex, 0), Math.max(maxColumnIndex(clampedRowIndex), 0)),
     };
     if (next.rowIndex === focusedCell.rowIndex && next.columnIndex === focusedCell.columnIndex) {
       return false;
@@ -737,6 +742,25 @@ export default function DataTableGrid<Row>({
     element?.focus();
   };
 
+  const formatContext: FormatContext = {
+    locale,
+    now: Date.now(),
+    labels: { true: t("common.yes"), false: t("common.no") },
+  };
+
+  const typeaheadColumn = visibleColumns.find(
+    (entry) => entry.column.id !== SELECTION_COLUMN_ID
+  )?.column;
+  const handleTypeahead = useTypeahead<Row>({
+    rows: gridRows,
+    currentRowIndex: focusedCell.rowIndex,
+    column: typeaheadColumn,
+    formatContext,
+    onMatch: (rowIndex) => {
+      moveFocus(rowIndex, focusedCell.columnIndex);
+    },
+  });
+
   const { keyboardProps } = useKeyboard({
     onKeyDown: (event) => {
       if (columnCount === 0) {
@@ -750,6 +774,28 @@ export default function DataTableGrid<Row>({
         event.target.closest("button, input")
       ) {
         event.continuePropagation();
+        return;
+      }
+      const focusedRow = focusedCell.rowIndex > 0 ? gridRows[focusedCell.rowIndex - 1] : undefined;
+      if (
+        rowActions !== undefined &&
+        focusedRow !== undefined &&
+        focusedCell.columnIndex === columnCount &&
+        (key === "Enter" || key === " ")
+      ) {
+        event.preventDefault();
+        const anchor =
+          gridRef.current?.querySelector<HTMLElement>(
+            cellSelector(focusedCell.rowIndex, columnCount)
+          ) ?? (event.target instanceof Element ? event.target : null);
+        openRowMenu(getRowId(focusedRow), anchor, rowActions(focusedRow));
+        return;
+      }
+      const targetInInput =
+        event.target instanceof Element &&
+        event.target.closest("input, textarea, select, [contenteditable='true']") !== null;
+      if (!targetInInput && handleTypeahead(event)) {
+        event.preventDefault();
         return;
       }
       if (key === " " && selectable && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -828,7 +874,7 @@ export default function DataTableGrid<Row>({
               : 1
             : rowCount
           : focusedCell.rowIndex;
-        const columnIndex = key === "Home" ? 0 : columnCount - 1;
+        const columnIndex = key === "Home" ? 0 : maxColumnIndex(rowIndex);
         event.preventDefault();
         moveFocus(rowIndex, columnIndex);
         return;
@@ -848,12 +894,6 @@ export default function DataTableGrid<Row>({
       event.continuePropagation();
     },
   });
-
-  const formatContext: FormatContext = {
-    locale,
-    now: Date.now(),
-    labels: { true: t("common.yes"), false: t("common.no") },
-  };
 
   const handleCellFocus = (rowIndex: number, columnIndex: number) => {
     setFocusedCell((current) =>
@@ -1039,6 +1079,10 @@ export default function DataTableGrid<Row>({
                     actions={rowActions === undefined ? undefined : rowActions(row)}
                     actionsLabel={t("dataTable.rowActions")}
                     actionsColumnIndex={columnCount}
+                    focused={
+                      focusedCell.rowIndex === rowIndex && focusedCell.columnIndex === columnCount
+                    }
+                    onFocusCell={handleCellFocus}
                     menuOpen={rowMenu?.rowId === rowId}
                     onOpenMenu={openRowMenu}
                   >
@@ -1050,7 +1094,8 @@ export default function DataTableGrid<Row>({
                           rowIndex={rowIndex}
                           columnIndex={columnIndex}
                           focused={
-                            focusedCell.rowIndex === rowIndex && activeColumnIndex === columnIndex
+                            focusedCell.rowIndex === rowIndex &&
+                            focusedCell.columnIndex === columnIndex
                           }
                           width={entry.width}
                           rowHeight={rowHeight}
