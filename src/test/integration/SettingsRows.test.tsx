@@ -66,6 +66,7 @@ vi.mock("@/lib/platform", () => ({
   getFileSystem: vi.fn(async () => ({})),
   BACKUP_DIRECTORY_NOT_APPROVED: "BACKUP_DIRECTORY_NOT_APPROVED",
   createBackup: vi.fn(async () => ({
+    listBackups: async () => [],
     listBackupsPage: async () => ({
       entries: [],
       totalCount: 0,
@@ -428,10 +429,9 @@ describe("Settings rows", () => {
     }
 
     function deferBackupLoad() {
-      const emptyPage = { entries: [], totalCount: 0, totalSizeBytes: 0, page: 1, pageSize: 10 };
-      let resolveLoad!: (page: typeof emptyPage) => void;
+      let resolveLoad!: (entries: never[]) => void;
       let rejectLoad!: (reason?: unknown) => void;
-      const pending = new Promise<typeof emptyPage>((resolve, reject) => {
+      const pending = new Promise<never[]>((resolve, reject) => {
         resolveLoad = resolve;
         rejectLoad = reject;
       });
@@ -439,9 +439,9 @@ describe("Settings rows", () => {
       if (!originalFactory) throw new Error("Backup factory mock missing");
       vi.mocked(createBackup).mockImplementationOnce(async () => ({
         ...(await originalFactory()),
-        listBackupsPage: () => pending,
+        listBackups: () => pending,
       }));
-      return { resolveLoad: () => resolveLoad(emptyPage), rejectLoad };
+      return { resolveLoad: () => resolveLoad([]), rejectLoad };
     }
 
     function renderWithDictationModels() {

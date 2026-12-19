@@ -1120,6 +1120,16 @@ export const COMMANDS = {
     contexts: ["dataTable"],
     defaults: [],
   },
+  "settings.restoreBackup": {
+    labelKey: "backup.restoreBackup",
+    contexts: ["settings"],
+    defaults: [],
+  },
+  "settings.deleteBackup": {
+    labelKey: "backup.deleteBackup",
+    contexts: ["settings"],
+    defaults: [],
+  },
 
   "canvasNode.connect": { labelKey: "canvas.connectTo", contexts: ["canvasNode"], defaults: [] },
   "canvasNode.toggleLock": {
