@@ -1121,12 +1121,12 @@ export const COMMANDS = {
     defaults: [],
   },
   "settings.restoreBackup": {
-    labelKey: "backup.restoreBackup",
+    labelKey: "commands.settingsBackup.restore",
     contexts: ["settings"],
     defaults: [],
   },
   "settings.deleteBackup": {
-    labelKey: "backup.deleteBackup",
+    labelKey: "commands.settingsBackup.delete",
     contexts: ["settings"],
     defaults: [],
   },

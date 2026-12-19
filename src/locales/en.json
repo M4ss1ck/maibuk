@@ -8,6 +8,10 @@
     "loading": "Loading Maibuk"
   },
   "commands": {
+    "settingsBackup": {
+      "restore": "Restore backup",
+      "delete": "Delete backup"
+    },
     "symbolItem": {
       "insert": "Insert this symbol",
       "copy": "Copy this symbol"
