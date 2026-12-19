@@ -1,11 +1,13 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createElement, useState } from "react";
+import { createElement, useState, type ComponentType, type Ref } from "react";
 import { RouterProvider } from "react-aria-components";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@/i18n";
 import { useDataTableViewStore } from "@/features/data-table";
-import { ui } from "@/plugin-sdk/ui";
+import { ui, type PluginUiElementProps } from "@/plugin-sdk/ui";
+import { PLUGIN_UI_LIMITS } from "@/plugin-sdk/ui-table";
+import type { PluginUiDataTableRow } from "@/plugin-sdk/ui.generated";
 import { renderRemoteUi, type RemoteUiHarness } from "@/test/support/plugin-remote-ui";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
@@ -882,6 +884,14 @@ describe("the Remote UI renderer", () => {
       { id: "a", name: "Alpha", words: 12345, created: "2024-03-15T12:00:00Z", done: true },
     ];
 
+    type DataTableElement = HTMLElement & {
+      upsertRows(rows: readonly PluginUiDataTableRow[]): void;
+      removeRows(ids: readonly string[]): void;
+    };
+    const Table = ui.DataTable as unknown as ComponentType<
+      PluginUiElementProps["maibuk-data-table"] & { ref?: Ref<DataTableElement> }
+    >;
+
     function resetViews() {
       useDataTableViewStore.setState({ views: {} });
     }
@@ -1006,6 +1016,120 @@ describe("the Remote UI renderer", () => {
       const grid = screen.getByRole("grid", { name: "Words by chapter" });
       expect(bodyRowTexts(grid)).toHaveLength(1);
       expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+    });
+
+    it("replaces a keyed row and appends new rows on upsertRows", async () => {
+      resetViews();
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      expect(typeof tableRef.current?.upsertRows).toBe("function");
+      expect(typeof tableRef.current?.removeRows).toBe("function");
+
+      await act(async () => {
+        tableRef.current?.upsertRows([
+          {
+            id: "a",
+            name: "Alpha revised",
+            words: 12345,
+            created: "2024-03-15T12:00:00Z",
+            done: true,
+          },
+          { id: "c", name: "Gamma", words: 5, created: "2024-03-17T12:00:00Z", done: false },
+        ]);
+      });
+
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(3);
+      expect(within(grid).getByText("Alpha revised")).toBeInTheDocument();
+      expect(within(grid).queryByText("Alpha")).not.toBeInTheDocument();
+      expect(within(grid).getByText("Gamma")).toBeInTheDocument();
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("removes a row and drops it from the selection on removeRows", async () => {
+      resetViews();
+      const selections: string[][] = [];
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          selectable
+          onSelectionChange={(event) => selections.push([...event.detail])}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+      await userEvent.keyboard(" ");
+      expect(selections.at(-1)).toEqual(["b"]);
+
+      await act(async () => {
+        tableRef.current?.removeRows(["b"]);
+      });
+
+      const grid = screen.getByRole("grid", { name: "Words by chapter" });
+      expect(bodyRowTexts(grid)).toHaveLength(1);
+      expect(within(grid).queryByText("Beta")).not.toBeInTheDocument();
+      expect(selections.at(-1)).toEqual([]);
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("sends a 5,000-row upsert as one call, not a batch of records", async () => {
+      resetViews();
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      const rows = Array.from({ length: 5000 }, (_, index) => ({
+        id: `extra-${index}`,
+        name: `Row ${index}`,
+        words: index,
+        created: "2024-03-15T12:00:00Z",
+        done: false,
+      }));
+      const callSpy = vi.spyOn(harness.ui.connection, "call");
+      const mutateSpy = vi.spyOn(harness.ui.connection, "mutate");
+
+      await act(async () => {
+        tableRef.current?.upsertRows(rows);
+      });
+
+      expect(callSpy).toHaveBeenCalledTimes(1);
+      expect(callSpy.mock.calls[0]?.[1]).toBe("upsertRows");
+      expect(callSpy.mock.calls[0]?.[2]).toHaveLength(5000);
+      const recordsSent = mutateSpy.mock.calls.reduce(
+        (count, [records]) => count + records.length,
+        0
+      );
+      expect(recordsSent).toBeLessThan(PLUGIN_UI_LIMITS.maxRecordsPerBatch);
+      expect(harness.violations).toEqual([]);
+      callSpy.mockRestore();
+      mutateSpy.mockRestore();
     });
   });
 

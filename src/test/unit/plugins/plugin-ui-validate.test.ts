@@ -798,6 +798,27 @@ describe("the connection validator", () => {
     expect(nested.violations[0]?.prop).toBe("rows");
   });
 
+  it("refuses a data table upsert past the row cap", () => {
+    const { violations, connection } = setup({ ...PLUGIN_UI_LIMITS, maxRows: 2 });
+    connection.mutate([
+      insert(
+        dataTableElement([
+          { id: "a", name: "Alpha" },
+          { id: "b", name: "Beta" },
+        ])
+      ),
+    ]);
+    expect(violations).toEqual([]);
+
+    expect(connection.call("1", "upsertRows", [{ id: "c", name: "Gamma" }])).toBeUndefined();
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "rows",
+      message: "The prop maibuk-data-table.rows has more than 2 rows",
+    });
+  });
+
   it("refuses a data table column without an id, header, or a known kind", () => {
     for (const columns of [
       [{ header: "Name" }],

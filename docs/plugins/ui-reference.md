@@ -875,7 +875,8 @@ Events:
 
 Methods:
 
-None.
+- `upsertRows`
+- `removeRows`
 
 ## `maibuk-table-row`
 

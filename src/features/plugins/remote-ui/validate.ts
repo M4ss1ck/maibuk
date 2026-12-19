@@ -354,6 +354,7 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
   const now = options.now ?? (() => performance.now());
   let tags = new Map<string, string>();
   const batchTimes: number[] = [];
+  const methodRows = new Map<string, readonly unknown[]>();
   let tripped = false;
 
   function refuse(violation: PluginUiViolation): false {
@@ -633,6 +634,66 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
 
     receiver.connection.mutate(records);
     tags = shadow.tags;
+    for (const id of methodRows.keys()) {
+      if (!shadow.tags.has(id)) methodRows.delete(id);
+    }
+    for (const [id, names] of tracking.setProps) {
+      if (names.has("rows")) methodRows.delete(id);
+    }
+  }
+
+  function dataTableRowsCall(
+    id: string,
+    method: string,
+    args: readonly unknown[],
+    element: PluginUiElement
+  ): { rows: readonly unknown[] } | { violation: PluginUiViolation } {
+    const rowsProp = element.props.rows;
+    const node = receiver.get({ id });
+    const nodeProps = node !== undefined && "properties" in node ? node.properties : undefined;
+    const tracked = methodRows.get(id);
+    const base = tracked ?? nodeProps?.rows;
+    const current = Array.isArray(base) ? base : [];
+    const invalid = (message: string): { violation: PluginUiViolation } => ({
+      violation: {
+        code: "invalid-prop",
+        message,
+        tag: "maibuk-data-table",
+        prop: "rows",
+      },
+    });
+    let result: unknown[];
+    if (method === "upsertRows") {
+      const incoming = args[0];
+      const incomingProblem =
+        rowsProp === undefined ? null : propertyProblem(rowsProp, incoming, limits);
+      if (incomingProblem !== null) {
+        return invalid(`The prop maibuk-data-table.rows ${incomingProblem}`);
+      }
+      const merged = new Map<string, unknown>();
+      for (const row of current) {
+        if (isRecord(row) && typeof row.id === "string") merged.set(row.id, row);
+      }
+      for (const row of incoming as readonly unknown[]) {
+        if (isRecord(row) && typeof row.id === "string") merged.set(row.id, row);
+      }
+      result = [...merged.values()];
+    } else {
+      const ids = args[0];
+      if (!Array.isArray(ids) || !ids.every((entry) => typeof entry === "string")) {
+        return invalid("The method maibuk-data-table.removeRows expects a list of row ids");
+      }
+      const drop = new Set(ids);
+      result = current.filter(
+        (row) => !(isRecord(row) && typeof row.id === "string" && drop.has(row.id))
+      );
+    }
+    const resultingProblem =
+      rowsProp === undefined ? null : propertyProblem(rowsProp, result, limits);
+    if (resultingProblem !== null) {
+      return invalid(`The prop maibuk-data-table.rows ${resultingProblem}`);
+    }
+    return { rows: result };
   }
 
   return {
@@ -672,7 +733,18 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
         });
         return undefined;
       }
-      return receiver.connection.call(id, method, ...args);
+      let nextRows: readonly unknown[] | undefined;
+      if (tag === "maibuk-data-table" && (method === "upsertRows" || method === "removeRows")) {
+        const outcome = dataTableRowsCall(id, method, args, element);
+        if ("violation" in outcome) {
+          refuse(outcome.violation);
+          return undefined;
+        }
+        nextRows = outcome.rows;
+      }
+      const result = receiver.connection.call(id, method, ...args);
+      if (nextRows !== undefined) methodRows.set(id, nextRows);
+      return result;
     },
   };
 }

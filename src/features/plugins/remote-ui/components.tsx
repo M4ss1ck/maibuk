@@ -1,7 +1,9 @@
 import {
+  forwardRef,
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -1443,17 +1445,46 @@ function dataTableRowId(row: PluginUiDataTableRow): string {
   return row.id;
 }
 
-function DataTableHost({
-  label,
-  columns,
-  rows,
-  selectable = false,
-  onSortChange,
-  onFilterChange,
-  onSelectionChange,
-  pluginId,
-}: DataTableHostProps) {
+interface DataTableHandle {
+  upsertRows(rows: readonly PluginUiDataTableRow[]): void;
+  removeRows(ids: readonly string[]): void;
+}
+
+const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function DataTableHost(
+  {
+    label,
+    columns,
+    rows,
+    selectable = false,
+    onSortChange,
+    onFilterChange,
+    onSelectionChange,
+    pluginId,
+  },
+  ref
+) {
   const { t, i18n } = useTranslation();
+  const [currentRows, setCurrentRows] = useState<readonly PluginUiDataTableRow[]>(rows);
+  useEffect(() => {
+    setCurrentRows(rows);
+  }, [rows]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      upsertRows(next) {
+        setCurrentRows((current) => {
+          const merged = new Map(current.map((row) => [row.id, row]));
+          for (const row of next) merged.set(row.id, row);
+          return [...merged.values()];
+        });
+      },
+      removeRows(ids) {
+        const drop = new Set(ids);
+        setCurrentRows((current) => current.filter((row) => !drop.has(row.id)));
+      },
+    }),
+    []
+  );
   const locale = i18n.language;
   const fallbackTableId = useId();
   const tableId =
@@ -1516,14 +1547,14 @@ function DataTableHost({
       tableId={tableId}
       label={label}
       columns={columnDefs}
-      rows={rows}
+      rows={currentRows}
       getRowId={dataTableRowId}
       locale={locale}
       selectable={selectable}
       onSelectionChange={onSelectionChange}
     />
   );
-}
+});
 
 interface ModalHostProps {
   title: string;
@@ -1962,8 +1993,10 @@ export function createPluginUiComponents(
       <CollectionRowHost {...props} pluginId={pluginId} />
     ),
     Table: TableHost,
-    DataTable: (props: Omit<DataTableHostProps, "pluginId">) => (
-      <DataTableHost {...props} pluginId={pluginId} />
+    DataTable: forwardRef<DataTableHandle, Omit<DataTableHostProps, "pluginId">>(
+      function DataTableEntry(props, ref) {
+        return <DataTableHost {...props} ref={ref} pluginId={pluginId} />;
+      }
     ),
     TableRow: TableRowHost,
     Modal: ModalHost,

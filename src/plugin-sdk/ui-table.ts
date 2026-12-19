@@ -842,7 +842,7 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         description: "Fires with the selected rows' ids when the selection changes.",
       },
     ],
-    methods: [],
+    methods: ["upsertRows", "removeRows"],
   },
   {
     tag: "maibuk-table-row",
