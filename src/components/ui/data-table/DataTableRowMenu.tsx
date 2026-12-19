@@ -122,7 +122,7 @@ export function DataTableRowMenu({
           className={`flex shrink-0 items-center justify-center overflow-hidden px-1 outline-none ${
             isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
           }`}
-          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight }}
+          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight - 1 }}
         >
           <button
             type="button"

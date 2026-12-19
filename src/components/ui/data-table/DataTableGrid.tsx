@@ -112,7 +112,7 @@ function SelectionHeaderCell({
   registerRef,
 }: SelectionHeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
-  const style: CSSProperties = { width, height: rowHeight, ...pinStyle(pin) };
+  const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
   return (
     // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup.
     <div
@@ -163,7 +163,7 @@ function GridCell({
   onFocusCell,
 }: GridCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
-  const style: CSSProperties = { width, height: rowHeight, ...pinStyle(pin) };
+  const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
   return (
     // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized, so cells are positioned divs.
     <div
@@ -232,7 +232,7 @@ function HeaderCell({
   registerRef,
 }: HeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
-  const style: CSSProperties = { width, height: rowHeight, ...pinStyle(pin) };
+  const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
   const SortIcon =
     sortDirection === "asc" ? ArrowUp : sortDirection === "desc" ? ArrowDown : ArrowUpDown;
   return (
@@ -1083,7 +1083,7 @@ export default function DataTableGrid<Row>({
                 data-col-index={columnCount}
                 tabIndex={-1}
                 className="flex shrink-0 items-center justify-center overflow-hidden px-1"
-                style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight }}
+                style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight - 1 }}
               />
             )}
           </div>
