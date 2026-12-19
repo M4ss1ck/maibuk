@@ -39,3 +39,20 @@ export interface FormatContext {
   now: number;
   labels?: { true: string; false: string };
 }
+
+export type ColumnFilter =
+  | { kind: "text"; text: string }
+  | { kind: "number-range"; min?: number; max?: number }
+  | { kind: "date-range"; from?: string; to?: string }
+  | { kind: "facet"; values: string[] };
+
+export interface FilterModel {
+  search: string;
+  columns: Record<string, ColumnFilter>;
+}
+
+export interface ManualQuery {
+  sort: SortState;
+  filter: FilterModel;
+  range?: { start: number; end: number };
+}
