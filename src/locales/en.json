@@ -2925,6 +2925,7 @@
     "pagerNext": "Next",
     "pagerPage": "Page {{page}} of {{pages}}",
     "columnOptions": "Column options for {{column}}",
+    "rowActions": "Row actions",
     "sortAscending": "Sort ascending",
     "sortDescending": "Sort descending",
     "clearSort": "Clear sort",

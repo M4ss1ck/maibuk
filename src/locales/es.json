@@ -2950,6 +2950,7 @@
     "pagerNext": "Siguiente",
     "pagerPage": "Página {{page}} de {{pages}}",
     "columnOptions": "Opciones de columna para {{column}}",
+    "rowActions": "Acciones de fila",
     "sortAscending": "Ordenar ascendente",
     "sortDescending": "Ordenar descendente",
     "clearSort": "Quitar orden",

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ItemAction } from "@/components/ui";
 import type { DataTableColumn, FilterModel, RowId, SortState } from "@/features/data-table";
 
 export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
@@ -34,4 +35,5 @@ export interface DataTableProps<Row> {
   selectable?: boolean;
   bulkActions?: readonly DataTableBulkAction[];
   pageSize?: number;
+  rowActions?: (row: Row) => ItemAction[];
 }
