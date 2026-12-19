@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
@@ -49,13 +50,13 @@ const ROWS: TestRow[] = [
   { id: "two", words: "800", name: "Book two" },
 ];
 
-function bodyRows(grid: HTMLElement): string[][] {
-  return within(grid)
+function bodyRows(table: HTMLElement): string[][] {
+  return within(table)
     .getAllByRole("row")
     .slice(1)
     .map((row) =>
       within(row)
-        .getAllByRole("gridcell")
+        .getAllByRole("cell")
         .map((cell) => cell.textContent ?? "")
     );
 }
@@ -81,36 +82,66 @@ describe("DataTable readOnly", () => {
       />
     );
 
-    const grid = await screen.findByRole("grid", { name: LABEL });
+    const table = await screen.findByRole("table", { name: LABEL });
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.queryByRole("gridcell")).toBeNull();
     expect(
-      within(grid)
+      within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent)
     ).toEqual(["Words", "Name"]);
-    expect(bodyRows(grid)).toEqual([
+    expect(bodyRows(table)).toEqual([
       ["1200", "Book one"],
       ["800", "Book two"],
     ]);
     expect(
-      within(grid)
+      within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.getAttribute("aria-sort"))
     ).toEqual([null, null]);
-    expect(grid).not.toHaveAttribute("aria-multiselectable");
+    expect(table).not.toHaveAttribute("aria-multiselectable");
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
 
-    fireEvent.click(within(grid).getAllByRole("columnheader")[0]);
+    fireEvent.click(within(table).getAllByRole("columnheader")[0]);
     expect(
-      within(grid)
+      within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent)
     ).toEqual(["Words", "Name"]);
-    expect(bodyRows(grid)).toEqual([
+    expect(bodyRows(table)).toEqual([
       ["1200", "Book one"],
       ["800", "Book two"],
     ]);
     expect(useDataTableViewStore.getState().views).toBe(stored);
+  });
+
+  it("gives cells no roving tabIndex and leaves the arrow keys without grid focus", async () => {
+    render(
+      <DataTable
+        tableId={TABLE_ID}
+        label={LABEL}
+        columns={COLUMNS}
+        rows={ROWS}
+        getRowId={(row) => row.id}
+        readOnly
+      />
+    );
+
+    const table = await screen.findByRole("table", { name: LABEL });
+    const headers = within(table).getAllByRole("columnheader");
+    const cells = within(table).getAllByRole("cell");
+    expect(cells).toHaveLength(4);
+    for (const cell of [...headers, ...cells]) {
+      expect(cell).not.toHaveAttribute("tabindex");
+    }
+
+    const user = userEvent.setup();
+    await user.tab();
+    const focused = document.activeElement;
+    expect(focused === null || !table.contains(focused)).toBe(true);
+    await user.keyboard("{ArrowDown}{ArrowRight}{ArrowUp}{ArrowLeft}");
+    expect(document.activeElement).toBe(focused);
   });
 });

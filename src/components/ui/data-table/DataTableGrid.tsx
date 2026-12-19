@@ -1,6 +1,6 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, FocusEvent, ReactNode } from "react";
 import { useFocusRing, useKeyboard } from "react-aria";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal } from "lucide-react";
@@ -147,6 +147,7 @@ interface GridCellProps {
   rowIndex: number;
   columnIndex: number;
   focused: boolean;
+  readOnly: boolean;
   width: number;
   rowHeight: number;
   pin?: PinLayoutEntry;
@@ -158,6 +159,7 @@ function GridCell({
   rowIndex,
   columnIndex,
   focused,
+  readOnly,
   width,
   rowHeight,
   pin,
@@ -166,21 +168,25 @@ function GridCell({
 }: GridCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
   const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
+  const interactiveProps = readOnly
+    ? {}
+    : {
+        ...focusProps,
+        onFocus: (event: FocusEvent<HTMLDivElement>) => {
+          focusProps.onFocus?.(event);
+          onFocusCell(rowIndex, columnIndex);
+        },
+      };
   return (
-    // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized, so cells are positioned divs.
     <div
-      role="gridcell"
+      role={readOnly ? "cell" : "gridcell"}
       data-row-index={rowIndex}
       data-col-index={columnIndex}
-      tabIndex={focused ? 0 : -1}
-      {...focusProps}
-      onFocus={(event) => {
-        focusProps.onFocus?.(event);
-        onFocusCell(rowIndex, columnIndex);
-      }}
+      tabIndex={readOnly ? undefined : focused ? 0 : -1}
+      {...interactiveProps}
       className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap px-2 text-sm text-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
-      } ${isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
+      } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
     >
       <span className="truncate">{children}</span>
@@ -192,6 +198,7 @@ interface HeaderCellProps {
   columnIndex: number;
   label: string;
   focused: boolean;
+  readOnly: boolean;
   width: number;
   rowHeight: number;
   pin?: PinLayoutEntry;
@@ -215,6 +222,7 @@ function HeaderCell({
   columnIndex,
   label,
   focused,
+  readOnly,
   width,
   rowHeight,
   pin,
@@ -235,6 +243,19 @@ function HeaderCell({
 }: HeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
   const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
+  const interactiveProps = readOnly
+    ? {}
+    : {
+        ...focusProps,
+        onFocus: (event: FocusEvent<HTMLDivElement>) => {
+          focusProps.onFocus?.(event);
+          onFocusCell(columnIndex);
+        },
+        onBlur: (event: FocusEvent<HTMLDivElement>) => {
+          focusProps.onBlur?.(event);
+          if (resizing) onEndResize();
+        },
+      };
   const SortIcon =
     sortDirection === "asc" ? ArrowUp : sortDirection === "desc" ? ArrowDown : ArrowUpDown;
   return (
@@ -245,23 +266,15 @@ function HeaderCell({
       ref={registerRef}
       data-row-index={0}
       data-col-index={columnIndex}
-      tabIndex={focused ? 0 : -1}
+      tabIndex={readOnly ? undefined : focused ? 0 : -1}
+      {...interactiveProps}
       aria-sort={ariaSort}
-      {...focusProps}
-      onFocus={(event) => {
-        focusProps.onFocus?.(event);
-        onFocusCell(columnIndex);
-      }}
-      onBlur={(event) => {
-        focusProps.onBlur?.(event);
-        if (resizing) onEndResize();
-      }}
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
       className={`flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
-      } ${isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
+      } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -1086,16 +1099,16 @@ export default function DataTableGrid<Row>({
           {t("dataTable.rowCount", { shown: rowCount, total: reportedTotal })}
           {selectionCount > 0 ? ` ${t("dataTable.selected", { count: selectionCount })}` : ""}
         </p>
-        {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
+        {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: table and grid both accept an accessible name. */}
         <div
           ref={gridRef}
-          role="grid"
+          role={readOnly ? "table" : "grid"}
           aria-label={label}
           aria-multiselectable={selectable ? true : undefined}
           aria-rowcount={(manual ? reportedTotal : rowCount) + 1}
           aria-colcount={columnCount + (rowActions === undefined ? 0 : 1)}
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
-          {...keyboardProps}
+          {...(readOnly ? {} : keyboardProps)}
         >
           <div ref={scrollRef} className="max-h-[60vh] overflow-auto">
             {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
@@ -1153,6 +1166,7 @@ export default function DataTableGrid<Row>({
                     columnIndex={columnIndex}
                     label={column.header}
                     focused={displayedFocusedRow === 0 && activeColumnIndex === columnIndex}
+                    readOnly={readOnly}
                     width={entry.width}
                     rowHeight={rowHeight}
                     pin={pinLayout.get(column.id)}
@@ -1265,6 +1279,7 @@ export default function DataTableGrid<Row>({
                               focusedCell.rowIndex === rowIndex &&
                               focusedCell.columnIndex === columnIndex
                             }
+                            readOnly={readOnly}
                             width={entry.width}
                             rowHeight={rowHeight}
                             pin={pinLayout.get(column.id)}

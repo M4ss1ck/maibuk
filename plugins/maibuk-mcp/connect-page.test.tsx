@@ -153,7 +153,7 @@ describe("MCP Server page", () => {
       const user = userEvent.setup();
 
       await mcpRequest(host, key, initializeBody());
-      const connections = await screen.findByRole("grid", { name: en.connectionsLabel });
+      const connections = await screen.findByRole("table", { name: en.connectionsLabel });
       expect(within(connections).getByText("page-test")).toBeInTheDocument();
       expect(screen.getByText(en.connectedOne)).toBeInTheDocument();
 
@@ -162,7 +162,7 @@ describe("MCP Server page", () => {
       await user.keyboard("{Enter}");
 
       await waitFor(() => expect(screen.getByText(en.noConnections)).toBeInTheDocument());
-      expect(screen.queryByRole("grid", { name: en.connectionsLabel })).toBeNull();
+      expect(screen.queryByRole("table", { name: en.connectionsLabel })).toBeNull();
       expect(screen.getByText(en.connectionsEmpty)).toBeInTheDocument();
       await waitFor(() => expect(storage.get("connections")).toEqual([]));
 

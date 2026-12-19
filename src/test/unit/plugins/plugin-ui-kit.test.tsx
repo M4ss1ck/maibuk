@@ -18,12 +18,8 @@ afterEach(() => {
   harness = null;
 });
 
-async function findTableRoot(): Promise<HTMLElement> {
-  return waitFor(() => {
-    const root = screen.queryByRole("table") ?? screen.queryByRole("grid");
-    if (root === null) throw new Error("the table did not render");
-    return root;
-  });
+async function findTableRoot(label: string): Promise<HTMLElement> {
+  return waitFor(() => screen.getByRole("table", { name: label }));
 }
 
 async function withTableLayout(run: () => Promise<void>): Promise<void> {
@@ -36,10 +32,9 @@ async function withTableLayout(run: () => Promise<void>): Promise<void> {
 }
 
 function tableRowCells(row: HTMLElement): string[] {
-  const cells = within(row).queryAllByRole("cell");
-  return (cells.length > 0 ? cells : within(row).getAllByRole("gridcell")).map(
-    (cell) => cell.textContent ?? ""
-  );
+  return within(row)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent ?? "");
 }
 
 function tableBodyRows(table: HTMLElement): string[][] {
@@ -404,7 +399,7 @@ describe("the Remote UI kit, part 2", () => {
             />
           </ui.Table>
         );
-        const table = await findTableRoot();
+        const table = await findTableRoot("Statistics");
         expect(computeAccessibleName(table)).toBe("Statistics");
         expect(
           within(table)
@@ -440,7 +435,7 @@ describe("the Remote UI kit, part 2", () => {
             />
           </ui.Table>
         );
-        const table = await findTableRoot();
+        const table = await findTableRoot("Statistics");
         expect(computeAccessibleName(table)).toBe("Statistics");
         expect(
           within(table)

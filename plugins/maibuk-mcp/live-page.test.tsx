@@ -163,7 +163,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
 
       await untilVisible(() => {
-        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
+        const connections = screen.getByRole("table", { name: en.connectionsLabel });
         expect(within(connections).getByText("Claude Code")).toBeInTheDocument();
         expect(screen.getByText(en.connectedOne)).toBeInTheDocument();
       });
@@ -173,7 +173,7 @@ describe("MCP Server live page", () => {
         await vi.advanceTimersByTimeAsync(CONNECTION_IDLE_MS + 1_000);
       });
       await untilVisible(() => {
-        expect(screen.queryByRole("grid", { name: en.connectionsLabel })).toBeNull();
+        expect(screen.queryByRole("table", { name: en.connectionsLabel })).toBeNull();
         expect(screen.getByText(en.noConnections)).toBeInTheDocument();
       });
       expect(screen.getByText(en.connectionsEmpty)).toBeInTheDocument();
@@ -195,7 +195,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
 
       await untilVisible(() => {
-        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
+        const connections = screen.getByRole("table", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(0, "second"))).toBeInTheDocument();
       });
 
@@ -203,7 +203,7 @@ describe("MCP Server live page", () => {
         await vi.advanceTimersByTimeAsync(RELATIVE_TICK_MS * 2);
       });
       await untilVisible(() => {
-        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
+        const connections = screen.getByRole("table", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(-1, "minute"))).toBeInTheDocument();
         expect(within(connections).queryByText(relativeLabel(0, "second"))).toBeNull();
       });
@@ -232,7 +232,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
 
       await untilVisible(() => {
-        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
+        const connections = screen.getByRole("table", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(0, "second"))).toBeInTheDocument();
       });
       expect(screen.queryByText(relativeLabel(5, "second"))).toBeNull();

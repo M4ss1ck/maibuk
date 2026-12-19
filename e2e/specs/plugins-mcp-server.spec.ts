@@ -109,8 +109,8 @@ test.describe("MCP Server page @wf:plugins-mcp-server @chromium-only", () => {
     expect(listed.status, listed.text).toBe(200);
     expect(toolText(listed.json)).toContain(SEED_BOOK.title);
 
-    const connections = page.getByRole("grid", { name: "Live Connections" });
-    await expect(connections.getByRole("gridcell", { name: AGENT, exact: true })).toBeVisible({
+    const connections = page.getByRole("table", { name: "Live Connections" });
+    await expect(connections.getByRole("cell", { name: AGENT, exact: true })).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.getByText("Connected: 1 Agent", { exact: true })).toBeVisible();
