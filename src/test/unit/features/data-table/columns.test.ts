@@ -202,6 +202,14 @@ describe("canSort and canFilter", () => {
     expect(canFilter(withValue)).toBe(true);
   });
 
+  it("reports a column as not sortable when its sortable flag is false", () => {
+    expect(canSort(column("text", { sortable: false }))).toBe(false);
+    expect(canFilter(column("text", { sortable: false }))).toBe(true);
+    const custom = column("custom", { value: (row) => row, sortable: false });
+    expect(canSort(custom)).toBe(false);
+    expect(canFilter(custom)).toBe(true);
+  });
+
   it("reports an actions column as neither sortable nor filterable", () => {
     expect(canSort(column("actions"))).toBe(false);
     expect(canFilter(column("actions"))).toBe(false);

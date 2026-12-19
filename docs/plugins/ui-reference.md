@@ -861,8 +861,9 @@ Props:
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `label` | `string` | yes | At most 512 characters. Accessible name of the table. |
-| `columns` | `readonly PluginUiDataTableColumn[]` | yes | Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale. |
+| `columns` | `readonly PluginUiDataTableColumn[]` | yes | Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale. |
 | `rows` | `readonly PluginUiDataTableRow[]` | yes | Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. |
+| `children` | `ReactNode` | no | Custom cell nodes: one `DataTableCell` per drawn custom cell, filled for the rows in the last `rangechange` only. |
 | `itemKind` | `string` | no | At most 256 characters. One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each root row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each root row's Item Menu and runs them on the row; a tree's child rows are not items. |
 | `moreLabel` | `string` | no | At most 512 characters. When set, shows a Show more row after the rows with this label; pressing it fires `more`. |
 | `selectable` | `boolean` | no | Whether rows can be selected; defaults to false. |
@@ -881,11 +882,37 @@ Events:
 | `onExpand` | `expand` | `string` | Fires with the row's id when a tree row expands; answer with `upsertRows` to add its children. |
 | `onRowAction` | `rowaction` | `string` | Fires with the row's id when the row is activated by Enter or click. |
 | `onMore` | `more` | `void` | Fires when the show-more row is activated. |
+| `onRangeChange` | `rangechange` | `Record<string, unknown>` | Fires with `{ start, end, ids }`, the rows the table is drawing in display order, when that window changes. Fill custom cells for these ids only; each window is capped at the Data Table node budget. |
 
 Methods:
 
 - `upsertRows`
 - `removeRows`
+
+## `maibuk-data-table-cell`
+
+One custom cell of a `DataTable`: its content is drawn in the row and column it names. A child of `DataTable`.
+
+- Component: `DataTableCell`
+- Category: `organization`
+- Host: `DataTableCell`
+- Keyboard-interactive: no
+
+Props:
+
+| Name | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `row` | `string` | yes | At most 512 characters. The id of the row the cell belongs to. |
+| `column` | `string` | yes | At most 512 characters. The id of the custom column the cell belongs to. |
+| `children` | `ReactNode` | no | The cell's content. |
+
+Events:
+
+None.
+
+Methods:
+
+None.
 
 ## `maibuk-table-row`
 

@@ -21,9 +21,18 @@
         "label": "Open bench echo",
         "contexts": ["global"],
         "navigates": true
+      },
+      {
+        "id": "openGrid",
+        "label": "Open bench grid",
+        "contexts": ["global"],
+        "navigates": true
       }
     ],
-    "pages": [{ "id": "echo", "title": "Bench echo", "command": "openEcho" }],
+    "pages": [
+      { "id": "echo", "title": "Bench echo", "command": "openEcho" },
+      { "id": "grid", "title": "Bench grid", "command": "openGrid" }
+    ],
     "sidebarEntries": [{ "page": "echo", "icon": "gauge" }]
   }
 }

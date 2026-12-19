@@ -31,12 +31,14 @@ const BYTE_UNITS: Array<[ByteUnit, number]> = [
 ];
 
 export function canSort<Row>(column: DataTableColumn<Row>): boolean {
+  if (column.sortable === false) return false;
   if (column.kind === "actions") return false;
   if (column.kind === "custom") return column.value !== undefined;
   return true;
 }
 
 export function canFilter<Row>(column: DataTableColumn<Row>): boolean {
+  if (column.filterable === false) return false;
   if (column.kind === "actions") return false;
   if (column.kind === "custom") return column.value !== undefined;
   return true;

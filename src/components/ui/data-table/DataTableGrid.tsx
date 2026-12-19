@@ -203,6 +203,7 @@ interface GridCellProps {
   pin?: PinLayoutEntry;
   indent?: number;
   centered?: boolean;
+  rich?: boolean;
   onActivate?: () => void;
   children: ReactNode;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
@@ -218,6 +219,7 @@ function GridCell({
   pin,
   indent,
   centered = false,
+  rich = false,
   onActivate,
   children,
   onFocusCell,
@@ -268,7 +270,7 @@ function GridCell({
       }`}
       style={style}
     >
-      {centered ? children : <span className="truncate">{children}</span>}
+      {centered ? children : rich ? children : <span className="truncate">{children}</span>}
     </div>
   );
 }
@@ -493,6 +495,7 @@ export default function DataTableGrid<Row>({
   manual = false,
   rowCount: totalRowCount,
   onRangeChange,
+  onWindowChange,
   getParentId,
   hasChildren,
   onExpand,
@@ -763,6 +766,25 @@ export default function DataTableGrid<Row>({
     previousRangeKey.current = rangeKey;
     callback({ start: rangeStart, end: rangeEnd });
   }, [pageSize, currentPage, rowHeight, virtualStart, virtualEnd]);
+
+  const previousWindowKey = useRef<string | null>(null);
+  const virtualRange = virtualizer.range;
+  const windowStart = virtualRange?.startIndex ?? -1;
+  const windowEnd = virtualRange?.endIndex ?? -1;
+  useLayoutEffect(() => {
+    if (onWindowChange === undefined) {
+      previousWindowKey.current = null;
+      return;
+    }
+    const empty = windowStart < 0 || windowEnd < windowStart;
+    const start = empty ? 0 : windowStart;
+    const end = empty ? 0 : Math.min(windowEnd + 1, rowCount);
+    const rowIds = empty ? [] : gridRows.slice(start, end).map(getRowId);
+    const windowKey = `${start}:${end}:${rowIds.join("\u0000")}`;
+    if (previousWindowKey.current === windowKey) return;
+    previousWindowKey.current = windowKey;
+    onWindowChange({ start, end, rowIds });
+  }, [onWindowChange, windowStart, windowEnd, rowCount, gridRows, getRowId]);
 
   useLayoutEffect(() => {
     if (!pendingFocusRef.current) return;
@@ -1098,9 +1120,10 @@ export default function DataTableGrid<Row>({
       if (columnResize.handleResizeKey(event)) return;
       const { key } = event;
       if (
-        (key === "Enter" || key === " ") &&
         event.target instanceof Element &&
-        event.target.closest("button, input")
+        event.target.closest(
+          "button, input, textarea, select, a[href], [role='button'], [role='checkbox'], [contenteditable='true']"
+        ) !== null
       ) {
         event.continuePropagation();
         return;
@@ -1633,6 +1656,7 @@ export default function DataTableGrid<Row>({
                             pin={pinLayout.get(column.id)}
                             indent={isTreeLeadCell ? treeMeta?.depth : undefined}
                             centered={isSelectionCell}
+                            rich={column.rich === true}
                             onActivate={
                               onRowAction === undefined || isSelectionCell
                                 ? undefined
@@ -1664,7 +1688,9 @@ export default function DataTableGrid<Row>({
                                     className="inline-flex h-4 w-4 shrink-0"
                                   />
                                 )}
-                                <span className="truncate">{cellContent}</span>
+                                <span className={column.rich === true ? "min-w-0" : "truncate"}>
+                                  {cellContent}
+                                </span>
                                 {treeExpandable && !treeExpanded && treeMeta.matchCount > 0 ? (
                                   <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                                     {t("dataTable.matchCount", { count: treeMeta.matchCount })}

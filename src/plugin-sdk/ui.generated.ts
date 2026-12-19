@@ -34,6 +34,7 @@ export const PLUGIN_UI_TAGS = [
   "maibuk-collection-row",
   "maibuk-table",
   "maibuk-data-table",
+  "maibuk-data-table-cell",
   "maibuk-table-row",
   "maibuk-card",
   "maibuk-timeline",
@@ -70,11 +71,13 @@ export interface PluginUiDataTableColumn {
   id: string;
   header: string;
   /** Cell kind; defaults to `text`. Dates are ISO strings or epoch milliseconds. */
-  kind?: "text" | "number" | "date" | "boolean";
+  kind?: "text" | "number" | "date" | "boolean" | "custom";
   /** Whether the column can be sorted; defaults to true. */
   sortable?: boolean;
   /** Whether the column takes part in search and filtering; defaults to true. */
   filterable?: boolean;
+  /** A custom column's row field that sorts and filters it; without it a custom column cannot be sorted or filtered. */
+  value?: string;
 }
 
 export interface PluginUiDataTableRow {
@@ -391,10 +394,12 @@ export interface PluginUiElementProps {
   "maibuk-data-table": {
     /** Accessible name of the table. */
     label: string;
-    /** Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale. */
+    /** Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale. */
     columns: readonly PluginUiDataTableColumn[];
     /** Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. */
     rows: readonly PluginUiDataTableRow[];
+    /** Custom cell nodes: one `DataTableCell` per drawn custom cell, filled for the rows in the last `rangechange` only. */
+    children?: ReactNode;
     /** One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each root row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each root row's Item Menu and runs them on the row; a tree's child rows are not items. */
     itemKind?: string;
     /** When set, shows a Show more row after the rows with this label; pressing it fires `more`. */
@@ -421,6 +426,17 @@ export interface PluginUiElementProps {
     onRowAction?: (event: { detail: string }) => void;
     /** Fires when the show-more row is activated. */
     onMore?: () => void;
+    /** Fires with `{ start, end, ids }`, the rows the table is drawing in display order, when that window changes. Fill custom cells for these ids only; each window is capped at the Data Table node budget. */
+    onRangeChange?: (event: { detail: Record<string, unknown> }) => void;
+  };
+  /** One custom cell of a `DataTable`: its content is drawn in the row and column it names. A child of `DataTable`. */
+  "maibuk-data-table-cell": {
+    /** The id of the row the cell belongs to. */
+    row: string;
+    /** The id of the custom column the cell belongs to. */
+    column: string;
+    /** The cell's content. */
+    children?: ReactNode;
   };
   /** One row of a `Table`; its cells are keyed by column. */
   "maibuk-table-row": {
@@ -599,6 +615,7 @@ export interface PluginUiComponents {
   CollectionRow: ComponentType<PluginUiElementProps["maibuk-collection-row"]>;
   Table: ComponentType<PluginUiElementProps["maibuk-table"]>;
   DataTable: ComponentType<PluginUiElementProps["maibuk-data-table"]>;
+  DataTableCell: ComponentType<PluginUiElementProps["maibuk-data-table-cell"]>;
   TableRow: ComponentType<PluginUiElementProps["maibuk-table-row"]>;
   Card: ComponentType<PluginUiElementProps["maibuk-card"]>;
   Timeline: ComponentType<PluginUiElementProps["maibuk-timeline"]>;

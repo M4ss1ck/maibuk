@@ -52,6 +52,38 @@ function fixtureChildren(id: string): readonly FixtureTableRow[] {
   ];
 }
 
+const LIBRARY_COVER = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="32"><rect width="24" height="32" rx="2" fill="#6d28d9"/></svg>'
+)}`;
+
+const LIBRARY_COUNT = 120;
+
+const LIBRARY_ROWS: readonly FixtureTableRow[] = Array.from(
+  { length: LIBRARY_COUNT },
+  (_, index) => ({
+    id: `doc-${index + 1}`,
+    title: `Fixture document ${index + 1}`,
+    author: ["Ana Ruiz", "Bo Chen", "Cy Okafor"][index % 3],
+    progress: ((index % 10) + 1) / 10,
+    minutes: 30 + index,
+    sessions: 1 + (index % 7),
+    speed: 150 + (index % 90),
+    finished: index % 4 === 0 ? "2026-03-15" : null,
+  })
+);
+
+const LIBRARY_BY_ID = new Map(LIBRARY_ROWS.map((row) => [row.id, row]));
+
+const LIBRARY_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
+  { id: "cover", header: "Cover", kind: "custom", sortable: false, filterable: false },
+  { id: "title", header: "Title", kind: "custom", value: "title" },
+  { id: "progress", header: "Progress", kind: "custom", value: "progress" },
+  { id: "minutes", header: "Duration", kind: "number" },
+  { id: "sessions", header: "Sessions", kind: "number" },
+  { id: "speed", header: "Reading speed", kind: "number" },
+  { id: "finished", header: "Finished", kind: "date" },
+];
+
 const SECRET_NAME = "apiKey";
 const SECRET_HEADER = "x-api-key";
 
@@ -176,6 +208,8 @@ function Panel() {
   const [runtimeHost, setRuntimeHost] = useState("(not run)");
   const [runtimeFetch, setRuntimeFetch] = useState("(not run)");
   const [moreRows, setMoreRows] = useState(true);
+  const [libraryWindow, setLibraryWindow] = useState<readonly string[]>([]);
+  const [openedTitle, setOpenedTitle] = useState("(none)");
   const tableRef = useRef<FixtureTableHandle | null>(null);
   const expandedIds = useRef(new Set<string>());
   const FixtureDataTable = ui.DataTable as unknown as ComponentType<
@@ -323,6 +357,44 @@ function Panel() {
         }}
         onMore={showMoreRows}
       />
+      <ui.Text>{`Opened: ${openedTitle}`}</ui.Text>
+      <FixtureDataTable
+        label="Fixture library"
+        columns={LIBRARY_COLUMNS}
+        rows={LIBRARY_ROWS}
+        onRangeChange={(event) => {
+          const ids = (event.detail as { ids?: readonly string[] }).ids ?? [];
+          setLibraryWindow(ids);
+        }}
+        onRowAction={(event) => {
+          const row = LIBRARY_BY_ID.get(event.detail);
+          if (row !== undefined) setOpenedTitle(String(row.title));
+        }}
+      >
+        {libraryWindow.flatMap((id) => {
+          const row = LIBRARY_BY_ID.get(id);
+          if (row === undefined) return [];
+          return [
+            <ui.DataTableCell key={`${id}:cover`} row={id} column="cover">
+              <ui.Image src={LIBRARY_COVER} alt="" width={20} height={28} />
+            </ui.DataTableCell>,
+            <ui.DataTableCell key={`${id}:title`} row={id} column="title">
+              <ui.View direction="column" gap="none">
+                <ui.Text weight="semibold">{String(row.title)}</ui.Text>
+                <ui.Text size="sm" tone="muted">
+                  {String(row.author)}
+                </ui.Text>
+              </ui.View>
+            </ui.DataTableCell>,
+            <ui.DataTableCell key={`${id}:progress`} row={id} column="progress">
+              <ui.View direction="row" gap="sm" align="center">
+                <ui.ProgressBar label="Progress" value={Number(row.progress) * 100} />
+                <ui.Text size="sm">{`${Math.round(Number(row.progress) * 100)}%`}</ui.Text>
+              </ui.View>
+            </ui.DataTableCell>,
+          ];
+        })}
+      </FixtureDataTable>
     </ui.View>
   );
 }

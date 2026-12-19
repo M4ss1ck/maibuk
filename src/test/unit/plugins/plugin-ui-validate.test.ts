@@ -891,6 +891,172 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
+  it("accepts custom data table columns with and without a sort value", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement(
+          [{ id: "a", title: "Alpha" }],
+          [
+            { id: "cover", header: "Cover", kind: "custom" },
+            { id: "title", header: "Title", kind: "custom", value: "title" },
+          ]
+        )
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses a custom data table column whose value is not a row field name", () => {
+    for (const value of [3, "", "x".repeat(513)]) {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          dataTableElement([{ id: "a" }], [{ id: "cover", header: "Cover", kind: "custom", value }])
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-data-table",
+        prop: "columns",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  });
+
+  it("accepts DataTableCell children under a DataTable and refuses them elsewhere", () => {
+    const accepted = setup();
+    accepted.connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Docs",
+            columns: [{ id: "cover", header: "Cover", kind: "custom" }],
+            rows: [{ id: "a" }],
+          },
+          children: [
+            element("2", "maibuk-data-table-cell", {
+              properties: { row: "a", column: "cover" },
+              children: [element("3", "maibuk-text")],
+            }),
+          ],
+        })
+      ),
+    ]);
+    expect(accepted.violations).toEqual([]);
+
+    const refused = setup();
+    refused.connection.mutate([
+      insert(
+        element("1", "maibuk-view", {
+          children: [element("2", "maibuk-data-table-cell", { properties: { row: "a" } })],
+        })
+      ),
+    ]);
+    expect(refused.violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-data-table-cell",
+    });
+  });
+
+  it("refuses text directly under a DataTable and a DataTableCell at the root", () => {
+    const text = setup();
+    text.connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Docs",
+            columns: [{ id: "name", header: "Name" }],
+            rows: [{ id: "a" }],
+          },
+          children: [{ id: "2", type: 3, data: "stray" } as unknown as RemoteNodeSerialization],
+        })
+      ),
+    ]);
+    expect(text.violations[0]?.code).toBe("invalid-child");
+
+    const rootCell = setup();
+    rootCell.connection.mutate([
+      insert(element("1", "maibuk-data-table-cell", { properties: { row: "a", column: "c" } })),
+    ]);
+    expect(rootCell.violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-data-table-cell",
+    });
+  });
+
+  it("refuses a non-cell child under a DataTable", () => {
+    const { violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Docs",
+            columns: [{ id: "name", header: "Name" }],
+            rows: [{ id: "a", name: "A" }],
+          },
+          children: [element("2", "maibuk-text")],
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({ code: "invalid-child", tag: "maibuk-data-table" });
+  });
+
+  it("stops a Data Table whose custom-cell window passes the node budget", () => {
+    const cellWith = (children: number): RemoteNodeSerialization =>
+      element("2", "maibuk-data-table-cell", {
+        properties: { row: "a", column: "cover" },
+        children: Array.from({ length: children }, (_, index) =>
+          element(`n${index}`, "maibuk-text")
+        ),
+      });
+    const table = (cell: RemoteNodeSerialization): RemoteNodeSerialization =>
+      element("1", "maibuk-data-table", {
+        properties: {
+          label: "Docs",
+          columns: [{ id: "cover", header: "Cover", kind: "custom" }],
+          rows: [{ id: "a" }],
+        },
+        children: [cell],
+      });
+
+    const within = setup();
+    within.connection.mutate([insert(table(cellWith(PLUGIN_UI_LIMITS.maxCustomCellNodes - 1)))]);
+    expect(within.violations).toEqual([]);
+
+    const over = setup();
+    over.connection.mutate([insert(table(cellWith(PLUGIN_UI_LIMITS.maxCustomCellNodes)))]);
+    expect(over.violations[0]).toMatchObject({ code: "too-many-nodes" });
+    expect(over.violations[0]?.message).toContain("custom-cell nodes");
+  });
+
+  it("refuses a text child under a DataTable and a DataTableCell at the root", () => {
+    const text = setup();
+    text.connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Docs",
+            columns: [{ id: "name", header: "Name" }],
+            rows: [{ id: "a", name: "A" }],
+          },
+          children: [{ id: "2", type: 3, data: "stray" } as RemoteNodeSerialization],
+        })
+      ),
+    ]);
+    expect(text.violations[0]?.code).toBe("invalid-child");
+
+    const rootCell = setup();
+    rootCell.connection.mutate([
+      insert(element("1", "maibuk-data-table-cell", { properties: { row: "a", column: "c" } })),
+    ]);
+    expect(rootCell.violations[0]).toMatchObject({
+      code: "invalid-child",
+      tag: "maibuk-data-table-cell",
+    });
+  });
+
   it("accepts inline text, strong, emphasis, code, and links inside Text", () => {
     const { receiver, violations, connection } = setup();
     connection.mutate([
@@ -1425,6 +1591,7 @@ describe("the connection validator", () => {
   it("carries the #401 Remote UI budget", () => {
     expect(PLUGIN_UI_LIMITS).toEqual({
       maxNodes: 10_000,
+      maxCustomCellNodes: 750,
       maxRecordsPerBatch: 2_000,
       maxBatchesPerSecond: 120,
       maxOptions: 2_000,
@@ -1513,6 +1680,94 @@ describe("the connection validator", () => {
     connection.mutate([insert(element("1", "maibuk-evil"))]);
     connection.mutate([insert(element("2", "maibuk-evil"))]);
     expect(violations).toHaveLength(1);
+  });
+
+  describe("data table custom cells", () => {
+    const CUSTOM_COLUMNS: unknown[] = [
+      { id: "cover", header: "Cover", kind: "custom" },
+      { id: "title", header: "Title", kind: "custom", value: "title" },
+    ];
+
+    function tableWithChildren(
+      children: RemoteNodeSerialization[],
+      columns: unknown = CUSTOM_COLUMNS
+    ): RemoteNodeSerialization {
+      return element("1", "maibuk-data-table", {
+        properties: { label: "Library", columns, rows: [{ id: "a", title: "Alpha" }] },
+        children,
+      });
+    }
+
+    function cell(id: string, children: RemoteNodeSerialization[] = []): RemoteNodeSerialization {
+      return element(id, "maibuk-data-table-cell", {
+        properties: { row: "a", column: "cover" },
+        children,
+      });
+    }
+
+    it("accepts custom columns with and without a sort value", () => {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([insert(tableWithChildren([cell("2")]))]);
+      expect(violations).toEqual([]);
+      expect(receiver.root.children).toHaveLength(1);
+    });
+
+    it("refuses a custom column whose value is not a row field name", () => {
+      const { violations, connection } = setup();
+      connection.mutate([
+        insert(
+          tableWithChildren(
+            [cell("2")],
+            [{ id: "cover", header: "Cover", kind: "custom", value: 7 }]
+          )
+        ),
+      ]);
+      expect(violations[0]?.code).toBe("invalid-prop");
+      expect(violations[0]?.prop).toBe("columns");
+    });
+
+    it("refuses a DataTable child that is not a DataTableCell", () => {
+      const { violations, connection } = setup();
+      connection.mutate([insert(tableWithChildren([element("2", "maibuk-text")]))]);
+      expect(violations[0]?.code).toBe("invalid-child");
+    });
+
+    it("refuses a DataTableCell anywhere but under a DataTable", () => {
+      const { violations, connection } = setup();
+      connection.mutate([insert(element("1", "maibuk-view", { children: [cell("2")] }))]);
+      expect(violations[0]?.code).toBe("invalid-child");
+      expect(violations[0]?.tag).toBe("maibuk-data-table-cell");
+    });
+
+    it("accepts a window at the custom-cell node budget and refuses one over it", () => {
+      const limit = PLUGIN_UI_LIMITS.maxCustomCellNodes;
+      const at = setup();
+      at.connection.mutate([
+        insert(
+          tableWithChildren([
+            cell(
+              "2",
+              Array.from({ length: limit - 1 }, (_, index) => element(`n${index}`, "maibuk-text"))
+            ),
+          ])
+        ),
+      ]);
+      expect(at.violations).toEqual([]);
+
+      const over = setup();
+      over.connection.mutate([
+        insert(
+          tableWithChildren([
+            cell(
+              "2",
+              Array.from({ length: limit }, (_, index) => element(`n${index}`, "maibuk-text"))
+            ),
+          ])
+        ),
+      ]);
+      expect(over.violations[0]?.code).toBe("too-many-nodes");
+      expect(over.violations[0]?.message).toContain(`${limit} custom-cell nodes`);
+    });
   });
 });
 

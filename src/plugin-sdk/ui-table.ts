@@ -808,13 +808,18 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         kind: "columns",
         required: true,
         description:
-          "Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale.",
+          "Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale.",
       },
       rows: {
         kind: "rows",
         required: true,
         description:
           "Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet.",
+      },
+      children: {
+        kind: "node",
+        description:
+          "Custom cell nodes: one `DataTableCell` per drawn custom cell, filled for the rows in the last `rangechange` only.",
       },
       itemKind: {
         kind: "string",
@@ -902,8 +907,41 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         detail: "none",
         description: "Fires when the show-more row is activated.",
       },
+      {
+        prop: "onRangeChange",
+        event: "rangechange",
+        detail: "object",
+        description:
+          "Fires with `{ start, end, ids }`, the rows the table is drawing in display order, when that window changes. Fill custom cells for these ids only; each window is capped at the Data Table node budget.",
+      },
     ],
     methods: ["upsertRows", "removeRows"],
+  },
+  {
+    tag: "maibuk-data-table-cell",
+    component: "DataTableCell",
+    category: "organization",
+    host: "DataTableCell",
+    interactive: false,
+    summary:
+      "One custom cell of a `DataTable`: its content is drawn in the row and column it names. A child of `DataTable`.",
+    props: {
+      row: {
+        kind: "string",
+        required: true,
+        maxLength: 512,
+        description: "The id of the row the cell belongs to.",
+      },
+      column: {
+        kind: "string",
+        required: true,
+        maxLength: 512,
+        description: "The id of the custom column the cell belongs to.",
+      },
+      children: { kind: "node", description: "The cell's content." },
+    },
+    events: [],
+    methods: [],
   },
   {
     tag: "maibuk-table-row",
@@ -1334,6 +1372,7 @@ export function getPluginUiElement(tag: string): PluginUiElement | undefined {
 
 export interface PluginUiLimits {
   maxNodes: number;
+  maxCustomCellNodes: number;
   maxRecordsPerBatch: number;
   maxBatchesPerSecond: number;
   maxOptions: number;
@@ -1343,6 +1382,7 @@ export interface PluginUiLimits {
 
 export const PLUGIN_UI_LIMITS: PluginUiLimits = {
   maxNodes: 10_000,
+  maxCustomCellNodes: 750,
   maxRecordsPerBatch: 2_000,
   maxBatchesPerSecond: 120,
   maxOptions: 2_000,

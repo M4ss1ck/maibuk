@@ -11,6 +11,9 @@ export interface PluginsBenchReport {
   echoHighlightUpdate?: number[];
   echoWorkerRecompute?: number[];
   echoRefreshLatency?: number[];
+  dataTableWindow?: number[];
+  dataTableWindow4x?: number[];
+  dataTableFrame?: number[];
   remoteUiEchoTextLost?: boolean;
   remoteUiBurstTextLost?: boolean;
 }

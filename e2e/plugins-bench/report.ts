@@ -88,6 +88,9 @@ export const MEASUREMENT_FILES = {
   echoHighlightUpdate: "echoHighlightUpdate",
   echoWorkerRecompute: "echoWorkerRecompute",
   echoRefreshLatency: "echoRefreshLatency",
+  dataTableWindow: "dataTableWindow",
+  dataTableWindow4x: "dataTableWindow4x",
+  dataTableFrame: "dataTableFrame",
 } as const;
 
 export interface MeasurementFile {
@@ -204,6 +207,9 @@ export function assembleReport(
           echoHighlightUpdate: optionalNumbers(MEASUREMENT_FILES.echoHighlightUpdate, true) ?? [],
           echoWorkerRecompute: optionalNumbers(MEASUREMENT_FILES.echoWorkerRecompute, true) ?? [],
           echoRefreshLatency: optionalNumbers(MEASUREMENT_FILES.echoRefreshLatency, true) ?? [],
+          dataTableWindow: optionalNumbers(MEASUREMENT_FILES.dataTableWindow, false),
+          dataTableWindow4x: optionalNumbers(MEASUREMENT_FILES.dataTableWindow4x, false),
+          dataTableFrame: optionalNumbers(MEASUREMENT_FILES.dataTableFrame, false),
         }
       : {}),
   };
