@@ -1714,26 +1714,58 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     return () => resetView(tableId);
   }, [pluginId, resetView, tableId]);
 
+  const focusPluginItem = useCallback(
+    (target: EventTarget | null) => {
+      if (ownKind === null) return;
+      if (!(target instanceof Element)) {
+        setFocusedPluginItem(null);
+        return;
+      }
+      if (target.closest('[role="dialog"]') !== null) return;
+      const rowId = target.closest('[role="row"]')?.getAttribute("data-row-id") ?? null;
+      const row =
+        rowId === null ? undefined : currentRows.find((candidate) => candidate.id === rowId);
+      if (row !== undefined && isItemRow(row)) {
+        setFocusedPluginItem({ kind: ownKind, id: row.id });
+        return;
+      }
+      setFocusedPluginItem(null);
+    },
+    [currentRows, ownKind]
+  );
+
   return (
-    <DataTable
-      tableId={tableId}
-      label={label}
-      columns={columnDefs}
-      rows={currentRows}
-      getRowId={dataTableRowId}
-      locale={locale}
-      selectable={selectable}
-      onSelectionChange={onSelectionChange}
-      manual={isManual}
-      rowCount={isManual ? currentTotal : undefined}
-      onRangeChange={isManual ? handleRangeChange : undefined}
-      getParentId={treeMode ? getParentId : undefined}
-      hasChildren={treeMode ? hasChildren : undefined}
-      onExpand={onExpand}
-      onRowAction={handleRowAction}
-      showMore={showMore}
-      rowActions={rowActions}
-    />
+    <div
+      className="contents"
+      onFocus={(event) => focusPluginItem(event.target)}
+      onBlur={(event) => {
+        if (ownKind === null) return;
+        const next = event.relatedTarget;
+        if (!(next instanceof Element)) return;
+        if (event.currentTarget.contains(next) || next.closest('[role="dialog"]') !== null) return;
+        setFocusedPluginItem(null);
+      }}
+    >
+      <DataTable
+        tableId={tableId}
+        label={label}
+        columns={columnDefs}
+        rows={currentRows}
+        getRowId={dataTableRowId}
+        locale={locale}
+        selectable={selectable}
+        onSelectionChange={onSelectionChange}
+        manual={isManual}
+        rowCount={isManual ? currentTotal : undefined}
+        onRangeChange={isManual ? handleRangeChange : undefined}
+        getParentId={treeMode ? getParentId : undefined}
+        hasChildren={treeMode ? hasChildren : undefined}
+        onExpand={onExpand}
+        onRowAction={handleRowAction}
+        showMore={showMore}
+        rowActions={rowActions}
+      />
+    </div>
   );
 });
 

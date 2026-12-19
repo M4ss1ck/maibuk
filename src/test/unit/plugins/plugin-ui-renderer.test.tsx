@@ -11,6 +11,7 @@ import {
   resetPluginContributionsForTests,
   type PluginTarget,
 } from "@/features/plugins/contributions-registry";
+import { readFocusedPluginItem, setFocusedPluginItem } from "@/features/plugins/plugin-items";
 import { createPluginRemoteUi } from "@/features/plugins/remote-ui/receiver";
 import type { PluginUiViolation } from "@/features/plugins/remote-ui/validate";
 import { readPluginManifest } from "@/features/plugins/runtime";
@@ -37,6 +38,7 @@ afterEach(() => {
   harness = null;
   while (pluginCleanups.length > 0) pluginCleanups.pop()?.();
   resetPluginContributionsForTests();
+  setFocusedPluginItem(null);
 });
 
 function renderRemoteUiWithPluginId(pluginId: string): RemoteUiHarness {
@@ -1531,6 +1533,59 @@ describe("the Remote UI renderer", () => {
       await userEvent.keyboard("{ArrowUp}{Shift>}{F10}{/Shift}");
       const menu = await screen.findByRole("menu", { name: "Row actions" });
       expect(within(menu).getByRole("menuitem", { name: /^Stamp entry/ })).toBeInTheDocument();
+    });
+
+    it("sets the focused Plugin item while focus is on a root row and clears it on a child row", async () => {
+      resetViews();
+      const folder = pluginFolder(
+        {},
+        {
+          id: "sample",
+          name: "Sample",
+          platforms: ["desktop"],
+          lifecycle: "persistent",
+          contributes: {
+            itemKinds: [{ id: "entry" }],
+            commands: [
+              {
+                id: "stamp",
+                label: "Stamp entry",
+                contexts: ["plugin.sample.entry" as PluginTarget],
+                targets: ["plugin.sample.entry" as PluginTarget],
+              },
+            ],
+            itemMenuEntries: [{ command: "stamp" }],
+          },
+        }
+      );
+      const parsed = readPluginManifest(folder);
+      if (!parsed.ok) throw new Error("fixture manifest is invalid");
+      pluginCleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
+      harness = renderRemoteUiWithPluginId("sample");
+      await harness.mount(
+        <Table
+          label="Words by chapter"
+          columns={[{ id: "word", header: "Word" }]}
+          rows={[
+            { id: "root", parentId: null, word: "harbor" },
+            { id: "child", parentId: "root", word: "the harbor lights" },
+          ]}
+          itemKind="plugin.sample.entry"
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+
+      expect(readFocusedPluginItem()).toEqual({ kind: "plugin.sample.entry", id: "root" });
+
+      await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+      expect(document.activeElement?.textContent).toContain("the harbor lights");
+      expect(readFocusedPluginItem()).toBeNull();
+
+      await userEvent.keyboard("{ArrowUp}");
+      expect(document.activeElement?.textContent).toContain("harbor");
+      expect(readFocusedPluginItem()).toEqual({ kind: "plugin.sample.entry", id: "root" });
+      expect(harness.violations).toEqual([]);
     });
   });
 

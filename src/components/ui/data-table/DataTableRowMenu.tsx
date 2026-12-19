@@ -113,6 +113,7 @@ export function DataTableRowMenu({
       aria-level={level}
       aria-expanded={expanded}
       aria-selected={selected}
+      data-row-id={rowId}
       data-index={dataIndex}
       {...mergedProps}
       className="absolute top-0 left-0 flex w-full border-b border-border"

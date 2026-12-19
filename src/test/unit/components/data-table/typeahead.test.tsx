@@ -337,9 +337,7 @@ describe("DataTable row actions cell", () => {
     await focusFirstCell(user);
     await user.keyboard("{ArrowUp}{End}");
     const headerRow = within(grid).getAllByRole("row")[0] as HTMLElement;
-    const headers = within(headerRow)
-      .getAllByRole("columnheader")
-      .slice(0, -1);
+    const headers = within(headerRow).getAllByRole("columnheader").slice(0, -1);
     const lastHeader = headers[headers.length - 1] as HTMLElement;
     expect(lastHeader).toHaveFocus();
 
