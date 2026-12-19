@@ -1,9 +1,11 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { computeAccessibleName } from "dom-accessibility-api";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
 import { installPointerEvent } from "@/test/support/pointer-events";
+import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 import { ui } from "@/plugin-sdk/ui";
 import { renderRemoteUi, type RemoteUiHarness } from "@/test/support/plugin-remote-ui";
 
@@ -15,6 +17,34 @@ afterEach(() => {
   harness?.cleanup();
   harness = null;
 });
+
+async function findTableRoot(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const root = screen.queryByRole("table") ?? screen.queryByRole("grid");
+    if (root === null) throw new Error("the table did not render");
+    return root;
+  });
+}
+
+async function withTableLayout(run: () => Promise<void>): Promise<void> {
+  const restore = mockVirtualizer({ rowHeight: 44, height: 440, width: 800 });
+  try {
+    await run();
+  } finally {
+    restore();
+  }
+}
+
+function tableRowCells(row: HTMLElement): string[] {
+  const cells = within(row).queryAllByRole("cell");
+  return (cells.length > 0 ? cells : within(row).getAllByRole("gridcell")).map(
+    (cell) => cell.textContent ?? ""
+  );
+}
+
+function tableBodyRows(table: HTMLElement): string[][] {
+  return within(table).getAllByRole("row").slice(1).map(tableRowCells);
+}
 
 async function tabToButton(text: string, max = 8): Promise<HTMLElement> {
   for (let i = 0; i < max; i += 1) {
@@ -356,34 +386,93 @@ describe("the Remote UI kit, part 2", () => {
     });
 
     it("renders a read-only table @ui:maibuk-table @ui:maibuk-table-row", async () => {
-      harness = renderRemoteUi();
-      await harness.mount(
-        <ui.Table
-          label="Statistics"
-          columns={[
-            { value: "name", label: "Name" },
-            { value: "words", label: "Words" },
-          ]}
-        >
-          <ui.TableRow
-            cells={[
-              { value: "name", label: "Book one" },
-              { value: "words", label: "1200" },
+      await withTableLayout(async () => {
+        harness = renderRemoteUi();
+        await harness.mount(
+          <ui.Table
+            label="Statistics"
+            columns={[
+              { value: "name", label: "Name" },
+              { value: "words", label: "Words" },
             ]}
-          />
-        </ui.Table>
-      );
-      const table = screen.getByRole("table", { name: "Statistics" });
-      expect(
-        within(table)
-          .getAllByRole("columnheader")
-          .map((cell) => cell.textContent)
-      ).toEqual(["Name", "Words"]);
-      expect(
-        within(table)
-          .getAllByRole("cell")
-          .map((cell) => cell.textContent)
-      ).toEqual(["Book one", "1200"]);
+          >
+            <ui.TableRow
+              cells={[
+                { value: "name", label: "Book one" },
+                { value: "words", label: "1200" },
+              ]}
+            />
+          </ui.Table>
+        );
+        const table = await findTableRoot();
+        expect(computeAccessibleName(table)).toBe("Statistics");
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((cell) => cell.textContent)
+        ).toEqual(["Name", "Words"]);
+        expect(tableBodyRows(table)).toEqual([["Book one", "1200"]]);
+      });
+    });
+
+    it("keeps headers, cells, and rows in declared order with no controls or events @ui:maibuk-table @ui:maibuk-table-row", async () => {
+      await withTableLayout(async () => {
+        harness = renderRemoteUi();
+        await harness.mount(
+          <ui.Table
+            label="Statistics"
+            columns={[
+              { value: "words", label: "Words" },
+              { value: "name", label: "Name" },
+            ]}
+          >
+            <ui.TableRow
+              cells={[
+                { value: "words", label: "1200" },
+                { value: "name", label: "Book one" },
+              ]}
+            />
+            <ui.TableRow
+              cells={[
+                { value: "words", label: "800" },
+                { value: "name", label: "Book two" },
+              ]}
+            />
+          </ui.Table>
+        );
+        const table = await findTableRoot();
+        expect(computeAccessibleName(table)).toBe("Statistics");
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((cell) => cell.textContent)
+        ).toEqual(["Words", "Name"]);
+        expect(tableBodyRows(table)).toEqual([
+          ["1200", "Book one"],
+          ["800", "Book two"],
+        ]);
+
+        expect(screen.queryByRole("button")).toBeNull();
+        expect(screen.queryByRole("searchbox")).toBeNull();
+        expect(screen.queryByRole("checkbox")).toBeNull();
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((cell) => cell.getAttribute("aria-sort"))
+        ).toEqual([null, null]);
+
+        await userEvent.click(within(table).getAllByRole("columnheader")[0]);
+        expect(
+          within(table)
+            .getAllByRole("columnheader")
+            .map((cell) => cell.textContent)
+        ).toEqual(["Words", "Name"]);
+        expect(tableBodyRows(table)).toEqual([
+          ["1200", "Book one"],
+          ["800", "Book two"],
+        ]);
+        expect(harness.violations).toEqual([]);
+      });
     });
 
     it("renders a titled card with its child @ui:maibuk-card", async () => {

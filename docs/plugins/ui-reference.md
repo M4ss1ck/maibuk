@@ -824,7 +824,7 @@ None.
 
 ## `maibuk-table`
 
-A read-only table; children are `TableRow` elements.
+Superseded by `maibuk-data-table`. A read-only table; children are `TableRow` elements.
 
 - Component: `Table`
 - Category: `organization`

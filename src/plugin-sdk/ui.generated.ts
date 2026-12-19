@@ -379,7 +379,7 @@ export interface PluginUiElementProps {
     /** Fires with the chosen Item Menu entry's value. */
     onMenuAction?: (event: { detail: string }) => void;
   };
-  /** A read-only table; children are `TableRow` elements. */
+  /** Superseded by `maibuk-data-table`. A read-only table; children are `TableRow` elements. */
   "maibuk-table": {
     /** Accessible name of the table. */
     label: string;

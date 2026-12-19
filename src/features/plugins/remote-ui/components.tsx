@@ -1,6 +1,10 @@
 import {
+  Children,
+  createContext,
   forwardRef,
+  isValidElement,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -1402,34 +1406,87 @@ interface TableHostProps {
   children?: ReactNode;
 }
 
+interface TableRowRegistry {
+  register: (index: number, cells: readonly PluginUiOption[]) => void;
+  unregister: (index: number, cells: readonly PluginUiOption[]) => void;
+}
+
+const TableRowRegistryContext = createContext<TableRowRegistry | null>(null);
+const TableRowIndexContext = createContext(0);
+
 function TableHost({ label, columns, children }: TableHostProps) {
+  const tableId = `plugin.table.${useId()}`;
+  const [rowsByIndex, setRowsByIndex] = useState<ReadonlyMap<number, readonly PluginUiOption[]>>(
+    () => new Map()
+  );
+  const register = useCallback((index: number, cells: readonly PluginUiOption[]) => {
+    setRowsByIndex((current) => {
+      if (current.get(index) === cells) return current;
+      const next = new Map(current);
+      next.set(index, cells);
+      return next;
+    });
+  }, []);
+  const unregister = useCallback((index: number, cells: readonly PluginUiOption[]) => {
+    setRowsByIndex((current) => {
+      if (current.get(index) !== cells) return current;
+      const next = new Map(current);
+      next.delete(index);
+      return next;
+    });
+  }, []);
+  const registry = useMemo(() => ({ register, unregister }), [register, unregister]);
+  const rowElements = Children.toArray(children).map((child, index) => (
+    <TableRowIndexContext.Provider key={isValidElement(child) ? child.key : index} value={index}>
+      {child}
+    </TableRowIndexContext.Provider>
+  ));
+  const columnDefs = useMemo<readonly DataTableColumnDef<PluginUiDataTableRow>[]>(
+    () =>
+      columns.map((column) => ({
+        id: column.value,
+        kind: "custom" as const,
+        header: column.label,
+        searchable: false,
+        cell: (row: PluginUiDataTableRow) => row[column.value] ?? "",
+      })),
+    [columns]
+  );
+  const rows = useMemo<PluginUiDataTableRow[]>(
+    () =>
+      [...rowsByIndex.entries()]
+        .sort(([left], [right]) => left - right)
+        .map(([index, cells]) => {
+          const row: PluginUiDataTableRow = { id: `row-${index}` };
+          for (const cell of cells) row[cell.value] = cell.label;
+          return row;
+        }),
+    [rowsByIndex]
+  );
   return (
-    <table className="w-full border-collapse text-sm">
-      <caption className="sr-only">{label}</caption>
-      <thead>
-        <tr className="border-b border-border text-left">
-          {columns.map((column) => (
-            <th key={column.value} scope="col" className="px-2 py-1.5 font-medium text-foreground">
-              {column.label}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
+    <TableRowRegistryContext.Provider value={registry}>
+      {rowElements}
+      <DataTable
+        tableId={tableId}
+        label={label}
+        columns={columnDefs}
+        rows={rows}
+        getRowId={dataTableRowId}
+        readOnly
+      />
+    </TableRowRegistryContext.Provider>
   );
 }
 
 function TableRowHost({ cells }: { cells: readonly PluginUiOption[] }) {
-  return (
-    <tr className="border-b border-border last:border-b-0">
-      {cells.map((cell) => (
-        <td key={cell.value} className="px-2 py-1.5 text-foreground">
-          {cell.label}
-        </td>
-      ))}
-    </tr>
-  );
+  const registry = useContext(TableRowRegistryContext);
+  const index = useContext(TableRowIndexContext);
+  useLayoutEffect(() => {
+    if (registry === null) return;
+    registry.register(index, cells);
+    return () => registry.unregister(index, cells);
+  }, [registry, index, cells]);
+  return null;
 }
 
 interface DataTableQueryDetail {

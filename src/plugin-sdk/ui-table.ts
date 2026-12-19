@@ -770,7 +770,8 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     category: "organization",
     host: "Table",
     interactive: false,
-    summary: "A read-only table; children are `TableRow` elements.",
+    summary:
+      "Superseded by `maibuk-data-table`. A read-only table; children are `TableRow` elements.",
     props: {
       label: {
         kind: "string",

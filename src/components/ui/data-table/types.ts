@@ -33,6 +33,8 @@ export interface DataTableProps<Row> {
   locale?: string;
   className?: string;
   selectable?: boolean;
+  /** Renders the rows with no toolbar, column menu, sorting, filtering, or selection. */
+  readOnly?: boolean;
   bulkActions?: readonly DataTableBulkAction[];
   pageSize?: number;
   rowActions?: (row: Row) => ItemAction[];
