@@ -4,7 +4,6 @@
   "tab.phrase": "Repeated phrase",
   "refresh": "Refresh",
   "stale": "This report is out of date. Refresh to update it.",
-  "ignore": "Ignore this word",
   "wholeBook": "Whole Book",
   "empty.nearby": "Nothing echoes nearby.",
   "empty.overused": "No word is overused here.",
@@ -47,5 +46,8 @@
   "report.limitedSupport": "Limited support for {{language}}",
   "report.showMore": "Show {{count}} more ({{left}} left)",
   "report.showMoreOccurrences": "Show {{count}} more occurrences ({{left}} left)",
+  "report.column.echo": "Echo",
+  "report.column.count": "Count",
+  "report.column.chapters": "Chapters",
   "report.noBook": "No Book yet."
 }

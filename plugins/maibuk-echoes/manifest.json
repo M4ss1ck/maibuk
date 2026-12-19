@@ -45,6 +45,12 @@
         "label": "Previous echo",
         "contexts": ["editor"],
         "defaults": [["Alt+Shift+F8"]]
+      },
+      {
+        "id": "ignoreEcho",
+        "label": "Ignore",
+        "contexts": ["plugin.maibuk-echoes.echo"],
+        "targets": ["plugin.maibuk-echoes.echo"]
       }
     ],
     "pages": [{ "id": "report", "title": "Echoes", "command": "openEchoes", "hideTitle": true }],
@@ -73,6 +79,7 @@
         "description": "Choose which echoes to look for, how close they count, and which the editor highlights."
       }
     ],
-    "itemMenuEntries": [{ "command": "findEchoes" }]
+    "itemMenuEntries": [{ "command": "findEchoes" }, { "command": "ignoreEcho" }],
+    "itemKinds": [{ "id": "echo" }]
   }
 }

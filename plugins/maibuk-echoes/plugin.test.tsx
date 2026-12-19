@@ -64,6 +64,7 @@ describe("Echoes runtime", () => {
         "toggleHighlights",
         "nextEcho",
         "previousEcho",
+        "ignoreEcho",
       ]);
     } finally {
       await host.stop();
