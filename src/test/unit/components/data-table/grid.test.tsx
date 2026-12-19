@@ -174,6 +174,41 @@ describe("DataTable grid", () => {
     expect(within(row).getByTestId("custom-cell")).toHaveTextContent("Tag 0");
   });
 
+  it("fills the room left in the viewport when it is not paged", async () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains("overflow-auto")) {
+          return {
+            top: 200,
+            bottom: 700,
+            height: 500,
+            left: 0,
+            right: 800,
+            width: 800,
+            x: 0,
+            y: 200,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return original.call(this);
+      });
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    try {
+      renderTable();
+      const grid = await findGrid();
+      const scroller = grid.querySelector<HTMLElement>(".overflow-auto");
+      expect(scroller).not.toBeNull();
+      act(() => window.dispatchEvent(new Event("resize")));
+      expect(scroller?.style.maxHeight).toBe("600px");
+    } finally {
+      rect.mockRestore();
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+    }
+  });
+
   it("renders only a window of a 10,000-row table", async () => {
     renderTable();
     const grid = await findGrid();
