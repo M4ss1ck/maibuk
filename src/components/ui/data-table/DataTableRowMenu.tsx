@@ -16,8 +16,10 @@ function closestCell(target: EventTarget | null): Element | null {
 interface DataTableRowMenuProps {
   rowId: RowId;
   rowIndex: number;
+  dataIndex: number;
   rowHeight: number;
   offset: number;
+  measureElement: (node: HTMLDivElement | null) => void;
   level?: number;
   expanded?: boolean;
   selected?: boolean;
@@ -34,8 +36,10 @@ interface DataTableRowMenuProps {
 export function DataTableRowMenu({
   rowId,
   rowIndex,
+  dataIndex,
   rowHeight,
   offset,
+  measureElement,
   level,
   expanded,
   selected,
@@ -73,8 +77,9 @@ export function DataTableRowMenu({
     (node: HTMLDivElement | null) => {
       rowRef.current = node;
       setOwnerRef(node);
+      measureElement(node);
     },
-    [setOwnerRef]
+    [setOwnerRef, measureElement]
   );
 
   const mergedProps = useMemo(
@@ -108,9 +113,10 @@ export function DataTableRowMenu({
       aria-level={level}
       aria-expanded={expanded}
       aria-selected={selected}
+      data-index={dataIndex}
       {...mergedProps}
       className="absolute top-0 left-0 flex w-full border-b border-border"
-      style={{ height: rowHeight, transform: `translateY(${offset}px)` }}
+      style={{ minHeight: rowHeight, transform: `translateY(${offset}px)` }}
     >
       {children}
       {actions === undefined ? null : (
@@ -128,7 +134,7 @@ export function DataTableRowMenu({
           className={`flex shrink-0 items-center justify-center overflow-hidden px-1 outline-none ${
             isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
           }`}
-          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight - 1 }}
+          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, minHeight: rowHeight - 1 }}
         >
           <button
             type="button"

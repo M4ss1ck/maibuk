@@ -182,7 +182,7 @@ function GridCell({
   const { isFocusVisible, focusProps } = useFocusRing();
   const style: CSSProperties = {
     width,
-    height: rowHeight - 1,
+    minHeight: rowHeight - 1,
     ...pinStyle(pin),
     ...(indent === undefined ? {} : { paddingLeft: 8 + indent * 16 }),
   };
@@ -224,6 +224,81 @@ function GridCell({
       style={style}
     >
       <span className="truncate">{children}</span>
+    </div>
+  );
+}
+
+interface ShowMoreRowProps {
+  rowIndex: number;
+  dataIndex: number;
+  offset: number;
+  width: number;
+  rowHeight: number;
+  colSpan: number;
+  focused: boolean;
+  label: string;
+  measureElement: (node: HTMLDivElement | null) => void;
+  onFocusCell: (rowIndex: number, columnIndex: number) => void;
+  onPress: () => void;
+}
+
+function ShowMoreRow({
+  rowIndex,
+  dataIndex,
+  offset,
+  width,
+  rowHeight,
+  colSpan,
+  focused,
+  label,
+  measureElement,
+  onFocusCell,
+  onPress,
+}: ShowMoreRowProps) {
+  const { isFocusVisible, focusProps } = useFocusRing();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: virtualized rows are absolutely positioned divs.
+    // biome-ignore lint/a11y/useFocusableInteractive: grid cells take focus, not the row.
+    <div
+      role="row"
+      aria-rowindex={rowIndex + 1}
+      data-index={dataIndex}
+      ref={measureElement}
+      className="absolute top-0 left-0 flex w-full border-b border-border"
+      style={{ minHeight: rowHeight, transform: `translateY(${offset}px)` }}
+    >
+      {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Enter and Space are handled by the grid keyboard handler. */}
+      <div
+        role="gridcell"
+        aria-colspan={colSpan}
+        data-row-index={rowIndex}
+        data-col-index={0}
+        tabIndex={focused ? 0 : -1}
+        {...focusProps}
+        onFocus={(event) => {
+          focusProps.onFocus?.(event);
+          onFocusCell(rowIndex, 0);
+        }}
+        onClick={onPress}
+        className={`flex shrink-0 items-center justify-center px-2 text-sm text-foreground outline-none ${
+          isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
+        }`}
+        style={{ width, minHeight: rowHeight - 1 }}
+      >
+        <button
+          type="button"
+          data-command-exempt="Data Table Commands land in the Commands ticket"
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation();
+            onPress();
+          }}
+          className="inline-flex items-center justify-center rounded-md bg-muted px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10"
+        >
+          {label}
+        </button>
+      </div>
     </div>
   );
 }
@@ -370,6 +445,7 @@ export default function DataTableGrid<Row>({
   hasChildren,
   onExpand,
   onRowAction,
+  showMore,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
   const locale = localeProp ?? i18n.language;
@@ -563,13 +639,14 @@ export default function DataTableGrid<Row>({
     selectable && !allMatchingSelected && pageFullySelected && reportedTotal > pageRowIds.length;
 
   const rowCount = gridRows.length;
+  const bodyRowCount = rowCount + (showMore === undefined ? 0 : 1);
   const columnCount = visibleColumns.length;
-  const focusedRowIndex = rowCount === 0 ? null : Math.min(focusedCell.rowIndex, rowCount);
+  const focusedRowIndex = bodyRowCount === 0 ? null : Math.min(focusedCell.rowIndex, bodyRowCount);
   const focusedBodyIndex =
     focusedRowIndex === null || focusedRowIndex === 0 ? null : focusedRowIndex - 1;
   const activeColumnIndex =
     columnCount === 0 ? 0 : Math.min(focusedCell.columnIndex, columnCount - 1);
-  const displayedFocusedRow = rowCount === 0 ? 0 : focusedCell.rowIndex;
+  const displayedFocusedRow = bodyRowCount === 0 ? 0 : focusedCell.rowIndex;
 
   const rangeExtractor = useCallback(
     (range: Parameters<typeof defaultRangeExtractor>[0]) => {
@@ -582,7 +659,7 @@ export default function DataTableGrid<Row>({
   const estimateSize = useCallback(() => rowHeight, [rowHeight]);
 
   const virtualizer = useVirtualizer({
-    count: rowCount,
+    count: bodyRowCount,
     getScrollElement: () => scrollRef.current,
     estimateSize,
     overscan: OVERSCAN,
@@ -682,12 +759,25 @@ export default function DataTableGrid<Row>({
     setRowMenu({ rowId, anchor, actions });
   };
 
-  const maxColumnIndex = (rowIndex: number): number =>
-    rowIndex > 0 && rowActions !== undefined ? columnCount : columnCount - 1;
+  const measureElement = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) {
+        virtualizer.measureElement(null);
+        return;
+      }
+      if (node.offsetHeight > 0) virtualizer.measureElement(node);
+    },
+    [virtualizer]
+  );
+
+  const maxColumnIndex = (rowIndex: number): number => {
+    if (showMore !== undefined && rowIndex === rowCount + 1) return 0;
+    return rowIndex > 0 && rowActions !== undefined ? columnCount : columnCount - 1;
+  };
 
   const moveFocus = (rowIndex: number, columnIndex: number): boolean => {
     if (columnCount === 0) return false;
-    const clampedRowIndex = Math.min(Math.max(rowIndex, 0), rowCount);
+    const clampedRowIndex = Math.min(Math.max(rowIndex, 0), bodyRowCount);
     const next: CellPosition = {
       rowIndex: clampedRowIndex,
       columnIndex: Math.min(Math.max(columnIndex, 0), Math.max(maxColumnIndex(clampedRowIndex), 0)),
@@ -911,7 +1001,7 @@ export default function DataTableGrid<Row>({
 
   const handleClearSelection = () => {
     setSelection(clearSelection());
-    const rowIndex = Math.min(focusedCell.rowIndex, rowCount);
+    const rowIndex = Math.min(focusedCell.rowIndex, bodyRowCount);
     const columnIndex = Math.min(
       Math.max(focusedCell.columnIndex, 0),
       Math.max(columnCount - 1, 0)
@@ -1095,6 +1185,15 @@ export default function DataTableGrid<Row>({
           }
         }
         if (
+          showMore !== undefined &&
+          focusedCell.rowIndex === rowCount + 1 &&
+          (key === "Enter" || key === " ")
+        ) {
+          event.preventDefault();
+          showMore.onPress();
+          return;
+        }
+        if (
           key === "Enter" &&
           onRowAction !== undefined &&
           focusedRow !== undefined &&
@@ -1119,7 +1218,7 @@ export default function DataTableGrid<Row>({
             ? focusedCell.rowIndex === 0
               ? 0
               : 1
-            : rowCount
+            : bodyRowCount
           : focusedCell.rowIndex;
         const columnIndex = key === "Home" ? 0 : maxColumnIndex(rowIndex);
         event.preventDefault();
@@ -1247,7 +1346,7 @@ export default function DataTableGrid<Row>({
           role={readOnly ? "table" : "grid"}
           aria-label={label}
           aria-multiselectable={selectable ? true : undefined}
-          aria-rowcount={(manual ? reportedTotal : rowCount) + 1}
+          aria-rowcount={(manual ? reportedTotal : rowCount) + 1 + (showMore === undefined ? 0 : 1)}
           aria-colcount={columnCount + (rowActions === undefined ? 0 : 1)}
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...(readOnly ? {} : keyboardProps)}
@@ -1360,7 +1459,7 @@ export default function DataTableGrid<Row>({
                 />
               )}
             </div>
-            {displayedRows.length === 0 ? (
+            {displayedRows.length === 0 && showMore === undefined ? (
               readOnly ? null : (
                 <div
                   className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground"
@@ -1388,6 +1487,26 @@ export default function DataTableGrid<Row>({
                 }}
               >
                 {virtualItems.map((virtualItem) => {
+                  if (showMore !== undefined && virtualItem.index === rowCount) {
+                    return (
+                      <ShowMoreRow
+                        key="__data_table_show_more__"
+                        rowIndex={rowCount + 1}
+                        dataIndex={virtualItem.index}
+                        offset={virtualItem.start}
+                        width={totalWidth}
+                        rowHeight={rowHeight}
+                        colSpan={columnCount + (rowActions === undefined ? 0 : 1)}
+                        focused={
+                          focusedCell.rowIndex === rowCount + 1 && focusedCell.columnIndex === 0
+                        }
+                        label={showMore.label}
+                        measureElement={measureElement}
+                        onFocusCell={handleCellFocus}
+                        onPress={showMore.onPress}
+                      />
+                    );
+                  }
                   const row = gridRows[virtualItem.index];
                   if (row === undefined) return null;
                   const rowIndex = virtualItem.index + 1;
@@ -1401,8 +1520,10 @@ export default function DataTableGrid<Row>({
                       key={rowId}
                       rowId={rowId}
                       rowIndex={rowIndex}
+                      dataIndex={virtualItem.index}
                       rowHeight={rowHeight}
                       offset={virtualItem.start}
+                      measureElement={measureElement}
                       level={treeMeta === undefined ? undefined : treeMeta.depth + 1}
                       expanded={treeExpandable ? treeExpanded : undefined}
                       selected={selectable ? selectedSet.has(rowId) : undefined}

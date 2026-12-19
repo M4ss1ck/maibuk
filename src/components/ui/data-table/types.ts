@@ -46,4 +46,5 @@ export interface DataTableProps<Row> {
   hasChildren?: (row: Row) => boolean;
   onExpand?: (id: RowId) => void;
   onRowAction?: (row: Row) => void;
+  showMore?: { label: string; onPress: () => void };
 }
