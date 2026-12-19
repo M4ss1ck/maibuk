@@ -1,3 +1,4 @@
+import { useDataTableViewStore } from "@/features/data-table/view-store";
 import { clearPluginApprovals } from "@/features/plugins/approvals";
 import { getPluginFileGrantStore } from "@/features/plugins/file-grants";
 import { clearKnownPlugins } from "@/features/plugins/known";
@@ -11,6 +12,7 @@ export interface ResetAllSettingsOptions {
   settings?: () => void;
   shortcuts?: () => void;
   approvals?: () => void;
+  tableViews?: () => void;
   known?: () => void;
   clearCredentials?: () => Promise<void>;
   clearFileGrants?: () => Promise<void>;
@@ -40,6 +42,7 @@ export async function resetAllSettings(options: ResetAllSettingsOptions = {}): P
     options.shortcuts ?? (() => useShortcutSettingsStore.getState().resetAllShortcuts());
   const clearApprovals = options.approvals ?? clearPluginApprovals;
   const clearKnown = options.known ?? clearKnownPlugins;
+  const clearTableViews = options.tableViews ?? (() => useDataTableViewStore.getState().clearAll());
   const clearCredentials = options.clearCredentials ?? clearPluginCredentials;
   const clearGrants = options.clearFileGrants ?? clearPluginFileGrants;
   const refreshPlugins =
@@ -50,6 +53,7 @@ export async function resetAllSettings(options: ResetAllSettingsOptions = {}): P
   resetShortcuts();
   clearApprovals();
   clearKnown();
+  clearTableViews();
   let credentialsError: unknown;
   let credentialsFailed = false;
   try {

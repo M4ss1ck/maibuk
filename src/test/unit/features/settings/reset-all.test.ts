@@ -35,6 +35,7 @@ import type {
   PluginStartReason,
 } from "@/features/plugins/types";
 import { voiceEligibleCommands } from "@/features/dictation/voice-commands";
+import { useDataTableViewStore } from "@/features/data-table/view-store";
 import { resetAllSettings } from "@/features/settings/reset-all";
 import { useSettingsStore } from "@/features/settings/store";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
@@ -161,6 +162,7 @@ async function setup(): Promise<Harness> {
 
 beforeEach(() => {
   localStorage.clear();
+  useDataTableViewStore.setState({ views: {} });
   useSettingsStore.setState({ appFontSize: 16, pluginDevelopmentMode: false, language: "en" });
   useShortcutSettingsStore.setState((state) => ({
     shortcuts: { ...state.shortcuts, custom: {}, voice: {} },
@@ -261,6 +263,19 @@ describe("resetAllSettings", () => {
     await expect(grants.list(GUIDE)).resolves.toEqual([]);
   });
 
+  it("clears every stored Table View", async () => {
+    const store = useDataTableViewStore.getState();
+    store.setView("settings.backups", { density: "compact" });
+    store.setView("plugin.tracer.report", { density: "compact" });
+
+    await resetAllSettings({
+      stopPlugins: () => {},
+      refreshPlugins: async () => {},
+    });
+
+    expect(useDataTableViewStore.getState().views).toEqual({});
+  });
+
   it("erases every user-modified Plugin category while Plugin Library data stays", async () => {
     mockGetDatabase.mockResolvedValue(await createTestDatabase());
 
@@ -314,6 +329,7 @@ describe("resetAllSettings", () => {
     const shortcuts = vi.fn();
     const approvals = vi.fn();
     const known = vi.fn();
+    const tableViews = vi.fn();
     const stopPlugins = vi.fn();
     const refreshPlugins = vi.fn(async () => {});
 
@@ -324,6 +340,7 @@ describe("resetAllSettings", () => {
         shortcuts,
         approvals,
         known,
+        tableViews,
         stopPlugins,
         refreshPlugins,
       })
@@ -334,6 +351,7 @@ describe("resetAllSettings", () => {
     expect(shortcuts).toHaveBeenCalledTimes(1);
     expect(approvals).toHaveBeenCalledTimes(1);
     expect(known).toHaveBeenCalledTimes(1);
+    expect(tableViews).toHaveBeenCalledTimes(1);
     expect(refreshPlugins).toHaveBeenCalledTimes(1);
   });
 

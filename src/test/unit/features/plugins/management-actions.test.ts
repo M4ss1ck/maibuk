@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useDataTableViewStore } from "@/features/data-table/view-store";
 import {
   PLUGIN_APPROVALS_STORAGE_KEY,
   getPluginApproval,
@@ -67,6 +68,7 @@ const PERMISSIONS: PluginManifest["permissions"] = {
 
 beforeEach(() => {
   localStorage.clear();
+  useDataTableViewStore.setState({ views: {} });
   vi.mocked(clearPluginStorage).mockClear();
   vi.mocked(getPluginDataSize).mockReset().mockResolvedValue(0);
   cancelPluginSystemNotifications.mockClear();
@@ -423,6 +425,24 @@ describe("Plugin management actions: remove", () => {
 
     await expect(grants.list("tracer")).resolves.toEqual([]);
     await expect(grants.list("echoes")).resolves.toMatchObject([{ name: "b.pdf" }]);
+  });
+
+  it("removal prunes this Plugin's Table Views and leaves other Tables' views alone", async () => {
+    const folder = pluginFolder({}, { id: "tracer", name: "Tracer" });
+    const dir = makeDirectory("web", [folder]);
+    const store = makeStore(dir.adapter);
+    await store.getState().refresh();
+    const views = useDataTableViewStore.getState();
+    views.setView("plugin.tracer.report", { density: "compact" });
+    views.setView("plugin.echoes.report", { density: "compact" });
+    views.setView("settings.backups", { density: "compact" });
+
+    await store.getState().remove("tracer", { deleteData: false });
+
+    expect(Object.keys(useDataTableViewStore.getState().views).sort()).toEqual([
+      "plugin.echoes.report",
+      "settings.backups",
+    ]);
   });
 
   it("lets a secret-store failure reject the removal, like the other removal steps", async () => {

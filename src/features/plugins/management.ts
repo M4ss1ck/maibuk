@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useDataTableViewStore } from "@/features/data-table/view-store";
 import {
   approveBuiltInCopy,
   approvePluginCopy,
@@ -865,6 +866,7 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
           for (const folder of folders) await directory.removeFolder(folder);
         }
         removePluginApproval(pluginId);
+        useDataTableViewStore.getState().removePluginTables(pluginId);
         withdrawNotice(pluginId, ["changed", "available"]);
         markPluginRemoved(pluginId);
         await getPluginSecretStore()?.clearPlugin(pluginId);
