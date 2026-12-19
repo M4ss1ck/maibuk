@@ -219,7 +219,9 @@ describe("DataTable selection", () => {
     expect(screen.getByRole("checkbox", { name: "Select all rows on this page" })).toBeChecked();
 
     const offer = screen.getByRole("button", { name: "Select all 3 matching" });
-    offer.focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(offer).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(bar).toHaveTextContent("All 3 matching selected");
@@ -229,7 +231,12 @@ describe("DataTable selection", () => {
 
     const archive = within(bar).getByRole("button", { name: "Archive" });
     expect(archive).toHaveAttribute("data-command-exempt", COMMAND_EXEMPT);
-    archive.focus();
+    await user.tab();
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(archive).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(onAction).toHaveBeenCalledWith({
@@ -284,7 +291,9 @@ describe("DataTable selection", () => {
     const deleteButton = within(bar).getByRole("button", { name: "Delete" });
     expect(deleteButton.className).toContain("bg-destructive");
     expect(deleteButton).toHaveAttribute("data-command-exempt", COMMAND_EXEMPT);
-    deleteButton.focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(deleteButton).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(onAction).not.toHaveBeenCalled();
@@ -310,7 +319,8 @@ describe("DataTable selection", () => {
 
     const clear = screen.getByRole("button", { name: "Clear selection" });
     expect(clear).toHaveAttribute("data-command-exempt", COMMAND_EXEMPT);
-    clear.focus();
+    await user.tab({ shift: true });
+    expect(clear).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(screen.queryByRole("region", { name: "Selection actions" })).not.toBeInTheDocument();
@@ -343,14 +353,24 @@ describe("DataTable selection", () => {
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
+    await user.tab();
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    expect(search).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
-    next.focus();
+    expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Gamma", "Delta"]);
 
     const previous = screen.getByRole("button", { name: "Previous" });
-    previous.focus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(previous).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
@@ -368,7 +388,8 @@ describe("DataTable selection", () => {
     expect(bodyRows(grid)[0]).toHaveAttribute("aria-selected", "true");
     expect(bodyRows(grid)[1]).toHaveAttribute("aria-selected", "true");
 
-    next.focus();
+    await user.tab();
+    expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(firstTextColumnTexts(grid)).toEqual(["Gamma", "Delta"]);
     expect(bodyRows(grid)[0]).toHaveAttribute("aria-selected", "false");
@@ -386,23 +407,39 @@ describe("DataTable selection", () => {
     renderTable({ rows, pageSize: 2 });
     const grid = await findGrid();
 
+    await user.tab();
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    expect(search).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
-    next.focus();
+    expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
-    const search = screen.getByRole("searchbox", { name: "Search" });
-    search.focus();
+    await user.tab();
+    expect(search).toHaveFocus();
     await user.type(search, "a");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
-    next.focus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(cellAt(grid, 0, 0)).toHaveFocus();
+    await user.keyboard("{ArrowUp}{ArrowRight}");
     const nameHeader = headerCells(grid)[1] as HTMLElement;
-    nameHeader.focus();
+    expect(nameHeader).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);

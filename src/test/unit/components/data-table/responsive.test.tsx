@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "@/components/ui/data-table/DataTable";
@@ -325,26 +325,29 @@ describe("DataTable row Item Menu", () => {
     await user.click(trigger);
 
     const menu = await screen.findByRole("menu", { name: "Row actions" });
-    await user.click(within(menu).getByRole("menuitem", { name: "Open" }));
+    const openItem = within(menu).getByRole("menuitem", { name: "Open" });
+    for (let step = 0; step < 10 && document.activeElement !== openItem; step += 1) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(openItem).toHaveFocus();
+    await user.keyboard("{Enter}");
     expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("opens from the ContextMenu key and a right click on a body cell", async () => {
+    const user = userEvent.setup();
     renderTable({ rowActions: rowActionsWith() });
     const grid = await findGrid();
+    await focusFirstCell(user);
     const cell = cellAt(grid, 0, 0);
-    cell.focus();
+    expect(cell).toHaveFocus();
 
-    act(() => {
-      fireEvent.keyDown(cell, { key: "ContextMenu" });
-    });
+    await user.keyboard("{ContextMenu}");
     await screen.findByRole("menu", { name: "Row actions" });
-    act(() => {
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    });
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 
-    fireEvent.contextMenu(cell);
+    await user.pointer({ keys: "[MouseRight]", target: cell });
     await screen.findByRole("menu", { name: "Row actions" });
   });
 

@@ -267,7 +267,9 @@ describe("DataTable destructive bulk confirmation", () => {
     const bar = screen.getByRole("region", { name: "Selection actions" });
     expect(bar).toHaveTextContent("2 selected");
     const deleteButton = within(bar).getByRole("button", { name: "Delete" });
-    deleteButton.focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(deleteButton).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(onDelete).not.toHaveBeenCalled();
@@ -308,13 +310,20 @@ describe("DataTable destructive bulk confirmation", () => {
     await user.keyboard(" ");
 
     const offer = screen.getByRole("button", { name: "Select all 3 matching" });
-    offer.focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(offer).toHaveFocus();
     await user.keyboard("{Enter}");
     const bar = screen.getByRole("region", { name: "Selection actions" });
     expect(bar).toHaveTextContent("All 3 matching selected");
 
     const deleteButton = within(bar).getByRole("button", { name: "Delete" });
-    deleteButton.focus();
+    await user.tab();
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(deleteButton).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(bar).toHaveTextContent("Delete 3 rows?");
     const confirm = within(bar).getByRole("button", { name: "Confirm" });
@@ -343,7 +352,9 @@ describe("DataTable destructive bulk confirmation", () => {
 
     const bar = screen.getByRole("region", { name: "Selection actions" });
     const deleteButton = within(bar).getByRole("button", { name: "Delete" });
-    deleteButton.focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(deleteButton).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(within(bar).getByRole("button", { name: "Confirm" })).toHaveFocus();
 
@@ -375,7 +386,9 @@ describe("DataTable destructive bulk confirmation", () => {
 
     const bar = screen.getByRole("region", { name: "Selection actions" });
     const archive = within(bar).getByRole("button", { name: "Archive" });
-    archive.focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(archive).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(onArchive).toHaveBeenCalledTimes(1);

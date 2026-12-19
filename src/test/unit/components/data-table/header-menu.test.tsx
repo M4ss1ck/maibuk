@@ -152,17 +152,48 @@ async function openMenuWithArrowDown(
   return header;
 }
 
-async function chooseMenuItem(
+async function focusMenuItem(
   user: ReturnType<typeof userEvent.setup>,
   name: string
-): Promise<void> {
+): Promise<HTMLElement> {
   const entry = await screen.findByRole("menuitem", { name });
   for (let step = 0; step < 20 && document.activeElement !== entry; step += 1) {
     await user.keyboard("{ArrowDown}");
   }
+  return entry;
+}
+
+async function chooseMenuItem(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string
+): Promise<void> {
+  const entry = await focusMenuItem(user, name);
   expect(entry).toHaveFocus();
   await user.keyboard("{Enter}");
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+}
+
+async function reopenMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  header: HTMLElement
+): Promise<void> {
+  await waitFor(() => expect(header).toHaveFocus());
+  await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+  const menu = await screen.findByRole("menu");
+  await waitFor(() => {
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.some((item) => item === document.activeElement)).toBe(true);
+  });
+}
+
+async function pressDisabledMenuItem(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string
+): Promise<void> {
+  const entry = await focusMenuItem(user, name);
+  if (document.activeElement !== entry) return;
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("menu")).toBeInTheDocument();
 }
 
 beforeEach(() => {
@@ -288,7 +319,7 @@ describe("DataTable header sorting and column menu", () => {
 
     const hide = within(menu).getByRole("menuitem", { name: "Hide" });
     expect(hide).toHaveAttribute("aria-disabled", "true");
-    await user.click(hide);
+    await pressDisabledMenuItem(user, "Hide");
 
     expect(headerCells(grid).map(headerLabel)).toEqual(["Tag"]);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.hiddenColumns).toEqual([
@@ -310,6 +341,142 @@ describe("DataTable header sorting and column menu", () => {
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
       name: 176,
     });
+  });
+
+  it("sorts ascending and descending and clears the sort from the menu", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    const header = await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Sort ascending");
+    expect(firstColumnTexts(grid)).toEqual(["Alice", "Bob", "Charlie"]);
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+
+    await reopenMenu(user, header);
+    await chooseMenuItem(user, "Sort descending");
+    expect(firstColumnTexts(grid)).toEqual(["Charlie", "Bob", "Alice"]);
+    expect(header).toHaveAttribute("aria-sort", "descending");
+
+    await reopenMenu(user, header);
+    await chooseMenuItem(user, "Clear sort");
+    expect(firstColumnTexts(grid)).toEqual(["Charlie", "Alice", "Bob"]);
+    expect(header).not.toHaveAttribute("aria-sort");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort).toEqual([]);
+  });
+
+  it("keeps Clear sort a no-op when the column is not sorted", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Clear sort");
+
+    expect(firstColumnTexts(grid)).toEqual(["Charlie", "Alice", "Bob"]);
+    expect(headerCells(grid)[0]).not.toHaveAttribute("aria-sort");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort ?? []).toEqual([]);
+  });
+
+  it("moves a column left through the store", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 1);
+
+    await chooseMenuItem(user, "Move left");
+
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Size", "Name", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toEqual([
+      "size",
+      "name",
+      "tag",
+    ]);
+  });
+
+  it("disables Move left on the first column and Move right on the last", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+    const firstMenu = await screen.findByRole("menu");
+    const moveLeft = within(firstMenu).getByRole("menuitem", { name: "Move left" });
+    expect(moveLeft).toHaveAttribute("aria-disabled", "true");
+    await pressDisabledMenuItem(user, "Move left");
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    const headers = headerCells(grid);
+    await waitFor(() => expect(headers[0]).toHaveFocus());
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(headers[2]).toHaveFocus();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    const lastMenu = await screen.findByRole("menu");
+    const moveRight = within(lastMenu).getByRole("menuitem", { name: "Move right" });
+    expect(moveRight).toHaveAttribute("aria-disabled", "true");
+    await pressDisabledMenuItem(user, "Move right");
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+  });
+
+  it("pins a column right, moving it last with a sticky right offset", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Pin right");
+
+    const headers = headerCells(grid);
+    expect(headers.map(headerLabel)).toEqual(["Size", "Tag", "Name"]);
+    expect(headers[2]?.style.position).toBe("sticky");
+    expect(headers[2]?.style.right).toBe("0px");
+    const lastCell = within(bodyRows(grid)[0] as HTMLElement).getAllByRole("gridcell")[2];
+    expect(lastCell).toHaveTextContent("Charlie");
+    expect(lastCell?.style.position).toBe("sticky");
+    expect(lastCell?.style.right).toBe("0px");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      name: "right",
+    });
+  });
+
+  it("unpins a right-pinned column back to the center", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, { pinnedColumns: { size: "right" } });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 2);
+
+    await chooseMenuItem(user, "Unpin");
+
+    const headers = headerCells(grid);
+    expect(headers.map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(headers[1]?.style.position).toBe("");
+    expect(headers[1]?.style.right).toBe("");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({});
+  });
+
+  it("narrows a column by 16 pixels and stops at the 48 px minimum", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, { columnWidths: { name: 80 } });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    const header = await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Narrower");
+    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(64);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: 64,
+    });
+
+    await reopenMenu(user, header);
+    await chooseMenuItem(user, "Narrower");
+    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
+
+    await reopenMenu(user, header);
+    await chooseMenuItem(user, "Narrower");
+    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
   });
 
   it("opens the menu from the visible trigger button with Enter", async () => {

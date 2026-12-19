@@ -347,7 +347,13 @@ describe("DataTable search, filters, and chips", () => {
     expect(firstColumnTexts(grid)).toEqual(["Cancion"]);
 
     const clearAll = screen.getByRole("button", { name: "Clear all" });
-    clearAll.focus();
+    await user.tab();
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    expect(search).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(clearAll).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(firstColumnTexts(grid)).toEqual(["Canción", "Cancion", "Other"]);
@@ -368,7 +374,11 @@ describe("DataTable search, filters, and chips", () => {
 
     expect(screen.getByText("No rows match")).toBeInTheDocument();
     const clear = screen.getByRole("button", { name: "Clear filters" });
-    clear.focus();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(clear).toHaveFocus();
     await user.keyboard("{Enter}");
 
     expect(screen.queryByText("No rows match")).not.toBeInTheDocument();
