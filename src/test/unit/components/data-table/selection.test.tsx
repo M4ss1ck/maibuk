@@ -350,7 +350,7 @@ describe("DataTable selection", () => {
     const grid = await findGrid();
 
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous" })).toHaveAttribute("aria-disabled", "true");
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
     await user.tab();
@@ -359,25 +359,25 @@ describe("DataTable selection", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
     expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Gamma", "Delta"]);
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
     const previous = screen.getByRole("button", { name: "Previous" });
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await user.tab({ shift: true });
     expect(previous).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await user.tab({ shift: true });
     expect(cellAt(grid, 0, 0)).toHaveFocus();
     await user.keyboard("{ArrowUp}");
     expect(headerCells(grid)[0]).toHaveFocus();
@@ -388,6 +388,7 @@ describe("DataTable selection", () => {
     expect(bodyRows(grid)[0]).toHaveAttribute("aria-selected", "true");
     expect(bodyRows(grid)[1]).toHaveAttribute("aria-selected", "true");
 
+    await user.tab();
     await user.tab();
     expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -413,12 +414,16 @@ describe("DataTable selection", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
     expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
-    await user.tab();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
     expect(search).toHaveFocus();
     await user.type(search, "a");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
@@ -428,14 +433,13 @@ describe("DataTable selection", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
 
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
     expect(cellAt(grid, 0, 0)).toHaveFocus();
     await user.keyboard("{ArrowUp}{ArrowRight}");
     const nameHeader = headerCells(grid)[1] as HTMLElement;

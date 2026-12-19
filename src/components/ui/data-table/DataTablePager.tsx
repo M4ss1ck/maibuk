@@ -21,9 +21,9 @@ export function DataTablePager({ page, pageCount, onPageChange }: DataTablePager
         size="sm"
         variant="secondary"
         data-command-exempt={COMMAND_EXEMPT}
-        disabled={page <= 1}
-        onClick={() => onPageChange(page - 1)}
-        className="pointer-coarse:min-h-10"
+        aria-disabled={page <= 1}
+        onClick={() => page > 1 && onPageChange(page - 1)}
+        className="pointer-coarse:min-h-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       >
         {t("dataTable.pagerPrevious")}
       </Button>
@@ -33,9 +33,9 @@ export function DataTablePager({ page, pageCount, onPageChange }: DataTablePager
         size="sm"
         variant="secondary"
         data-command-exempt={COMMAND_EXEMPT}
-        disabled={page >= pageCount}
-        onClick={() => onPageChange(page + 1)}
-        className="pointer-coarse:min-h-10"
+        aria-disabled={page >= pageCount}
+        onClick={() => page < pageCount && onPageChange(page + 1)}
+        className="pointer-coarse:min-h-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       >
         {t("dataTable.pagerNext")}
       </Button>
