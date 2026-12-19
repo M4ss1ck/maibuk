@@ -156,6 +156,7 @@ async function focusFirstGridCell(user: ReturnType<typeof userEvent.setup>): Pro
   await user.tab();
   await user.tab();
   await user.tab();
+  await user.tab();
   return document.activeElement as HTMLElement;
 }
 
@@ -202,6 +203,7 @@ describe("DataTable selection", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     expect(cellAt(grid, 0, 0)).toHaveFocus();
 
     await user.keyboard("{ArrowUp}");
@@ -233,6 +235,7 @@ describe("DataTable selection", () => {
     expect(archive).toHaveAttribute("data-command-exempt", COMMAND_EXEMPT);
     await user.tab();
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveFocus();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();
@@ -363,6 +366,7 @@ describe("DataTable selection", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
     expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -418,6 +422,7 @@ describe("DataTable selection", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     const next = screen.getByRole("button", { name: "Next" });
     expect(next).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -427,11 +432,13 @@ describe("DataTable selection", () => {
     await user.tab({ shift: true });
     await user.tab({ shift: true });
     await user.tab({ shift: true });
+    await user.tab({ shift: true });
     expect(search).toHaveFocus();
     await user.type(search, "a");
     expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
     expect(firstTextColumnTexts(grid)).toEqual(["Alpha", "Beta"]);
 
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

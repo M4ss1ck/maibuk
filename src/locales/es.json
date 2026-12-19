@@ -2988,6 +2988,7 @@
     "filtersActive_other": "Filtros, {{count}} activos",
     "clearFilters": "Quitar filtros",
     "clearAll": "Quitar todos",
+    "resetView": "Restablecer vista",
     "filterChip": "{{column}}: {{summary}}",
     "removeFilter": "Quitar filtro de {{column}}",
     "rowCount": "{{shown}} de {{total}} filas",

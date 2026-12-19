@@ -188,6 +188,7 @@ async function focusFirstCell(user: ReturnType<typeof userEvent.setup>): Promise
   await user.tab();
   await user.tab();
   await user.tab();
+  await user.tab();
 }
 
 beforeEach(() => {

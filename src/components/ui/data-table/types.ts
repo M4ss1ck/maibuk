@@ -36,4 +36,5 @@ export interface DataTableProps<Row> {
   bulkActions?: readonly DataTableBulkAction[];
   pageSize?: number;
   rowActions?: (row: Row) => ItemAction[];
+  onExport?: (csv: string) => void;
 }

@@ -2963,6 +2963,7 @@
     "filtersActive_other": "Filters, {{count}} active",
     "clearFilters": "Clear filters",
     "clearAll": "Clear all",
+    "resetView": "Reset view",
     "filterChip": "{{column}}: {{summary}}",
     "removeFilter": "Remove filter for {{column}}",
     "rowCount": "{{shown}} of {{total}} rows",

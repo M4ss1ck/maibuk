@@ -137,6 +137,7 @@ async function focusHeader(
   await user.tab();
   await user.tab();
   await user.tab();
+  await user.tab();
   await user.keyboard("{ArrowUp}");
   for (let step = 0; step < columnIndex; step += 1) await user.keyboard("{ArrowRight}");
   const header = headerCells(grid)[columnIndex];
@@ -176,6 +177,7 @@ async function startResize(
 }
 
 async function focusFirstGridCell(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.tab();
   await user.tab();
   await user.tab();
   await user.tab();
@@ -305,6 +307,7 @@ describe("DataTable destructive bulk confirmation", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     await user.keyboard("{ArrowUp}");
     expect(headerCells(grid)[0]).toHaveFocus();
     await user.keyboard(" ");
@@ -320,6 +323,7 @@ describe("DataTable destructive bulk confirmation", () => {
     const deleteButton = within(bar).getByRole("button", { name: "Delete" });
     await user.tab();
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveFocus();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

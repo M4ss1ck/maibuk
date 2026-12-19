@@ -319,6 +319,7 @@ describe("DataTable search, filters, and chips", () => {
     expect(firstColumnTexts(grid)).toEqual(["Other"]);
 
     await user.tab();
+    await user.tab();
     const remove = screen.getByRole("button", { name: "Remove filter for Name" });
     expect(remove).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -353,6 +354,7 @@ describe("DataTable search, filters, and chips", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     expect(clearAll).toHaveFocus();
     await user.keyboard("{Enter}");
 
@@ -374,6 +376,7 @@ describe("DataTable search, filters, and chips", () => {
 
     expect(screen.getByText("No rows match")).toBeInTheDocument();
     const clear = screen.getByRole("button", { name: "Clear filters" });
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

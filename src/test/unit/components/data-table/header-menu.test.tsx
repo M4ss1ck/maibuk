@@ -129,6 +129,7 @@ async function focusHeader(
   await user.tab();
   await user.tab();
   await user.tab();
+  await user.tab();
   await user.keyboard("{ArrowUp}");
   for (let step = 0; step < columnIndex; step += 1) await user.keyboard("{ArrowRight}");
   const header = headerCells(grid)[columnIndex];
