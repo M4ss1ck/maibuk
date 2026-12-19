@@ -8,9 +8,22 @@
     "loading": "Loading Maibuk"
   },
   "commands": {
+    "settingsBackup": {
+      "restore": "Restore backup",
+      "delete": "Delete backup"
+    },
     "symbolItem": {
       "insert": "Insert this symbol",
       "copy": "Copy this symbol"
+    },
+    "dataTable": {
+      "focusFilter": "Focus filter",
+      "selectAll": "Select all rows",
+      "clearSelection": "Clear selection",
+      "toggleDensity": "Toggle density",
+      "export": "Export as CSV",
+      "resetView": "Reset view",
+      "openColumnMenu": "Open column menu"
     },
     "noteItem": {
       "togglePinned": "Pin or unpin note"
@@ -1783,6 +1796,7 @@
       "ephemeral": "Ephemeral",
       "commandPalette": "Command palette",
       "settings": "Settings",
+      "dataTable": "Data Table",
       "focus": "Focus",
       "plugins": "Plugins"
     },
@@ -2027,9 +2041,6 @@
     "selectRow": "Select backup from {{date}}",
     "selectedCount_one": "{{count}} item is selected",
     "selectedCount_other": "{{count}} items are selected",
-    "deleteSelectedTitle": "Delete backups",
-    "deleteSelectedConfirm_one": "Delete {{count}} backup? This cannot be undone.",
-    "deleteSelectedConfirm_other": "Delete {{count}} backups? This cannot be undone.",
     "deletedCount_one": "{{count}} backup deleted",
     "deletedCount_other": "{{count}} backups deleted",
     "deleteSomeFailed_one": "{{count}} backup could not be deleted. It is still selected.",
@@ -2953,6 +2964,7 @@
     "filtersActive_other": "Filters, {{count}} active",
     "clearFilters": "Clear filters",
     "clearAll": "Clear all",
+    "resetView": "Reset view",
     "filterChip": "{{column}}: {{summary}}",
     "removeFilter": "Remove filter for {{column}}",
     "rowCount": "{{shown}} of {{total}} rows",

@@ -24,6 +24,7 @@ export const CORE_CONTEXTS = [
   "image",
   "footnoteItem",
   "symbolItem",
+  "dataTable",
   "commandPalette",
   "settings",
   "pluginPage",
@@ -1084,6 +1085,52 @@ export const COMMANDS = {
     defaults: [["Mod+c"]],
   },
 
+  "dataTable.focusFilter": {
+    labelKey: "commands.dataTable.focusFilter",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "dataTable.selectAll": {
+    labelKey: "commands.dataTable.selectAll",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "dataTable.clearSelection": {
+    labelKey: "commands.dataTable.clearSelection",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "dataTable.toggleDensity": {
+    labelKey: "commands.dataTable.toggleDensity",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "dataTable.export": {
+    labelKey: "commands.dataTable.export",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "dataTable.resetView": {
+    labelKey: "commands.dataTable.resetView",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "dataTable.openColumnMenu": {
+    labelKey: "commands.dataTable.openColumnMenu",
+    contexts: ["dataTable"],
+    defaults: [],
+  },
+  "settings.restoreBackup": {
+    labelKey: "commands.settingsBackup.restore",
+    contexts: ["settings"],
+    defaults: [],
+  },
+  "settings.deleteBackup": {
+    labelKey: "commands.settingsBackup.delete",
+    contexts: ["settings"],
+    defaults: [],
+  },
+
   "canvasNode.connect": { labelKey: "canvas.connectTo", contexts: ["canvasNode"], defaults: [] },
   "canvasNode.toggleLock": {
     labelKey: "canvas.toggleItemLock",
@@ -2129,7 +2176,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
   "/canvas/:canvasId": ["canvas", "canvasNode", "editor", "symbolItem", "commandPalette"],
   "/ephemeral": ["ephemeral", "editor", "image", "footnoteItem", "symbolItem", "commandPalette"],
   "/metrics": ["commandPalette"],
-  "/settings": ["settings", "commandPalette"],
+  "/settings": ["settings", "dataTable", "commandPalette"],
   "/plugin/:pluginId/:pageId": ["pluginPage", "commandPalette"],
   "/embed": [],
   "/book/:bookId": [
@@ -2175,6 +2222,7 @@ export const SHORTCUT_SECTIONS = [
     contexts: ["commandPalette"],
   },
   { id: "settings", labelKey: "shortcuts.sections.settings", contexts: ["settings"] },
+  { id: "dataTable", labelKey: "shortcuts.sections.dataTable", contexts: ["dataTable"] },
   { id: "focus", labelKey: "shortcuts.sections.focus", contexts: [] },
   { id: "plugins", labelKey: "shortcuts.sections.plugins", contexts: ["pluginPage"] },
 ] as const satisfies readonly {

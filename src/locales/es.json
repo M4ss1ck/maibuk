@@ -8,9 +8,22 @@
     "loading": "Cargando Maibuk"
   },
   "commands": {
+    "settingsBackup": {
+      "restore": "Restaurar copia de seguridad",
+      "delete": "Eliminar copia de seguridad"
+    },
     "symbolItem": {
       "insert": "Insertar este símbolo",
       "copy": "Copiar este símbolo"
+    },
+    "dataTable": {
+      "focusFilter": "Enfocar filtro",
+      "selectAll": "Seleccionar todas las filas",
+      "clearSelection": "Quitar selección",
+      "toggleDensity": "Alternar densidad",
+      "export": "Exportar como CSV",
+      "resetView": "Restablecer vista",
+      "openColumnMenu": "Abrir menú de columnas"
     },
     "noteItem": {
       "togglePinned": "Fijar o desfijar la nota"
@@ -1802,6 +1815,7 @@
       "ephemeral": "Efímero",
       "commandPalette": "Paleta de comandos",
       "settings": "Configuración",
+      "dataTable": "Tabla de datos",
       "focus": "Foco",
       "plugins": "Plugins"
     },
@@ -2052,9 +2066,6 @@
     "selectRow": "Seleccionar copia de seguridad del {{date}}",
     "selectedCount_one": "{{count}} elemento seleccionado",
     "selectedCount_other": "{{count}} elementos seleccionados",
-    "deleteSelectedTitle": "Eliminar copias de seguridad",
-    "deleteSelectedConfirm_one": "¿Eliminar {{count}} copia de seguridad? No se puede deshacer.",
-    "deleteSelectedConfirm_other": "¿Eliminar {{count}} copias de seguridad? No se puede deshacer.",
     "deletedCount_one": "{{count}} copia de seguridad eliminada",
     "deletedCount_other": "{{count}} copias de seguridad eliminadas",
     "deleteSomeFailed_one": "No se pudo eliminar {{count}} copia de seguridad. Sigue seleccionada.",
@@ -2978,6 +2989,7 @@
     "filtersActive_other": "Filtros, {{count}} activos",
     "clearFilters": "Quitar filtros",
     "clearAll": "Quitar todos",
+    "resetView": "Restablecer vista",
     "filterChip": "{{column}}: {{summary}}",
     "removeFilter": "Quitar filtro de {{column}}",
     "rowCount": "{{shown}} de {{total}} filas",

@@ -89,6 +89,7 @@ vi.mock("@/lib/platform", () => ({
   getFileSystem: vi.fn(async () => ({})),
   BACKUP_DIRECTORY_NOT_APPROVED: "BACKUP_DIRECTORY_NOT_APPROVED",
   createBackup: vi.fn(async () => ({
+    listBackups: async () => [],
     listBackupsPage: async () => ({
       entries: [],
       totalCount: 0,

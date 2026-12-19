@@ -194,6 +194,7 @@ describe("DataTable grid", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     expect(cellAt(grid, 0, 0)).toHaveFocus();
 
     await user.tab();
@@ -204,6 +205,7 @@ describe("DataTable grid", () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();
@@ -250,6 +252,7 @@ describe("DataTable grid", () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

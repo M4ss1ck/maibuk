@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { SlidersHorizontal, X } from "lucide-react";
@@ -50,6 +50,8 @@ interface DataTableToolbarProps<Row> {
   rows: readonly Row[];
   filter: FilterModel;
   onFilterChange: (filter: FilterModel) => void;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
+  onResetView?: () => void;
 }
 
 export function DataTableToolbar<Row>({
@@ -57,6 +59,8 @@ export function DataTableToolbar<Row>({
   rows,
   filter,
   onFilterChange,
+  searchInputRef,
+  onResetView,
 }: DataTableToolbarProps<Row>) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -123,6 +127,7 @@ export function DataTableToolbar<Row>({
     <div className="mb-2 grid gap-2">
       <div className="flex items-center gap-2">
         <input
+          ref={searchInputRef}
           type="search"
           aria-label={t("dataTable.search")}
           placeholder={t("dataTable.searchPlaceholder")}
@@ -154,6 +159,15 @@ export function DataTableToolbar<Row>({
             </Dialog>
           </Popover>
         </DialogTrigger>
+        {onResetView === undefined ? null : (
+          <button
+            type="button"
+            onClick={onResetView}
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:h-11"
+          >
+            {t("dataTable.resetView")}
+          </button>
+        )}
       </div>
 
       {count > 0 ? (

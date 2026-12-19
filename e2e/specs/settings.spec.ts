@@ -475,3 +475,84 @@ test.describe("Settings screens", () => {
     await capture(page, "settings-06-advanced");
   });
 });
+
+test.describe("Backups Data Table @wf:settings-backups-data-table", () => {
+  test("Create Backup Now lists a Manual row; Date sort, Manual filter, persistence, and Reset view work by keyboard", async ({
+    page,
+  }) => {
+    const main = settingsMain(page);
+    const byName = (scope: Page | ReturnType<Page["locator"]>, name: string) =>
+      scope.getByRole("button", { name, exact: true });
+    const grid = main.getByRole("grid", { name: "Backups" });
+    const dailyRow = grid.getByRole("row").filter({ hasText: "Daily" });
+    const manualRow = grid.getByRole("row").filter({ hasText: "Manual" });
+    const dateHeader = grid.getByRole("columnheader", { name: "Date" });
+
+    await openSettings(page);
+    await expect
+      .poll(
+        async () => {
+          if ((await dailyRow.count()) > 0) return true;
+          await page.reload();
+          await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+          return (await dailyRow.count()) > 0;
+        },
+        { timeout: 20_000 }
+      )
+      .toBe(true);
+
+    await tabTo(page, byName(main, "Create Backup Now"), { max: 200 });
+    await page.keyboard.press("Enter");
+    await expect(manualRow).toHaveCount(1);
+    await expect(dailyRow).toHaveCount(1);
+
+    await tabTo(page, grid.getByRole("gridcell").first(), { max: 200 });
+    await pressUntilFocused(page, "ArrowUp", grid.getByRole("columnheader").first(), { max: 6 });
+    await pressUntilFocused(page, "ArrowRight", dateHeader, { max: 6 });
+    await page.keyboard.press("Alt+ArrowDown");
+    const menu = page.getByRole("menu", { name: "Column options for Date" });
+    await expect(menu).toBeVisible();
+    await pressUntilFocused(
+      page,
+      "ArrowDown",
+      menu.getByRole("menuitem", { name: "Sort ascending" }),
+      { max: 6 }
+    );
+    await page.keyboard.press("Enter");
+    await expect(dateHeader).toHaveAttribute("aria-sort", "ascending");
+    await expect(grid.getByRole("row").nth(1)).toContainText("Daily");
+    await expect(grid.getByRole("row").nth(2)).toContainText("Manual");
+
+    await tabTo(page, byName(main, "Filters"), { max: 12, backwards: true });
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Filters" });
+    await expect(dialog).toBeVisible();
+    const triggerList = dialog.getByRole("listbox", { name: "Trigger" });
+    await tabTo(page, triggerList.getByRole("option").first(), { max: 12 });
+    await pressUntilFocused(
+      page,
+      "ArrowDown",
+      triggerList.getByRole("option", { name: /manual/i }),
+      {
+        max: 6,
+      }
+    );
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(manualRow).toBeVisible();
+    await expect(dailyRow).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(manualRow).toBeVisible();
+    await expect(dailyRow).toHaveCount(0);
+    await expect(dateHeader).toHaveAttribute("aria-sort", "ascending");
+
+    await tabTo(page, byName(main, "Reset view"), { max: 200 });
+    await page.keyboard.press("Enter");
+    await expect(dailyRow).toBeVisible();
+    await expect(manualRow).toBeVisible();
+    await expect(dateHeader).not.toHaveAttribute("aria-sort", "ascending");
+  });
+});
