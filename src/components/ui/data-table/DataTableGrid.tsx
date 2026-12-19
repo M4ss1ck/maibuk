@@ -3,12 +3,20 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, FocusEvent, ReactNode } from "react";
 import { useFocusRing, useKeyboard } from "react-aria";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronDown,
+  ChevronRight,
+  MoreHorizontal,
+} from "lucide-react";
 import { Checkbox, ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
 import { useItemContextMenu } from "@/hooks";
 import { useItemCommands } from "@/hooks/useItemCommands";
 import {
+  buildTree,
   canSort,
   cellValue,
   clearSelection,
@@ -16,6 +24,7 @@ import {
   emptySelection,
   exportCsv,
   filterRows,
+  flattenTree,
   formatCell,
   reconcileSelection,
   resolveSelectedIds,
@@ -151,6 +160,8 @@ interface GridCellProps {
   width: number;
   rowHeight: number;
   pin?: PinLayoutEntry;
+  indent?: number;
+  onActivate?: () => void;
   children: ReactNode;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
 }
@@ -163,11 +174,18 @@ function GridCell({
   width,
   rowHeight,
   pin,
+  indent,
+  onActivate,
   children,
   onFocusCell,
 }: GridCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
-  const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
+  const style: CSSProperties = {
+    width,
+    height: rowHeight - 1,
+    ...pinStyle(pin),
+    ...(indent === undefined ? {} : { paddingLeft: 8 + indent * 16 }),
+  };
   const interactiveProps = readOnly
     ? {}
     : {
@@ -178,12 +196,28 @@ function GridCell({
         },
       };
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a grid cell is handled by the grid keyboard handler.
     <div
       role={readOnly ? "cell" : "gridcell"}
       data-row-index={rowIndex}
       data-col-index={columnIndex}
       tabIndex={readOnly ? undefined : focused ? 0 : -1}
       {...interactiveProps}
+      onClick={
+        onActivate === undefined
+          ? undefined
+          : (event) => {
+              if (
+                event.target instanceof Element &&
+                event.target.closest(
+                  "button, input, textarea, select, a, [role='button'], [role='checkbox']"
+                ) !== null
+              ) {
+                return;
+              }
+              onActivate();
+            }
+      }
       className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap px-2 text-sm text-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
@@ -332,10 +366,16 @@ export default function DataTableGrid<Row>({
   manual = false,
   rowCount: totalRowCount,
   onRangeChange,
+  getParentId,
+  hasChildren,
+  onExpand,
+  onRowAction,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
   const locale = localeProp ?? i18n.language;
   const selectable = selectableProp && !readOnly;
+  const treeMode = getParentId !== undefined;
+  const [expandedIds, setExpandedIds] = useState<Set<RowId>>(() => new Set());
 
   const views = useDataTableViewStore((state) => state.views);
   const setView = useDataTableViewStore((state) => state.setView);
@@ -345,17 +385,38 @@ export default function DataTableGrid<Row>({
     [readOnly, views, tableId]
   );
   const filteredRows = useMemo(
-    () => (manual || readOnly ? [...rows] : filterRows([...rows], [...columns], view.filter)),
-    [manual, readOnly, rows, columns, view.filter]
+    () =>
+      treeMode || manual || readOnly ? [...rows] : filterRows([...rows], [...columns], view.filter),
+    [treeMode, manual, readOnly, rows, columns, view.filter]
   );
-  const { rows: displayedRows, columns: modelColumns } = useDataTableModel({
+  const treeRows = useMemo(() => {
+    if (!treeMode || getParentId === undefined) return null;
+    const nodes = buildTree([...rows], {
+      columns: [...columns],
+      getRowId,
+      getParentId,
+      sort: view.sort,
+      filter: view.filter,
+      locale,
+    });
+    return flattenTree(nodes, expandedIds);
+  }, [treeMode, getParentId, rows, columns, getRowId, view.sort, view.filter, locale, expandedIds]);
+  const treeRowsById = useMemo(
+    () => new Map((treeRows ?? []).map((entry) => [entry.id, entry])),
+    [treeRows]
+  );
+  const { rows: modelRows, columns: modelColumns } = useDataTableModel({
     columns,
-    rows: filteredRows,
+    rows: treeMode ? [] : filteredRows,
     getRowId,
     locale,
     view,
-    manualSorting: manual || readOnly,
+    manualSorting: manual || readOnly || treeMode,
   });
+  const displayedRows = useMemo(
+    () => (treeRows === null ? modelRows : treeRows.map((entry) => entry.row)),
+    [treeRows, modelRows]
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectionColumn = useMemo<DataTableModelColumn<Row>>(
     () => ({
@@ -393,6 +454,10 @@ export default function DataTableGrid<Row>({
   const visibleColumns = useMemo(
     () => (selectable ? [selectionColumn, ...renderedDataColumns] : renderedDataColumns),
     [selectable, selectionColumn, renderedDataColumns]
+  );
+  const firstDataColumnIndex = useMemo(
+    () => visibleColumns.findIndex((entry) => entry.column.id !== SELECTION_COLUMN_ID),
+    [visibleColumns]
   );
   const columnResize = useColumnResize({
     widthOf: (columnId) => visibleColumns.find((entry) => entry.column.id === columnId)?.width,
@@ -812,6 +877,17 @@ export default function DataTableGrid<Row>({
     setSelection((current) => toggleRow(reconcileSelection(current, liveRowIds), rowId));
   };
 
+  const toggleExpanded = (rowId: RowId) => {
+    const expanded = expandedIds.has(rowId);
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (expanded) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
+    if (!expanded) onExpand?.(rowId);
+  };
+
   const togglePageSelection = () => {
     if (pageRowIds.length === 0) return;
     setSelection((current) => {
@@ -931,6 +1007,61 @@ export default function DataTableGrid<Row>({
         event.continuePropagation();
         return;
       }
+      if (
+        treeMode &&
+        focusedRow !== undefined &&
+        focusedCell.columnIndex === firstDataColumnIndex &&
+        (key === "ArrowLeft" || key === "ArrowRight") &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        const treeMeta = treeRowsById.get(getRowId(focusedRow));
+        if (treeMeta !== undefined) {
+          const expandable = treeMeta.hasChildren || hasChildren?.(focusedRow) === true;
+          const expanded = expandable && expandedIds.has(treeMeta.id);
+          if (key === "ArrowRight") {
+            if (expandable && !expanded) {
+              event.preventDefault();
+              toggleExpanded(treeMeta.id);
+              return;
+            }
+            if (expandable && expanded) {
+              const nextRow = gridRows[focusedCell.rowIndex];
+              const nextMeta =
+                nextRow === undefined ? undefined : treeRowsById.get(getRowId(nextRow));
+              if (
+                nextMeta !== undefined &&
+                nextMeta.depth === treeMeta.depth + 1 &&
+                moveFocus(focusedCell.rowIndex + 1, focusedCell.columnIndex)
+              ) {
+                event.preventDefault();
+                return;
+              }
+            }
+          }
+          if (key === "ArrowLeft") {
+            if (expandable && expanded) {
+              event.preventDefault();
+              toggleExpanded(treeMeta.id);
+              return;
+            }
+            if (treeMeta.depth > 0) {
+              const parentId = getParentId?.(focusedRow) ?? null;
+              if (parentId !== null) {
+                const parentIndex = gridRows.findIndex((entry) => getRowId(entry) === parentId);
+                if (parentIndex !== -1) {
+                  if (moveFocus(parentIndex + 1, focusedCell.columnIndex)) {
+                    event.preventDefault();
+                  }
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
       if (key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown") {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
           event.continuePropagation();
@@ -962,6 +1093,17 @@ export default function DataTableGrid<Row>({
             cycleSort(column, event.shiftKey);
             return;
           }
+        }
+        if (
+          key === "Enter" &&
+          onRowAction !== undefined &&
+          focusedRow !== undefined &&
+          focusedCell.columnIndex < columnCount &&
+          visibleColumns[activeColumnIndex]?.column.id !== SELECTION_COLUMN_ID
+        ) {
+          event.preventDefault();
+          onRowAction(focusedRow);
+          return;
         }
         event.continuePropagation();
         return;
@@ -1250,6 +1392,10 @@ export default function DataTableGrid<Row>({
                   if (row === undefined) return null;
                   const rowIndex = virtualItem.index + 1;
                   const rowId = getRowId(row);
+                  const treeMeta = treeMode ? treeRowsById.get(rowId) : undefined;
+                  const treeExpandable =
+                    treeMeta !== undefined && (treeMeta.hasChildren || hasChildren?.(row) === true);
+                  const treeExpanded = treeExpandable && expandedIds.has(rowId);
                   return (
                     <DataTableRowMenu
                       key={rowId}
@@ -1257,6 +1403,8 @@ export default function DataTableGrid<Row>({
                       rowIndex={rowIndex}
                       rowHeight={rowHeight}
                       offset={virtualItem.start}
+                      level={treeMeta === undefined ? undefined : treeMeta.depth + 1}
+                      expanded={treeExpandable ? treeExpanded : undefined}
                       selected={selectable ? selectedSet.has(rowId) : undefined}
                       actions={rowActions === undefined ? undefined : rowActions(row)}
                       actionsLabel={t("dataTable.rowActions")}
@@ -1270,6 +1418,22 @@ export default function DataTableGrid<Row>({
                     >
                       {visibleColumns.map((entry, columnIndex) => {
                         const column = entry.column;
+                        const isSelectionCell = column.id === SELECTION_COLUMN_ID;
+                        const isTreeLeadCell =
+                          treeMeta !== undefined &&
+                          !isSelectionCell &&
+                          columnIndex === firstDataColumnIndex;
+                        const cellContent = isSelectionCell ? (
+                          <CellCheckbox
+                            checked={selectedSet.has(rowId)}
+                            label={t("dataTable.selectRow")}
+                            onChange={() => toggleRowSelection(rowId)}
+                          />
+                        ) : column.cell ? (
+                          column.cell(row)
+                        ) : (
+                          formatCell(column, cellValue(column, row), formatContext)
+                        );
                         return (
                           <GridCell
                             key={column.id}
@@ -1283,18 +1447,47 @@ export default function DataTableGrid<Row>({
                             width={entry.width}
                             rowHeight={rowHeight}
                             pin={pinLayout.get(column.id)}
+                            indent={isTreeLeadCell ? treeMeta?.depth : undefined}
+                            onActivate={
+                              onRowAction === undefined || isSelectionCell
+                                ? undefined
+                                : () => onRowAction(row)
+                            }
                             onFocusCell={handleCellFocus}
                           >
-                            {column.id === SELECTION_COLUMN_ID ? (
-                              <CellCheckbox
-                                checked={selectedSet.has(rowId)}
-                                label={t("dataTable.selectRow")}
-                                onChange={() => toggleRowSelection(rowId)}
-                              />
-                            ) : column.cell ? (
-                              column.cell(row)
+                            {isTreeLeadCell && treeMeta !== undefined ? (
+                              <span className="flex min-w-0 items-center gap-1">
+                                {treeExpandable ? (
+                                  <span
+                                    data-disclosure=""
+                                    aria-hidden="true"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      toggleExpanded(rowId);
+                                    }}
+                                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                                  >
+                                    {treeExpanded ? (
+                                      <ChevronDown className="h-4 w-4" />
+                                    ) : (
+                                      <ChevronRight className="h-4 w-4" />
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span
+                                    aria-hidden="true"
+                                    className="inline-flex h-4 w-4 shrink-0"
+                                  />
+                                )}
+                                <span className="truncate">{cellContent}</span>
+                                {treeExpandable && !treeExpanded && treeMeta.matchCount > 0 ? (
+                                  <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                                    {t("dataTable.matchCount", { count: treeMeta.matchCount })}
+                                  </span>
+                                ) : null}
+                              </span>
                             ) : (
-                              formatCell(column, cellValue(column, row), formatContext)
+                              cellContent
                             )}
                           </GridCell>
                         );

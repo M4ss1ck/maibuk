@@ -2994,6 +2994,7 @@
     "removeFilter": "Quitar filtro de {{column}}",
     "rowCount": "{{shown}} de {{total}} filas",
     "noRowsMatch": "Ninguna fila coincide",
+    "matchCount": "{{count}} coincidencias",
     "filterBy": "Filtrar por {{column}}",
     "minimum": "{{column}} mínimo",
     "maximum": "{{column}} máximo",

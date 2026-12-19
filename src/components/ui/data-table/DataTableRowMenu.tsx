@@ -18,6 +18,8 @@ interface DataTableRowMenuProps {
   rowIndex: number;
   rowHeight: number;
   offset: number;
+  level?: number;
+  expanded?: boolean;
   selected?: boolean;
   actions?: ItemAction[];
   actionsLabel: string;
@@ -34,6 +36,8 @@ export function DataTableRowMenu({
   rowIndex,
   rowHeight,
   offset,
+  level,
+  expanded,
   selected,
   actions,
   actionsLabel,
@@ -101,6 +105,8 @@ export function DataTableRowMenu({
       ref={setRowRef}
       role="row"
       aria-rowindex={rowIndex + 1}
+      aria-level={level}
+      aria-expanded={expanded}
       aria-selected={selected}
       {...mergedProps}
       className="absolute top-0 left-0 flex w-full border-b border-border"

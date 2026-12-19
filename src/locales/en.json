@@ -2969,6 +2969,7 @@
     "removeFilter": "Remove filter for {{column}}",
     "rowCount": "{{shown}} of {{total}} rows",
     "noRowsMatch": "No rows match",
+    "matchCount": "{{count}} matches",
     "filterBy": "Filter by {{column}}",
     "minimum": "{{column}} minimum",
     "maximum": "{{column}} maximum",
