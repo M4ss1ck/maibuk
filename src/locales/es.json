@@ -12,6 +12,15 @@
       "insert": "Insertar este símbolo",
       "copy": "Copiar este símbolo"
     },
+    "dataTable": {
+      "focusFilter": "Enfocar filtro",
+      "selectAll": "Seleccionar todas las filas",
+      "clearSelection": "Quitar selección",
+      "toggleDensity": "Alternar densidad",
+      "export": "Exportar como CSV",
+      "resetView": "Restablecer vista",
+      "openColumnMenu": "Abrir menú de columnas"
+    },
     "noteItem": {
       "togglePinned": "Fijar o desfijar la nota"
     },
@@ -1802,6 +1811,7 @@
       "ephemeral": "Efímero",
       "commandPalette": "Paleta de comandos",
       "settings": "Configuración",
+      "dataTable": "Tabla de datos",
       "focus": "Foco",
       "plugins": "Plugins"
     },

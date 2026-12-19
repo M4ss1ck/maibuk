@@ -142,6 +142,25 @@ describe("command registry", () => {
     }
   });
 
+  it("registers the Data Table Commands in the dataTable Context with no Default Shortcuts", () => {
+    const ids = [
+      "dataTable.focusFilter",
+      "dataTable.selectAll",
+      "dataTable.clearSelection",
+      "dataTable.toggleDensity",
+      "dataTable.export",
+      "dataTable.resetView",
+      "dataTable.openColumnMenu",
+    ] as const;
+    for (const id of ids) {
+      expect(COMMAND_IDS, id).toContain(id);
+      const definition: CommandDef = COMMANDS[id];
+      expect(definition.contexts, id).toEqual(["dataTable"]);
+      expect(definition.defaults, id).toEqual([]);
+    }
+    expect(ROUTE_CONTEXTS["/settings"], "/settings").toContain("dataTable");
+  });
+
   it("declares the Contexts of every route in App.tsx", () => {
     const app = readFileSync(join(process.cwd(), "src/App.tsx"), "utf8");
     const paths = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map((match) =>

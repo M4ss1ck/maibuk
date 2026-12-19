@@ -12,6 +12,15 @@
       "insert": "Insert this symbol",
       "copy": "Copy this symbol"
     },
+    "dataTable": {
+      "focusFilter": "Focus filter",
+      "selectAll": "Select all rows",
+      "clearSelection": "Clear selection",
+      "toggleDensity": "Toggle density",
+      "export": "Export as CSV",
+      "resetView": "Reset view",
+      "openColumnMenu": "Open column menu"
+    },
     "noteItem": {
       "togglePinned": "Pin or unpin note"
     },
@@ -1783,6 +1792,7 @@
       "ephemeral": "Ephemeral",
       "commandPalette": "Command palette",
       "settings": "Settings",
+      "dataTable": "Data Table",
       "focus": "Focus",
       "plugins": "Plugins"
     },
