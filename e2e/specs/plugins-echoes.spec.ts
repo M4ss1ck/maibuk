@@ -15,8 +15,13 @@ const chapterGrid = (page: Page) => page.getByRole("grid", { name: "Chapters" })
 const chapterRow = (page: Page, title: string) =>
   chapterGrid(page).getByRole("row", { name: title });
 
-const listbox = (page: Page, name: string) => page.getByRole("listbox", { name });
-const nearbyList = (page: Page) => listbox(page, "Nearby echo");
+const grid = (page: Page, name: string) => page.getByRole("grid", { name });
+const nearbyGrid = (page: Page) => grid(page, "Nearby echo");
+const nearbyRow = (page: Page, name: RegExp) => nearbyGrid(page).getByRole("row", { name });
+const dataRows = (page: Page, name: string) =>
+  grid(page, name)
+    .getByRole("row")
+    .filter({ has: page.getByRole("gridcell") });
 
 async function openPalette(page: Page) {
   await page.keyboard.press("F1");
@@ -70,17 +75,13 @@ test.use({
   builtInPlugins: [{ id: "maibuk-echoes" }],
 });
 
-test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEchoes @sc:plugin.maibuk-echoes.findEchoes", () => {
+test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEchoes @sc:plugin.maibuk-echoes.findEchoes @sc:plugin.maibuk-echoes.ignoreEcho", () => {
   test("opens from the Command Palette and shows rows for the Book", async ({ page }) => {
     await page.goto("/");
     await expect(navOption(page, "Echoes")).toBeVisible({ timeout: 60_000 });
 
     await openEchoesFromPalette(page);
-    await expect(
-      nearbyList(page)
-        .getByRole("option", { name: /harbor/ })
-        .first()
-    ).toBeVisible({
+    await expect(nearbyRow(page, /^harbor /)).toBeVisible({
       timeout: 20_000,
     });
   });
@@ -88,23 +89,17 @@ test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEch
   test("opens from the sidebar entry and shows the same page", async ({ page }) => {
     await page.goto("/");
     await openEchoesFromSidebar(page);
-    await expect(
-      nearbyList(page)
-        .getByRole("option", { name: /harbor/ })
-        .first()
-    ).toBeVisible({
+    await expect(nearbyRow(page, /^harbor /)).toBeVisible({
       timeout: 20_000,
     });
   });
 
-  test("switches tabs, lists only phrase rows, expands one, and opens the Chapter editor", async ({
+  test("switches tabs, lists only phrase rows, walks to an occurrence and opens its Chapter", async ({
     page,
   }) => {
     await page.goto("/");
     await openEchoesFromSidebar(page);
-    await expect(nearbyList(page).getByRole("option", { name: /^harbor / })).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(nearbyRow(page, /^harbor /)).toBeVisible({ timeout: 20_000 });
 
     const nearbyTab = page.getByRole("tab", { name: "Nearby echo" });
     const phraseTab = page.getByRole("tab", { name: "Repeated phrase" });
@@ -114,20 +109,29 @@ test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEch
     await page.keyboard.press("ArrowRight");
     await expect(phraseTab).toBeFocused();
 
-    const phrases = listbox(page, "Repeated phrase");
-    await expect(phrases.getByRole("option")).toHaveCount(3);
-    await expect(phrases.getByRole("option", { name: /^dark / })).toHaveCount(0);
-    await expect(phrases.getByRole("option", { name: /^night / })).toHaveCount(0);
-    await expect(phrases.getByRole("option", { name: /^harbor / })).toHaveCount(0);
+    const phrases = grid(page, "Repeated phrase");
+    await expect(dataRows(page, "Repeated phrase")).toHaveCount(3);
+    await expect(phrases.getByRole("row", { name: /^dark / })).toHaveCount(0);
+    await expect(phrases.getByRole("row", { name: /^night / })).toHaveCount(0);
+    await expect(phrases.getByRole("row", { name: /^harbor / })).toHaveCount(0);
 
-    const firstRow = phrases.getByRole("option").first();
-    const phrase = ((await firstRow.locator("span").first().textContent()) ?? "").trim();
-    await tabTo(page, firstRow, { max: 20 });
-    await expect(firstRow).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(phrases.getByRole("option")).toHaveCount(9);
+    const firstRow = dataRows(page, "Repeated phrase").first();
+    const firstCell = firstRow.getByRole("gridcell").first();
+    const phrase = ((await firstCell.textContent()) ?? "").trim();
+    await tabTo(page, firstCell, { max: 40 });
+    await expect(firstCell).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(dataRows(page, "Repeated phrase")).toHaveCount(9);
+    await expect(phrases.getByRole("row", { level: 2 })).toHaveCount(6);
 
+    const occurrence = phrases.getByRole("row", { level: 2 }).first();
+    const occurrenceCell = occurrence.getByRole("gridcell").first();
     await page.keyboard.press("ArrowDown");
+    await expect(occurrenceCell).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(firstCell).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(occurrenceCell).toBeFocused();
     await page.keyboard.press("Enter");
 
     await expect(page).toHaveURL(/\/book\/[^/]+$/);
@@ -160,45 +164,50 @@ test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEch
     await expect(page.getByRole("button", { name: /Arrival/ }).first()).toBeVisible({
       timeout: 20_000,
     });
-    await expect(nearbyList(page).getByRole("option", { name: /^harbor / })).toBeVisible({
+    await expect(nearbyRow(page, /^harbor /)).toBeVisible({
       timeout: 20_000,
     });
-    await expect(nearbyList(page).getByRole("option", { name: /^lamp / })).toHaveCount(0);
+    await expect(nearbyGrid(page).getByRole("row", { name: /^lamp / })).toHaveCount(0);
   });
 
-  test("Ignore this word removes the row and it stays gone after reopening", async ({ page }) => {
+  test("Ignore from the row Item Menu removes the row and it stays gone after reopening", async ({
+    page,
+  }) => {
     await page.goto("/");
     await openEchoesFromSidebar(page);
 
-    const harbor = nearbyList(page).getByRole("option", { name: /^harbor / });
+    const harbor = nearbyRow(page, /^harbor /);
     await expect(harbor).toBeVisible({ timeout: 20_000 });
-    await tabTo(page, nearbyList(page).getByRole("option").first(), { max: 20 });
-    await pressUntilFocused(page, "ArrowDown", harbor, { max: 6 });
+    const firstCell = dataRows(page, "Nearby echo").first().getByRole("gridcell").first();
+    await tabTo(page, firstCell, { max: 40 });
+    await pressUntilFocused(page, "ArrowDown", harbor.getByRole("gridcell").first(), {
+      max: 10,
+    });
 
     await page.keyboard.press("Shift+F10");
-    const menu = page.getByRole("menu");
+    const menu = page.getByRole("menu", { name: "Row actions" });
     await expect(menu).toBeVisible();
     await pressUntilFocused(
       page,
       "ArrowDown",
-      menu.getByRole("menuitem", { name: "Ignore this word" }),
+      menu.getByRole("menuitem", { name: "Ignore", exact: true }),
       { max: 4 }
     );
     await page.keyboard.press("Enter");
-    await expect(harbor).toHaveCount(0);
+    await expect(nearbyRow(page, /^harbor /)).toHaveCount(0);
 
     await backToBooks(page);
     await openEchoesFromPalette(page);
-    await expect(nearbyList(page).getByRole("option", { name: /^dark / })).toBeVisible({
+    await expect(nearbyRow(page, /^dark /)).toBeVisible({
       timeout: 20_000,
     });
-    await expect(nearbyList(page).getByRole("option", { name: /^harbor / })).toHaveCount(0);
+    await expect(nearbyRow(page, /^harbor /)).toHaveCount(0);
   });
 
   test("a Chapter edit marks the report out of date; Refresh updates it", async ({ page }) => {
     await page.goto("/");
     await openEchoesFromSidebar(page);
-    const harbor = nearbyList(page).getByRole("option", { name: /^harbor / });
+    const harbor = nearbyRow(page, /^harbor /);
     await expect(harbor).toBeVisible({ timeout: 20_000 });
     await expect(harbor).toContainText("4 times");
 
@@ -215,17 +224,16 @@ test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEch
 
     const stale = page.getByText("This report is out of date. Refresh to update it.");
     await expect(stale).toBeVisible({ timeout: 20_000 });
-    const rows = await nearbyList(page).getByRole("option").allTextContents();
+    await expect(nearbyRow(page, /^harbor /)).toBeVisible();
+    const rows = await dataRows(page, "Nearby echo").allTextContents();
     await page.waitForTimeout(600);
-    await expect(nearbyList(page).getByRole("option")).toHaveText(rows);
+    await expect(dataRows(page, "Nearby echo")).toHaveText(rows);
 
     const refresh = page.getByRole("button", { name: "Refresh" });
     await tabTo(page, refresh);
     await page.keyboard.press("Enter");
     await expect(stale).toHaveCount(0);
-    await expect(nearbyList(page).getByRole("option", { name: /^harbor / })).toContainText(
-      "6 times"
-    );
+    await expect(nearbyRow(page, /^harbor /)).toContainText("6 times");
   });
 
   test("Settings change what the report detects", async ({ page }) => {
@@ -261,11 +269,11 @@ test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEch
     await expect(page.getByRole("button", { name: "Remove harbor" })).toBeVisible();
 
     await openEchoesFromPalette(page);
-    await expect(nearbyList(page).getByRole("option", { name: /^dark / })).toBeVisible({
+    await expect(nearbyRow(page, /^dark /)).toBeVisible({
       timeout: 20_000,
     });
-    await expect(nearbyList(page).getByRole("option", { name: /^harbor / })).toHaveCount(0);
-    await expect(nearbyList(page).getByRole("option", { name: /^keeper / })).toHaveCount(0);
+    await expect(nearbyRow(page, /^harbor /)).toHaveCount(0);
+    await expect(nearbyRow(page, /^keeper /)).toHaveCount(0);
 
     const phraseTab = page.getByRole("tab", { name: "Repeated phrase" });
     await pressUntilFocused(page, "ArrowRight", phraseTab, { max: 3 });
@@ -287,12 +295,13 @@ test.describe("Echoes report @wf:plugins-echoes @sc:plugin.maibuk-echoes.openEch
     await expect(page).toHaveURL(/\/plugin\/maibuk-echoes\/report$/);
     await expect(page.getByRole("heading", { name: "Echoes", level: 1 })).toBeVisible();
 
-    const harbor = nearbyList(page).getByRole("option", { name: /^harbor / });
+    const harbor = nearbyRow(page, /^harbor /);
     await expect(harbor).toBeVisible({ timeout: 20_000 });
-    await harbor.tap();
+    await harbor.getByRole("gridcell").first().locator("[data-disclosure]").tap();
+    await expect(harbor).toHaveAttribute("aria-expanded", "true");
     await expect(
-      nearbyList(page)
-        .getByRole("option", { name: /The harbor was calm\. The harbor was empty/ })
+      nearbyGrid(page)
+        .getByRole("row", { name: /The harbor was calm\. The harbor was empty/ })
         .first()
     ).toBeVisible();
   });
