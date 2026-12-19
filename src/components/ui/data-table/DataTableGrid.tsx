@@ -313,6 +313,9 @@ export default function DataTableGrid<Row>({
   rowActions,
   onExport,
   onSelectionChange,
+  manual = false,
+  rowCount: totalRowCount,
+  onRangeChange,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
   const locale = localeProp ?? i18n.language;
@@ -322,8 +325,8 @@ export default function DataTableGrid<Row>({
   const resetView = useDataTableViewStore((state) => state.resetView);
   const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
   const filteredRows = useMemo(
-    () => filterRows([...rows], [...columns], view.filter),
-    [rows, columns, view.filter]
+    () => (manual ? [...rows] : filterRows([...rows], [...columns], view.filter)),
+    [manual, rows, columns, view.filter]
   );
   const { rows: displayedRows, columns: modelColumns } = useDataTableModel({
     columns,
@@ -331,6 +334,7 @@ export default function DataTableGrid<Row>({
     getRowId,
     locale,
     view,
+    manualSorting: manual,
   });
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectionColumn = useMemo<DataTableModelColumn<Row>>(
@@ -430,16 +434,16 @@ export default function DataTableGrid<Row>({
   useEffect(() => {
     setPage(1);
   }, [filterKey, sortKey]);
+  const reportedTotal = manual ? (totalRowCount ?? rows.length) : rows.length;
+  const pageTotal = manual ? (totalRowCount ?? displayedRows.length) : displayedRows.length;
   const pageCount =
-    pageSize !== undefined && pageSize > 0
-      ? Math.max(1, Math.ceil(displayedRows.length / pageSize))
-      : 1;
+    pageSize !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
   const currentPage = Math.min(Math.max(page, 1), pageCount);
   const gridRows = useMemo(() => {
-    if (pageSize === undefined || pageSize <= 0) return displayedRows;
+    if (manual || pageSize === undefined || pageSize <= 0) return displayedRows;
     const start = (currentPage - 1) * pageSize;
     return displayedRows.slice(start, start + pageSize);
-  }, [displayedRows, pageSize, currentPage]);
+  }, [manual, displayedRows, pageSize, currentPage]);
 
   const [selection, setSelection] = useState<Selection>(() => emptySelection());
   const liveRowIds = useMemo(() => rows.map(getRowId), [rows, getRowId]);
@@ -471,10 +475,7 @@ export default function DataTableGrid<Row>({
   const pagePartiallySelected = selectedOnPage > 0 && selectedOnPage < pageRowIds.length;
   const allMatchingSelected = selection.kind === "all-matching";
   const offerSelectAllMatching =
-    selectable &&
-    !allMatchingSelected &&
-    pageFullySelected &&
-    displayedRows.length > pageRowIds.length;
+    selectable && !allMatchingSelected && pageFullySelected && reportedTotal > pageRowIds.length;
 
   const rowCount = gridRows.length;
   const columnCount = visibleColumns.length;
@@ -519,6 +520,30 @@ export default function DataTableGrid<Row>({
   const virtualItems = virtualizer.getVirtualItems();
   const virtualStart = virtualItems[0]?.index ?? -1;
   const virtualEnd = virtualItems[virtualItems.length - 1]?.index ?? -1;
+
+  const previousRangeKey = useRef<string | null>(null);
+  const onRangeChangeRef = useRef(onRangeChange);
+  onRangeChangeRef.current = onRangeChange;
+  useLayoutEffect(() => {
+    const callback = onRangeChangeRef.current;
+    if (callback === undefined) return;
+    const paged = pageSize !== undefined && pageSize > 0;
+    const pageOffset = paged ? (currentPage - 1) * pageSize : 0;
+    const viewportRowCount = Math.max(
+      1,
+      Math.floor((scrollRef.current?.clientHeight ?? rowHeight) / rowHeight)
+    );
+    const visibleRowCount = paged ? pageSize : viewportRowCount;
+    const firstVisibleRow = paged
+      ? 0
+      : Math.max(0, Math.floor((scrollRef.current?.scrollTop ?? 0) / rowHeight));
+    const rangeStart = pageOffset + firstVisibleRow;
+    const rangeEnd = rangeStart + visibleRowCount;
+    const rangeKey = `${rangeStart}:${rangeEnd}`;
+    if (previousRangeKey.current === rangeKey) return;
+    previousRangeKey.current = rangeKey;
+    callback({ start: rangeStart, end: rangeEnd });
+  }, [pageSize, currentPage, rowHeight, virtualStart, virtualEnd]);
 
   useLayoutEffect(() => {
     if (!pendingFocusRef.current) return;
@@ -1034,7 +1059,7 @@ export default function DataTableGrid<Row>({
         />
         <DataTableBulkBar
           selectedCount={selectionCount}
-          matchingCount={displayedRows.length}
+          matchingCount={manual ? reportedTotal : displayedRows.length}
           allMatchingSelected={allMatchingSelected}
           offerSelectAllMatching={offerSelectAllMatching}
           actions={bulkActions ?? []}
@@ -1043,7 +1068,7 @@ export default function DataTableGrid<Row>({
           onAction={handleBulkAction}
         />
         <p role="status" aria-live="polite" className="sr-only">
-          {t("dataTable.rowCount", { shown: rowCount, total: rows.length })}
+          {t("dataTable.rowCount", { shown: rowCount, total: reportedTotal })}
           {selectionCount > 0 ? ` ${t("dataTable.selected", { count: selectionCount })}` : ""}
         </p>
         {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
@@ -1052,7 +1077,7 @@ export default function DataTableGrid<Row>({
           role="grid"
           aria-label={label}
           aria-multiselectable={selectable ? true : undefined}
-          aria-rowcount={rowCount + 1}
+          aria-rowcount={(manual ? reportedTotal : rowCount) + 1}
           aria-colcount={columnCount + (rowActions === undefined ? 0 : 1)}
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...keyboardProps}

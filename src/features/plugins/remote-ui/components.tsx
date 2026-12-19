@@ -73,9 +73,11 @@ import {
   formatCell,
   resolveTableView,
   serializeFilterModel,
+  toManualQuery,
   useDataTableViewStore,
   type FilterModel,
   type SortEntry,
+  type SortState,
 } from "@/features/data-table";
 import { scopePluginCss } from "@/features/plugins/remote-ui/css-scope";
 import { createEchoTracker, type PluginEchoTracker } from "@/features/plugins/remote-ui/echo";
@@ -1430,14 +1432,26 @@ function TableRowHost({ cells }: { cells: readonly PluginUiOption[] }) {
   );
 }
 
+interface DataTableQueryDetail {
+  seq: number;
+  sort: SortState;
+  filter: FilterModel;
+  range: { start: number; end: number };
+  search: string;
+}
+
 interface DataTableHostProps {
   label: string;
   columns: readonly PluginUiDataTableColumn[];
   rows: readonly PluginUiDataTableRow[];
   selectable?: boolean;
+  mode?: "client" | "manual";
+  total?: number;
+  querySeq?: number;
   onSortChange?: (detail: { sort: SortEntry[] }) => void;
   onFilterChange?: (detail: FilterModel) => void;
   onSelectionChange?: (keys: readonly string[]) => void;
+  onQuery?: (detail: DataTableQueryDetail) => void;
   pluginId?: string;
 }
 
@@ -1456,18 +1470,36 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     columns,
     rows,
     selectable = false,
+    mode = "client",
+    total,
+    querySeq,
     onSortChange,
     onFilterChange,
     onSelectionChange,
+    onQuery,
     pluginId,
   },
   ref
 ) {
   const { t, i18n } = useTranslation();
+  const isManual = mode === "manual";
   const [currentRows, setCurrentRows] = useState<readonly PluginUiDataTableRow[]>(rows);
+  const [currentTotal, setCurrentTotal] = useState(total ?? rows.length);
+  const latestSeq = useRef(0);
+  const nextSeq = useRef(0);
+  const previousQueryKey = useRef<string | null>(null);
+  const [range, setRange] = useState<{ start: number; end: number } | null>(null);
+  const onQueryRef = useRef(onQuery);
+  onQueryRef.current = onQuery;
   useEffect(() => {
+    if (!isManual) {
+      setCurrentRows(rows);
+      return;
+    }
+    if (querySeq !== undefined && querySeq < latestSeq.current) return;
     setCurrentRows(rows);
-  }, [rows]);
+    setCurrentTotal(total ?? rows.length);
+  }, [isManual, rows, total, querySeq]);
   useImperativeHandle(
     ref,
     () => ({
@@ -1494,6 +1526,36 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
   const views = useDataTableViewStore((state) => state.views);
   const resetView = useDataTableViewStore((state) => state.resetView);
   const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
+
+  const handleRangeChange = useCallback((next: { start: number; end: number }) => {
+    setRange((current) =>
+      current !== null && current.start === next.start && current.end === next.end ? current : next
+    );
+  }, []);
+  const queryKey = useMemo(
+    () => JSON.stringify({ sort: view.sort, filter: view.filter, range }),
+    [view.sort, view.filter, range]
+  );
+  useEffect(() => {
+    if (!isManual) {
+      previousQueryKey.current = null;
+      return;
+    }
+    if (range === null) return;
+    if (previousQueryKey.current === queryKey) return;
+    previousQueryKey.current = queryKey;
+    nextSeq.current += 1;
+    const seq = nextSeq.current;
+    latestSeq.current = seq;
+    const query = toManualQuery({ sort: view.sort, filter: view.filter, range });
+    onQueryRef.current?.({
+      seq,
+      sort: query.sort,
+      filter: query.filter,
+      range: query.range ?? range,
+      search: query.filter.search,
+    });
+  }, [isManual, queryKey, range, view.sort, view.filter]);
 
   const columnDefs = useMemo<readonly DataTableColumnDef<PluginUiDataTableRow>[]>(() => {
     const formatContext = {
@@ -1552,6 +1614,9 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
       locale={locale}
       selectable={selectable}
       onSelectionChange={onSelectionChange}
+      manual={isManual}
+      rowCount={isManual ? currentTotal : undefined}
+      onRangeChange={isManual ? handleRangeChange : undefined}
     />
   );
 });

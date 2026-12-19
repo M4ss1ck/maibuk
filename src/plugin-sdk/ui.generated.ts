@@ -397,12 +397,20 @@ export interface PluginUiElementProps {
     rows: readonly PluginUiDataTableRow[];
     /** Whether rows can be selected; defaults to false. */
     selectable?: boolean;
+    /** `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. */
+    mode?: "client" | "manual";
+    /** In manual mode, the total number of matching rows for the row count and pager. */
+    total?: number;
+    /** In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped. */
+    querySeq?: number;
     /** Fires with `{ sort }`, the sort entries in order, each `{ columnId, direction }` with direction `asc` or `desc`, when sorting changes. */
     onSortChange?: (event: { detail: Record<string, unknown> }) => void;
     /** Fires with `{ search, columns }`, the current filter model, when the search or a column filter changes. */
     onFilterChange?: (event: { detail: Record<string, unknown> }) => void;
     /** Fires with the selected rows' ids when the selection changes. */
     onSelectionChange?: (event: { detail: readonly string[] }) => void;
+    /** In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`. */
+    onQuery?: (event: { detail: Record<string, unknown> }) => void;
   };
   /** One row of a `Table`; its cells are keyed by column. */
   "maibuk-table-row": {

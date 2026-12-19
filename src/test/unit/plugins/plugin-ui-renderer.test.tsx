@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement, useState, type ComponentType, type Ref } from "react";
 import { RouterProvider } from "react-aria-components";
@@ -1130,6 +1130,150 @@ describe("the Remote UI renderer", () => {
       expect(harness.violations).toEqual([]);
       callSpy.mockRestore();
       mutateSpy.mockRestore();
+    });
+
+    interface ManualQueryDetail {
+      seq: number;
+      sort: { columnId: string; direction: "asc" | "desc" }[];
+      filter: { search: string; columns: Record<string, unknown> };
+      range: { start: number; end: number };
+      search: string;
+    }
+
+    it("emits a query on mount in manual mode", async () => {
+      resetViews();
+      const queries: ManualQueryDetail[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          mode="manual"
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={[]}
+          total={0}
+          querySeq={0}
+          onQuery={(event) => queries.push(event.detail as unknown as ManualQueryDetail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await waitFor(() => expect(queries).toHaveLength(1));
+      expect(queries[0]).toEqual({
+        seq: 1,
+        sort: [],
+        filter: { search: "", columns: {} },
+        range: { start: 0, end: 10 },
+        search: "",
+      });
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("sorts from a header by keyboard in manual mode, emits query with the sort and next seq, and keeps the row order as given", async () => {
+      resetViews();
+      const queries: ManualQueryDetail[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          mode="manual"
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          total={5}
+          querySeq={1}
+          onQuery={(event) => queries.push(event.detail as unknown as ManualQueryDetail)}
+        />
+      );
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      await waitFor(() => expect(queries).toHaveLength(1));
+      const bodyCell = await tabToGridBody();
+      expect(bodyCell.textContent).toContain("Beta");
+
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() => expect(queries).toHaveLength(2));
+      expect(queries[1]).toMatchObject({
+        seq: 2,
+        sort: [{ columnId: "name", direction: "asc" }],
+        filter: { search: "", columns: {} },
+        search: "",
+      });
+      expect(bodyRowTexts(grid)[0]).toContain("Beta");
+      expect(bodyRowTexts(grid)[1]).toContain("Alpha");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("drops a stale manual answer and renders a fresh one", async () => {
+      resetViews();
+      const queries: ManualQueryDetail[] = [];
+      const plugin = {
+        answer: (_answer: { rows: PluginUiDataTableRow[]; total: number; querySeq: number }) => {},
+      };
+      function ManualPlugin() {
+        const [answer, setAnswer] = useState<{
+          rows: PluginUiDataTableRow[];
+          total: number;
+          querySeq: number;
+        }>({ rows: ROWS, total: 5, querySeq: 0 });
+        plugin.answer = setAnswer;
+        return (
+          <Table
+            mode="manual"
+            label="Words by chapter"
+            columns={COLUMNS}
+            rows={answer.rows}
+            total={answer.total}
+            querySeq={answer.querySeq}
+            onQuery={(event) => queries.push(event.detail as unknown as ManualQueryDetail)}
+          />
+        );
+      }
+      harness = renderRemoteUi();
+      await harness.mount(<ManualPlugin />);
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      await waitFor(() => expect(queries).toHaveLength(1));
+      await tabToGridBody();
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+      await waitFor(() => expect(queries).toHaveLength(2));
+
+      await act(async () => {
+        plugin.answer({
+          rows: [
+            {
+              id: "stale",
+              name: "Stale",
+              words: 1,
+              created: "2024-03-15T12:00:00Z",
+              done: false,
+            },
+          ],
+          total: 99,
+          querySeq: 1,
+        });
+      });
+      expect(within(grid).queryByText("Stale")).not.toBeInTheDocument();
+      expect(within(grid).getByText("Beta")).toBeInTheDocument();
+      expect(screen.getByText("2 of 5 rows")).toBeInTheDocument();
+
+      await act(async () => {
+        plugin.answer({
+          rows: [
+            {
+              id: "fresh",
+              name: "Fresh",
+              words: 7,
+              created: "2024-03-15T12:00:00Z",
+              done: true,
+            },
+          ],
+          total: 42,
+          querySeq: 2,
+        });
+      });
+      expect(within(grid).getByText("Fresh")).toBeInTheDocument();
+      expect(screen.getByText("1 of 42 rows")).toBeInTheDocument();
+      expect(queries).toHaveLength(2);
+      expect(harness.violations).toEqual([]);
     });
   });
 

@@ -819,6 +819,28 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         kind: "boolean",
         description: "Whether rows can be selected; defaults to false.",
       },
+      mode: {
+        kind: "enum",
+        values: ["client", "manual"],
+        description:
+          "`client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns.",
+      },
+      total: {
+        kind: "number",
+        minimum: 0,
+        maximum: Number.MAX_SAFE_INTEGER,
+        integer: true,
+        description:
+          "In manual mode, the total number of matching rows for the row count and pager.",
+      },
+      querySeq: {
+        kind: "number",
+        minimum: 0,
+        maximum: Number.MAX_SAFE_INTEGER,
+        integer: true,
+        description:
+          "In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped.",
+      },
     },
     events: [
       {
@@ -840,6 +862,13 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         event: "selection",
         detail: "keys",
         description: "Fires with the selected rows' ids when the selection changes.",
+      },
+      {
+        prop: "onQuery",
+        event: "query",
+        detail: "object",
+        description:
+          "In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`.",
       },
     ],
     methods: ["upsertRows", "removeRows"],

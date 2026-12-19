@@ -864,6 +864,9 @@ Props:
 | `columns` | `readonly PluginUiDataTableColumn[]` | yes | Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale. |
 | `rows` | `readonly PluginUiDataTableRow[]` | yes | Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. |
 | `selectable` | `boolean` | no | Whether rows can be selected; defaults to false. |
+| `mode` | `"client" \| "manual"` | no | One of `client`, `manual`. `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. |
+| `total` | `number` | no | Between 0 and 9007199254740991. A whole number. In manual mode, the total number of matching rows for the row count and pager. |
+| `querySeq` | `number` | no | Between 0 and 9007199254740991. A whole number. In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped. |
 
 Events:
 
@@ -872,6 +875,7 @@ Events:
 | `onSortChange` | `sort` | `Record<string, unknown>` | Fires with `{ sort }`, the sort entries in order, each `{ columnId, direction }` with direction `asc` or `desc`, when sorting changes. |
 | `onFilterChange` | `filter` | `Record<string, unknown>` | Fires with `{ search, columns }`, the current filter model, when the search or a column filter changes. |
 | `onSelectionChange` | `selection` | `readonly string[]` | Fires with the selected rows' ids when the selection changes. |
+| `onQuery` | `query` | `Record<string, unknown>` | In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`. |
 
 Methods:
 
