@@ -214,11 +214,13 @@ export interface PluginUiDataTableColumn {
   id: string;
   header: string;
   /** Cell kind; defaults to \`text\`. Dates are ISO strings or epoch milliseconds. */
-  kind?: "text" | "number" | "date" | "boolean";
+  kind?: "text" | "number" | "date" | "boolean" | "custom";
   /** Whether the column can be sorted; defaults to true. */
   sortable?: boolean;
   /** Whether the column takes part in search and filtering; defaults to true. */
   filterable?: boolean;
+  /** A custom column's row field that sorts and filters it; without it a custom column cannot be sorted or filtered. */
+  value?: string;
 }
 
 export interface PluginUiDataTableRow {

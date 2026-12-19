@@ -6,12 +6,19 @@ export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   header: string;
   priority?: number;
   width?: number;
+  rich?: boolean;
   cell?: (row: Row) => ReactNode;
 }
 
 export interface DataTablePageSizeOption {
   value: number;
   label: string;
+}
+
+export interface DataTableWindow {
+  start: number;
+  end: number;
+  rowIds: RowId[];
 }
 
 export interface DataTableBulkActionTarget {
@@ -50,6 +57,7 @@ export interface DataTableProps<Row> {
   manual?: boolean;
   rowCount?: number;
   onRangeChange?: (range: { start: number; end: number }) => void;
+  onWindowChange?: (window: DataTableWindow) => void;
   getParentId?: (row: Row) => RowId | null | undefined;
   hasChildren?: (row: Row) => boolean;
   onExpand?: (id: RowId) => void;

@@ -72,7 +72,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { PluginFrame, type PluginFrameHost } from "@/components/plugins/PluginFrame";
 import { DataTable } from "@/components/ui/data-table/DataTable";
-import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import type { DataTableColumnDef, DataTableWindow } from "@/components/ui/data-table/types";
 import {
   formatCell,
   resolveTableView,
@@ -1497,6 +1497,12 @@ interface DataTableQueryDetail {
   search: string;
 }
 
+interface DataTableRangeDetail {
+  start: number;
+  end: number;
+  ids: readonly string[];
+}
+
 interface DataTableHostProps {
   label: string;
   columns: readonly PluginUiDataTableColumn[];
@@ -1507,14 +1513,46 @@ interface DataTableHostProps {
   mode?: "client" | "manual";
   total?: number;
   querySeq?: number;
+  children?: ReactNode;
   onSortChange?: (detail: { sort: SortEntry[] }) => void;
   onFilterChange?: (detail: FilterModel) => void;
   onSelectionChange?: (keys: readonly string[]) => void;
   onQuery?: (detail: DataTableQueryDetail) => void;
+  onRangeChange?: (detail: DataTableRangeDetail) => void;
   onExpand?: (id: string) => void;
   onRowAction?: (id: string) => void;
   onMore?: () => void;
   pluginId?: string;
+}
+
+interface DataTableCellRegistry {
+  register: (owner: string, key: string, content: ReactNode) => void;
+  unregister: (owner: string) => void;
+}
+
+const DataTableCellRegistryContext = createContext<DataTableCellRegistry | null>(null);
+
+function dataTableCellKey(row: string, column: string): string {
+  return JSON.stringify([row, column]);
+}
+
+function DataTableCellHost({
+  row,
+  column,
+  children,
+}: {
+  row: string;
+  column: string;
+  children?: ReactNode;
+}) {
+  const registry = useContext(DataTableCellRegistryContext);
+  const owner = useId();
+  useLayoutEffect(() => {
+    if (registry === null) return;
+    registry.register(owner, dataTableCellKey(row, column), children);
+    return () => registry.unregister(owner);
+  }, [registry, owner, row, column, children]);
+  return null;
 }
 
 function isItemRow(row: PluginUiDataTableRow): boolean {
@@ -1541,10 +1579,12 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     mode = "client",
     total,
     querySeq,
+    children,
     onSortChange,
     onFilterChange,
     onSelectionChange,
     onQuery,
+    onRangeChange,
     onExpand,
     onRowAction,
     onMore,
@@ -1637,6 +1677,50 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
   const resetView = useDataTableViewStore((state) => state.resetView);
   const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
 
+  const [customCells, setCustomCells] = useState<
+    ReadonlyMap<string, { key: string; content: ReactNode }>
+  >(() => new Map());
+  const registerCell = useCallback((owner: string, key: string, content: ReactNode) => {
+    setCustomCells((current) => {
+      const existing = current.get(owner);
+      if (existing !== undefined && existing.key === key && existing.content === content) {
+        return current;
+      }
+      const next = new Map(current);
+      next.set(owner, { key, content });
+      return next;
+    });
+  }, []);
+  const unregisterCell = useCallback((owner: string) => {
+    setCustomCells((current) => {
+      if (!current.has(owner)) return current;
+      const next = new Map(current);
+      next.delete(owner);
+      return next;
+    });
+  }, []);
+  const cellRegistry = useMemo<DataTableCellRegistry>(
+    () => ({ register: registerCell, unregister: unregisterCell }),
+    [registerCell, unregisterCell]
+  );
+  const cellsByKey = useMemo(() => {
+    const map = new Map<string, ReactNode>();
+    for (const entry of customCells.values()) map.set(entry.key, entry.content);
+    return map;
+  }, [customCells]);
+  const customCellsRef = useRef(cellsByKey);
+  customCellsRef.current = cellsByKey;
+  const hasCustomColumns = useMemo(
+    () => columns.some((column) => column.kind === "custom"),
+    [columns]
+  );
+  const handleWindowChange = useCallback(
+    (window: DataTableWindow) => {
+      onRangeChange?.({ start: window.start, end: window.end, ids: window.rowIds });
+    },
+    [onRangeChange]
+  );
+
   const handleRangeChange = useCallback((next: { start: number; end: number }) => {
     setRange((current) =>
       current !== null && current.start === next.start && current.end === next.end ? current : next
@@ -1675,20 +1759,33 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     };
     return columns.map((column) => {
       const kind = column.kind ?? "text";
-      if (column.sortable === false) {
+      if (kind === "custom") {
+        const valueField = column.value;
         return {
           id: column.id,
           kind: "custom" as const,
           header: column.header,
-          searchable: false,
-          cell: (row: PluginUiDataTableRow) =>
-            formatCell({ id: column.id, kind }, row[column.id], formatContext),
+          rich: true,
+          sortable: column.sortable,
+          filterable: column.filterable,
+          searchable: column.filterable !== false && valueField !== undefined,
+          value:
+            valueField === undefined ? undefined : (row: PluginUiDataTableRow) => row[valueField],
+          cell: (row: PluginUiDataTableRow) => {
+            const key = dataTableCellKey(row.id, column.id);
+            if (customCellsRef.current.has(key)) return customCellsRef.current.get(key) ?? null;
+            return valueField === undefined
+              ? null
+              : formatCell({ id: column.id, kind: "text" }, row[valueField], formatContext);
+          },
         };
       }
       return {
         id: column.id,
         kind,
         header: column.header,
+        sortable: column.sortable,
+        filterable: column.filterable,
         value: (row: PluginUiDataTableRow) => row[column.id],
         searchable: column.filterable ?? kind === "text",
       };
@@ -1746,25 +1843,29 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
         setFocusedPluginItem(null);
       }}
     >
-      <DataTable
-        tableId={tableId}
-        label={label}
-        columns={columnDefs}
-        rows={currentRows}
-        getRowId={dataTableRowId}
-        locale={locale}
-        selectable={selectable}
-        onSelectionChange={onSelectionChange}
-        manual={isManual}
-        rowCount={isManual ? currentTotal : undefined}
-        onRangeChange={isManual ? handleRangeChange : undefined}
-        getParentId={treeMode ? getParentId : undefined}
-        hasChildren={treeMode ? hasChildren : undefined}
-        onExpand={onExpand}
-        onRowAction={handleRowAction}
-        showMore={showMore}
-        rowActions={rowActions}
-      />
+      <DataTableCellRegistryContext.Provider value={cellRegistry}>
+        {children}
+        <DataTable
+          tableId={tableId}
+          label={label}
+          columns={columnDefs}
+          rows={currentRows}
+          getRowId={dataTableRowId}
+          locale={locale}
+          selectable={selectable}
+          onSelectionChange={onSelectionChange}
+          manual={isManual}
+          rowCount={isManual ? currentTotal : undefined}
+          onRangeChange={isManual ? handleRangeChange : undefined}
+          onWindowChange={hasCustomColumns ? handleWindowChange : undefined}
+          getParentId={treeMode ? getParentId : undefined}
+          hasChildren={treeMode ? hasChildren : undefined}
+          onExpand={onExpand}
+          onRowAction={handleRowAction}
+          showMore={showMore}
+          rowActions={rowActions}
+        />
+      </DataTableCellRegistryContext.Provider>
     </div>
   );
 });
@@ -2211,6 +2312,7 @@ export function createPluginUiComponents(
         return <DataTableHost {...props} ref={ref} pluginId={pluginId} />;
       }
     ),
+    DataTableCell: DataTableCellHost,
     TableRow: TableRowHost,
     Modal: ModalHost,
     ConfirmDialog: ConfirmDialogHost,

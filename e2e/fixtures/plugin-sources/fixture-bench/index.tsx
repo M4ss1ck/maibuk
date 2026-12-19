@@ -4,6 +4,68 @@ import { createPluginClient, ui, type PluginClient } from "@/plugin-sdk";
 
 const ROWS = Array.from({ length: 1000 }, (_, index) => `Row ${index + 1}`);
 
+const GRID_ROW_COUNT = 10_000;
+
+const GRID_ROWS = Array.from({ length: GRID_ROW_COUNT }, (_, index) => ({
+  id: `row-${index}`,
+  title: `Row ${index}`,
+  progress: (index % 100) / 100,
+  minutes: index % 240,
+}));
+
+const GRID_BY_ID = new Map(GRID_ROWS.map((row) => [row.id, row]));
+
+const GRID_COLUMNS = [
+  { id: "cover", header: "Cover", kind: "custom" as const, sortable: false, filterable: false },
+  { id: "title", header: "Title", kind: "custom" as const, value: "title" },
+  { id: "progress", header: "Progress", kind: "custom" as const, value: "progress" },
+  { id: "minutes", header: "Minutes", kind: "number" as const },
+];
+
+const GRID_COVER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="20"><rect width="16" height="20" rx="2" fill="#2563eb"/></svg>'
+)}`;
+
+function Grid() {
+  const [windowIds, setWindowIds] = useState<readonly string[]>([]);
+  const label =
+    windowIds.length === 0 ? "none" : `${windowIds[0]}:${windowIds[windowIds.length - 1]}`;
+  return (
+    <ui.View direction="column" gap="md">
+      <ui.Heading>Bench grid</ui.Heading>
+      <ui.Text>{`window:${label}`}</ui.Text>
+      <ui.DataTable
+        label="Bench grid"
+        columns={GRID_COLUMNS}
+        rows={GRID_ROWS}
+        onRangeChange={(event) => {
+          const ids = (event.detail as { ids?: readonly string[] }).ids ?? [];
+          setWindowIds(ids);
+        }}
+      >
+        {windowIds.flatMap((id) => {
+          const row = GRID_BY_ID.get(id);
+          if (row === undefined) return [];
+          return [
+            <ui.DataTableCell key={`${id}:cover`} row={id} column="cover">
+              <ui.Image src={GRID_COVER} alt="" width={16} height={20} />
+            </ui.DataTableCell>,
+            <ui.DataTableCell key={`${id}:title`} row={id} column="title">
+              <ui.Text>{String(row.title)}</ui.Text>
+            </ui.DataTableCell>,
+            <ui.DataTableCell key={`${id}:progress`} row={id} column="progress">
+              <ui.View direction="row" gap="sm" align="center">
+                <ui.ProgressBar label="Progress" value={Number(row.progress) * 100} />
+                <ui.Text size="sm">{`${Math.round(Number(row.progress) * 100)}%`}</ui.Text>
+              </ui.View>
+            </ui.DataTableCell>,
+          ];
+        })}
+      </ui.DataTable>
+    </ui.View>
+  );
+}
+
 const HIGHLIGHT_RANGE_TARGET = 500;
 
 const HIGHLIGHT_DEBOUNCE_MS = 300;
@@ -92,7 +154,7 @@ if (
     if (!port) return;
     const client = createPluginClient(port);
     servePluginUi(client, {
-      pages: { echo: Echo },
+      pages: { echo: Echo, grid: Grid },
       onHostRequest: (method) => {
         if (method === "health.check") return "pong";
         throw new Error(`No handler for ${method}`);

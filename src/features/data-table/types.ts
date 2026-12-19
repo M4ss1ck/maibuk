@@ -22,6 +22,8 @@ export interface DataTableColumn<Row> {
   kind: ColumnKind;
   value?: (row: Row) => unknown;
   searchable?: boolean;
+  sortable?: boolean;
+  filterable?: boolean;
   filter?: ColumnFilterKind;
 }
 

@@ -312,6 +312,95 @@ async function measureEcho(page: Page, text: string, delay: number): Promise<Ech
   return { samples, textLost };
 }
 
+const DATA_TABLE_WINDOW_MEASURE = "fixture.dataTable.window";
+
+async function measureDataTableWindow(
+  page: Page
+): Promise<{ windowMs: number[]; frameMs: number[] }> {
+  await seedSettings(page, { lastPath: null });
+  await page.goto("/plugin/fixture-bench/grid");
+  await expect(page.getByRole("grid", { name: "Bench grid" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^window:/)).toBeVisible({ timeout: 30_000 });
+  const samples = await page.evaluate(
+    async ({ samples, warmups, measure }) => {
+      const marker = [...document.querySelectorAll("p")].find((entry) =>
+        entry.textContent?.startsWith("window:")
+      );
+      if (marker === undefined) throw new Error("no window marker");
+      const grid = document.querySelector('[role="grid"][aria-label="Bench grid"]');
+      const scroller = grid?.querySelector('[role="rowgroup"]')?.parentElement;
+      if (!(scroller instanceof HTMLElement)) throw new Error("no Data Table scroller");
+      const waitForMarker = (before: string) =>
+        new Promise<void>((resolve) => {
+          const observer = new MutationObserver(() => {
+            if (marker.textContent === before) return;
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(marker, { childList: true, subtree: true, characterData: true });
+        });
+      const windowMs: number[] = [];
+      const frameMs: number[] = [];
+      for (let index = 0; index < warmups + samples; index += 1) {
+        const before = marker.textContent ?? "";
+        const done = waitForMarker(before);
+        const frames: number[] = [];
+        let running = true;
+        let last = 0;
+        const tick = (time: number) => {
+          if (last > 0) frames.push(time - last);
+          last = time;
+          if (running) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        const started = performance.now();
+        scroller.scrollTop += 44;
+        await done;
+        const elapsed = performance.now() - started;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        running = false;
+        if (index < warmups) continue;
+        windowMs.push(elapsed);
+        frameMs.push(...frames);
+        performance.measure(measure, { start: started, end: started + elapsed });
+      }
+      return { windowMs, frameMs };
+    },
+    { samples: SAMPLES, warmups: WARMUPS, measure: DATA_TABLE_WINDOW_MEASURE }
+  );
+  return samples;
+}
+
+test.describe("dataTableWindow: 10,000 rows with custom cells", () => {
+  test.use({
+    library: "empty",
+    plugins: ["fixture-bench"],
+    pluginApprovals: [{ pluginId: "fixture-bench", granted: BENCH_PERMISSIONS }],
+  });
+  test("dataTableWindow", async ({ page }) => {
+    const result = await measureDataTableWindow(page);
+    write(MEASUREMENT_FILES.dataTableWindow, result.windowMs);
+    write(MEASUREMENT_FILES.dataTableFrame, result.frameMs);
+  });
+});
+
+test.describe("dataTableWindow at 4x CPU throttle", () => {
+  test.use({
+    library: "empty",
+    plugins: ["fixture-bench"],
+    pluginApprovals: [{ pluginId: "fixture-bench", granted: BENCH_PERMISSIONS }],
+  });
+  test("dataTableWindow4x", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "CPU throttling needs CDP");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const result = await measureDataTableWindow(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    write(MEASUREMENT_FILES.dataTableWindow4x, result.windowMs);
+  });
+});
+
 test.describe("launch: no Plugins", () => {
   test.use({ library: "empty" });
   test("launch-baseline", async ({ page }) => {

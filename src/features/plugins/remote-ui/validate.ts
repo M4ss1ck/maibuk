@@ -110,6 +110,28 @@ function unindexSubtree(id: string, shadow: TreeShadow, tracking: BatchTracking)
   shadow.nodes -= 1;
 }
 
+function dataTableWindowProblem(shadow: TreeShadow, rootId: string, limit: number): string | null {
+  const counts = new Map<string, number>();
+  function visit(id: string, tables: readonly string[], inCell: boolean): void {
+    const tag = shadow.tags.get(id);
+    const nextTables = tag === "maibuk-data-table" ? [...tables, id] : tables;
+    const nextInCell = inCell || tag === "maibuk-data-table-cell";
+    if (nextInCell) {
+      for (const tableId of nextTables) {
+        counts.set(tableId, (counts.get(tableId) ?? 0) + 1);
+      }
+    }
+    for (const child of shadow.children.get(id) ?? []) visit(child, nextTables, nextInCell);
+  }
+  visit(rootId, [], false);
+  for (const count of counts.values()) {
+    if (count > limit) {
+      return `The Data Table has more than ${limit} custom-cell nodes in one window`;
+    }
+  }
+  return null;
+}
+
 export const MAX_OPTION_SWATCHES = 12;
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const HEX_COLOR_SHORT = /^#[0-9a-fA-F]{3}$/;
@@ -123,6 +145,12 @@ function inlineChildProblem(
   childTag: string,
   childProps: Readonly<Record<string, unknown>> | undefined
 ): string | null {
+  if (parent.tag === "maibuk-data-table" && childTag !== "maibuk-data-table-cell") {
+    return `The element ${childTag} cannot be a child of ${parent.tag}: ${parent.tag} accepts only maibuk-data-table-cell children`;
+  }
+  if (childTag === "maibuk-data-table-cell" && parent.tag !== "maibuk-data-table") {
+    return `The element ${childTag} can only be a child of maibuk-data-table`;
+  }
   if (parent.content !== "inline") return null;
   const child = getPluginUiElement(childTag);
   if (child === undefined) return null;
@@ -142,7 +170,13 @@ function findParentId(children: Map<string, string[]>, id: string): string | und
   return undefined;
 }
 
-const DATA_TABLE_COLUMN_KINDS: ReadonlySet<string> = new Set(["text", "number", "date", "boolean"]);
+const DATA_TABLE_COLUMN_KINDS: ReadonlySet<string> = new Set([
+  "text",
+  "number",
+  "date",
+  "boolean",
+  "custom",
+]);
 const JSON_ENCODER = new TextEncoder();
 
 function jsonByteLength(value: unknown): number | null {
@@ -272,6 +306,12 @@ function propertyProblem(
           (typeof column.kind !== "string" || !DATA_TABLE_COLUMN_KINDS.has(column.kind))
         ) {
           return "has a column with an unknown kind";
+        }
+        if (
+          column.value !== undefined &&
+          (typeof column.value !== "string" || column.value === "" || column.value.length > 512)
+        ) {
+          return "has a column with an invalid value field";
         }
         if (column.sortable !== undefined && typeof column.sortable !== "boolean") {
           return "has a column whose sortable flag is not a boolean";
@@ -425,6 +465,15 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
       const ids: string[] = [];
       for (const child of serialization.children) {
         ids.push(child.id);
+        if (serialization.element === "maibuk-data-table") {
+          if (child.type !== NODE_TYPE_ELEMENT || child.element !== "maibuk-data-table-cell") {
+            return refuse({
+              code: "invalid-child",
+              message: "The element maibuk-data-table accepts only maibuk-data-table-cell children",
+              tag: serialization.element,
+            });
+          }
+        }
         if (child.type === NODE_TYPE_ELEMENT) {
           const problem = inlineChildProblem(element, child.element, child.properties);
           if (problem !== null) {
@@ -453,14 +502,32 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
           const child = record[2];
           const index = record[3];
           if (!checkSerialization(child, shadow, tracking)) return;
-          if (child.type === NODE_TYPE_ELEMENT) {
-            const parentTag = shadow.tags.get(parentId);
-            const parentElement =
-              parentTag === undefined ? undefined : getPluginUiElement(parentTag);
-            const problem =
-              parentElement === undefined
-                ? null
-                : inlineChildProblem(parentElement, child.element, child.properties);
+          const parentTag = shadow.tags.get(parentId);
+          const parentElement = parentTag === undefined ? undefined : getPluginUiElement(parentTag);
+          if (parentTag === "maibuk-data-table") {
+            if (child.type !== NODE_TYPE_ELEMENT || child.element !== "maibuk-data-table-cell") {
+              return void refuse({
+                code: "invalid-child",
+                message:
+                  "The element maibuk-data-table accepts only maibuk-data-table-cell children",
+                tag: parentTag,
+              });
+            }
+          }
+          if (
+            child.type === NODE_TYPE_ELEMENT &&
+            child.element === "maibuk-data-table-cell" &&
+            parentElement?.tag !== "maibuk-data-table"
+          ) {
+            return void refuse({
+              code: "invalid-child",
+              message:
+                "The element maibuk-data-table-cell can only be a child of maibuk-data-table",
+              tag: child.element,
+            });
+          }
+          if (parentElement !== undefined && child.type === NODE_TYPE_ELEMENT) {
+            const problem = inlineChildProblem(parentElement, child.element, child.properties);
             if (problem !== null) {
               return void refuse({ code: "invalid-child", message: problem, tag: child.element });
             }
@@ -629,6 +696,16 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
         code: "too-many-nodes",
         message: `The interface has more than ${limits.maxNodes} elements`,
       });
+      return;
+    }
+
+    const windowProblem = dataTableWindowProblem(
+      shadow,
+      receiver.root.id,
+      limits.maxCustomCellNodes
+    );
+    if (windowProblem !== null) {
+      refuse({ code: "too-many-nodes", message: windowProblem });
       return;
     }
 

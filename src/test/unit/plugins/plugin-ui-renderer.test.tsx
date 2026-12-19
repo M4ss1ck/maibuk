@@ -1023,6 +1023,90 @@ describe("the Remote UI renderer", () => {
       expect(harness.violations).toEqual([]);
     });
 
+    it("draws a DataTableCell's content in its row and column @ui:maibuk-data-table-cell", async () => {
+      resetViews();
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Cell table"
+          columns={[{ id: "cover", header: "Cover", kind: "custom" }]}
+          rows={[{ id: "a" }]}
+        >
+          <ui.DataTableCell row="a" column="cover">
+            <ui.Text>Only cell</ui.Text>
+          </ui.DataTableCell>
+        </ui.DataTable>
+      );
+      const grid = await screen.findByRole("grid", { name: "Cell table" });
+      expect(within(grid).getByText("Only cell")).toBeInTheDocument();
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("draws custom cells by row and column and fires rangechange with the drawn ids @ui:maibuk-data-table-cell", async () => {
+      resetViews();
+      const ranges: Array<{ start: number; end: number; ids: readonly string[] }> = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Library"
+          columns={[
+            { id: "cover", header: "Cover", kind: "custom" },
+            { id: "name", header: "Name", kind: "text" },
+          ]}
+          rows={ROWS}
+          onRangeChange={(event) =>
+            ranges.push(event.detail as { start: number; end: number; ids: readonly string[] })
+          }
+        >
+          <ui.DataTableCell row="b" column="cover">
+            <ui.Text>Cover Beta</ui.Text>
+          </ui.DataTableCell>
+          <ui.DataTableCell row="a" column="cover">
+            <ui.Text>Cover Alpha</ui.Text>
+          </ui.DataTableCell>
+        </ui.DataTable>
+      );
+      const grid = await screen.findByRole("grid", { name: "Library" });
+      expect(within(grid).getByText("Cover Beta")).toBeInTheDocument();
+      expect(within(grid).getByText("Cover Alpha")).toBeInTheDocument();
+      await waitFor(() => expect(ranges.length).toBeGreaterThan(0));
+      expect(ranges.at(-1)?.ids).toEqual(expect.arrayContaining(["b", "a"]));
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("has no sort control on a custom column without a value, and sorts one that has a value @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const sorts: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Library"
+          columns={[
+            { id: "cover", header: "Cover", kind: "custom" },
+            { id: "title", header: "Title", kind: "custom", value: "title" },
+          ]}
+          rows={[
+            { id: "b", title: "Beta" },
+            { id: "a", title: "Alpha" },
+          ]}
+          onSortChange={(event) => sorts.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Library" });
+      await tabToGridBody();
+
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+      expect(sorts).toEqual([]);
+
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("{Enter}");
+      expect(sorts).toEqual([{ sort: [{ columnId: "title", direction: "asc" }] }]);
+      const grid = screen.getByRole("grid", { name: "Library" });
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+      expect(harness.violations).toEqual([]);
+    });
+
     it("selects a row with Space and fires the selection event with its id @ui-kbd:maibuk-data-table", async () => {
       resetViews();
       const selections: string[][] = [];
@@ -1072,6 +1156,147 @@ describe("the Remote UI renderer", () => {
       const grid = screen.getByRole("grid", { name: "Words by chapter" });
       expect(bodyRowTexts(grid)).toHaveLength(1);
       expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+    });
+
+    it("draws custom cells for the reported window and fires rangechange with their row ids", async () => {
+      resetViews();
+      const ranges: { start: number; end: number; ids: readonly string[] }[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Library"
+          columns={[
+            { id: "cover", header: "Cover", kind: "custom" },
+            { id: "title", header: "Title", kind: "custom", value: "title" },
+          ]}
+          rows={[
+            { id: "a", title: "Alpha" },
+            { id: "b", title: "Beta" },
+          ]}
+          onRangeChange={(event) =>
+            ranges.push(event.detail as { start: number; end: number; ids: readonly string[] })
+          }
+        >
+          <ui.DataTableCell row="a" column="cover">
+            <ui.Text>Cover A</ui.Text>
+          </ui.DataTableCell>
+          <ui.DataTableCell row="b" column="cover">
+            <ui.Text>Cover B</ui.Text>
+          </ui.DataTableCell>
+        </ui.DataTable>
+      );
+      const grid = await screen.findByRole("grid", { name: "Library" });
+
+      expect(within(grid).getByText("Cover A")).toBeInTheDocument();
+      expect(within(grid).getByText("Cover B")).toBeInTheDocument();
+      expect(ranges.at(-1)).toMatchObject({ start: 0, ids: ["a", "b"] });
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("shows no sort control on a custom column without a value and sorts a custom column with one @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      const sorts: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Library"
+          columns={[
+            { id: "cover", header: "Cover", kind: "custom" },
+            { id: "title", header: "Title", kind: "custom", value: "title" },
+          ]}
+          rows={[
+            { id: "a", title: "Beta" },
+            { id: "b", title: "Alpha" },
+          ]}
+          onSortChange={(event) => sorts.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Library" });
+      await tabToGridBody();
+
+      await userEvent.keyboard("{ArrowUp}");
+      await userEvent.keyboard("{Enter}");
+      expect(sorts).toEqual([]);
+
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.keyboard("{Enter}");
+      expect(sorts).toEqual([{ sort: [{ columnId: "title", direction: "asc" }] }]);
+      const grid = screen.getByRole("grid", { name: "Library" });
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("keeps a custom column's value for filtering when it is not sortable", async () => {
+      resetViews();
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Library"
+          columns={[
+            { id: "title", header: "Title", kind: "custom", value: "title", sortable: false },
+          ]}
+          rows={[
+            { id: "a", title: "Alpha" },
+            { id: "b", title: "Beta" },
+          ]}
+        />
+      );
+      await screen.findByRole("grid", { name: "Library" });
+      await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "alp");
+
+      const grid = screen.getByRole("grid", { name: "Library" });
+      expect(bodyRowTexts(grid)).toHaveLength(1);
+      expect(bodyRowTexts(grid)[0]).toContain("Alpha");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("keeps a 10,000-row table with three custom columns windowed", async () => {
+      resetViews();
+      const rows = Array.from({ length: 10_000 }, (_, index) => ({
+        id: `r${index}`,
+        title: `Row ${index}`,
+        progress: (index % 100) / 100,
+      }));
+      function LargeLibrary() {
+        const [ids, setIds] = useState<readonly string[]>([]);
+        return (
+          <ui.DataTable
+            label="Large library"
+            columns={[
+              { id: "cover", header: "Cover", kind: "custom" },
+              { id: "title", header: "Title", kind: "custom", value: "title" },
+              { id: "progress", header: "Progress", kind: "custom", value: "progress" },
+            ]}
+            rows={rows}
+            onRangeChange={(event) =>
+              setIds((event.detail as { ids?: readonly string[] }).ids ?? [])
+            }
+          >
+            {ids.flatMap((id) => [
+              <ui.DataTableCell key={`${id}:cover`} row={id} column="cover">
+                <ui.Text>{`Cover ${id}`}</ui.Text>
+              </ui.DataTableCell>,
+              <ui.DataTableCell key={`${id}:title`} row={id} column="title">
+                <ui.Text>{`Title ${id}`}</ui.Text>
+              </ui.DataTableCell>,
+              <ui.DataTableCell key={`${id}:progress`} row={id} column="progress">
+                <ui.Text>{`Progress ${id}`}</ui.Text>
+              </ui.DataTableCell>,
+            ])}
+          </ui.DataTable>
+        );
+      }
+
+      harness = renderRemoteUi();
+      await harness.mount(<LargeLibrary />);
+      const grid = await screen.findByRole("grid", { name: "Large library" });
+      await waitFor(() =>
+        expect(within(grid).getAllByText(/^(Cover|Title|Progress) r\d+$/).length).toBeGreaterThan(0)
+      );
+      const filled = within(grid).getAllByText(/^(Cover|Title|Progress) r\d+$/);
+      expect(filled.length).toBeLessThan(100);
+      expect(within(grid).queryByText("Cover r9000")).not.toBeInTheDocument();
+      expect(harness.violations).toEqual([]);
     });
 
     it("replaces a keyed row and appends new rows on upsertRows", async () => {

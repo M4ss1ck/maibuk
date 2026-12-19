@@ -4212,6 +4212,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-data-table-custom-cells",
+    area: "plugins",
+    workflow:
+      "The fixture Plugin's maibuk-data-table named Fixture library draws the Reader's By Document table shape from custom cells: a cover image, a title with an author line, and a progress bar with its percent, beside standard duration, session count, reading speed, and finished date columns. The Plugin fills the custom cells only for the row ids the host sent in its rangechange event, so the table keeps its mount budget at 120 rows; sorting the Title column refills the window for the new row order. The Cover column is custom without a sort value, so its header has no sort control, while the Title column is custom with a value and sorts ascending then descending from its header; Enter on the first row opens its document. Asserts: the drawn custom cells, the opened-document line, the refilled row after a sort, the Cover header's missing aria-sort, and the Title header's aria-sort.",
+    edges: [
+      "Custom cells are drawn for the reported window and refilled for the new row ids after a sort",
+      "A custom column without a sort value has no sort control; one with a value sorts",
+      "Enter on a title row opens its document",
+    ],
+    terms: ["Plugin", "Data Table"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "plugins-clock-timer",
     area: "plugins",
     workflow:

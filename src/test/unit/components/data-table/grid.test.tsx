@@ -1,8 +1,8 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "@/components/ui/data-table/DataTable";
-import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import type { DataTableColumnDef, DataTableWindow } from "@/components/ui/data-table/types";
 import { useDataTableViewStore } from "@/features/data-table";
 import {
   mockScrollEventOnScrollTopWrite,
@@ -104,7 +104,7 @@ const COLUMNS: DataTableColumnDef<TestRow>[] = [
   },
 ];
 
-function renderTable() {
+function renderTable(onWindowChange?: (window: DataTableWindow) => void) {
   return render(
     <>
       <DataTable
@@ -114,6 +114,7 @@ function renderTable() {
         rows={ROWS}
         getRowId={(row) => row.id}
         locale="en"
+        onWindowChange={onWindowChange}
       />
       <button type="button">After</button>
     </>
@@ -172,6 +173,65 @@ describe("DataTable grid", () => {
     expect(within(row).getByText(expectedBytes())).toBeInTheDocument();
     expect(within(row).getByText(expectedDate())).toBeInTheDocument();
     expect(within(row).getByTestId("custom-cell")).toHaveTextContent("Tag 0");
+  });
+
+  it("reports the drawn window with row ids in display order and again when they change", async () => {
+    const user = userEvent.setup();
+    const windows: DataTableWindow[] = [];
+    renderTable((window) => windows.push(window));
+    const grid = await findGrid();
+    expect(grid).toBeInTheDocument();
+
+    await waitFor(() => expect(windows.length).toBeGreaterThan(0));
+    const first = windows.at(-1) as DataTableWindow;
+    expect(first.start).toBe(0);
+    expect(first.end).toBeGreaterThan(0);
+    expect(first.rowIds).toEqual(ROWS.slice(first.start, first.end).map((row) => row.id));
+
+    const seen = windows.length;
+    await user.type(screen.getByRole("searchbox", { name: "dataTable.search" }), "Name 42");
+
+    await waitFor(() => expect(windows.length).toBeGreaterThan(seen));
+    const later = windows.at(-1) as DataTableWindow;
+    expect(later.rowIds.length).toBeGreaterThan(0);
+    for (const id of later.rowIds) {
+      expect(ROWS.find((row) => row.id === id)?.name).toContain("Name 42");
+    }
+  });
+
+  it("keeps the window bounded to the drawn rows after a scroll without keyboard focus", async () => {
+    const windows: DataTableWindow[] = [];
+    renderTable((window) => windows.push(window));
+    const grid = await findGrid();
+    await waitFor(() => expect(windows.length).toBeGreaterThan(0));
+
+    const scroller = grid.querySelector('[role="rowgroup"]')?.parentElement;
+    if (scroller === null || scroller === undefined) throw new Error("no scroller");
+    act(() => {
+      scroller.scrollTop = 5_000;
+    });
+
+    await waitFor(() => expect((windows.at(-1) as DataTableWindow).start).toBeGreaterThan(0));
+    const later = windows.at(-1) as DataTableWindow;
+    expect(later.end - later.start).toBeLessThan(100);
+    expect(later.rowIds).toEqual(ROWS.slice(later.start, later.end).map((row) => row.id));
+  });
+
+  it("reports an empty window and refills it when rows return", async () => {
+    const user = userEvent.setup();
+    const windows: DataTableWindow[] = [];
+    renderTable((window) => windows.push(window));
+    await findGrid();
+    await waitFor(() => expect(windows.length).toBeGreaterThan(0));
+
+    const search = screen.getByRole("searchbox", { name: "dataTable.search" });
+    await user.type(search, "no such row");
+    await waitFor(() => expect(windows.at(-1)).toEqual({ start: 0, end: 0, rowIds: [] }));
+
+    await user.clear(search);
+    await waitFor(() =>
+      expect((windows.at(-1) as DataTableWindow).rowIds.length).toBeGreaterThan(0)
+    );
   });
 
   it("fills the room left in the viewport when it is not paged", async () => {
@@ -281,6 +341,21 @@ describe("DataTable grid", () => {
 
     await user.keyboard("{PageUp}");
     expect(cellAt(grid, 0, 0)).toHaveFocus();
+  });
+
+  it("jumps to the last row from the header with Ctrl+End", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+
+    await user.keyboard("{ArrowUp}");
+    await user.keyboard("{Control>}{End}{/Control}");
+
+    expect(cellAt(grid, 9999, 3)).toHaveFocus();
   });
 
   it("scrolls the next row in and focuses it when ArrowDown passes the rendered window", async () => {
