@@ -208,6 +208,18 @@ beforeEach(() => {
 });
 
 describe("DataTable show-more row", () => {
+  it("lands Tab on the first cell, not the show-more row, in a table taller than the viewport", async () => {
+    const user = userEvent.setup();
+    renderTable({ rows: MANY_ROWS, showMore: { label: "Show more", onPress: vi.fn() } });
+    const grid = await findGrid();
+
+    await user.tab();
+    while (!grid.contains(document.activeElement)) await user.tab();
+
+    expect(document.activeElement?.textContent).not.toContain("Show more");
+    expect(document.activeElement?.textContent).toContain("Name 0");
+  });
+
   it("reaches the show-more row with ArrowDown and calls onPress with Enter or Space", async () => {
     const user = userEvent.setup();
     const onPress = vi.fn();
