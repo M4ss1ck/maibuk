@@ -68,20 +68,11 @@ import { PluginFrame, type PluginFrameHost } from "@/components/plugins/PluginFr
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
 import {
-  clearSelection,
-  emptySelection,
-  filterRows,
   formatCell,
-  reconcileSelection,
-  resolveSelectedIds,
   resolveTableView,
-  selectPage,
   serializeFilterModel,
-  sortRows,
-  toggleRow,
   useDataTableViewStore,
   type FilterModel,
-  type Selection,
   type SortEntry,
 } from "@/features/data-table";
 import { scopePluginCss } from "@/features/plugins/remote-ui/css-scope";
@@ -1452,16 +1443,6 @@ function dataTableRowId(row: PluginUiDataTableRow): string {
   return row.id;
 }
 
-function gridCellPosition(target: EventTarget): { rowIndex: number; columnIndex: number } | null {
-  if (!(target instanceof Element)) return null;
-  const cell = target.closest("[data-row-index]");
-  if (cell === null) return null;
-  return {
-    rowIndex: Number(cell.getAttribute("data-row-index")),
-    columnIndex: Number(cell.getAttribute("data-col-index")),
-  };
-}
-
 function DataTableHost({
   label,
   columns,
@@ -1530,105 +1511,17 @@ function DataTableHost({
     return () => resetView(tableId);
   }, [pluginId, resetView, tableId]);
 
-  const selectionRef = useRef<Selection>(emptySelection());
-  const displayedRows = useMemo(
-    () =>
-      sortRows(
-        filterRows([...rows], [...columnDefs], view.filter),
-        [...columnDefs],
-        view.sort,
-        locale
-      ),
-    [rows, columnDefs, view.filter, view.sort, locale]
-  );
-  const liveRowIds = useMemo(() => rows.map(dataTableRowId), [rows]);
-  const emitSelection = useCallback(
-    (selection: Selection) => {
-      onSelectionChange?.(
-        resolveSelectedIds(selection, [...rows], [...columnDefs], dataTableRowId)
-      );
-    },
-    [onSelectionChange, rows, columnDefs]
-  );
-  const applySelection = useCallback(
-    (next: Selection) => {
-      selectionRef.current = next;
-      emitSelection(next);
-    },
-    [emitSelection]
-  );
-  useEffect(() => {
-    const next = reconcileSelection(selectionRef.current, liveRowIds);
-    if (next === selectionRef.current) return;
-    selectionRef.current = next;
-    emitSelection(next);
-  }, [liveRowIds, emitSelection]);
-
-  function toggleDisplayedRow(index: number) {
-    const row = displayedRows[index];
-    if (row === undefined) return;
-    applySelection(toggleRow(reconcileSelection(selectionRef.current, liveRowIds), row.id));
-  }
-
-  function toggleDisplayedPage() {
-    const pageIds = displayedRows.map(dataTableRowId);
-    if (pageIds.length === 0) return;
-    const live = reconcileSelection(selectionRef.current, liveRowIds);
-    const selected = new Set(resolveSelectedIds(live, [...rows], [...columnDefs], dataTableRowId));
-    applySelection(
-      pageIds.every((id) => selected.has(id)) ? clearSelection() : selectPage(live, pageIds)
-    );
-  }
-
   return (
-    <div
-      onKeyDownCapture={(event) => {
-        if (!selectable || event.key !== " " || event.altKey || event.ctrlKey || event.metaKey) {
-          return;
-        }
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        if (target.closest("input, textarea, select, button, [contenteditable='true']") !== null) {
-          return;
-        }
-        const position = gridCellPosition(target);
-        if (position === null) return;
-        if (position.rowIndex === 0) {
-          if (position.columnIndex === 0) toggleDisplayedPage();
-          return;
-        }
-        toggleDisplayedRow(position.rowIndex - 1);
-      }}
-      onChangeCapture={(event) => {
-        if (!selectable) return;
-        const target = event.target;
-        if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
-        const position = gridCellPosition(target);
-        if (position === null || position.columnIndex !== 0) return;
-        if (position.rowIndex === 0) toggleDisplayedPage();
-        else toggleDisplayedRow(position.rowIndex - 1);
-      }}
-      onClickCapture={(event) => {
-        if (!selectable) return;
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        const button = target.closest("button");
-        if (button === null) return;
-        if (button.textContent?.trim() === t("dataTable.clearSelection")) {
-          applySelection(clearSelection());
-        }
-      }}
-    >
-      <DataTable
-        tableId={tableId}
-        label={label}
-        columns={columnDefs}
-        rows={rows}
-        getRowId={dataTableRowId}
-        locale={locale}
-        selectable={selectable}
-      />
-    </div>
+    <DataTable
+      tableId={tableId}
+      label={label}
+      columns={columnDefs}
+      rows={rows}
+      getRowId={dataTableRowId}
+      locale={locale}
+      selectable={selectable}
+      onSelectionChange={onSelectionChange}
+    />
   );
 }
 

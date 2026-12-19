@@ -312,6 +312,7 @@ export default function DataTableGrid<Row>({
   pageSize,
   rowActions,
   onExport,
+  onSelectionChange,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
   const locale = localeProp ?? i18n.language;
@@ -450,6 +451,18 @@ export default function DataTableGrid<Row>({
     () => (selectable ? resolveSelectedIds(selection, [...rows], [...columns], getRowId) : []),
     [selectable, selection, rows, columns, getRowId]
   );
+  const previousSelectedIdsRef = useRef<readonly RowId[]>([]);
+  useEffect(() => {
+    const previous = previousSelectedIdsRef.current;
+    if (
+      previous.length === selectedIds.length &&
+      previous.every((id, index) => id === selectedIds[index])
+    ) {
+      return;
+    }
+    previousSelectedIdsRef.current = selectedIds;
+    onSelectionChange?.(selectedIds);
+  }, [selectedIds, onSelectionChange]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectionCount = selectedIds.length;
   const pageRowIds = gridRows.map((row) => getRowId(row));

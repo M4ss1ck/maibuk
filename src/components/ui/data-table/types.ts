@@ -37,4 +37,5 @@ export interface DataTableProps<Row> {
   pageSize?: number;
   rowActions?: (row: Row) => ItemAction[];
   onExport?: (csv: string) => void;
+  onSelectionChange?: (ids: readonly RowId[]) => void;
 }
