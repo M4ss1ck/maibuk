@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import "@/i18n";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { createPluginClient } from "@/plugin-sdk";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
+import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
 import { CONNECT_PAGE_ID, SHOWN_ADDRESS_STORAGE_KEY } from "./page";
@@ -71,6 +72,14 @@ function querySnippet(text: string): HTMLElement | null {
 }
 
 describe("MCP Server page", () => {
+  let restoreVirtualizer = () => {};
+  beforeAll(() => {
+    restoreVirtualizer = mockVirtualizer({ rowHeight: 44, height: 24_000, width: 1_200 });
+  });
+  afterAll(() => {
+    restoreVirtualizer();
+  });
+
   it("shows a labeled snippet per Agent and copies each exact text with the keyboard", async () => {
     const { host, storage } = pageHost();
     try {
@@ -144,7 +153,7 @@ describe("MCP Server page", () => {
       const user = userEvent.setup();
 
       await mcpRequest(host, key, initializeBody());
-      const connections = await screen.findByRole("table", { name: en.connectionsLabel });
+      const connections = await screen.findByRole("grid", { name: en.connectionsLabel });
       expect(within(connections).getByText("page-test")).toBeInTheDocument();
       expect(screen.getByText(en.connectedOne)).toBeInTheDocument();
 
@@ -153,7 +162,7 @@ describe("MCP Server page", () => {
       await user.keyboard("{Enter}");
 
       await waitFor(() => expect(screen.getByText(en.noConnections)).toBeInTheDocument());
-      expect(screen.queryByRole("table", { name: en.connectionsLabel })).toBeNull();
+      expect(screen.queryByRole("grid", { name: en.connectionsLabel })).toBeNull();
       expect(screen.getByText(en.connectionsEmpty)).toBeInTheDocument();
       await waitFor(() => expect(storage.get("connections")).toEqual([]));
 

@@ -1,9 +1,12 @@
 import { act, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@/i18n";
+import { useDataTableViewStore } from "@/features/data-table";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { createPluginClient } from "@/plugin-sdk";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
+import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 import { ACTIVITY_LIMIT, recordActivity } from "./activity";
 import { RELATIVE_TICK_MS } from "./connections-panel";
 import en from "./locales/runtime/en.json";
@@ -16,6 +19,7 @@ import {
   mcpRequest,
   modernHeaders,
   modernParams,
+  tabTo,
   waitForStoredKey,
 } from "./test-support";
 
@@ -106,9 +110,44 @@ async function untilVisible(check: () => void): Promise<void> {
   await vi.waitFor(check, { timeout: 5_000 });
 }
 
+function bodyRows(grid: HTMLElement): HTMLElement[] {
+  return within(grid)
+    .getAllByRole("row")
+    .filter((row) => within(row).queryAllByRole("gridcell").length > 0);
+}
+
+function activityGrid(): HTMLElement {
+  return screen.getByRole("grid", { name: en.activityLabel });
+}
+
+async function tabToActivityGrid(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (
+      active instanceof Element &&
+      active.closest('[role="grid"]')?.getAttribute("aria-label") === en.activityLabel
+    ) {
+      return;
+    }
+  }
+  throw new Error("Tab never reached the activity data table");
+}
+
 describe("MCP Server live page", () => {
+  let restoreVirtualizer = () => {};
+
+  beforeAll(() => {
+    restoreVirtualizer = mockVirtualizer({ rowHeight: 44, height: 24_000, width: 1_200 });
+  });
+
+  afterAll(() => {
+    restoreVirtualizer();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
+    useDataTableViewStore.setState({ views: {} });
   });
 
   it("shows a named Agent while its Connection is live and none after the idle timeout", async () => {
@@ -124,7 +163,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
 
       await untilVisible(() => {
-        const connections = screen.getByRole("table", { name: en.connectionsLabel });
+        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
         expect(within(connections).getByText("Claude Code")).toBeInTheDocument();
         expect(screen.getByText(en.connectedOne)).toBeInTheDocument();
       });
@@ -134,7 +173,7 @@ describe("MCP Server live page", () => {
         await vi.advanceTimersByTimeAsync(CONNECTION_IDLE_MS + 1_000);
       });
       await untilVisible(() => {
-        expect(screen.queryByRole("table", { name: en.connectionsLabel })).toBeNull();
+        expect(screen.queryByRole("grid", { name: en.connectionsLabel })).toBeNull();
         expect(screen.getByText(en.noConnections)).toBeInTheDocument();
       });
       expect(screen.getByText(en.connectionsEmpty)).toBeInTheDocument();
@@ -156,7 +195,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
 
       await untilVisible(() => {
-        const connections = screen.getByRole("table", { name: en.connectionsLabel });
+        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(0, "second"))).toBeInTheDocument();
       });
 
@@ -164,7 +203,7 @@ describe("MCP Server live page", () => {
         await vi.advanceTimersByTimeAsync(RELATIVE_TICK_MS * 2);
       });
       await untilVisible(() => {
-        const connections = screen.getByRole("table", { name: en.connectionsLabel });
+        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(-1, "minute"))).toBeInTheDocument();
         expect(within(connections).queryByText(relativeLabel(0, "second"))).toBeNull();
       });
@@ -193,7 +232,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
 
       await untilVisible(() => {
-        const connections = screen.getByRole("table", { name: en.connectionsLabel });
+        const connections = screen.getByRole("grid", { name: en.connectionsLabel });
         expect(within(connections).getByText(relativeLabel(0, "second"))).toBeInTheDocument();
       });
       expect(screen.queryByText(relativeLabel(5, "second"))).toBeNull();
@@ -215,7 +254,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, initializeFrom("Claude Code"));
       await mcpRequest(host, key, toolsCall("read_note", { note: "notealpha1" }, 2));
 
-      const log = await screen.findByRole("table", { name: en.activityLabel });
+      const log = await screen.findByRole("grid", { name: en.activityLabel });
       await within(log).findByText("read_note");
       expect(within(log).getByText("notealpha1")).toBeInTheDocument();
       expect(within(log).getByText(en.resultOk)).toBeInTheDocument();
@@ -225,17 +264,17 @@ describe("MCP Server live page", () => {
       expect(second.status).toBe(200);
       await mcpRequest(host, key, toolsCall("list_books", {}, 4));
       await untilVisible(() => {
-        const fresh = screen.getByRole("table", { name: en.activityLabel });
+        const fresh = screen.getByRole("grid", { name: en.activityLabel });
         expect(within(fresh).getByText("Codex")).toBeInTheDocument();
         expect(screen.getByText(en.connectedMany.replace("{count}", "2"))).toBeInTheDocument();
       });
 
       await mcpRequest(host, key, toolsCall("read_note", { note: "missingnote" }, 5));
-      const fresh = screen.getByRole("table", { name: en.activityLabel });
+      const fresh = screen.getByRole("grid", { name: en.activityLabel });
       await within(fresh).findByText(en.resultError);
       expect(within(fresh).getAllByText("missingnote")).toHaveLength(1);
-      const rows = within(fresh).getAllByRole("row");
-      expect(rows[1]?.textContent).toContain("missingnote");
+      const rows = bodyRows(fresh);
+      expect(rows[0]?.textContent).toContain("missingnote");
       expect(rows[rows.length - 1]?.textContent).toContain("read_note");
 
       await mcpRequest(
@@ -250,7 +289,7 @@ describe("MCP Server live page", () => {
         modernHeaders("tools/call", { "mcp-name": "list_books" })
       );
       const unnamed = await within(fresh).findByText(en.unnamedAgent);
-      expect(unnamed.closest("tr")?.textContent).toContain(en.emptyValue);
+      expect(unnamed.closest('[role="row"]')?.textContent).toContain(en.emptyValue);
 
       await page.unmount();
     } finally {
@@ -275,11 +314,12 @@ describe("MCP Server live page", () => {
 
       const page = await host.renderPage(CONNECT_PAGE_ID);
       await untilVisible(() => {
-        expect(page.container.querySelectorAll("tbody tr")).toHaveLength(ACTIVITY_LIMIT);
+        expect(page.container.querySelectorAll('[role="rowgroup"] [role="row"]')).toHaveLength(
+          ACTIVITY_LIMIT
+        );
       });
-      const tables = page.container.querySelectorAll("table");
-      expect(tables).toHaveLength(1);
-      const rows = tables[0]?.querySelectorAll("tbody tr") ?? [];
+      expect(screen.getAllByRole("grid", { name: en.activityLabel })).toHaveLength(1);
+      const rows = [...page.container.querySelectorAll('[role="rowgroup"] [role="row"]')];
       expect(rows).toHaveLength(ACTIVITY_LIMIT);
       expect(rows[0]?.textContent).toContain(`tool_${ACTIVITY_LIMIT - 1}`);
       expect(rows[ACTIVITY_LIMIT - 1]?.textContent).toContain("tool_0");
@@ -314,10 +354,121 @@ describe("MCP Server live page", () => {
         )
       );
 
-      const log = await screen.findByRole("table", { name: en.activityLabel });
+      const log = await screen.findByRole("grid", { name: en.activityLabel });
       await within(log).findByText("write_chapter");
       expect(page.container.textContent).not.toContain("ZEBRA-SENTINEL-TEXT");
       expect(page.container.textContent).not.toContain("ZEBRA-TITLE-SENTINEL");
+
+      await page.unmount();
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("renders the activity log with Time, Agent, Tool, Item, and Result columns", async () => {
+    const { host, storage } = pageHost({ library: liveLibrary() });
+    try {
+      const key = await waitForStoredKey(storage);
+      const page = await host.renderPage(CONNECT_PAGE_ID);
+
+      await mcpRequest(host, key, initializeFrom("Claude Code"));
+      await mcpRequest(host, key, toolsCall("read_note", { note: "notealpha1" }, 2));
+
+      const log = await screen.findByRole("grid", { name: en.activityLabel });
+      await untilVisible(() => {
+        expect(bodyRows(activityGrid())).toHaveLength(1);
+      });
+
+      expect(
+        within(log)
+          .getAllByRole("columnheader")
+          .map((header) => header.textContent)
+      ).toEqual([en.timeColumn, en.agentColumn, en.toolColumn, en.itemColumn, en.resultColumn]);
+      const rows = bodyRows(log);
+      expect(within(rows[0]!).getAllByRole("gridcell")).toHaveLength(5);
+      expect(within(rows[0]!).getByText("Claude Code")).toBeInTheDocument();
+      expect(within(rows[0]!).getByText("read_note")).toBeInTheDocument();
+      expect(within(rows[0]!).getByText("notealpha1")).toBeInTheDocument();
+      expect(within(rows[0]!).getByText(en.resultOk)).toBeInTheDocument();
+
+      await page.unmount();
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("sorts the activity log by Tool from the keyboard", async () => {
+    const { host, storage } = pageHost({ library: liveLibrary() });
+    try {
+      const key = await waitForStoredKey(storage);
+      const page = await host.renderPage(CONNECT_PAGE_ID);
+
+      await mcpRequest(host, key, initializeFrom("Claude Code"));
+      await mcpRequest(host, key, toolsCall("list_books", {}, 2));
+      await mcpRequest(host, key, toolsCall("read_note", { note: "notealpha1" }, 3));
+
+      await screen.findByRole("grid", { name: en.activityLabel });
+      await untilVisible(() => {
+        const rows = bodyRows(activityGrid());
+        expect(rows).toHaveLength(2);
+        expect(rows[0]?.textContent).toContain("read_note");
+        expect(rows[1]?.textContent).toContain("list_books");
+      });
+
+      const user = userEvent.setup();
+      await tabToActivityGrid(user);
+      await user.keyboard("{ArrowUp}");
+      await user.keyboard("{ArrowRight}{ArrowRight}");
+      await user.keyboard("{Enter}");
+
+      await untilVisible(() => {
+        const rows = bodyRows(activityGrid());
+        expect(rows[0]?.textContent).toContain("list_books");
+        expect(rows[1]?.textContent).toContain("read_note");
+      });
+
+      await page.unmount();
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("filters the activity log by Result to errors from the keyboard", async () => {
+    const { host, storage } = pageHost({ library: liveLibrary() });
+    try {
+      const key = await waitForStoredKey(storage);
+      const page = await host.renderPage(CONNECT_PAGE_ID);
+
+      await mcpRequest(host, key, initializeFrom("Claude Code"));
+      await mcpRequest(host, key, toolsCall("read_note", { note: "notealpha1" }, 2));
+      await mcpRequest(host, key, toolsCall("read_note", { note: "missingnote" }, 3));
+
+      await screen.findByRole("grid", { name: en.activityLabel });
+      await untilVisible(() => {
+        expect(bodyRows(activityGrid())).toHaveLength(2);
+      });
+
+      const user = userEvent.setup();
+      const filters = screen.getByRole("button", { name: "Filters" });
+      await tabTo(user, filters);
+      expect(document.activeElement).toBe(filters);
+      await user.keyboard("{Enter}");
+
+      const resultFilter = await screen.findByRole("textbox", { name: "Filter by Result" });
+      await tabTo(user, resultFilter);
+      expect(document.activeElement).toBe(resultFilter);
+      await user.type(resultFilter, "Error");
+      await user.keyboard("{Escape}");
+      await screen.findByRole("grid", { name: en.activityLabel });
+
+      await untilVisible(() => {
+        const grid = activityGrid();
+        const rows = bodyRows(grid);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.textContent).toContain("missingnote");
+        expect(rows[0]?.textContent).toContain(en.resultError);
+        expect(within(grid).queryByText(en.resultOk)).toBeNull();
+      });
 
       await page.unmount();
     } finally {
@@ -341,7 +492,7 @@ describe("MCP Server live page", () => {
       await mcpRequest(host, key, toolsCall("read_note", { note: "notealpha1" }, 2));
 
       await screen.findByText(es.connectedOne);
-      const log = await screen.findByRole("table", { name: es.activityLabel });
+      const log = await screen.findByRole("grid", { name: es.activityLabel });
       expect(within(log).getByText(es.toolColumn)).toBeInTheDocument();
       expect(within(log).getByText(es.agentColumn)).toBeInTheDocument();
       expect(within(log).getByText(es.resultColumn)).toBeInTheDocument();

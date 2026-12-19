@@ -99,32 +99,30 @@ function ActivitySection({ language }: { language: string }): ReactNode {
       {newest.length === 0 ? (
         <ui.EmptyState title={t("activityEmpty")} />
       ) : (
-        <ui.Table
+        <ui.DataTable
           label={t("activityLabel")}
           columns={[
-            { value: "time", label: t("timeColumn") },
-            { value: "agent", label: t("agentColumn") },
-            { value: "tool", label: t("toolColumn") },
-            { value: "item", label: t("itemColumn") },
-            { value: "result", label: t("resultColumn") },
+            {
+              id: "time",
+              header: t("timeColumn"),
+              kind: "text",
+              sortable: true,
+              filterable: false,
+            },
+            { id: "agent", header: t("agentColumn"), sortable: true, filterable: true },
+            { id: "tool", header: t("toolColumn"), sortable: true, filterable: true },
+            { id: "item", header: t("itemColumn"), sortable: false, filterable: false },
+            { id: "result", header: t("resultColumn"), sortable: true, filterable: true },
           ]}
-        >
-          {newest.map((entry, index) => (
-            <ui.TableRow
-              key={`${entry.at}:${index}`}
-              cells={[
-                { value: "time", label: shortTime(entry.at, language) },
-                { value: "agent", label: entry.agent ?? t("unnamedAgent") },
-                { value: "tool", label: entry.tool },
-                { value: "item", label: entry.item ?? t("emptyValue") },
-                {
-                  value: "result",
-                  label: entry.result === "ok" ? t("resultOk") : t("resultError"),
-                },
-              ]}
-            />
-          ))}
-        </ui.Table>
+          rows={newest.map((entry, index) => ({
+            id: `${entry.at}:${index}`,
+            time: shortTime(entry.at, language),
+            agent: entry.agent ?? t("unnamedAgent"),
+            tool: entry.tool,
+            item: entry.item ?? t("emptyValue"),
+            result: entry.result === "ok" ? t("resultOk") : t("resultError"),
+          }))}
+        />
       )}
     </ui.View>
   );
