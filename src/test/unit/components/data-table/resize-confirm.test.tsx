@@ -189,30 +189,44 @@ beforeEach(() => {
 });
 
 describe("DataTable column resize mode", () => {
-  it("resizes with arrow keys, clamps at 48, steps 64 with Shift, and ends on Enter", async () => {
+  it("resizes with arrow keys from the rendered width, clamps at 48, steps 64 with Shift, and ends on Enter", async () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
     const header = await startResize(user, grid, 0);
-
-    expect(header).toHaveTextContent("Resizing Name: 160 px");
+    let rendered = headerWidth(grid, 0);
+    expect(rendered).toBe(571);
+    expect(header).toHaveTextContent(`Resizing Name: ${rendered} px`);
     expect(header.querySelector("[data-resize-indicator]")).not.toBeNull();
 
     await user.keyboard("{ArrowRight}{ArrowRight}");
-    expect(headerWidth(grid, 0)).toBe(192);
+    const widened = rendered + 32;
+    expect(headerWidth(grid, 0)).toBe(widened);
     expect(header).toHaveFocus();
-    expect(header).toHaveTextContent("Resizing Name: 192 px");
+    expect(header).toHaveTextContent(`Resizing Name: ${widened} px`);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
-      name: 192,
+      name: widened,
     });
 
-    for (let step = 0; step < 9; step += 1) await user.keyboard("{ArrowLeft}");
-    expect(headerWidth(grid, 0)).toBe(48);
+    rendered = widened;
+    for (let step = 0; step < 40 && rendered > 48; step += 1) {
+      await user.keyboard("{ArrowLeft}");
+      const next = headerWidth(grid, 0);
+      expect(next).toBe(Math.max(48, rendered - 16));
+      rendered = next;
+    }
+    expect(rendered).toBe(48);
     await user.keyboard("{ArrowLeft}");
     expect(headerWidth(grid, 0)).toBe(48);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: 48,
+    });
 
     await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
     expect(headerWidth(grid, 0)).toBe(112);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: 112,
+    });
 
     await user.keyboard("{Enter}");
     expect(header).not.toHaveTextContent("Resizing");
@@ -227,9 +241,14 @@ describe("DataTable column resize mode", () => {
     renderTable();
     const grid = await findGrid();
     const header = await startResize(user, grid, 1);
+    const renderedBefore = headerWidth(grid, 1);
+    expect(renderedBefore).toBe(229);
 
     await user.keyboard("{ArrowRight}");
-    expect(headerWidth(grid, 1)).toBe(80);
+    expect(headerWidth(grid, 1)).toBe(renderedBefore + 16);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      size: renderedBefore + 16,
+    });
     expect(header).toHaveFocus();
 
     await user.keyboard("{Escape}");

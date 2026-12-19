@@ -57,6 +57,46 @@ const OVERSCAN = 5;
 const SELECTION_COLUMN_ID = "__data_table_selection__";
 const SELECTION_COLUMN_WIDTH = 44;
 
+interface StretchableColumn {
+  column: { id: string };
+  width: number;
+}
+
+function stretchColumns<T extends StretchableColumn>(
+  columns: readonly T[],
+  scrollerWidth: number,
+  fixedWidth: number,
+  viewWidths: Readonly<Record<string, number>>
+): T[] {
+  const totalWidth = columns.reduce((sum, entry) => sum + entry.width, 0) + fixedWidth;
+  if (scrollerWidth <= totalWidth) return [...columns];
+  const dataColumns = columns.filter((entry) => entry.column.id !== SELECTION_COLUMN_ID);
+  if (dataColumns.length === 0) return [...columns];
+  const unstoredColumns = dataColumns.filter(
+    (entry) => !Object.hasOwn(viewWidths, entry.column.id)
+  );
+  const stretchableColumns = unstoredColumns.length > 0 ? unstoredColumns : dataColumns;
+  const stretchableWidth = stretchableColumns.reduce((sum, entry) => sum + entry.width, 0);
+  if (stretchableWidth <= 0) return [...columns];
+  const targetWidth = stretchableWidth + (scrollerWidth - totalWidth);
+  const stretchedWidths = new Map<string, number>();
+  let cumulative = 0;
+  let previousEnd = 0;
+  stretchableColumns.forEach((entry, index) => {
+    cumulative += entry.width;
+    const end =
+      index === stretchableColumns.length - 1
+        ? targetWidth
+        : Math.round((cumulative / stretchableWidth) * targetWidth);
+    stretchedWidths.set(entry.column.id, end - previousEnd);
+    previousEnd = end;
+  });
+  return columns.map((entry) => {
+    const width = stretchedWidths.get(entry.column.id);
+    return width === undefined ? entry : { ...entry, width };
+  });
+}
+
 interface CellPosition {
   rowIndex: number;
   columnIndex: number;
@@ -517,19 +557,24 @@ export default function DataTableGrid<Row>({
       })),
     [modelColumns]
   );
-  const responsiveHidden = useResponsiveColumns(
+  const actionsWidth = rowActions === undefined ? 0 : ROW_ACTIONS_COLUMN_WIDTH;
+  const responsiveFixedWidth = (selectable ? SELECTION_COLUMN_WIDTH : 0) + actionsWidth;
+  const { hidden: responsiveHidden, scrollerWidth } = useResponsiveColumns(
     scrollRef,
     responsiveColumns,
-    (selectable ? SELECTION_COLUMN_WIDTH : 0) +
-      (rowActions === undefined ? 0 : ROW_ACTIONS_COLUMN_WIDTH)
+    responsiveFixedWidth
   );
   const renderedDataColumns = useMemo(
     () => modelColumns.filter((entry) => !responsiveHidden.has(entry.column.id)),
     [modelColumns, responsiveHidden]
   );
-  const visibleColumns = useMemo(
+  const unstretchedColumns = useMemo(
     () => (selectable ? [selectionColumn, ...renderedDataColumns] : renderedDataColumns),
     [selectable, selectionColumn, renderedDataColumns]
+  );
+  const visibleColumns = useMemo(
+    () => stretchColumns(unstretchedColumns, scrollerWidth, actionsWidth, view.columnWidths),
+    [unstretchedColumns, scrollerWidth, actionsWidth, view.columnWidths]
   );
   const firstDataColumnIndex = useMemo(
     () => visibleColumns.findIndex((entry) => entry.column.id !== SELECTION_COLUMN_ID),
@@ -565,7 +610,6 @@ export default function DataTableGrid<Row>({
   }, [visibleColumns]);
 
   const rowHeight = ROW_HEIGHTS[view.density];
-  const actionsWidth = rowActions === undefined ? 0 : ROW_ACTIONS_COLUMN_WIDTH;
   const totalWidth = visibleColumns.reduce((sum, entry) => sum + entry.width, 0) + actionsWidth;
 
   const [focusedCell, setFocusedCell] = useState<CellPosition>(() => ({

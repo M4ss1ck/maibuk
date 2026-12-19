@@ -329,18 +329,20 @@ describe("DataTable header sorting and column menu", () => {
     ]);
   });
 
-  it("widens a column by 16 pixels from the menu", async () => {
+  it("widens a column by 16 pixels from its rendered width and stores that width", async () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
     const header = await openMenuWithArrowDown(user, grid, 0);
-    expect(Number.parseFloat(header.style.width)).toBe(160);
+    const renderedBefore = Number.parseFloat(header.style.width);
+    expect(renderedBefore).toBe(267);
 
     await chooseMenuItem(user, "Wider");
 
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(176);
+    const renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(renderedBefore + 16);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
-      name: 176,
+      name: renderedAfter,
     });
   });
 
@@ -458,26 +460,40 @@ describe("DataTable header sorting and column menu", () => {
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({});
   });
 
-  it("narrows a column by 16 pixels and stops at the 48 px minimum", async () => {
+  it("narrows a column by 16 pixels from its rendered width and stops at the 48 px minimum", async () => {
     useDataTableViewStore.getState().setView(TABLE_ID, { columnWidths: { name: 80 } });
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
     const header = await openMenuWithArrowDown(user, grid, 0);
+    let renderedBefore = Number.parseFloat(header.style.width);
+    expect(renderedBefore).toBe(80);
 
     await chooseMenuItem(user, "Narrower");
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(64);
+    let renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
-      name: 64,
+      name: renderedAfter,
     });
 
     await reopenMenu(user, header);
     await chooseMenuItem(user, "Narrower");
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
+    renderedBefore = renderedAfter;
+    renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: renderedAfter,
+    });
 
     await reopenMenu(user, header);
     await chooseMenuItem(user, "Narrower");
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
+    renderedBefore = renderedAfter;
+    renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(48);
+    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: renderedAfter,
+    });
   });
 
   it("opens the menu from the visible trigger button with Enter", async () => {
