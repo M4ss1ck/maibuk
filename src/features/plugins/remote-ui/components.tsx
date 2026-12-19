@@ -1517,6 +1517,10 @@ interface DataTableHostProps {
   pluginId?: string;
 }
 
+function isItemRow(row: PluginUiDataTableRow): boolean {
+  return typeof row.parentId !== "string";
+}
+
 function dataTableRowId(row: PluginUiDataTableRow): string {
   return row.id;
 }
@@ -1555,9 +1559,9 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
   const ownKind = ownPluginItemKind(pluginId, itemKind, undefined);
   useEffect(() => {
     if (ownKind === null) return;
-    const releases = currentRows.map((row) =>
-      registerRenderedPluginItem({ kind: ownKind, id: row.id })
-    );
+    const releases = currentRows
+      .filter(isItemRow)
+      .map((row) => registerRenderedPluginItem({ kind: ownKind, id: row.id }));
     return () => {
       for (const release of releases) release();
     };
@@ -1568,9 +1572,11 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     const kind = ownKind;
     const prefix = `plugin.${pluginId}.`;
     return (row) =>
-      buildPluginActions({ kind, id: row.id }).filter(
-        (action) => action.commandId?.startsWith(prefix) ?? false
-      );
+      isItemRow(row)
+        ? buildPluginActions({ kind, id: row.id }).filter(
+            (action) => action.commandId?.startsWith(prefix) ?? false
+          )
+        : [];
   }, [ownKind, pluginId, buildPluginActions]);
   const treeMode = useMemo(
     () => currentRows.some((row) => Object.hasOwn(row, "parentId")),

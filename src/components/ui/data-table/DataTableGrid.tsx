@@ -755,6 +755,7 @@ export default function DataTableGrid<Row>({
   }, [rowMenu]);
 
   const openRowMenu = (rowId: RowId, anchor: Element | null, actions: ItemAction[]) => {
+    if (actions.length === 0) return;
     rowMenuAnchorRef.current = anchor;
     setRowMenu({ rowId, anchor, actions });
   };

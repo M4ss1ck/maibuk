@@ -1480,6 +1480,58 @@ describe("the Remote UI renderer", () => {
       expect(within(menu).getByRole("menuitem", { name: /^Stamp entry/ })).toBeInTheDocument();
       expect(harness.violations).toEqual([]);
     });
+
+    it("offers itemKind Commands on root rows of a tree, not on child rows", async () => {
+      resetViews();
+      const folder = pluginFolder(
+        {},
+        {
+          id: "sample",
+          name: "Sample",
+          platforms: ["desktop"],
+          lifecycle: "persistent",
+          contributes: {
+            itemKinds: [{ id: "entry" }],
+            commands: [
+              {
+                id: "stamp",
+                label: "Stamp entry",
+                contexts: ["plugin.sample.entry" as PluginTarget],
+                targets: ["plugin.sample.entry" as PluginTarget],
+              },
+            ],
+            itemMenuEntries: [{ command: "stamp" }],
+          },
+        }
+      );
+      const parsed = readPluginManifest(folder);
+      if (!parsed.ok) throw new Error("fixture manifest is invalid");
+      pluginCleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
+      harness = renderRemoteUiWithPluginId("sample");
+      await harness.mount(
+        <Table
+          label="Words by chapter"
+          columns={[{ id: "word", header: "Word" }]}
+          rows={[
+            { id: "root", parentId: null, word: "harbor" },
+            { id: "child", parentId: "root", word: "the harbor lights" },
+          ]}
+          itemKind="plugin.sample.entry"
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+      await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+      expect(document.activeElement?.textContent).toContain("the harbor lights");
+
+      await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+      expect(screen.queryByRole("menu", { name: "Row actions" })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Row actions" })).toHaveLength(1);
+
+      await userEvent.keyboard("{ArrowUp}{Shift>}{F10}{/Shift}");
+      const menu = await screen.findByRole("menu", { name: "Row actions" });
+      expect(within(menu).getByRole("menuitem", { name: /^Stamp entry/ })).toBeInTheDocument();
+    });
   });
 
   describe("keyed updates", () => {

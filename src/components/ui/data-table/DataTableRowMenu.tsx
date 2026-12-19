@@ -136,19 +136,21 @@ export function DataTableRowMenu({
           }`}
           style={{ width: ROW_ACTIONS_COLUMN_WIDTH, minHeight: rowHeight - 1 }}
         >
-          <button
-            type="button"
-            data-command-exempt={COMMAND_EXEMPT}
-            aria-label={actionsLabel}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            tabIndex={-1}
-            onKeyDown={(event) => event.stopPropagation()}
-            onClick={openFromButton}
-            className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
-          >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          </button>
+          {actions.length === 0 ? null : (
+            <button
+              type="button"
+              data-command-exempt={COMMAND_EXEMPT}
+              aria-label={actionsLabel}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              tabIndex={-1}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={openFromButton}
+              className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -395,7 +395,7 @@ export interface PluginUiElementProps {
     columns: readonly PluginUiDataTableColumn[];
     /** Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. */
     rows: readonly PluginUiDataTableRow[];
-    /** One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each row's Item Menu and runs them on the row. */
+    /** One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each root row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each root row's Item Menu and runs them on the row; a tree's child rows are not items. */
     itemKind?: string;
     /** When set, shows a Show more row after the rows with this label; pressing it fires `more`. */
     moreLabel?: string;

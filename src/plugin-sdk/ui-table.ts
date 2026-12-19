@@ -820,7 +820,7 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         kind: "string",
         maxLength: 256,
         description:
-          "One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each row's Item Menu and runs them on the row.",
+          "One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each root row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each root row's Item Menu and runs them on the row; a tree's child rows are not items.",
       },
       moreLabel: {
         kind: "string",
