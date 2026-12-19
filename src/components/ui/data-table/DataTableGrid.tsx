@@ -10,12 +10,15 @@ import { useItemContextMenu } from "@/hooks";
 import {
   canSort,
   cellValue,
+  emptyFilterModel,
+  filterRows,
   formatCell,
   resolveTableView,
   sortRows,
   useDataTableViewStore,
 } from "@/features/data-table";
 import type { FormatContext, SortDirection, SortState } from "@/features/data-table";
+import { DataTableToolbar } from "./DataTableToolbar";
 import type { DataTableColumnDef, DataTableProps } from "./types";
 
 const DEFAULT_COLUMN_WIDTH = 160;
@@ -221,9 +224,13 @@ export default function DataTableGrid<Row>({
   const views = useDataTableViewStore((state) => state.views);
   const setView = useDataTableViewStore((state) => state.setView);
   const view = useMemo(() => resolveTableView(views, tableId), [views, tableId]);
+  const filteredRows = useMemo(
+    () => filterRows([...rows], [...columns], view.filter),
+    [rows, columns, view.filter]
+  );
   const displayedRows = useMemo(
-    () => sortRows([...rows], [...columns], view.sort, locale),
-    [rows, columns, view.sort, locale]
+    () => sortRows(filteredRows, [...columns], view.sort, locale),
+    [filteredRows, columns, view.sort, locale]
   );
   const visibleColumns = useMemo(() => {
     const visible = resolveColumns(columns, view.columnOrder, view.hiddenColumns);
@@ -648,6 +655,15 @@ export default function DataTableGrid<Row>({
 
   return (
     <>
+      <DataTableToolbar
+        columns={columns}
+        rows={rows}
+        filter={view.filter}
+        onFilterChange={(filter) => setView(tableId, { filter })}
+      />
+      <p role="status" aria-live="polite" className="sr-only">
+        {t("dataTable.rowCount", { shown: displayedRows.length, total: rows.length })}
+      </p>
       {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
       <div
         ref={gridRef}
@@ -722,54 +738,71 @@ export default function DataTableGrid<Row>({
               );
             })}
           </div>
-          {/* biome-ignore lint/a11y/useSemanticElements: the grid body is a virtualized positioned div. */}
-          <div
-            role="rowgroup"
-            style={{
-              position: "relative",
-              height: virtualizer.getTotalSize(),
-              minWidth: totalWidth,
-            }}
-          >
-            {virtualItems.map((virtualItem) => {
-              const row = displayedRows[virtualItem.index];
-              if (row === undefined) return null;
-              const rowIndex = virtualItem.index + 1;
-              return (
-                // biome-ignore lint/a11y/useSemanticElements: virtualized rows are absolutely positioned divs.
-                // biome-ignore lint/a11y/useFocusableInteractive: grid cells take focus, not the row.
-                <div
-                  key={getRowId(row)}
-                  role="row"
-                  aria-rowindex={rowIndex + 1}
-                  className="absolute top-0 left-0 flex w-full border-b border-border"
-                  style={{
-                    height: rowHeight,
-                    transform: `translateY(${virtualItem.start}px)`,
-                  }}
-                >
-                  {visibleColumns.map((column, columnIndex) => (
-                    <GridCell
-                      key={column.id}
-                      rowIndex={rowIndex}
-                      columnIndex={columnIndex}
-                      focused={
-                        focusedCell.rowIndex === rowIndex && activeColumnIndex === columnIndex
-                      }
-                      width={columnWidth(column, view.columnWidths)}
-                      rowHeight={rowHeight}
-                      pin={pinLayout.get(column.id)}
-                      onFocusCell={handleCellFocus}
-                    >
-                      {column.cell
-                        ? column.cell(row)
-                        : formatCell(column, cellValue(column, row), formatContext)}
-                    </GridCell>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
+          {displayedRows.length === 0 ? (
+            <div
+              className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground"
+              style={{ minWidth: totalWidth }}
+            >
+              <p>{t("dataTable.noRowsMatch")}</p>
+              <button
+                type="button"
+                data-command-exempt="Data Table Commands land in the Commands ticket"
+                onClick={() => setView(tableId, { filter: emptyFilterModel() })}
+                className="inline-flex items-center justify-center rounded-lg bg-muted px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:min-h-10"
+              >
+                {t("dataTable.clearFilters")}
+              </button>
+            </div>
+          ) : (
+            // biome-ignore lint/a11y/useSemanticElements: the grid body is a virtualized positioned div.
+            <div
+              role="rowgroup"
+              style={{
+                position: "relative",
+                height: virtualizer.getTotalSize(),
+                minWidth: totalWidth,
+              }}
+            >
+              {virtualItems.map((virtualItem) => {
+                const row = displayedRows[virtualItem.index];
+                if (row === undefined) return null;
+                const rowIndex = virtualItem.index + 1;
+                return (
+                  // biome-ignore lint/a11y/useSemanticElements: virtualized rows are absolutely positioned divs.
+                  // biome-ignore lint/a11y/useFocusableInteractive: grid cells take focus, not the row.
+                  <div
+                    key={getRowId(row)}
+                    role="row"
+                    aria-rowindex={rowIndex + 1}
+                    className="absolute top-0 left-0 flex w-full border-b border-border"
+                    style={{
+                      height: rowHeight,
+                      transform: `translateY(${virtualItem.start}px)`,
+                    }}
+                  >
+                    {visibleColumns.map((column, columnIndex) => (
+                      <GridCell
+                        key={column.id}
+                        rowIndex={rowIndex}
+                        columnIndex={columnIndex}
+                        focused={
+                          focusedCell.rowIndex === rowIndex && activeColumnIndex === columnIndex
+                        }
+                        width={columnWidth(column, view.columnWidths)}
+                        rowHeight={rowHeight}
+                        pin={pinLayout.get(column.id)}
+                        onFocusCell={handleCellFocus}
+                      >
+                        {column.cell
+                          ? column.cell(row)
+                          : formatCell(column, cellValue(column, row), formatContext)}
+                      </GridCell>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
       <ItemActionsPopover
