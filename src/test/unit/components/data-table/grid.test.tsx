@@ -294,14 +294,14 @@ describe("DataTable grid", () => {
   it("changes the row height with the view density", async () => {
     renderTable();
     const grid = await findGrid();
-    const comfortableHeight = Number.parseFloat(rowAt(grid, 0).style.height);
+    const comfortableHeight = Number.parseFloat(rowAt(grid, 0).style.minHeight);
     expect(comfortableHeight).toBeGreaterThan(0);
 
     act(() => {
       useDataTableViewStore.getState().setView(TABLE_ID, { density: "compact" });
     });
 
-    const compactHeight = Number.parseFloat(rowAt(grid, 0).style.height);
+    const compactHeight = Number.parseFloat(rowAt(grid, 0).style.minHeight);
     expect(compactHeight).toBeGreaterThan(0);
     expect(compactHeight).toBeLessThan(comfortableHeight);
   });

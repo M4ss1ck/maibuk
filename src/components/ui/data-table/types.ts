@@ -42,4 +42,9 @@ export interface DataTableProps<Row> {
   manual?: boolean;
   rowCount?: number;
   onRangeChange?: (range: { start: number; end: number }) => void;
+  getParentId?: (row: Row) => RowId | null | undefined;
+  hasChildren?: (row: Row) => boolean;
+  onExpand?: (id: RowId) => void;
+  onRowAction?: (row: Row) => void;
+  showMore?: { label: string; onPress: () => void };
 }

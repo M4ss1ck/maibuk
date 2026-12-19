@@ -238,6 +238,7 @@ describe("built-in Plugin manifest Default Shortcuts", () => {
     for (const manifest of manifests) {
       const commands = manifest.contributes?.commands ?? [];
       const pages = (manifest.contributes?.pages ?? []).map((page) => page.id);
+      const itemKinds = (manifest.contributes?.itemKinds ?? []).map((kind) => kind.id);
       unregisters.push(
         registerPluginCommands(manifest.id, {
           defaultLanguage: manifest.defaultLanguage,
@@ -249,6 +250,7 @@ describe("built-in Plugin manifest Default Shortcuts", () => {
             ...(command.web !== undefined ? { web: command.web } : {}),
           })),
           ...(pages.length > 0 ? { pages } : {}),
+          ...(itemKinds.length > 0 ? { itemKinds } : {}),
         })
       );
     }

@@ -6,7 +6,7 @@ import type { ItemAction } from "@/components/ui";
 import type { RowId } from "@/features/data-table";
 import { useItemContextMenu } from "@/hooks";
 
-export const ROW_ACTIONS_COLUMN_WIDTH = 44;
+export const ROW_ACTIONS_COLUMN_WIDTH = 80;
 const COMMAND_EXEMPT = "Data Table Commands land in the Commands ticket";
 
 function closestCell(target: EventTarget | null): Element | null {
@@ -16,8 +16,12 @@ function closestCell(target: EventTarget | null): Element | null {
 interface DataTableRowMenuProps {
   rowId: RowId;
   rowIndex: number;
+  dataIndex: number;
   rowHeight: number;
   offset: number;
+  measureElement: (node: HTMLDivElement | null) => void;
+  level?: number;
+  expanded?: boolean;
   selected?: boolean;
   actions?: ItemAction[];
   actionsLabel: string;
@@ -32,8 +36,12 @@ interface DataTableRowMenuProps {
 export function DataTableRowMenu({
   rowId,
   rowIndex,
+  dataIndex,
   rowHeight,
   offset,
+  measureElement,
+  level,
+  expanded,
   selected,
   actions,
   actionsLabel,
@@ -69,8 +77,9 @@ export function DataTableRowMenu({
     (node: HTMLDivElement | null) => {
       rowRef.current = node;
       setOwnerRef(node);
+      measureElement(node);
     },
-    [setOwnerRef]
+    [setOwnerRef, measureElement]
   );
 
   const mergedProps = useMemo(
@@ -101,10 +110,14 @@ export function DataTableRowMenu({
       ref={setRowRef}
       role="row"
       aria-rowindex={rowIndex + 1}
+      aria-level={level}
+      aria-expanded={expanded}
       aria-selected={selected}
+      data-row-id={rowId}
+      data-index={dataIndex}
       {...mergedProps}
       className="absolute top-0 left-0 flex w-full border-b border-border"
-      style={{ height: rowHeight, transform: `translateY(${offset}px)` }}
+      style={{ minHeight: rowHeight, transform: `translateY(${offset}px)` }}
     >
       {children}
       {actions === undefined ? null : (
@@ -122,21 +135,23 @@ export function DataTableRowMenu({
           className={`flex shrink-0 items-center justify-center overflow-hidden px-1 outline-none ${
             isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
           }`}
-          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, height: rowHeight - 1 }}
+          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, minHeight: rowHeight - 1 }}
         >
-          <button
-            type="button"
-            data-command-exempt={COMMAND_EXEMPT}
-            aria-label={actionsLabel}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            tabIndex={-1}
-            onKeyDown={(event) => event.stopPropagation()}
-            onClick={openFromButton}
-            className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
-          >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          </button>
+          {actions.length === 0 ? null : (
+            <button
+              type="button"
+              data-command-exempt={COMMAND_EXEMPT}
+              aria-label={actionsLabel}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              tabIndex={-1}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={openFromButton}
+              className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+            >
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </div>

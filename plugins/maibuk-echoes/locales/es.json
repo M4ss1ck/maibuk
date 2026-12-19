@@ -6,6 +6,7 @@
   "commands.toggleHighlights.label": "Alternar resaltados de ecos",
   "commands.nextEcho.label": "Eco siguiente",
   "commands.previousEcho.label": "Eco anterior",
+  "commands.ignoreEcho.label": "Ignorar",
   "pages.report.title": "Ecos",
   "settingsRows.detection.label": "Detección de ecos",
   "settingsRows.detection.description": "Elige qué ecos buscar, a qué distancia cuentan y cuáles resalta el editor."

@@ -393,8 +393,12 @@ export interface PluginUiElementProps {
     label: string;
     /** Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale. */
     columns: readonly PluginUiDataTableColumn[];
-    /** Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. */
+    /** Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. */
     rows: readonly PluginUiDataTableRow[];
+    /** One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each root row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each root row's Item Menu and runs them on the row; a tree's child rows are not items. */
+    itemKind?: string;
+    /** When set, shows a Show more row after the rows with this label; pressing it fires `more`. */
+    moreLabel?: string;
     /** Whether rows can be selected; defaults to false. */
     selectable?: boolean;
     /** `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. */
@@ -411,6 +415,12 @@ export interface PluginUiElementProps {
     onSelectionChange?: (event: { detail: readonly string[] }) => void;
     /** In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`. */
     onQuery?: (event: { detail: Record<string, unknown> }) => void;
+    /** Fires with the row's id when a tree row expands; answer with `upsertRows` to add its children. */
+    onExpand?: (event: { detail: string }) => void;
+    /** Fires with the row's id when the row is activated by Enter or click. */
+    onRowAction?: (event: { detail: string }) => void;
+    /** Fires when the show-more row is activated. */
+    onMore?: () => void;
   };
   /** One row of a `Table`; its cells are keyed by column. */
   "maibuk-table-row": {

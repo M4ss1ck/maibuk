@@ -4,7 +4,6 @@
   "tab.phrase": "Frase repetida",
   "refresh": "Actualizar",
   "stale": "Este informe está desactualizado. Actualízalo para ponerlo al día.",
-  "ignore": "Ignorar esta palabra",
   "wholeBook": "Todo el libro",
   "empty.nearby": "Nada se repite cerca.",
   "empty.overused": "Ninguna palabra se usa de más aquí.",
@@ -47,5 +46,8 @@
   "report.limitedSupport": "Compatibilidad limitada con {{language}}",
   "report.showMore": "Mostrar {{count}} más (quedan {{left}})",
   "report.showMoreOccurrences": "Mostrar {{count}} apariciones más (quedan {{left}})",
+  "report.column.echo": "Eco",
+  "report.column.count": "Veces",
+  "report.column.chapters": "Capítulos",
   "report.noBook": "Todavía no hay ningún libro."
 }

@@ -48,7 +48,32 @@ describe("Echoes manifest", () => {
     const contributes = manifest().contributes;
     const find = contributes?.commands?.find((command) => command.id === "findEchoes");
     expect(find?.targets).toEqual(["chapter"]);
-    expect(contributes?.itemMenuEntries?.map((entry) => entry.command)).toEqual(["findEchoes"]);
+    expect(contributes?.itemMenuEntries?.map((entry) => entry.command)).toEqual([
+      "findEchoes",
+      "ignoreEcho",
+    ]);
+  });
+
+  it("declares the echo item kind and its Ignore Command", () => {
+    const contributes = manifest().contributes;
+    expect(contributes?.itemKinds).toEqual([{ id: "echo" }]);
+    expect(contributes?.commands?.find((command) => command.id === "ignoreEcho")).toMatchObject({
+      label: "Ignore",
+      contexts: ["plugin.maibuk-echoes.echo"],
+      targets: ["plugin.maibuk-echoes.echo"],
+    });
+  });
+
+  it("localizes the Ignore Command", () => {
+    for (const [language, label] of [
+      ["en", "Ignore"],
+      ["es", "Ignorar"],
+    ] as const) {
+      const locale = JSON.parse(
+        readFileSync(join(__dirname, "locales", `${language}.json`), "utf8")
+      ) as Record<string, string>;
+      expect(locale["commands.ignoreEcho.label"]).toBe(label);
+    }
   });
 
   it("contributes the editor Commands with free Default Shortcuts", () => {

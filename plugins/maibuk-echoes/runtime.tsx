@@ -1,13 +1,12 @@
 import {
-  memo,
   useCallback,
   useDeferredValue,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ComponentType,
-  type ReactNode,
 } from "react";
 import {
   PLUGIN_COMMAND_RUN_REQUEST,
@@ -74,6 +73,12 @@ export const FIND_ECHOES = "findEchoes";
 export const TOGGLE_HIGHLIGHTS = "toggleHighlights";
 export const NEXT_ECHO = "nextEcho";
 export const PREVIOUS_ECHO = "previousEcho";
+export const IGNORE_ECHO = "ignoreEcho";
+
+const ECHO_ITEM_KIND = "plugin.maibuk-echoes.echo";
+
+type DataTableProps = ComponentProps<typeof ui.DataTable>;
+type DataTableRow = DataTableProps["rows"][number];
 
 export interface EchoScope {
   bookId: string;
@@ -108,6 +113,7 @@ interface EchoRuntime {
   reports: ReportCache;
   changes: Map<string, number>;
   page: RememberedPage | null;
+  ignoreRow: ((rowId: string) => void) | null;
 }
 
 export function startEchoes(client: PluginClient, serve: EchoServe): void {
@@ -116,6 +122,7 @@ export function startEchoes(client: PluginClient, serve: EchoServe): void {
     reports: createReportCache(),
     changes: new Map(),
     page: null,
+    ignoreRow: null,
   };
   const editor = createEchoEditor(client);
   void client
@@ -168,6 +175,12 @@ async function runEchoCommand(
     await editor.previousEcho();
     return null;
   }
+  if (id === IGNORE_ECHO) {
+    if (typeof target?.id === "string" && parseEchoRowId(target.id) !== null) {
+      runtime.ignoreRow?.(target.id);
+    }
+    return null;
+  }
   if (id !== FIND_ECHOES && id !== OPEN_ECHOES) return null;
   if (id === FIND_ECHOES) runtime.scope = await scopeForTarget(client, target);
   await client.navigation.openPage({ pageId: REPORT_PAGE_ID });
@@ -194,18 +207,33 @@ type LibraryChapter = Awaited<ReturnType<PluginClient["library"]["chapters"]["li
 
 const SCOPE_WHOLE = "whole";
 
-const IGNORE_ACTION = "ignore";
-
 const ROW_PAGE = 200;
 
 const OCCURRENCE_PAGE = 50;
 
-const DRAW_BUDGET = 5_000;
-
 const PROGRESS_STEPS = 10;
 
-export function offeredMore(page: number, left: number, room: number): number {
-  return Math.max(0, Math.min(page, left, room));
+function isEchoKind(value: string): value is EchoKind {
+  return value === "nearby" || value === "overused" || value === "phrase";
+}
+
+function parseEchoRowId(rowId: string): { kind: EchoKind; key: string } | null {
+  const separator = rowId.indexOf(":");
+  if (separator <= 0) return null;
+  const kind = rowId.slice(0, separator);
+  const key = rowId.slice(separator + 1);
+  if (!isEchoKind(kind) || key === "" || key.includes(":")) return null;
+  return { kind, key };
+}
+
+function parseOccurrenceRowId(
+  rowId: string
+): { kind: EchoKind; key: string; index: number } | null {
+  const parts = rowId.split(":");
+  if (parts.length !== 3) return null;
+  const [kind, key, indexText] = parts;
+  if (!isEchoKind(kind) || key === "" || !/^\d+$/.test(indexText)) return null;
+  return { kind, key, index: Number(indexText) };
 }
 
 const FIRST_PAGE: Readonly<Record<EchoKind, number>> = {
@@ -287,107 +315,6 @@ function sameBooks(a: readonly LibraryBook[], b: readonly LibraryBook[]): boolea
   );
 }
 
-interface EchoOccurrenceRow {
-  key: string;
-  label: string;
-  description: string;
-  chapterId: string | null;
-  from: number;
-  to: number;
-}
-
-interface EchoRowGroupProps {
-  row: EchoReportRow;
-  rowId: string;
-  isExpanded: boolean;
-  occurrenceLimit: number;
-  language: string;
-  summary: string;
-  chapters: readonly ReportChapter[];
-  titleById: ReadonlyMap<string, string>;
-  moreOccurrences: number;
-  onToggle: (rowId: string, open: boolean) => void;
-  onIgnore: (row: EchoReportRow) => void;
-  onOpen: (chapterId: string, from: number, to: number) => void;
-  onMoreOccurrences: (rowId: string, count: number) => void;
-}
-
-const EchoRowGroup = memo(function EchoRowGroup({
-  row,
-  rowId,
-  isExpanded,
-  occurrenceLimit,
-  moreOccurrences,
-  language,
-  summary,
-  chapters,
-  titleById,
-  onToggle,
-  onIgnore,
-  onOpen,
-  onMoreOccurrences,
-}: EchoRowGroupProps) {
-  const menuItems = useMemo(
-    () => [{ value: IGNORE_ACTION, label: translate(language, "ignore") }],
-    [language]
-  );
-  const occurrences = useMemo((): EchoOccurrenceRow[] | undefined => {
-    if (!isExpanded) return undefined;
-    return row.occurrences.slice(0, occurrenceLimit).map((occurrence, index) => {
-      const chapter = chapters[occurrence.chapter];
-      return {
-        key: String(index),
-        label: clampText(occurrenceContext(chapter?.text ?? "", occurrence), ROW_LABEL_MAX),
-        description:
-          chapter === undefined
-            ? ""
-            : clampText(titleById.get(chapter.id) ?? "", ROW_DESCRIPTION_MAX),
-        chapterId: chapter?.id ?? null,
-        from: occurrence.from,
-        to: occurrence.to,
-      };
-    });
-  }, [isExpanded, row, occurrenceLimit, chapters, titleById]);
-  const occurrencesLeft = row.occurrences.length - occurrenceLimit;
-  return (
-    <>
-      <ui.CollectionRow
-        id={rowId}
-        label={clampText(row.label, ROW_LABEL_MAX)}
-        description={summary}
-        isExpandable
-        isExpanded={isExpanded}
-        onExpandedChange={(event) => onToggle(rowId, event.detail)}
-        menuItems={menuItems}
-        onMenuAction={() => onIgnore(row)}
-      />
-      {occurrences?.map((occurrence) => (
-        <ui.CollectionRow
-          key={`${rowId}:${occurrence.key}`}
-          id={`${rowId}:${occurrence.key}`}
-          label={occurrence.label}
-          description={occurrence.description}
-          onAction={() => {
-            if (occurrence.chapterId !== null) {
-              onOpen(occurrence.chapterId, occurrence.from, occurrence.to);
-            }
-          }}
-        />
-      ))}
-      {isExpanded && moreOccurrences > 0 ? (
-        <ui.CollectionRow
-          id={`${rowId}:more`}
-          label={format(translate(language, "report.showMoreOccurrences"), {
-            count: moreOccurrences,
-            left: occurrencesLeft,
-          })}
-          onAction={() => onMoreOccurrences(rowId, moreOccurrences)}
-        />
-      ) : null}
-    </>
-  );
-});
-
 function createReportPage(client: PluginClient, runtime: EchoRuntime): ComponentType {
   function ReportPage() {
     const language = useEchoLanguage(client);
@@ -427,7 +354,6 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
     const [progress, setProgress] = useState<ReportProgress>({ done: 0, total: 0 });
     const [stale, setStale] = useState(() => initial.kept?.stale ?? false);
     const [tab, setTab] = useState<EchoKind>("nearby");
-    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
     const [settingsVersion, setSettingsVersion] = useState(0);
     const [reloadToken, setReloadToken] = useState(0);
     const [shown, setShown] = useState<Readonly<Record<EchoKind, number>>>(FIRST_PAGE);
@@ -524,7 +450,6 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
       displayed.current = { key, bookId, scopeKey };
       let cancelled = false;
       setStale(false);
-      setExpanded(new Set());
       setShown(FIRST_PAGE);
       setOccurrenceLimits({});
       if (kept !== undefined) {
@@ -607,7 +532,6 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
         scopeKeyRef.current = SCOPE_WHOLE;
         setBookId(id);
         setScopeKey(SCOPE_WHOLE);
-        setExpanded(new Set());
         setShown(FIRST_PAGE);
         setOccurrenceLimits({});
         rememberPage();
@@ -623,17 +547,6 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
       },
       [rememberPage]
     );
-
-    const toggleRow = useCallback((rowId: string, open: boolean) => {
-      setExpanded(open ? new Set([rowId]) : new Set());
-      if (open) {
-        setOccurrenceLimits((current) => {
-          const kept = current[rowId];
-          if (kept === undefined) return Object.keys(current).length === 0 ? current : {};
-          return { [rowId]: kept };
-        });
-      }
-    }, []);
 
     const ignoreRow = useCallback(
       (row: EchoReportRow) => {
@@ -665,6 +578,24 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
       [client, runtime, rememberPage]
     );
 
+    const ignoreById = useCallback(
+      (rowId: string) => {
+        if (report === null) return;
+        const parsed = parseEchoRowId(rowId);
+        if (parsed === null) return;
+        const row = report[parsed.kind].find((entry) => entry.key === parsed.key);
+        if (row !== undefined) ignoreRow(row);
+      },
+      [report, ignoreRow]
+    );
+
+    useEffect(() => {
+      runtime.ignoreRow = ignoreById;
+      return () => {
+        if (runtime.ignoreRow === ignoreById) runtime.ignoreRow = null;
+      };
+    }, [runtime, ignoreById]);
+
     const refresh = useCallback(() => setReloadToken((token) => token + 1), []);
 
     const shownTab = useDeferredValue(tab);
@@ -684,16 +615,39 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
       [client]
     );
 
-    const showMoreRows = useCallback((kind: EchoKind, count: number) => {
-      setShown((current) => ({ ...current, [kind]: current[kind] + count }));
+    const showMoreRows = useCallback((kind: EchoKind) => {
+      setShown((current) => ({ ...current, [kind]: current[kind] + ROW_PAGE }));
     }, []);
 
-    const showMoreOccurrences = useCallback((rowId: string, count: number) => {
-      setOccurrenceLimits((current) => ({
-        ...current,
-        [rowId]: (current[rowId] ?? OCCURRENCE_PAGE) + count,
-      }));
+    const expandRow = useCallback((rowId: string) => {
+      if (parseEchoRowId(rowId) === null) return;
+      setOccurrenceLimits((current) =>
+        rowId in current ? current : { ...current, [rowId]: OCCURRENCE_PAGE }
+      );
     }, []);
+
+    const activateRow = useCallback(
+      (rowId: string) => {
+        if (rowId.endsWith(":more")) {
+          const parentId = rowId.slice(0, -":more".length);
+          if (parseEchoRowId(parentId) === null) return;
+          setOccurrenceLimits((current) => ({
+            ...current,
+            [parentId]: (current[parentId] ?? OCCURRENCE_PAGE) + OCCURRENCE_PAGE,
+          }));
+          return;
+        }
+        const occurrenceRow = parseOccurrenceRowId(rowId);
+        if (occurrenceRow === null || report === null) return;
+        const row = report[occurrenceRow.kind].find((entry) => entry.key === occurrenceRow.key);
+        const occurrence = row?.occurrences[occurrenceRow.index];
+        if (occurrence === undefined) return;
+        const chapter = chaptersRef.current[occurrence.chapter];
+        if (chapter === undefined) return;
+        openOccurrence(chapter.id, occurrence.from, occurrence.to);
+      },
+      [openOccurrence, report]
+    );
 
     if (!initialized) {
       return (
@@ -741,42 +695,64 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
     const activeKind = shownTab;
     const kindEnabled = settings[KIND_UI[activeKind].enabled];
     const rowsLeft = Math.max(0, rows.length - shown[activeKind]);
-    const topMore = offeredMore(
-      ROW_PAGE,
-      rowsLeft,
-      DRAW_BUDGET - OCCURRENCE_PAGE - 1 - shown[activeKind]
-    );
-
-    const activeChildren: ReactNode[] = rows.slice(0, shown[activeKind]).map((row) => {
+    const moreLabel =
+      rowsLeft > 0
+        ? format(translate(language, "report.showMore"), {
+            count: Math.min(ROW_PAGE, rowsLeft),
+            left: rowsLeft,
+          })
+        : undefined;
+    const columns: DataTableProps["columns"] = [
+      { id: "echo", header: translate(language, "report.column.echo"), kind: "text" },
+      { id: "count", header: translate(language, "report.column.count"), kind: "number" },
+      {
+        id: "chapters",
+        header: translate(language, "report.column.chapters"),
+        kind: "text",
+        sortable: false,
+      },
+    ];
+    const tableRows: DataTableRow[] = [];
+    for (const row of rows.slice(0, shown[activeKind])) {
       const rowId = `${activeKind}:${row.key}`;
-      const isExpanded = expanded.has(rowId);
-      const occurrenceLimit = occurrenceLimits[rowId] ?? OCCURRENCE_PAGE;
-      const moreOccurrences = isExpanded
-        ? offeredMore(
-            OCCURRENCE_PAGE,
-            row.occurrences.length - occurrenceLimit,
-            DRAW_BUDGET - shown[activeKind] - 1 - occurrenceLimit
-          )
-        : 0;
-      return (
-        <EchoRowGroup
-          key={rowId}
-          row={row}
-          rowId={rowId}
-          isExpanded={isExpanded}
-          occurrenceLimit={occurrenceLimit}
-          moreOccurrences={moreOccurrences}
-          language={language}
-          summary={rowSummary(row)}
-          chapters={chaptersRef.current}
-          titleById={titleById}
-          onToggle={toggleRow}
-          onIgnore={ignoreRow}
-          onOpen={openOccurrence}
-          onMoreOccurrences={showMoreOccurrences}
-        />
-      );
-    });
+      tableRows.push({
+        id: rowId,
+        parentId: null,
+        hasChildren: true,
+        echo: clampText(row.label, ROW_LABEL_MAX),
+        count: row.count,
+        chapters: rowSummary(row),
+      });
+      const occurrenceLimit = occurrenceLimits[rowId];
+      if (occurrenceLimit === undefined) continue;
+      const occurrences = row.occurrences.slice(0, occurrenceLimit);
+      occurrences.forEach((occurrence, index) => {
+        const chapter = chaptersRef.current[occurrence.chapter];
+        tableRows.push({
+          id: `${rowId}:${index}`,
+          parentId: rowId,
+          echo: clampText(occurrenceContext(chapter?.text ?? "", occurrence), ROW_LABEL_MAX),
+          count: null,
+          chapters:
+            chapter === undefined
+              ? ""
+              : clampText(titleById.get(chapter.id) ?? "", ROW_DESCRIPTION_MAX),
+        });
+      });
+      const left = row.occurrences.length - occurrences.length;
+      if (left > 0) {
+        tableRows.push({
+          id: `${rowId}:more`,
+          parentId: rowId,
+          echo: format(translate(language, "report.showMoreOccurrences"), {
+            count: Math.min(OCCURRENCE_PAGE, left),
+            left,
+          }),
+          count: null,
+          chapters: null,
+        });
+      }
+    }
 
     return (
       <ui.View direction="column" gap="md">
@@ -846,22 +822,17 @@ function createReportPage(client: PluginClient, runtime: EchoRuntime): Component
                   : translate(language, "kind.off")}
               </ui.Text>
             ) : (
-              <ui.View direction="column" gap="sm">
-                <ui.Collection
-                  label={translate(language, KIND_UI[activeKind].tab)}
-                  selectionMode="none"
-                >
-                  {activeChildren}
-                </ui.Collection>
-                {topMore > 0 ? (
-                  <ui.Button variant="secondary" onPress={() => showMoreRows(activeKind, topMore)}>
-                    {format(translate(language, "report.showMore"), {
-                      count: topMore,
-                      left: rowsLeft,
-                    })}
-                  </ui.Button>
-                ) : null}
-              </ui.View>
+              <ui.DataTable
+                key={activeKind}
+                label={translate(language, KIND_UI[activeKind].tab)}
+                columns={columns}
+                rows={tableRows}
+                itemKind={ECHO_ITEM_KIND}
+                moreLabel={moreLabel}
+                onExpand={(event) => expandRow(event.detail)}
+                onRowAction={(event) => activateRow(event.detail)}
+                onMore={() => showMoreRows(activeKind)}
+              />
             )}
           </ui.Tabs>
         )}

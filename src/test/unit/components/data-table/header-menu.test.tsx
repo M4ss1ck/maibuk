@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import type { ItemAction } from "@/components/ui";
 import { useDataTableViewStore } from "@/features/data-table";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
@@ -10,6 +11,8 @@ const STRINGS: Record<string, string> = {
   "common.yes": "Yes",
   "common.no": "No",
   "dataTable.columnOptions": "Column options for {{column}}",
+  "dataTable.rowActions": "Row actions",
+  "dataTable.actionsHeader": "Actions",
   "dataTable.sortAscending": "Sort ascending",
   "dataTable.sortDescending": "Sort descending",
   "dataTable.clearSort": "Clear sort",
@@ -82,7 +85,7 @@ const COLUMNS: DataTableColumnDef<TestRow>[] = [
   },
 ];
 
-function renderTable(rows: TestRow[] = ROWS) {
+function renderTable(rows: TestRow[] = ROWS, rowActions?: (row: TestRow) => ItemAction[]) {
   return render(
     <DataTable
       tableId={TABLE_ID}
@@ -91,6 +94,7 @@ function renderTable(rows: TestRow[] = ROWS) {
       rows={rows}
       getRowId={(row) => row.id}
       locale="en"
+      rowActions={rowActions}
     />
   );
 }
@@ -329,18 +333,20 @@ describe("DataTable header sorting and column menu", () => {
     ]);
   });
 
-  it("widens a column by 16 pixels from the menu", async () => {
+  it("widens a column by 16 pixels from its rendered width and stores that width", async () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
     const header = await openMenuWithArrowDown(user, grid, 0);
-    expect(Number.parseFloat(header.style.width)).toBe(160);
+    const renderedBefore = Number.parseFloat(header.style.width);
+    expect(renderedBefore).toBe(267);
 
     await chooseMenuItem(user, "Wider");
 
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(176);
+    const renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(renderedBefore + 16);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
-      name: 176,
+      name: renderedAfter,
     });
   });
 
@@ -458,26 +464,40 @@ describe("DataTable header sorting and column menu", () => {
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({});
   });
 
-  it("narrows a column by 16 pixels and stops at the 48 px minimum", async () => {
+  it("narrows a column by 16 pixels from its rendered width and stops at the 48 px minimum", async () => {
     useDataTableViewStore.getState().setView(TABLE_ID, { columnWidths: { name: 80 } });
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
     const header = await openMenuWithArrowDown(user, grid, 0);
+    let renderedBefore = Number.parseFloat(header.style.width);
+    expect(renderedBefore).toBe(80);
 
     await chooseMenuItem(user, "Narrower");
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(64);
+    let renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
-      name: 64,
+      name: renderedAfter,
     });
 
     await reopenMenu(user, header);
     await chooseMenuItem(user, "Narrower");
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
+    renderedBefore = renderedAfter;
+    renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: renderedAfter,
+    });
 
     await reopenMenu(user, header);
     await chooseMenuItem(user, "Narrower");
-    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
+    renderedBefore = renderedAfter;
+    renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
+    expect(renderedAfter).toBe(48);
+    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: renderedAfter,
+    });
   });
 
   it("opens the menu from the visible trigger button with Enter", async () => {
@@ -491,6 +511,21 @@ describe("DataTable header sorting and column menu", () => {
     await user.keyboard("{Enter}");
 
     await screen.findByRole("menu");
+  });
+
+  it("shows an Actions header for the row actions column and still opens the column menu by keyboard", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, () => [{ id: "open", label: "Open", onAction: vi.fn() }]);
+    const grid = await findGrid();
+
+    const actionsHeader = within(grid).getByRole("columnheader", { name: "Actions" });
+    expect(actionsHeader).toHaveTextContent("Actions");
+    expect(actionsHeader.className).toContain("text-xs");
+    expect(actionsHeader.className).toContain("font-medium");
+    expect(actionsHeader.className).toContain("text-muted-foreground");
+
+    await openMenuWithArrowDown(user, grid, 0);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
   it("closes the menu with Escape and returns focus to the header cell", async () => {

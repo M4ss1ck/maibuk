@@ -1,20 +1,84 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import "@/i18n";
+import { useDataTableViewStore } from "@/features/data-table";
+import { registerPluginContributions } from "@/features/plugins/contributions";
+import { resetPluginContributionsForTests } from "@/features/plugins/contributions-registry";
 import { createTestHost } from "@/features/plugins/test-kit";
-import type { TestChapter } from "@/features/plugins/types";
+import type {
+  PluginLifecycle,
+  PluginRuntime,
+  TestChapter,
+  TestHost,
+} from "@/features/plugins/types";
 import { createPluginClient } from "@/plugin-sdk";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
+import { pluginFolder } from "@/test/support/plugin-fixtures";
+import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 import { DEFAULT_ECHO_SETTINGS, findEchoes } from "./find-echoes";
 import { format } from "./i18n";
+import manifestEn from "./locales/en.json";
 import en from "./locales/runtime/en.json";
 import es from "./locales/runtime/es.json";
 import { buildReport, occurrenceContext } from "./report";
-import { FIND_ECHOES, offeredMore, REPORT_PAGE_ID, startEchoes } from "./runtime";
+import { FIND_ECHOES, IGNORE_ECHO, REPORT_PAGE_ID, startEchoes } from "./runtime";
 import { ECHOES_SETTINGS_KEY } from "./settings";
-import { echoesManifest, settingsStorage, shiftTabTo, tabTo, type User } from "./test-support";
+import { echoesManifest, settingsStorage, tabTo, type User } from "./test-support";
+
+let activeHost: TestHost | null = null;
+
+const lifecycleStub = {
+  installed: () => [{ pluginId: "maibuk-echoes", manifest: { warmStart: undefined } }],
+  state: (pluginId: string) =>
+    pluginId === "maibuk-echoes" ? { status: "ready", startReason: "launch" } : null,
+  runtime: (pluginId: string) =>
+    pluginId === "maibuk-echoes" && activeHost !== null
+      ? ({ broker: activeHost.broker, stop: () => {} } as unknown as PluginRuntime)
+      : null,
+  subscribe: () => () => {},
+  surfaceReached: () => {},
+  surfaceLeft: () => {},
+} as unknown as PluginLifecycle;
+
+vi.mock("@/hooks/usePluginSurface", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/hooks/usePluginSurface")>();
+  return {
+    ...mod,
+    useInstalledPluginLifecycle: () => lifecycleStub,
+    usePluginLifecycleRevision: () => 0,
+    usePluginSurface: () => undefined,
+  };
+});
+
+const ROW_HEIGHT = 44;
+let restoreVirtualizer = () => {};
+let unregisterContributions = () => {};
+
+beforeAll(() => {
+  restoreVirtualizer = mockVirtualizer({ rowHeight: ROW_HEIGHT, height: 30_000, width: 1_200 });
+});
+
+afterAll(() => {
+  restoreVirtualizer();
+});
+
+beforeEach(() => {
+  useDataTableViewStore.setState({ views: {} });
+  const manifest = echoesManifest();
+  unregisterContributions = registerPluginContributions({
+    manifest,
+    folder: pluginFolder({}, manifest),
+  });
+});
+
+afterEach(() => {
+  unregisterContributions();
+  resetPluginContributionsForTests();
+  activeHost = null;
+  useDataTableViewStore.setState({ views: {} });
+});
 
 const HARBOR =
   "The harbor was calm. The harbor was empty. The harbor was quiet. We left the harbor at dawn.";
@@ -70,6 +134,7 @@ function reportHost(storage = settingsStorage()) {
     library: { books: BOOKS, chapters: CHAPTERS },
     storage,
   });
+  activeHost = host;
   startEchoes(createPluginClient(host.port), servePluginUi);
   return host;
 }
@@ -84,15 +149,67 @@ async function pickOption(user: User, label: string, option: string): Promise<vo
   await user.keyboard("{Enter}");
 }
 
-function listOptions(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+function gridBodyRows(): HTMLElement[] {
+  const grid = screen.queryByRole("grid");
+  if (grid === null) return [];
+  return within(grid)
+    .getAllByRole("row")
+    .filter((row) => row.getAttribute("aria-rowindex") !== "1")
+    .sort(
+      (left, right) =>
+        Number(left.getAttribute("aria-rowindex")) - Number(right.getAttribute("aria-rowindex"))
+    );
 }
 
-function optionNamed(text: string): HTMLElement {
-  const option = listOptions().find((candidate) => candidate.textContent?.trim() === text);
-  if (option === undefined) throw new Error(`No option with the text ${text}`);
-  expect(option).toHaveAccessibleName(text);
-  return option;
+function showMoreRow(row: HTMLElement): boolean {
+  return row.querySelector('[role="gridcell"][aria-colspan]') !== null;
+}
+
+function dataRows(): HTMLElement[] {
+  return gridBodyRows().filter((row) => !showMoreRow(row));
+}
+
+function rowsMatching(pattern: RegExp): HTMLElement[] {
+  return dataRows().filter((row) => pattern.test(row.textContent ?? ""));
+}
+
+async function waitForRow(pattern: RegExp): Promise<HTMLElement> {
+  return waitFor(() => {
+    const row = rowsMatching(pattern)[0];
+    if (row === undefined) throw new Error(`No row matching ${pattern}`);
+    return row;
+  });
+}
+
+function rowNamed(text: string): HTMLElement {
+  const row = dataRows().find((candidate) => candidate.textContent?.trim() === text);
+  if (row === undefined) throw new Error(`No row with the text ${text}`);
+  return row;
+}
+
+async function focusGridBody(user: User): Promise<HTMLElement> {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active instanceof Element && active.closest('[role="grid"]') !== null) {
+      return active as HTMLElement;
+    }
+  }
+  throw new Error("Tab never reached the report grid");
+}
+
+function focusedRow(): HTMLElement | null {
+  const active = document.activeElement;
+  if (!(active instanceof Element)) return null;
+  const row = active.closest('[role="row"]');
+  return row instanceof HTMLElement ? row : null;
+}
+
+async function focusRow(user: User, row: HTMLElement, max = 120): Promise<void> {
+  for (let step = 0; step < max && focusedRow() !== row; step++) {
+    await user.keyboard("{ArrowDown}");
+  }
+  expect(focusedRow()).toBe(row);
 }
 
 function showMoreButton(): HTMLElement | undefined {
@@ -136,6 +253,7 @@ function wideHost() {
     library: { books, chapters },
     storage: settingsStorage(),
   });
+  activeHost = host;
   startEchoes(createPluginClient(host.port), servePluginUi);
   return host;
 }
@@ -146,6 +264,7 @@ function countedReportHost(storage = settingsStorage()) {
     library: { books: BOOKS, chapters: CHAPTERS },
     storage,
   });
+  activeHost = host;
   const client = createPluginClient(host.port);
   const read = client.library.chapters.get.bind(client.library.chapters);
   const reads = vi.spyOn(client.library.chapters, "get");
@@ -168,8 +287,19 @@ describe("Echoes report page", () => {
       expect(screen.getByLabelText(en["report.book"])).toHaveTextContent("Dune");
       expect(screen.getByLabelText(en["report.scope"])).toHaveTextContent(en.wholeBook);
 
-      const rows = await screen.findAllByRole("option");
-      expect(rows.map((row) => row.textContent)).toEqual([
+      const grid = await screen.findByRole("grid", { name: en["tab.nearby"] });
+      expect(
+        within(grid).getByRole("columnheader", { name: en["report.column.echo"] })
+      ).toBeInTheDocument();
+      expect(
+        within(grid).getByRole("columnheader", { name: en["report.column.count"] })
+      ).toBeInTheDocument();
+      expect(
+        within(grid).getByRole("columnheader", { name: en["report.column.chapters"] })
+      ).toBeInTheDocument();
+
+      await waitFor(() => expect(dataRows()).toHaveLength(2));
+      expect(dataRows().map((row) => row.textContent)).toEqual([
         expect.stringContaining("harbor"),
         expect.stringContaining("shore"),
       ]);
@@ -180,7 +310,7 @@ describe("Echoes report page", () => {
     }
   });
 
-  it("shows one row per word, so no two options share a name in a tab", async () => {
+  it("shows one row per word, so no two rows share a name in a tab", async () => {
     const host = createTestHost({
       manifest: echoesManifest(),
       library: {
@@ -191,19 +321,19 @@ describe("Echoes report page", () => {
         ],
       },
     });
+    activeHost = host;
     startEchoes(createPluginClient(host.port), servePluginUi);
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      const harborRows = (await screen.findAllByRole("option")).filter((option) =>
-        /^harbor/.test(option.textContent ?? "")
-      );
+      await waitFor(() => expect(dataRows()).toHaveLength(1));
+      const harborRows = rowsMatching(/^harbor/);
       expect(harborRows).toHaveLength(1);
       expect(harborRows[0]).toHaveTextContent("4 times");
       expect(harborRows[0]).toHaveTextContent("Chapter One, Chapter Two");
 
-      const names = () => screen.getAllByRole("option").map((option) => option.textContent);
+      const names = () => dataRows().map((row) => row.textContent);
       expect(new Set(names()).size).toBe(names().length);
 
       const nearby = screen.getByRole("tab", { name: en["tab.nearby"] });
@@ -212,7 +342,7 @@ describe("Echoes report page", () => {
       await user.keyboard("{ArrowRight}");
       await screen.findByText(en["empty.overused"]);
       await user.keyboard("{ArrowRight}");
-      await screen.findByRole("option", { name: /The harbor was/ });
+      await waitForRow(/The harbor was/);
       expect(new Set(names()).size).toBe(names().length);
 
       await page.unmount();
@@ -221,22 +351,25 @@ describe("Echoes report page", () => {
     }
   });
 
-  it("switches tabs with the arrow keys", async () => {
+  it("switches tabs with the arrow keys, each on its own table", async () => {
     const host = reportHost();
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
       const nearby = await screen.findByRole("tab", { name: en["tab.nearby"] });
+      await screen.findByRole("grid", { name: en["tab.nearby"] });
       await tabTo(user, nearby);
       expect(nearby).toHaveFocus();
 
       await user.keyboard("{ArrowRight}");
       await screen.findByText(en["empty.overused"]);
-      expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument();
+      expect(rowsMatching(/harbor/)).toHaveLength(0);
+      expect(screen.queryByRole("grid")).not.toBeInTheDocument();
 
       await user.keyboard("{ArrowRight}");
-      await screen.findByRole("option", { name: /The harbor was/ });
+      await screen.findByRole("grid", { name: en["tab.phrase"] });
+      await waitForRow(/The harbor was/);
       expect(screen.queryByText(en["empty.overused"])).not.toBeInTheDocument();
 
       await page.unmount();
@@ -250,16 +383,14 @@ describe("Echoes report page", () => {
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
 
       await pickOption(user, en["report.scope"], "Chapter One");
-      await waitFor(() =>
-        expect(screen.queryByRole("option", { name: /shore/ })).not.toBeInTheDocument()
-      );
-      expect(screen.getByRole("option", { name: /harbor/ })).toBeInTheDocument();
+      await waitFor(() => expect(rowsMatching(/shore/)).toHaveLength(0));
+      expect(rowsMatching(/harbor/)).toHaveLength(1);
 
       await pickOption(user, en["report.book"], "Emma");
-      await screen.findByRole("option", { name: /garden/ });
+      await waitForRow(/garden/);
 
       await page.unmount();
     } finally {
@@ -273,14 +404,11 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      const row = await screen.findByRole("option", { name: /harbor/ });
-      await tabTo(user, row);
-      expect(row).toHaveFocus();
-      await user.keyboard("{Enter}");
+      await waitForRow(/harbor/);
+      await focusGridBody(user);
+      await user.keyboard("{ArrowRight}");
 
-      await waitFor(() =>
-        expect(screen.getAllByRole("option", { name: /The harbor was/ }).length).toBeGreaterThan(0)
-      );
+      await waitFor(() => expect(rowsMatching(/The harbor was/).length).toBeGreaterThan(0));
       await user.keyboard("{ArrowDown}");
       await user.keyboard("{Enter}");
 
@@ -303,37 +431,33 @@ describe("Echoes report page", () => {
     }
   });
 
-  it("keeps one row expanded: expanding another collapses the first", async () => {
+  it("keeps each expanded row's occurrences while another expands", async () => {
     const host = reportHost();
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      const harbor = await screen.findByRole("option", { name: /^harbor/ });
-      await tabTo(user, harbor);
-      await user.keyboard("{Enter}");
-      await waitFor(() =>
-        expect(screen.getAllByRole("option", { name: /The harbor was/ }).length).toBeGreaterThan(0)
-      );
+      const harbor = await waitForRow(/^harbor/);
+      await focusGridBody(user);
+      await focusRow(user, harbor);
+      await user.keyboard("{ArrowRight}");
+      await waitFor(() => expect(rowsMatching(/The harbor was/).length).toBeGreaterThan(0));
 
-      const shore = screen.getByRole("option", { name: /^shore/ });
-      for (let step = 0; step < 50 && document.activeElement !== shore; step++) {
-        await user.keyboard("{ArrowDown}");
-      }
-      expect(shore).toHaveFocus();
-      await user.keyboard("{Enter}");
+      const shore = await waitForRow(/^shore/);
+      await focusRow(user, shore);
+      await user.keyboard("{ArrowRight}");
 
-      const shoreOccurrences = buildReport(
-        findEchoes([HARBOR, SHORE], "en", DEFAULT_ECHO_SETTINGS),
-        [HARBOR, SHORE]
-      ).nearby[1].occurrences;
+      const report = buildReport(findEchoes([HARBOR, SHORE], "en", DEFAULT_ECHO_SETTINGS), [
+        HARBOR,
+        SHORE,
+      ]);
+      const harborOccurrences = report.nearby[0].occurrences;
+      const shoreOccurrences = report.nearby[1].occurrences;
       await waitFor(() =>
-        expect(screen.getAllByRole("option")).toHaveLength(2 + shoreOccurrences.length)
+        expect(dataRows()).toHaveLength(2 + harborOccurrences.length + shoreOccurrences.length)
       );
-      expect(screen.queryByRole("option", { name: /The harbor was/ })).not.toBeInTheDocument();
-      expect(screen.getAllByRole("option", { name: /The shore was/ })).toHaveLength(
-        shoreOccurrences.length
-      );
+      expect(rowsMatching(/The harbor was/).length).toBeGreaterThan(0);
+      expect(rowsMatching(/The shore was/)).toHaveLength(shoreOccurrences.length);
 
       await page.unmount();
     } finally {
@@ -347,25 +471,23 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      const row = await screen.findByRole("option", { name: /harbor/ });
-      await tabTo(user, row);
-      await user.keyboard("{Enter}");
+      await waitForRow(/harbor/);
+      await focusGridBody(user);
+      await user.keyboard("{ArrowRight}");
 
       const occurrences = buildReport(findEchoes([HARBOR, SHORE], "en", DEFAULT_ECHO_SETTINGS), [
         HARBOR,
         SHORE,
       ]).nearby[0].occurrences;
-      await waitFor(() =>
-        expect(screen.getAllByRole("option").length).toBeGreaterThan(occurrences.length)
-      );
-      const options = screen.getAllByRole("option").slice(1, 1 + occurrences.length);
-      expect(options).toHaveLength(occurrences.length);
+      await waitFor(() => expect(dataRows().length).toBeGreaterThan(occurrences.length));
+      const rows = dataRows().slice(1, 1 + occurrences.length);
+      expect(rows).toHaveLength(occurrences.length);
       occurrences.forEach((occurrence, index) => {
-        expect(options[index]).toHaveTextContent(occurrenceContext(HARBOR, occurrence));
-        expect(options[index]).toHaveTextContent("Chapter One");
+        expect(rows[index]).toHaveTextContent(occurrenceContext(HARBOR, occurrence));
+        expect(rows[index]).toHaveTextContent("Chapter One");
       });
 
-      const names = screen.getAllByRole("option").map((option) => option.textContent);
+      const names = dataRows().map((row) => row.textContent);
       expect(new Set(names).size).toBe(names.length);
 
       await page.unmount();
@@ -389,11 +511,12 @@ describe("Echoes report page", () => {
       library: { books: [book("b3", "Notebook")], chapters: many },
       storage: settingsStorage(),
     });
+    activeHost = host;
     startEchoes(createPluginClient(host.port), servePluginUi);
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
 
-      const row = await screen.findByRole("option", { name: /lantern/ });
+      const row = await waitForRow(/lantern/);
       expect(page.violations).toEqual([]);
       expect(row).toHaveTextContent(
         "180 times · A rather long working title for planning chapter number 1,"
@@ -415,15 +538,14 @@ describe("Echoes report page", () => {
       library: { books: [book("b4", "Journal")], chapters: long },
       storage: settingsStorage(),
     });
+    activeHost = host;
     startEchoes(createPluginClient(host.port), servePluginUi);
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      await waitFor(() =>
-        expect(listOptions().some((option) => /kettle/.test(option.textContent ?? ""))).toBe(true)
-      );
-      expect(screen.getByRole("option", { name: /kettle/ })).toBeInTheDocument();
+      await waitForRow(/kettle/);
+      expect(rowsMatching(/kettle/)).toHaveLength(1);
       expect(page.violations).toEqual([]);
 
       const trigger = screen.getByLabelText(en["report.scope"]);
@@ -446,23 +568,52 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      const row = await screen.findByRole("option", { name: /harbor/ });
-      await tabTo(user, row);
-      await user.tab();
-      const more = screen.getByRole("button", { name: "More actions for harbor" });
-      expect(more).toHaveFocus();
+      await waitForRow(/harbor/);
+      await focusGridBody(user);
+      await user.keyboard("{End}");
       await user.keyboard("{Enter}");
 
-      const item = await screen.findByRole("menuitem", { name: en.ignore });
+      const item = await screen.findByRole("menuitem", {
+        name: manifestEn["commands.ignoreEcho.label"],
+      });
       expect(item).toHaveFocus();
       await user.keyboard("{Enter}");
 
       await waitFor(() =>
         expect(storage.get(ECHOES_SETTINGS_KEY)).toMatchObject({ ignore: ["harbor"] })
       );
+      await waitFor(() => expect(rowsMatching(/harbor/)).toHaveLength(0));
+
+      await page.unmount();
+    } finally {
+      await host.stop();
+    }
+  });
+
+  it("ignores only parent echo rows, so a target on an occurrence or more row is a no-op", async () => {
+    const storage = settingsStorage();
+    const host = reportHost(storage);
+    try {
+      const page = await host.renderPage(REPORT_PAGE_ID);
+      await waitForRow(/harbor/);
+
+      for (const id of ["nearby:harbor:0", "nearby:harbor:more"]) {
+        await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, {
+          id: IGNORE_ECHO,
+          target: { kind: "plugin.maibuk-echoes.echo", id },
+        });
+      }
+      expect(storage.get(ECHOES_SETTINGS_KEY)).toBeUndefined();
+      expect(rowsMatching(/harbor/)).toHaveLength(1);
+
+      await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, {
+        id: IGNORE_ECHO,
+        target: { kind: "plugin.maibuk-echoes.echo", id: "nearby:harbor" },
+      });
       await waitFor(() =>
-        expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument()
+        expect(storage.get(ECHOES_SETTINGS_KEY)).toMatchObject({ ignore: ["harbor"] })
       );
+      await waitFor(() => expect(rowsMatching(/harbor/)).toHaveLength(0));
 
       await page.unmount();
     } finally {
@@ -475,8 +626,8 @@ describe("Echoes report page", () => {
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
-      await screen.findByRole("option", { name: /harbor/ });
-      const before = screen.getAllByRole("option").map((row) => row.textContent);
+      await waitFor(() => expect(dataRows()).toHaveLength(2));
+      const before = dataRows().map((row) => row.textContent);
 
       await waitFor(() =>
         expect(
@@ -490,7 +641,7 @@ describe("Echoes report page", () => {
       );
 
       await screen.findByText(en.stale);
-      expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(before);
+      expect(dataRows().map((row) => row.textContent)).toEqual(before);
 
       const refresh = screen.getByRole("button", { name: en.refresh });
       await tabTo(user, refresh);
@@ -507,7 +658,7 @@ describe("Echoes report page", () => {
     const host = reportHost();
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
 
       await waitFor(() =>
         expect(
@@ -539,8 +690,8 @@ describe("Echoes report page", () => {
       await waitFor(() =>
         expect(screen.getByLabelText(en["report.scope"])).toHaveTextContent("Chapter One")
       );
-      await screen.findByRole("option", { name: /harbor/ });
-      expect(screen.queryByRole("option", { name: /shore/ })).not.toBeInTheDocument();
+      await waitForRow(/harbor/);
+      expect(rowsMatching(/shore/)).toHaveLength(0);
 
       await page.unmount();
     } finally {
@@ -582,10 +733,11 @@ describe("Echoes report page", () => {
           chapters: [chapter("c1", "b1", "Chapter One", 0, HARBOR)],
         },
       });
+      activeHost = host;
       startEchoes(createPluginClient(host.port), servePluginUi);
       try {
         const page = await host.renderPage(REPORT_PAGE_ID);
-        await screen.findByRole("option", { name: /harbor/ });
+        await waitForRow(/harbor/);
         expect(screen.queryByText(/Limited support/)).not.toBeInTheDocument();
         await page.unmount();
       } finally {
@@ -600,6 +752,7 @@ describe("Echoes report page", () => {
         chapters: [chapter("c1", "b1", "Chapter One", 0, HARBOR)],
       },
     });
+    activeHost = host;
     startEchoes(createPluginClient(host.port), servePluginUi);
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
@@ -617,8 +770,8 @@ describe("Echoes report page", () => {
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
 
-      await screen.findByRole("option", { name: /shore/ });
-      expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument();
+      await waitForRow(/shore/);
+      expect(rowsMatching(/harbor/)).toHaveLength(0);
 
       await page.unmount();
     } finally {
@@ -632,13 +785,16 @@ describe("Echoes report page", () => {
       library: { books: BOOKS, chapters: CHAPTERS },
       language: "en",
     });
+    activeHost = host;
     startEchoes(createPluginClient(host.port), servePluginUi);
     try {
       const page = await host.renderPage(REPORT_PAGE_ID);
       await screen.findByRole("tab", { name: en["tab.nearby"] });
+      await screen.findByRole("grid", { name: en["tab.nearby"] });
 
       await waitFor(() => host.setLanguage("es"));
       await screen.findByRole("tab", { name: es["tab.nearby"] });
+      await screen.findByRole("grid", { name: es["tab.nearby"] });
 
       await page.unmount();
     } finally {
@@ -654,18 +810,20 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      await waitFor(() => expect(listOptions()).toHaveLength(200));
+      await waitFor(() => expect(dataRows()).toHaveLength(200));
       const left = total - 200;
       const more = await screen.findByRole("button", {
         name: format(en["report.showMore"], { count: Math.min(200, left), left }),
       });
       expect(more).toHaveTextContent(`(${left} left)`);
 
-      await shiftTabTo(user, more, 2);
-      expect(more).toHaveFocus();
+      await focusGridBody(user);
+      await user.keyboard("{Control>}{End}{/Control}");
+      expect(focusedRow()).not.toBeNull();
+      expect(showMoreRow(focusedRow() as HTMLElement)).toBe(true);
       await user.keyboard("{Enter}");
 
-      await waitFor(() => expect(listOptions()).toHaveLength(Math.min(400, total)));
+      await waitFor(() => expect(dataRows()).toHaveLength(Math.min(400, total)));
       expect(screen.queryByRole("button", { name: /left\)$/ })).not.toBeInTheDocument();
 
       await page.unmount();
@@ -684,36 +842,27 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      await waitFor(() => expect(listOptions()).not.toHaveLength(0));
-      const options = listOptions();
-      const row = options.find((option) => /^harbor/.test(option.textContent ?? ""));
-      expect(row).toBeDefined();
-      await tabTo(user, options[0]);
-      for (let step = 0; step < 50 && document.activeElement !== row; step++) {
-        await user.keyboard("{ArrowDown}");
-      }
-      expect(row).toHaveFocus();
-      await user.keyboard("{Enter}");
+      await waitFor(() => expect(dataRows()).toHaveLength(200));
+      const harborRow = await waitForRow(/^harbor/);
+      await focusGridBody(user);
+      await focusRow(user, harborRow);
+      await user.keyboard("{ArrowRight}");
 
       const firstMore = format(en["report.showMoreOccurrences"], {
         count: 50,
         left: occurrences - 50,
       });
-      await waitFor(() => expect(listOptions()).toHaveLength(251));
-      const more = optionNamed(firstMore);
-
-      for (let step = 0; step < 100 && document.activeElement !== more; step++) {
-        await user.keyboard("{ArrowDown}");
-      }
-      expect(more).toHaveFocus();
+      await waitFor(() => expect(dataRows()).toHaveLength(251));
+      const more = rowNamed(firstMore);
+      await focusRow(user, more, 110);
       await user.keyboard("{Enter}");
 
       const secondMore = format(en["report.showMoreOccurrences"], {
         count: 50,
         left: occurrences - 100,
       });
-      await waitFor(() => expect(listOptions()).toHaveLength(301));
-      expect(optionNamed(secondMore)).toBeInTheDocument();
+      await waitFor(() => expect(dataRows()).toHaveLength(301));
+      expect(rowNamed(secondMore)).toBeInTheDocument();
 
       await page.unmount();
     } finally {
@@ -727,19 +876,19 @@ describe("Echoes report page", () => {
       const page = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      await waitFor(() => expect(listOptions()).toHaveLength(200));
+      await waitFor(() => expect(dataRows()).toHaveLength(200));
       const more = showMoreButton();
       expect(more).toBeDefined();
-      if (more !== undefined) await shiftTabTo(user, more, 2);
-      expect(more).toHaveFocus();
+      await focusGridBody(user);
+      await user.keyboard("{Control>}{End}{/Control}");
+      expect(focusedRow()).not.toBeNull();
+      expect(showMoreRow(focusedRow() as HTMLElement)).toBe(true);
       await user.keyboard("{Enter}");
-      await waitFor(() => expect(listOptions()).toHaveLength(WIDE_REPORT.nearby.length));
+      await waitFor(() => expect(dataRows()).toHaveLength(WIDE_REPORT.nearby.length));
 
       await pickOption(user, en["report.book"], "Emma");
-      await waitFor(() =>
-        expect(listOptions().some((option) => /garden/.test(option.textContent ?? ""))).toBe(true)
-      );
-      expect(screen.getByRole("option", { name: /garden/ })).toBeInTheDocument();
+      await waitForRow(/garden/);
+      expect(rowsMatching(/garden/)).toHaveLength(1);
       await tabTo(user, screen.getByLabelText(en["report.book"]));
       await user.keyboard("{Enter}");
       const atlas = await screen.findByRole("option", { name: "Atlas" });
@@ -748,7 +897,7 @@ describe("Echoes report page", () => {
       }
       expect(atlas).toHaveFocus();
       await user.keyboard("{Enter}");
-      await waitFor(() => expect(listOptions()).toHaveLength(200));
+      await waitFor(() => expect(dataRows()).toHaveLength(200));
       expect(showMoreButton()).toBeDefined();
 
       await page.unmount();
@@ -761,15 +910,15 @@ describe("Echoes report page", () => {
     const { host, reads } = countedReportHost();
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
-      const before = screen.getAllByRole("option").map((row) => row.textContent);
+      await waitFor(() => expect(dataRows()).toHaveLength(2));
+      const before = dataRows().map((row) => row.textContent);
       const computedReads = reads.mock.calls.length;
       expect(computedReads).toBeGreaterThan(0);
       await first.unmount();
 
       const second = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
-      expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(before);
+      await waitFor(() => expect(dataRows()).toHaveLength(2));
+      expect(dataRows().map((row) => row.textContent)).toEqual(before);
       expect(screen.queryByText(en.stale)).not.toBeInTheDocument();
       expect(reads.mock.calls.length).toBe(computedReads);
 
@@ -783,7 +932,7 @@ describe("Echoes report page", () => {
     const { host, reads } = countedReportHost();
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       const computedReads = reads.mock.calls.length;
       await first.unmount();
 
@@ -801,7 +950,7 @@ describe("Echoes report page", () => {
       const second = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
       await screen.findByText(en.stale);
-      expect(screen.getByRole("option", { name: /harbor/ })).toBeInTheDocument();
+      expect(rowsMatching(/harbor/)).toHaveLength(1);
       expect(reads.mock.calls.length).toBe(computedReads);
 
       const refresh = screen.getByRole("button", { name: en.refresh });
@@ -809,7 +958,7 @@ describe("Echoes report page", () => {
       await user.keyboard("{Enter}");
       await waitFor(() => expect(screen.queryByText(en.stale)).not.toBeInTheDocument());
       await waitFor(() => expect(reads.mock.calls.length).toBeGreaterThan(computedReads));
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
 
       await second.unmount();
     } finally {
@@ -841,7 +990,7 @@ describe("Echoes report page", () => {
         ).toBe(true)
       );
       release();
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       await first.unmount();
 
       const second = await host.renderPage(REPORT_PAGE_ID);
@@ -859,11 +1008,13 @@ describe("Echoes report page", () => {
       const first = await host.renderPage(REPORT_PAGE_ID);
       const user = userEvent.setup();
 
-      const row = await screen.findByRole("option", { name: /harbor/ });
-      await tabTo(user, row);
-      await user.tab();
+      await waitForRow(/harbor/);
+      await focusGridBody(user);
+      await user.keyboard("{End}");
       await user.keyboard("{Enter}");
-      const item = await screen.findByRole("menuitem", { name: en.ignore });
+      const item = await screen.findByRole("menuitem", {
+        name: manifestEn["commands.ignoreEcho.label"],
+      });
       await user.keyboard("{Enter}");
       await waitFor(() =>
         expect(storage.get(ECHOES_SETTINGS_KEY)).toMatchObject({ ignore: ["harbor"] })
@@ -873,8 +1024,8 @@ describe("Echoes report page", () => {
       await first.unmount();
 
       const second = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /shore/ });
-      expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument();
+      await waitForRow(/shore/);
+      expect(rowsMatching(/harbor/)).toHaveLength(0);
       expect(reads.mock.calls.length).toBe(readsAfterIgnore);
 
       await second.unmount();
@@ -888,8 +1039,8 @@ describe("Echoes report page", () => {
     let observer: MutationObserver | null = null;
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
-      const before = screen.getAllByRole("option").map((row) => row.textContent);
+      await waitFor(() => expect(dataRows()).toHaveLength(2));
+      const before = dataRows().map((row) => row.textContent);
       const computedReads = reads.mock.calls.length;
       await first.unmount();
 
@@ -901,13 +1052,13 @@ describe("Echoes report page", () => {
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 
       const second = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       observer.disconnect();
 
       expect(frames[0]).toContain("harbor");
       expect(frames.some((frame) => frame.includes(en["report.loading"]))).toBe(false);
       expect(frames.some((frame) => frame.includes(en["report.computing"]))).toBe(false);
-      expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual(before);
+      expect(dataRows().map((row) => row.textContent)).toEqual(before);
       expect(reads.mock.calls.length).toBe(computedReads);
 
       await second.unmount();
@@ -921,7 +1072,7 @@ describe("Echoes report page", () => {
     const host = reportHost();
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       await first.unmount();
 
       await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, {
@@ -933,8 +1084,8 @@ describe("Echoes report page", () => {
       await waitFor(() =>
         expect(screen.getByLabelText(en["report.scope"])).toHaveTextContent("Chapter One")
       );
-      await screen.findByRole("option", { name: /harbor/ });
-      expect(screen.queryByRole("option", { name: /shore/ })).not.toBeInTheDocument();
+      await waitForRow(/harbor/);
+      expect(rowsMatching(/shore/)).toHaveLength(0);
 
       await second.unmount();
     } finally {
@@ -947,17 +1098,15 @@ describe("Echoes report page", () => {
     const { host, reads } = countedReportHost(storage);
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       const computedReads = reads.mock.calls.length;
       await first.unmount();
 
       storage.set(ECHOES_SETTINGS_KEY, { ignore: ["harbor"] });
 
       const second = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /shore/ });
-      await waitFor(() =>
-        expect(screen.queryByRole("option", { name: /harbor/ })).not.toBeInTheDocument()
-      );
+      await waitForRow(/shore/);
+      await waitFor(() => expect(rowsMatching(/harbor/)).toHaveLength(0));
       expect(reads.mock.calls.length).toBeGreaterThan(computedReads);
 
       await second.unmount();
@@ -972,6 +1121,7 @@ describe("Echoes report page", () => {
       library: { books: BOOKS, chapters: CHAPTERS },
       storage: settingsStorage(),
     });
+    activeHost = host;
     const client = createPluginClient(host.port);
     const list = client.library.books.list.bind(client.library.books);
     let calls = 0;
@@ -983,7 +1133,7 @@ describe("Echoes report page", () => {
     startEchoes(client, servePluginUi);
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       expect(screen.getByLabelText(en["report.book"])).toHaveTextContent("Dune");
       await first.unmount();
 
@@ -991,7 +1141,7 @@ describe("Echoes report page", () => {
       await waitFor(() =>
         expect(screen.getByLabelText(en["report.book"])).toHaveTextContent("Emma")
       );
-      await screen.findByRole("option", { name: /garden/ });
+      await waitForRow(/garden/);
 
       await second.unmount();
     } finally {
@@ -1005,6 +1155,7 @@ describe("Echoes report page", () => {
       library: { books: BOOKS, chapters: CHAPTERS },
       storage: settingsStorage(),
     });
+    activeHost = host;
     const client = createPluginClient(host.port);
     const list = client.library.books.list.bind(client.library.books);
     let calls = 0;
@@ -1018,7 +1169,7 @@ describe("Echoes report page", () => {
     startEchoes(client, servePluginUi);
     try {
       const first = await host.renderPage(REPORT_PAGE_ID);
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       await first.unmount();
 
       const second = await host.renderPage(REPORT_PAGE_ID);
@@ -1049,26 +1200,10 @@ describe("Echoes report page", () => {
       expect(screen.queryByText(en["report.loading"])).not.toBeInTheDocument();
 
       release();
-      await screen.findByRole("option", { name: /harbor/ });
+      await waitForRow(/harbor/);
       await page.unmount();
     } finally {
       await host.stop();
     }
-  });
-});
-
-describe("offeredMore", () => {
-  it("offers a page, capped by what is left and by the room in the drawing budget", () => {
-    expect(offeredMore(200, 1000, 4000)).toBe(200);
-    expect(offeredMore(200, 30, 4000)).toBe(30);
-    expect(offeredMore(200, 1000, 45)).toBe(45);
-    expect(offeredMore(50, 500, 0)).toBe(0);
-  });
-
-  it("offers nothing when no room or nothing left is left, and never a negative count", () => {
-    expect(offeredMore(200, 0, 4000)).toBe(0);
-    expect(offeredMore(200, 1000, 0)).toBe(0);
-    expect(offeredMore(200, 1000, -7)).toBe(0);
-    expect(offeredMore(200, -3, 4000)).toBe(0);
   });
 });

@@ -8,11 +8,16 @@ export interface ResponsiveColumn {
   pinned: boolean;
 }
 
+export interface ResponsiveColumnsResult {
+  hidden: ReadonlySet<string>;
+  scrollerWidth: number;
+}
+
 export function useResponsiveColumns(
   scrollerRef: RefObject<HTMLElement | null>,
   columns: readonly ResponsiveColumn[],
   fixedWidth: number
-): ReadonlySet<string> {
+): ResponsiveColumnsResult {
   const [scrollerWidth, setScrollerWidth] = useState(0);
 
   useLayoutEffect(() => {
@@ -29,11 +34,11 @@ export function useResponsiveColumns(
     return () => observer.disconnect();
   }, [scrollerRef]);
 
-  return useMemo(() => {
-    const hidden = new Set<string>();
-    if (scrollerWidth <= 0) return hidden;
+  const hidden = useMemo(() => {
+    const nextHidden = new Set<string>();
+    if (scrollerWidth <= 0) return nextHidden;
     let total = fixedWidth + columns.reduce((sum, column) => sum + column.width, 0);
-    if (total <= scrollerWidth) return hidden;
+    if (total <= scrollerWidth) return nextHidden;
     const candidates = columns
       .map((column, index) => ({ column, index }))
       .filter(
@@ -49,9 +54,11 @@ export function useResponsiveColumns(
       );
     for (const { column } of candidates) {
       if (total <= scrollerWidth) break;
-      hidden.add(column.id);
+      nextHidden.add(column.id);
       total -= column.width;
     }
-    return hidden;
+    return nextHidden;
   }, [columns, fixedWidth, scrollerWidth]);
+
+  return useMemo(() => ({ hidden, scrollerWidth }), [hidden, scrollerWidth]);
 }

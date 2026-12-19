@@ -6,6 +6,7 @@
   "commands.toggleHighlights.label": "Toggle echo highlights",
   "commands.nextEcho.label": "Next echo",
   "commands.previousEcho.label": "Previous echo",
+  "commands.ignoreEcho.label": "Ignore",
   "pages.report.title": "Echoes",
   "settingsRows.detection.label": "Echo detection",
   "settingsRows.detection.description": "Choose which echoes to look for, how close they count, and which the editor highlights."

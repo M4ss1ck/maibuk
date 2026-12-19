@@ -223,8 +223,58 @@ describe("DataTable responsive columns", () => {
     expect(scroller).not.toBeNull();
     const headerRow = within(grid).getAllByRole("row")[0] as HTMLElement;
     expect(headerRow.parentElement).toBe(scroller);
-    expect(headerRow.style.minWidth).toBe("524px");
-    expect(within(grid).getByRole("rowgroup").style.minWidth).toBe("524px");
+    expect(headerRow.style.minWidth).toBe("800px");
+    expect(within(grid).getByRole("rowgroup").style.minWidth).toBe("800px");
+  });
+
+  it("stretches the columns to fill a wide scroller while keeping their proportions", async () => {
+    scrollerWidth = 1000;
+    renderTable();
+    const grid = await findGrid();
+    const widths = headerCells(grid).map((header) => Number.parseFloat(header.style.width));
+
+    expect(widths).toHaveLength(3);
+    expect(widths.reduce((sum, width) => sum + width, 0)).toBe(1000);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+
+    const row = bodyRows(grid)[0] as HTMLElement;
+    const cellWidths = within(row)
+      .getAllByRole("gridcell")
+      .map((cell) => Number.parseFloat(cell.style.width));
+    expect(cellWidths).toEqual(widths);
+
+    const headerRow = within(grid).getAllByRole("row")[0] as HTMLElement;
+    expect(headerRow.style.minWidth).toBe("1000px");
+    expect(within(grid).getByRole("rowgroup").style.minWidth).toBe("1000px");
+  });
+
+  it("keeps the selection column at 44px and stretches only the data columns", async () => {
+    scrollerWidth = 1000;
+    renderTable({ selectable: true });
+    const grid = await findGrid();
+    const headers = headerCells(grid);
+
+    expect(Number.parseFloat(headers[0]?.style.width ?? "")).toBe(44);
+    const dataWidths = headers.slice(1).map((header) => Number.parseFloat(header.style.width));
+    expect(dataWidths).toHaveLength(3);
+    expect(44 + dataWidths.reduce((sum, width) => sum + width, 0)).toBe(1000);
+    expect(Math.max(...dataWidths) - Math.min(...dataWidths)).toBeLessThanOrEqual(1);
+
+    const row = bodyRows(grid)[0] as HTMLElement;
+    const cells = within(row).getAllByRole("gridcell");
+    expect(Number.parseFloat(cells[0]?.style.width ?? "")).toBe(44);
+    expect(Number.parseFloat(cells[1]?.style.width ?? "")).toBe(dataWidths[0]);
+  });
+
+  it("keeps the minimum widths and scrolls when the scroller is narrower than the columns", async () => {
+    scrollerWidth = 300;
+    renderTable();
+    const grid = await findGrid();
+    const headers = headerCells(grid);
+
+    expect(headers.map((header) => Number.parseFloat(header.style.width))).toEqual([160, 160, 160]);
+    const headerRow = within(grid).getAllByRole("row")[0] as HTMLElement;
+    expect(headerRow.style.minWidth).toBe("480px");
   });
 
   it("lets the author's explicit left pin override the default first column pin", async () => {
@@ -257,9 +307,7 @@ describe("DataTable responsive columns", () => {
     expect(within(cells[0] as HTMLElement).getByRole("checkbox")).toBeInTheDocument();
     expect(cells[1]).toHaveTextContent("Alpha");
     expect(cells[2]).toHaveTextContent("t1");
-    expect((within(grid).getAllByRole("row")[0] as HTMLElement).style.minWidth).toBe(
-      `${44 + 160 + 160}px`
-    );
+    expect((within(grid).getAllByRole("row")[0] as HTMLElement).style.minWidth).toBe("400px");
     expect(useDataTableViewStore.getState().views[TABLE_ID]).toBe(storedView);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.hiddenColumns).toEqual([]);
 
