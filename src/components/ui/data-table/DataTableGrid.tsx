@@ -649,8 +649,8 @@ export default function DataTableGrid<Row>({
   }, [filterKey, sortKey]);
   const reportedTotal = manual ? (totalRowCount ?? rows.length) : rows.length;
   const pageTotal = manual ? (totalRowCount ?? displayedRows.length) : displayedRows.length;
-  const pageCount =
-    pageSize !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
+  const isPaged = pageSize !== undefined && pageSize > 0;
+  const pageCount = isPaged ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
   const currentPage = Math.min(Math.max(page, 1), pageCount);
   const gridRows = useMemo(() => {
     if (manual || pageSize === undefined || pageSize <= 0) return displayedRows;
@@ -1404,7 +1404,7 @@ export default function DataTableGrid<Row>({
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...(readOnly ? {} : keyboardProps)}
         >
-          <div ref={scrollRef} className="max-h-[60vh] overflow-auto">
+          <div ref={scrollRef} className={isPaged ? "overflow-auto" : "max-h-[60vh] overflow-auto"}>
             {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
             {/* biome-ignore lint/a11y/useFocusableInteractive: grid cells take focus, not the row. */}
             <div
@@ -1676,7 +1676,7 @@ export default function DataTableGrid<Row>({
           </div>
         </div>
       </div>
-      {pageSize !== undefined && pageSize > 0 ? (
+      {isPaged ? (
         <DataTablePager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
       ) : null}
       <ItemActionsPopover
