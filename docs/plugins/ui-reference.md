@@ -862,7 +862,9 @@ Props:
 | --- | --- | --- | --- |
 | `label` | `string` | yes | At most 512 characters. Accessible name of the table. |
 | `columns` | `readonly PluginUiDataTableColumn[]` | yes | Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, or `boolean`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). Cell values are formatted by the host for the user's locale. |
-| `rows` | `readonly PluginUiDataTableRow[]` | yes | Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. |
+| `rows` | `readonly PluginUiDataTableRow[]` | yes | Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. |
+| `itemKind` | `string` | no | At most 256 characters. One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each row's Item Menu and runs them on the row. |
+| `moreLabel` | `string` | no | At most 512 characters. When set, shows a Show more row after the rows with this label; pressing it fires `more`. |
 | `selectable` | `boolean` | no | Whether rows can be selected; defaults to false. |
 | `mode` | `"client" \| "manual"` | no | One of `client`, `manual`. `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. |
 | `total` | `number` | no | Between 0 and 9007199254740991. A whole number. In manual mode, the total number of matching rows for the row count and pager. |
@@ -876,6 +878,9 @@ Events:
 | `onFilterChange` | `filter` | `Record<string, unknown>` | Fires with `{ search, columns }`, the current filter model, when the search or a column filter changes. |
 | `onSelectionChange` | `selection` | `readonly string[]` | Fires with the selected rows' ids when the selection changes. |
 | `onQuery` | `query` | `Record<string, unknown>` | In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`. |
+| `onExpand` | `expand` | `string` | Fires with the row's id when a tree row expands; answer with `upsertRows` to add its children. |
+| `onRowAction` | `rowaction` | `string` | Fires with the row's id when the row is activated by Enter or click. |
+| `onMore` | `more` | `void` | Fires when the show-more row is activated. |
 
 Methods:
 

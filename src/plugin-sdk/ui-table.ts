@@ -814,7 +814,19 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         kind: "rows",
         required: true,
         description:
-          "Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds.",
+          "Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet.",
+      },
+      itemKind: {
+        kind: "string",
+        maxLength: 256,
+        description:
+          "One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each row's Item Menu and runs them on the row.",
+      },
+      moreLabel: {
+        kind: "string",
+        maxLength: 512,
+        description:
+          "When set, shows a Show more row after the rows with this label; pressing it fires `more`.",
       },
       selectable: {
         kind: "boolean",
@@ -870,6 +882,25 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         detail: "object",
         description:
           "In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`.",
+      },
+      {
+        prop: "onExpand",
+        event: "expand",
+        detail: "string",
+        description:
+          "Fires with the row's id when a tree row expands; answer with `upsertRows` to add its children.",
+      },
+      {
+        prop: "onRowAction",
+        event: "rowaction",
+        detail: "string",
+        description: "Fires with the row's id when the row is activated by Enter or click.",
+      },
+      {
+        prop: "onMore",
+        event: "more",
+        detail: "none",
+        description: "Fires when the show-more row is activated.",
       },
     ],
     methods: ["upsertRows", "removeRows"],

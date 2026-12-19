@@ -1,14 +1,26 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createElement, useState, type ComponentType, type Ref } from "react";
+import { RemoteRootRenderer } from "@remote-dom/react/host";
+import { createElement, useState, type ComponentType, type ReactNode, type Ref } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider } from "react-aria-components";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import "@/i18n";
+import { registerPluginContributions } from "@/features/plugins/contributions";
+import {
+  resetPluginContributionsForTests,
+  type PluginTarget,
+} from "@/features/plugins/contributions-registry";
+import { createPluginRemoteUi } from "@/features/plugins/remote-ui/receiver";
+import type { PluginUiViolation } from "@/features/plugins/remote-ui/validate";
+import { readPluginManifest } from "@/features/plugins/runtime";
 import { useDataTableViewStore } from "@/features/data-table";
 import { ui, type PluginUiElementProps } from "@/plugin-sdk/ui";
+import { PluginUiMutationObserver } from "@/plugin-sdk/ui-observer";
 import { PLUGIN_UI_LIMITS } from "@/plugin-sdk/ui-table";
 import type { PluginUiDataTableRow } from "@/plugin-sdk/ui.generated";
 import { renderRemoteUi, type RemoteUiHarness } from "@/test/support/plugin-remote-ui";
+import { pluginFolder } from "@/test/support/plugin-fixtures";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
 const { mockOpenExternal } = vi.hoisted(() => ({ mockOpenExternal: vi.fn() }));
@@ -18,11 +30,53 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 }));
 
 let harness: RemoteUiHarness | null = null;
+const pluginCleanups: Array<() => void> = [];
 
 afterEach(() => {
   harness?.cleanup();
   harness = null;
+  while (pluginCleanups.length > 0) pluginCleanups.pop()?.();
+  resetPluginContributionsForTests();
 });
+
+function renderRemoteUiWithPluginId(pluginId: string): RemoteUiHarness {
+  const violations: PluginUiViolation[] = [];
+  const ui = createPluginRemoteUi({
+    onViolation: (violation) => violations.push(violation),
+    pluginId,
+  });
+  const container = document.createElement("div");
+  const observer = new PluginUiMutationObserver(ui.connection);
+  observer.observe(container);
+  let root: Root | null = createRoot(container);
+  const host = <RemoteRootRenderer receiver={ui.receiver} components={ui.components} />;
+  render(host);
+
+  return {
+    ui,
+    violations,
+    async mount(node: ReactNode) {
+      await act(async () => {
+        root?.render(node);
+      });
+    },
+    stopWorker() {
+      act(() => {
+        root?.unmount();
+      });
+      root = null;
+      observer.disconnect();
+    },
+    cleanup() {
+      act(() => {
+        root?.unmount();
+      });
+      root = null;
+      observer.disconnect();
+      ui.dispose();
+    },
+  };
+}
 
 describe("the Remote UI renderer", () => {
   describe("structure", () => {
@@ -1273,6 +1327,157 @@ describe("the Remote UI renderer", () => {
       expect(within(grid).getByText("Fresh")).toBeInTheDocument();
       expect(screen.getByText("1 of 42 rows")).toBeInTheDocument();
       expect(queries).toHaveLength(2);
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("renders parentId rows as a tree, fires expand on ArrowRight, and shows upserted children", async () => {
+      resetViews();
+      const expanded: string[] = [];
+      const tableRef: { current: DataTableElement | null } = { current: null };
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          ref={(node) => {
+            tableRef.current = node;
+          }}
+          label="Outline"
+          columns={COLUMNS}
+          rows={[
+            {
+              id: "root",
+              name: "Root",
+              words: 1,
+              created: "2024-03-15T12:00:00Z",
+              done: false,
+              parentId: null,
+              hasChildren: true,
+            },
+            {
+              id: "other",
+              name: "Other",
+              words: 2,
+              created: "2024-03-15T12:00:00Z",
+              done: false,
+              parentId: null,
+            },
+          ]}
+          onExpand={(event) => {
+            expanded.push(event.detail);
+            tableRef.current?.upsertRows([
+              {
+                id: "child",
+                name: "Child",
+                words: 3,
+                created: "2024-03-15T12:00:00Z",
+                done: false,
+                parentId: event.detail,
+              },
+            ]);
+          }}
+        />
+      );
+      const grid = await screen.findByRole("grid", { name: "Outline" });
+      const rootRow = within(grid).getByText("Root").closest('[role="row"]');
+      expect(rootRow).toHaveAttribute("aria-level", "1");
+      expect(within(grid).queryByText("Child")).not.toBeInTheDocument();
+
+      await tabToGridBody();
+      await userEvent.keyboard("{ArrowRight}");
+
+      expect(expanded).toEqual(["root"]);
+      const child = await within(grid).findByText("Child");
+      expect(child.closest('[role="row"]')).toHaveAttribute("aria-level", "2");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("fires rowaction with the row id when a row is activated from the keyboard", async () => {
+      resetViews();
+      const actions: string[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          onRowAction={(event) => actions.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+
+      await userEvent.keyboard("{Enter}");
+
+      expect(actions).toEqual(["b"]);
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("shows the show-more row with moreLabel and fires more on Enter", async () => {
+      resetViews();
+      const more = vi.fn();
+      harness = renderRemoteUi();
+      await harness.mount(
+        <Table
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          moreLabel="Show more rows"
+          onMore={more}
+        />
+      );
+      const grid = await screen.findByRole("grid", { name: "Words by chapter" });
+      expect(within(grid).getByRole("button", { name: "Show more rows" })).toBeVisible();
+
+      await tabToGridBody();
+      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard("{Enter}");
+
+      expect(more).toHaveBeenCalledTimes(1);
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("lists this Plugin's Commands for an itemKind in each row's Item Menu", async () => {
+      resetViews();
+      const folder = pluginFolder(
+        {},
+        {
+          id: "sample",
+          name: "Sample",
+          platforms: ["desktop"],
+          lifecycle: "persistent",
+          contributes: {
+            itemKinds: [{ id: "entry" }],
+            commands: [
+              {
+                id: "stamp",
+                label: "Stamp entry",
+                contexts: ["plugin.sample.entry" as PluginTarget],
+                targets: ["plugin.sample.entry" as PluginTarget],
+              },
+            ],
+            itemMenuEntries: [{ command: "stamp" }],
+          },
+        }
+      );
+      const parsed = readPluginManifest(folder);
+      if (!parsed.ok) throw new Error("fixture manifest is invalid");
+      pluginCleanups.push(registerPluginContributions({ manifest: parsed.manifest, folder }));
+      harness = renderRemoteUiWithPluginId("sample");
+      await harness.mount(
+        <Table
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={ROWS}
+          itemKind="plugin.sample.entry"
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      await tabToGridBody();
+
+      await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+      const menu = await screen.findByRole("menu", { name: "Row actions" });
+
+      expect(within(menu).getByRole("menuitem", { name: /^Stamp entry/ })).toBeInTheDocument();
       expect(harness.violations).toEqual([]);
     });
   });

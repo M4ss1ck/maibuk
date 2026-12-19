@@ -837,6 +837,60 @@ describe("the connection validator", () => {
     }
   });
 
+  it("accepts data table tree rows, itemKind, moreLabel, and the grid events", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Outline",
+            columns: DATA_TABLE_COLUMNS,
+            rows: [
+              { id: "root", name: "Root", parentId: null, hasChildren: true },
+              { id: "child", name: "Child", parentId: "root" },
+            ],
+            itemKind: "plugin.sample.entry",
+            moreLabel: "Show more rows",
+          },
+          eventListeners: {
+            sort: () => {},
+            filter: () => {},
+            selection: () => {},
+            query: () => {},
+            expand: () => {},
+            rowaction: () => {},
+            more: () => {},
+          },
+        })
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses a data table moreLabel over the length cap", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        element("1", "maibuk-data-table", {
+          properties: {
+            label: "Words",
+            columns: DATA_TABLE_COLUMNS,
+            rows: [{ id: "a", name: "A" }],
+            moreLabel: "x".repeat(513),
+          },
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "moreLabel",
+      message: "The prop maibuk-data-table.moreLabel is longer than allowed",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
   it("accepts inline text, strong, emphasis, code, and links inside Text", () => {
     const { receiver, violations, connection } = setup();
     connection.mutate([

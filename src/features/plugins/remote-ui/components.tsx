@@ -1501,6 +1501,8 @@ interface DataTableHostProps {
   label: string;
   columns: readonly PluginUiDataTableColumn[];
   rows: readonly PluginUiDataTableRow[];
+  itemKind?: string;
+  moreLabel?: string;
   selectable?: boolean;
   mode?: "client" | "manual";
   total?: number;
@@ -1509,6 +1511,9 @@ interface DataTableHostProps {
   onFilterChange?: (detail: FilterModel) => void;
   onSelectionChange?: (keys: readonly string[]) => void;
   onQuery?: (detail: DataTableQueryDetail) => void;
+  onExpand?: (id: string) => void;
+  onRowAction?: (id: string) => void;
+  onMore?: () => void;
   pluginId?: string;
 }
 
@@ -1526,6 +1531,8 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     label,
     columns,
     rows,
+    itemKind,
+    moreLabel,
     selectable = false,
     mode = "client",
     total,
@@ -1534,6 +1541,9 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     onFilterChange,
     onSelectionChange,
     onQuery,
+    onExpand,
+    onRowAction,
+    onMore,
     pluginId,
   },
   ref
@@ -1542,6 +1552,43 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
   const isManual = mode === "manual";
   const [currentRows, setCurrentRows] = useState<readonly PluginUiDataTableRow[]>(rows);
   const [currentTotal, setCurrentTotal] = useState(total ?? rows.length);
+  const ownKind = ownPluginItemKind(pluginId, itemKind, undefined);
+  useEffect(() => {
+    if (ownKind === null) return;
+    const releases = currentRows.map((row) =>
+      registerRenderedPluginItem({ kind: ownKind, id: row.id })
+    );
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [ownKind, currentRows]);
+  const buildPluginActions = usePluginItemMenuActions(ownKind);
+  const rowActions = useMemo<((row: PluginUiDataTableRow) => ItemAction[]) | undefined>(() => {
+    if (ownKind === null || pluginId === undefined) return undefined;
+    const kind = ownKind;
+    const prefix = `plugin.${pluginId}.`;
+    return (row) =>
+      buildPluginActions({ kind, id: row.id }).filter(
+        (action) => action.commandId?.startsWith(prefix) ?? false
+      );
+  }, [ownKind, pluginId, buildPluginActions]);
+  const treeMode = useMemo(
+    () => currentRows.some((row) => Object.hasOwn(row, "parentId")),
+    [currentRows]
+  );
+  const getParentId = useCallback((row: PluginUiDataTableRow) => {
+    const parentId = row.parentId;
+    return typeof parentId === "string" ? parentId : null;
+  }, []);
+  const hasChildren = useCallback((row: PluginUiDataTableRow) => row.hasChildren === true, []);
+  const showMore = useMemo(
+    () => (moreLabel === undefined ? undefined : { label: moreLabel, onPress: () => onMore?.() }),
+    [moreLabel, onMore]
+  );
+  const handleRowAction = useCallback(
+    (row: PluginUiDataTableRow) => onRowAction?.(row.id),
+    [onRowAction]
+  );
   const latestSeq = useRef(0);
   const nextSeq = useRef(0);
   const previousQueryKey = useRef<string | null>(null);
@@ -1674,6 +1721,12 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
       manual={isManual}
       rowCount={isManual ? currentTotal : undefined}
       onRangeChange={isManual ? handleRangeChange : undefined}
+      getParentId={treeMode ? getParentId : undefined}
+      hasChildren={treeMode ? hasChildren : undefined}
+      onExpand={onExpand}
+      onRowAction={handleRowAction}
+      showMore={showMore}
+      rowActions={rowActions}
     />
   );
 });
