@@ -9,7 +9,6 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-// Fixed month and year sizes so the chosen relative unit does not depend on the calendar.
 const MONTH = 30 * DAY;
 const YEAR = 365 * DAY;
 

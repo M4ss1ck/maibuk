@@ -62,6 +62,7 @@
     "bench:search": "vitest bench --run --no-file-parallelism src/test/bench/search-desktop.bench.ts src/test/bench/search-web.bench.ts --reporter=json --outputFile=.bench/search.json && node scripts/search-bench-budget.mjs .bench/search.json",
     "bench:plugin-start": "vitest bench --run src/test/bench/plugin-start.bench.ts --reporter=json --outputFile=.bench/plugin-start.json && node scripts/plugin-start-bench-budget.mjs .bench/plugin-start.json",
     "bench:editor-highlights": "vitest bench --run src/test/bench/editor-highlights.bench.ts --reporter=json --outputFile=.bench/editor-highlights.json && node scripts/editor-highlights-bench-budget.mjs .bench/editor-highlights.json",
+    "bench:data-table": "vitest bench --run src/test/bench/data-table.bench.ts",
     "bench:dictation:android": "node scripts/dictation-bench/android.mjs .bench/dictation-android.json",
     "bench:frames": "tsx e2e/run-frames.ts",
     "bench:reader": "tsx e2e/run-reader-bench.ts",

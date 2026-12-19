@@ -34,27 +34,40 @@ export function sortRows<Row>(
     entries.push({ column, direction: entry.direction });
   }
   if (entries.length === 0) return rows.slice();
-  const decorated = rows.map((row, index) => ({
-    row,
-    index,
-    values: entries.map((entry) => cellValue(entry.column, row)),
-  }));
-  decorated.sort((left, right) => {
-    for (let i = 0; i < entries.length; i++) {
-      const { column, direction } = entries[i];
-      const leftValue = left.values[i];
-      const rightValue = right.values[i];
-      const leftValid = isValidValue(leftValue, column.kind);
-      const rightValid = isValidValue(rightValue, column.kind);
-      if (!leftValid && !rightValid) continue;
-      if (!leftValid) return 1;
-      if (!rightValid) return -1;
-      const difference = compareValidValues(leftValue, rightValue, column.kind, locale);
-      if (difference !== 0) return direction === "asc" ? difference : -difference;
+  const keyed = entries.map((entry) => {
+    const kind = entry.column.kind;
+    const textual = !NUMERIC_KINDS.has(kind) && !DATE_KINDS.has(kind) && kind !== "boolean";
+    const keys: Array<number | string | null> = new Array(rows.length);
+    for (let i = 0; i < rows.length; i++) {
+      const value = cellValue(entry.column, rows[i]);
+      keys[i] = isValidValue(value, kind) ? sortKey(value, kind) : null;
     }
-    return left.index - right.index;
+    return { keys, textual, sign: entry.direction === "asc" ? 1 : -1 };
   });
-  return decorated.map((item) => item.row);
+  const collator = collatorFor(locale);
+  const order = rows.map((_, index) => index);
+  order.sort((left, right) => {
+    for (const { keys, textual, sign } of keyed) {
+      const leftKey = keys[left];
+      const rightKey = keys[right];
+      if (leftKey === null && rightKey === null) continue;
+      if (leftKey === null) return 1;
+      if (rightKey === null) return -1;
+      const difference = textual
+        ? collator.compare(leftKey as string, rightKey as string)
+        : (leftKey as number) - (rightKey as number);
+      if (difference !== 0) return sign * difference;
+    }
+    return left - right;
+  });
+  return order.map((index) => rows[index]);
+}
+
+function sortKey(value: unknown, kind: ColumnKind): number | string {
+  if (NUMERIC_KINDS.has(kind)) return value as number;
+  if (DATE_KINDS.has(kind)) return epochValue(value) as number;
+  if (kind === "boolean") return Number(value);
+  return String(value);
 }
 
 function collatorFor(locale: string): Intl.Collator {

@@ -23,7 +23,6 @@ export interface CsvExportOptions<Row> {
   locale: string;
   selection?: Selection;
   headers?: Record<string, string>;
-  /** Visible column ids in view order. Filter and sort still see every column, so a hidden column's filter applies. */
   visibleColumnIds?: string[];
 }
 
