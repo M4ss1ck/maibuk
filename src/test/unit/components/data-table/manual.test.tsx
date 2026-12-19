@@ -126,7 +126,8 @@ async function tabToNext(user: ReturnType<typeof userEvent.setup>) {
   for (let attempt = 0; attempt < 10; attempt++) {
     await user.tab();
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active.textContent === "Next") return active;
+    if (active instanceof HTMLElement && active.getAttribute("aria-label") === "Next")
+      return active;
   }
   throw new Error("Tab never reached the pager Next button");
 }

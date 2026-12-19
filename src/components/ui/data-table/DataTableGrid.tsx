@@ -47,6 +47,7 @@ import { DataTablePager } from "./DataTablePager";
 import { DataTableRowMenu, ROW_ACTIONS_COLUMN_WIDTH } from "./DataTableRowMenu";
 import { DataTableToolbar } from "./DataTableToolbar";
 import type { DataTableBulkAction, DataTableColumnDef, DataTableProps } from "./types";
+import { useDataTableMaxHeight } from "./useDataTableMaxHeight";
 import { useResponsiveColumns } from "./useResponsiveColumns";
 import { useColumnResize, COLUMN_WIDTH_STEP, MIN_COLUMN_WIDTH } from "./useColumnResize";
 import { type DataTableModelColumn, orderColumns, useDataTableModel } from "./useDataTableModel";
@@ -483,6 +484,9 @@ export default function DataTableGrid<Row>({
   readOnly = false,
   bulkActions,
   pageSize,
+  pageSizeLabel,
+  pageSizeOptions,
+  onPageSizeChange,
   rowActions,
   onExport,
   onSelectionChange,
@@ -649,8 +653,9 @@ export default function DataTableGrid<Row>({
   }, [filterKey, sortKey]);
   const reportedTotal = manual ? (totalRowCount ?? rows.length) : rows.length;
   const pageTotal = manual ? (totalRowCount ?? displayedRows.length) : displayedRows.length;
-  const pageCount =
-    pageSize !== undefined && pageSize > 0 ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
+  const isPaged = pageSize !== undefined && pageSize > 0;
+  const tableMaxHeight = useDataTableMaxHeight(scrollRef, !isPaged);
+  const pageCount = isPaged ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
   const currentPage = Math.min(Math.max(page, 1), pageCount);
   const gridRows = useMemo(() => {
     if (manual || pageSize === undefined || pageSize <= 0) return displayedRows;
@@ -1404,7 +1409,11 @@ export default function DataTableGrid<Row>({
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...(readOnly ? {} : keyboardProps)}
         >
-          <div ref={scrollRef} className="max-h-[60vh] overflow-auto">
+          <div
+            ref={scrollRef}
+            className={isPaged ? "overflow-auto" : "max-h-[60vh] overflow-auto"}
+            style={tableMaxHeight === null ? undefined : { maxHeight: tableMaxHeight }}
+          >
             {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
             {/* biome-ignore lint/a11y/useFocusableInteractive: grid cells take focus, not the row. */}
             <div
@@ -1676,8 +1685,16 @@ export default function DataTableGrid<Row>({
           </div>
         </div>
       </div>
-      {pageSize !== undefined && pageSize > 0 ? (
-        <DataTablePager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
+      {isPaged ? (
+        <DataTablePager
+          page={currentPage}
+          pageCount={pageCount}
+          onPageChange={setPage}
+          pageSize={pageSize}
+          pageSizeLabel={pageSizeLabel}
+          pageSizeOptions={pageSizeOptions}
+          onPageSizeChange={onPageSizeChange}
+        />
       ) : null}
       <ItemActionsPopover
         triggerRef={menuAnchorRef}
