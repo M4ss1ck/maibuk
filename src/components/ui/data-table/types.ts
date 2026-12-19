@@ -1,11 +1,26 @@
 import type { ReactNode } from "react";
-import type { DataTableColumn, RowId } from "@/features/data-table";
+import type { DataTableColumn, FilterModel, RowId, SortState } from "@/features/data-table";
 
 export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   header: string;
   priority?: number;
   width?: number;
   cell?: (row: Row) => ReactNode;
+}
+
+export interface DataTableBulkActionTarget {
+  ids: RowId[] | null;
+  filter: FilterModel;
+  sort: SortState;
+  count: number;
+}
+
+// command-exempt: bulk actions are supplied by the Data Table owner, not menu entries
+export interface DataTableBulkAction {
+  id: string;
+  label: string;
+  isDestructive?: boolean;
+  onAction: (target: DataTableBulkActionTarget) => void;
 }
 
 export interface DataTableProps<Row> {
@@ -16,4 +31,7 @@ export interface DataTableProps<Row> {
   getRowId: (row: Row) => RowId;
   locale?: string;
   className?: string;
+  selectable?: boolean;
+  bulkActions?: readonly DataTableBulkAction[];
+  pageSize?: number;
 }

@@ -2912,6 +2912,18 @@
     }
   },
   "dataTable": {
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "selectAllMatching": "Select all {{count}} matching",
+    "allMatchingSelected": "All {{count}} matching selected",
+    "clearSelection": "Clear selection",
+    "selectionBar": "Selection actions",
+    "selectRow": "Select row",
+    "selectPage": "Select all rows on this page",
+    "pagination": "Pagination",
+    "pagerPrevious": "Previous",
+    "pagerNext": "Next",
+    "pagerPage": "Page {{page}} of {{pages}}",
     "columnOptions": "Column options for {{column}}",
     "sortAscending": "Sort ascending",
     "sortDescending": "Sort descending",

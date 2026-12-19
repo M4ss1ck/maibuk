@@ -4,28 +4,46 @@ import type { CSSProperties, ReactNode } from "react";
 import { useFocusRing, useKeyboard } from "react-aria";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal } from "lucide-react";
-import { ItemActionsPopover } from "@/components/ui";
+import { Checkbox, ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
 import { useItemContextMenu } from "@/hooks";
 import {
   canSort,
   cellValue,
+  clearSelection,
   emptyFilterModel,
+  emptySelection,
   filterRows,
   formatCell,
+  reconcileSelection,
+  resolveSelectedIds,
   resolveTableView,
+  selectAllMatching,
+  selectPage,
+  serializeFilterModel,
   sortRows,
+  toggleRow,
   useDataTableViewStore,
 } from "@/features/data-table";
-import type { FormatContext, SortDirection, SortState } from "@/features/data-table";
+import type {
+  FormatContext,
+  RowId,
+  Selection,
+  SortDirection,
+  SortState,
+} from "@/features/data-table";
+import { DataTableBulkBar } from "./DataTableBulkBar";
+import { DataTablePager } from "./DataTablePager";
 import { DataTableToolbar } from "./DataTableToolbar";
-import type { DataTableColumnDef, DataTableProps } from "./types";
+import type { DataTableBulkAction, DataTableColumnDef, DataTableProps } from "./types";
 
 const DEFAULT_COLUMN_WIDTH = 160;
 const WIDTH_STEP = 16;
 const MIN_COLUMN_WIDTH = 48;
 const ROW_HEIGHTS = { compact: 32, comfortable: 44 } as const;
 const OVERSCAN = 5;
+const SELECTION_COLUMN_ID = "__data_table_selection__";
+const SELECTION_COLUMN_WIDTH = 44;
 
 interface CellPosition {
   rowIndex: number;
@@ -73,6 +91,83 @@ function pinStyle(pin: PinLayoutEntry | undefined): CSSProperties | undefined {
   return pin.side === "left"
     ? { position: "sticky", left: pin.offset }
     : { position: "sticky", right: pin.offset };
+}
+
+interface CellCheckboxProps {
+  checked: boolean;
+  indeterminate?: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}
+
+function CellCheckbox({ checked, indeterminate = false, label, onChange }: CellCheckboxProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // The grid keeps one Tab stop; the checkbox is operated from the focused cell.
+    if (inputRef.current !== null) inputRef.current.tabIndex = -1;
+  });
+  return (
+    <Checkbox
+      checked={checked}
+      indeterminate={indeterminate}
+      label={label}
+      onChange={onChange}
+      inputRef={inputRef}
+    />
+  );
+}
+
+interface SelectionHeaderCellProps {
+  focused: boolean;
+  checked: boolean;
+  indeterminate: boolean;
+  label: string;
+  width: number;
+  rowHeight: number;
+  onCheckedChange: (checked: boolean) => void;
+  onFocusCell: (columnIndex: number) => void;
+  registerRef: (node: HTMLElement | null) => void;
+}
+
+function SelectionHeaderCell({
+  focused,
+  checked,
+  indeterminate,
+  label,
+  width,
+  rowHeight,
+  onCheckedChange,
+  onFocusCell,
+  registerRef,
+}: SelectionHeaderCellProps) {
+  const { isFocusVisible, focusProps } = useFocusRing();
+  const style: CSSProperties = { width, height: rowHeight };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup.
+    <div
+      role="columnheader"
+      ref={registerRef}
+      data-row-index={0}
+      data-col-index={0}
+      tabIndex={focused ? 0 : -1}
+      {...focusProps}
+      onFocus={(event) => {
+        focusProps.onFocus?.(event);
+        onFocusCell(0);
+      }}
+      className={`flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
+        isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
+      }`}
+      style={style}
+    >
+      <CellCheckbox
+        checked={checked}
+        indeterminate={indeterminate}
+        label={label}
+        onChange={onCheckedChange}
+      />
+    </div>
+  );
 }
 
 interface GridCellProps {
@@ -217,6 +312,9 @@ export default function DataTableGrid<Row>({
   getRowId,
   locale: localeProp,
   className,
+  selectable = false,
+  bulkActions,
+  pageSize,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
   const locale = localeProp ?? i18n.language;
@@ -232,7 +330,7 @@ export default function DataTableGrid<Row>({
     () => sortRows(filteredRows, [...columns], view.sort, locale),
     [filteredRows, columns, view.sort, locale]
   );
-  const visibleColumns = useMemo(() => {
+  const dataColumns = useMemo(() => {
     const visible = resolveColumns(columns, view.columnOrder, view.hiddenColumns);
     const left: DataTableColumnDef<Row>[] = [];
     const middle: DataTableColumnDef<Row>[] = [];
@@ -245,6 +343,19 @@ export default function DataTableGrid<Row>({
     }
     return [...left, ...middle, ...right];
   }, [columns, view.columnOrder, view.hiddenColumns, view.pinnedColumns]);
+  const selectionColumn = useMemo<DataTableColumnDef<Row>>(
+    () => ({
+      id: SELECTION_COLUMN_ID,
+      kind: "custom",
+      header: "",
+      width: SELECTION_COLUMN_WIDTH,
+    }),
+    []
+  );
+  const visibleColumns = useMemo(
+    () => (selectable ? [selectionColumn, ...dataColumns] : dataColumns),
+    [selectable, selectionColumn, dataColumns]
+  );
   const fullOrderedColumns = useMemo(
     () => orderColumns(columns, view.columnOrder),
     [columns, view.columnOrder]
@@ -286,7 +397,47 @@ export default function DataTableGrid<Row>({
   const headerCellRefs = useRef(new Map<string, HTMLElement>());
   const pressedHeaderColumnRef = useRef<string | null>(null);
 
-  const rowCount = displayedRows.length;
+  const filterKey = useMemo(() => serializeFilterModel(view.filter), [view.filter]);
+  const sortKey = useMemo(() => JSON.stringify(view.sort), [view.sort]);
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [filterKey, sortKey]);
+  const pageCount =
+    pageSize !== undefined && pageSize > 0
+      ? Math.max(1, Math.ceil(displayedRows.length / pageSize))
+      : 1;
+  const currentPage = Math.min(Math.max(page, 1), pageCount);
+  const gridRows = useMemo(() => {
+    if (pageSize === undefined || pageSize <= 0) return displayedRows;
+    const start = (currentPage - 1) * pageSize;
+    return displayedRows.slice(start, start + pageSize);
+  }, [displayedRows, pageSize, currentPage]);
+
+  const [selection, setSelection] = useState<Selection>(() => emptySelection());
+  const liveRowIds = useMemo(() => rows.map(getRowId), [rows, getRowId]);
+  useEffect(() => {
+    if (!selectable) return;
+    setSelection((current) => reconcileSelection(current, liveRowIds));
+  }, [selectable, liveRowIds]);
+  const selectedIds = useMemo(
+    () => (selectable ? resolveSelectedIds(selection, [...rows], [...columns], getRowId) : []),
+    [selectable, selection, rows, columns, getRowId]
+  );
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectionCount = selectedIds.length;
+  const pageRowIds = gridRows.map((row) => getRowId(row));
+  const selectedOnPage = pageRowIds.filter((id) => selectedSet.has(id)).length;
+  const pageFullySelected = pageRowIds.length > 0 && selectedOnPage === pageRowIds.length;
+  const pagePartiallySelected = selectedOnPage > 0 && selectedOnPage < pageRowIds.length;
+  const allMatchingSelected = selection.kind === "all-matching";
+  const offerSelectAllMatching =
+    selectable &&
+    !allMatchingSelected &&
+    pageFullySelected &&
+    displayedRows.length > pageRowIds.length;
+
+  const rowCount = gridRows.length;
   const columnCount = visibleColumns.length;
   const focusedRowIndex = rowCount === 0 ? null : Math.min(focusedCell.rowIndex, rowCount);
   const focusedBodyIndex =
@@ -341,6 +492,7 @@ export default function DataTableGrid<Row>({
   }, [focusedCell, virtualStart, virtualEnd, cellSelector]);
 
   const openColumnMenu = (columnId: string) => {
+    if (columnId === SELECTION_COLUMN_ID) return;
     menuAnchorRef.current = headerCellRefs.current.get(columnId) ?? null;
     setMenuColumnId(columnId);
   };
@@ -540,6 +692,44 @@ export default function DataTableGrid<Row>({
     },
   });
 
+  const toggleRowSelection = (rowId: RowId) => {
+    setSelection((current) => toggleRow(reconcileSelection(current, liveRowIds), rowId));
+  };
+
+  const togglePageSelection = () => {
+    if (pageRowIds.length === 0) return;
+    setSelection((current) => {
+      const live = reconcileSelection(current, liveRowIds);
+      return pageFullySelected ? clearSelection() : selectPage(live, pageRowIds);
+    });
+  };
+
+  const handleSelectAllMatching = () => {
+    setSelection(selectAllMatching(view.filter));
+  };
+
+  const handleBulkAction = (action: DataTableBulkAction) => {
+    action.onAction({
+      ids: selection.kind === "ids" ? selectedIds : null,
+      filter: view.filter,
+      sort: view.sort,
+      count: selectionCount,
+    });
+  };
+
+  const handleClearSelection = () => {
+    setSelection(clearSelection());
+    const rowIndex = Math.min(focusedCell.rowIndex, rowCount);
+    const columnIndex = Math.min(
+      Math.max(focusedCell.columnIndex, 0),
+      Math.max(columnCount - 1, 0)
+    );
+    const element = gridRef.current?.querySelector<HTMLElement>(
+      cellSelector(rowIndex, columnIndex)
+    );
+    element?.focus();
+  };
+
   const { keyboardProps } = useKeyboard({
     onKeyDown: (event) => {
       if (columnCount === 0) {
@@ -550,10 +740,26 @@ export default function DataTableGrid<Row>({
       if (
         (key === "Enter" || key === " ") &&
         event.target instanceof Element &&
-        event.target.closest("button")
+        event.target.closest("button, input")
       ) {
         event.continuePropagation();
         return;
+      }
+      if (key === " " && selectable && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (focusedCell.rowIndex === 0) {
+          if (activeColumnIndex === 0) {
+            event.preventDefault();
+            togglePageSelection();
+            return;
+          }
+        } else {
+          const row = gridRows[focusedCell.rowIndex - 1];
+          if (row !== undefined) {
+            event.preventDefault();
+            toggleRowSelection(getRowId(row));
+            return;
+          }
+        }
       }
       if (key === "ArrowDown" && event.altKey) {
         if (focusedCell.rowIndex === 0) {
@@ -661,14 +867,26 @@ export default function DataTableGrid<Row>({
         filter={view.filter}
         onFilterChange={(filter) => setView(tableId, { filter })}
       />
+      <DataTableBulkBar
+        selectedCount={selectionCount}
+        matchingCount={displayedRows.length}
+        allMatchingSelected={allMatchingSelected}
+        offerSelectAllMatching={offerSelectAllMatching}
+        actions={bulkActions ?? []}
+        onSelectAllMatching={handleSelectAllMatching}
+        onClearSelection={handleClearSelection}
+        onAction={handleBulkAction}
+      />
       <p role="status" aria-live="polite" className="sr-only">
-        {t("dataTable.rowCount", { shown: displayedRows.length, total: rows.length })}
+        {t("dataTable.rowCount", { shown: rowCount, total: rows.length })}
+        {selectionCount > 0 ? ` ${t("dataTable.selected", { count: selectionCount })}` : ""}
       </p>
       {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}
       <div
         ref={gridRef}
         role="grid"
         aria-label={label}
+        aria-multiselectable={selectable ? true : undefined}
         aria-rowcount={rowCount + 1}
         aria-colcount={columnCount}
         className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
@@ -686,6 +904,25 @@ export default function DataTableGrid<Row>({
             style={{ height: rowHeight, minWidth: totalWidth }}
           >
             {visibleColumns.map((column, columnIndex) => {
+              if (column.id === SELECTION_COLUMN_ID) {
+                return (
+                  <SelectionHeaderCell
+                    key={column.id}
+                    focused={displayedFocusedRow === 0 && activeColumnIndex === columnIndex}
+                    checked={pageFullySelected}
+                    indeterminate={pagePartiallySelected}
+                    label={t("dataTable.selectPage")}
+                    width={columnWidth(column, view.columnWidths)}
+                    rowHeight={rowHeight}
+                    onCheckedChange={togglePageSelection}
+                    onFocusCell={(nextColumnIndex) => handleCellFocus(0, nextColumnIndex)}
+                    registerRef={(node) => {
+                      if (node === null) headerCellRefs.current.delete(column.id);
+                      else headerCellRefs.current.set(column.id, node);
+                    }}
+                  />
+                );
+              }
               const sortIndex = view.sort.findIndex((entry) => entry.columnId === column.id);
               const sortEntry = sortIndex === -1 ? undefined : view.sort[sortIndex];
               const sortDirection = sortEntry?.direction;
@@ -764,16 +1001,18 @@ export default function DataTableGrid<Row>({
               }}
             >
               {virtualItems.map((virtualItem) => {
-                const row = displayedRows[virtualItem.index];
+                const row = gridRows[virtualItem.index];
                 if (row === undefined) return null;
                 const rowIndex = virtualItem.index + 1;
+                const rowId = getRowId(row);
                 return (
                   // biome-ignore lint/a11y/useSemanticElements: virtualized rows are absolutely positioned divs.
                   // biome-ignore lint/a11y/useFocusableInteractive: grid cells take focus, not the row.
                   <div
-                    key={getRowId(row)}
+                    key={rowId}
                     role="row"
                     aria-rowindex={rowIndex + 1}
+                    aria-selected={selectable ? selectedSet.has(rowId) : undefined}
                     className="absolute top-0 left-0 flex w-full border-b border-border"
                     style={{
                       height: rowHeight,
@@ -793,9 +1032,17 @@ export default function DataTableGrid<Row>({
                         pin={pinLayout.get(column.id)}
                         onFocusCell={handleCellFocus}
                       >
-                        {column.cell
-                          ? column.cell(row)
-                          : formatCell(column, cellValue(column, row), formatContext)}
+                        {column.id === SELECTION_COLUMN_ID ? (
+                          <CellCheckbox
+                            checked={selectedSet.has(rowId)}
+                            label={t("dataTable.selectRow")}
+                            onChange={() => toggleRowSelection(rowId)}
+                          />
+                        ) : column.cell ? (
+                          column.cell(row)
+                        ) : (
+                          formatCell(column, cellValue(column, row), formatContext)
+                        )}
                       </GridCell>
                     ))}
                   </div>
@@ -805,6 +1052,9 @@ export default function DataTableGrid<Row>({
           )}
         </div>
       </div>
+      {pageSize !== undefined && pageSize > 0 ? (
+        <DataTablePager page={currentPage} pageCount={pageCount} onPageChange={setPage} />
+      ) : null}
       <ItemActionsPopover
         triggerRef={menuAnchorRef}
         label={t("dataTable.columnOptions", { column: menuColumn?.header ?? "" })}

@@ -254,6 +254,47 @@ describe("DataTable search, filters, and chips", () => {
     expect(activeTrigger).toHaveTextContent("1");
   });
 
+  it("filters by a date range typed into the Filters popover", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+
+    await user.tab();
+    await user.tab();
+    const trigger = screen.getByRole("button", { name: "Filters" });
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Filters" });
+    await waitFor(() =>
+      expect(within(dialog).getByRole("textbox", { name: "Filter by Name" })).toHaveFocus()
+    );
+
+    const from = within(dialog).getByLabelText("Created from");
+    for (let step = 0; step < 10 && document.activeElement !== from; step += 1) {
+      await user.tab();
+    }
+    expect(from).toHaveFocus();
+    await user.type(from, "2024-02-01");
+    await user.tab();
+    const to = within(dialog).getByLabelText("Created to");
+    expect(to).toHaveFocus();
+    await user.type(to, "2024-05-01");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument()
+    );
+    await waitFor(() => expect(trigger).toHaveFocus());
+
+    expect(firstColumnTexts(grid)).toEqual(["Canción"]);
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 3 rows");
+    expect(screen.getByText("Created: 2024-02-01 to 2024-05-01")).toBeInTheDocument();
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.filter.columns.created).toEqual({
+      kind: "date-range",
+      from: "2024-02-01",
+      to: "2024-05-01",
+    });
+  });
+
   it("shows a removable chip and removes the filter when its button is activated from the keyboard", async () => {
     const user = userEvent.setup();
     renderTable();

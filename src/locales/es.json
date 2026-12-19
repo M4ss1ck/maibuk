@@ -2937,6 +2937,18 @@
     }
   },
   "dataTable": {
+    "selected_one": "{{count}} seleccionado",
+    "selected_other": "{{count}} seleccionados",
+    "selectAllMatching": "Seleccionar las {{count}} coincidencias",
+    "allMatchingSelected": "Seleccionadas las {{count}} coincidencias",
+    "clearSelection": "Quitar selección",
+    "selectionBar": "Acciones de selección",
+    "selectRow": "Seleccionar fila",
+    "selectPage": "Seleccionar todas las filas de esta página",
+    "pagination": "Paginación",
+    "pagerPrevious": "Anterior",
+    "pagerNext": "Siguiente",
+    "pagerPage": "Página {{page}} de {{pages}}",
     "columnOptions": "Opciones de columna para {{column}}",
     "sortAscending": "Ordenar ascendente",
     "sortDescending": "Ordenar descendente",
