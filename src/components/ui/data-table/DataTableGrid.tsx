@@ -466,6 +466,7 @@ interface HeaderCellProps {
   onActivate: () => void;
   onOpenMenu?: () => void;
   onEndResize: () => void;
+  onResizeTo?: (width: number) => void;
   onPointerColumn: () => void;
   registerRef: (node: HTMLElement | null) => void;
 }
@@ -490,10 +491,12 @@ function HeaderCell({
   onActivate,
   onOpenMenu,
   onEndResize,
+  onResizeTo,
   onPointerColumn,
   registerRef,
 }: HeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
+  const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
   const interactiveProps = readOnly
     ? {}
@@ -524,7 +527,7 @@ function HeaderCell({
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
-      className={`group/header flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
+      className={`group/header relative flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
@@ -565,6 +568,41 @@ function HeaderCell({
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
+      )}
+      {onResizeTo === undefined ? null : (
+        <div
+          aria-hidden="true"
+          data-resize-handle=""
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            dragRef.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startWidth: width,
+            };
+          }}
+          onPointerMove={(event) => {
+            const drag = dragRef.current;
+            if (drag === null || drag.pointerId !== event.pointerId) return;
+            onResizeTo(
+              Math.max(MIN_COLUMN_WIDTH, Math.round(drag.startWidth + event.clientX - drag.startX))
+            );
+          }}
+          onPointerUp={(event) => {
+            if (dragRef.current === null) return;
+            dragRef.current = null;
+            event.currentTarget.releasePointerCapture?.(event.pointerId);
+          }}
+          onPointerCancel={(event) => {
+            if (dragRef.current === null) return;
+            dragRef.current = null;
+            event.currentTarget.releasePointerCapture?.(event.pointerId);
+          }}
+          onClick={(event) => event.stopPropagation()}
+          className="absolute inset-y-0 right-0 w-1.5 cursor-col-resize touch-none opacity-0 group-hover/header:opacity-100 pointer-coarse:w-3 pointer-coarse:opacity-100"
+        />
       )}
     </div>
   );
@@ -746,12 +784,20 @@ export default function DataTableGrid<Row>({
     () => visibleColumns.findIndex((entry) => entry.column.id !== SELECTION_COLUMN_ID),
     [visibleColumns]
   );
+  const lastDataColumnId = useMemo(() => {
+    for (let index = visibleColumns.length - 1; index >= 0; index -= 1) {
+      const entry = visibleColumns[index];
+      if (entry !== undefined && entry.column.id !== SELECTION_COLUMN_ID) return entry.column.id;
+    }
+    return null;
+  }, [visibleColumns]);
+  const setColumnWidth = (columnId: string, width: number) =>
+    setView(tableId, {
+      columnWidths: { ...view.columnWidths, [columnId]: width },
+    });
   const columnResize = useColumnResize({
     widthOf: (columnId) => visibleColumns.find((entry) => entry.column.id === columnId)?.width,
-    onWidthChange: (columnId, width) =>
-      setView(tableId, {
-        columnWidths: { ...view.columnWidths, [columnId]: width },
-      }),
+    onWidthChange: setColumnWidth,
   });
   const fullOrderedColumns = useMemo(
     () => orderColumns(columns, view.columnOrder),
@@ -1874,6 +1920,15 @@ export default function DataTableGrid<Row>({
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...(readOnly ? {} : keyboardProps)}
         >
+          {columnResize.resizingColumnId === null ? null : (
+            <p
+              role="status"
+              data-resize-hint=""
+              className="border-b border-border px-2 py-1 text-xs text-muted-foreground"
+            >
+              {t("dataTable.resizeHint")}
+            </p>
+          )}
           <div
             ref={scrollRef}
             className={isPaged ? "overflow-auto" : "max-h-[60vh] overflow-auto"}
@@ -1963,6 +2018,11 @@ export default function DataTableGrid<Row>({
                     onActivate={() => cycleSort(column, false)}
                     onOpenMenu={readOnly ? undefined : () => toggleColumnMenu(column.id)}
                     onEndResize={columnResize.endResize}
+                    onResizeTo={
+                      readOnly || column.id === lastDataColumnId
+                        ? undefined
+                        : (nextWidth) => setColumnWidth(column.id, nextWidth)
+                    }
                     onPointerColumn={() => {
                       pressedHeaderColumnRef.current = column.id;
                     }}

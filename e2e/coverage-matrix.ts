@@ -2803,6 +2803,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "data-table-column-resize",
+    area: "settings",
+    workflow:
+      "Backups Data Table column resize: drag the Date header's pointer handle 40px right; asserts: header width grew (@pointer); open the Date column menu by keyboard, choose Resize column, assert the resize hint is visible, press Escape, assert it is hidden",
+    edges: [],
+    terms: ["Data Table"],
+    shortcuts: [],
+    routes: ["/settings"],
+    fixture: "oneBookThreeChapters",
+    tags: ["pointer"],
+    status: "accepted",
+  },
+  {
     id: "settings-theme",
     area: "settings",
     workflow: "Light/dark/system control by keyboard; asserts: html class; persists: yes",

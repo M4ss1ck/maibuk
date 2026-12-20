@@ -30,7 +30,6 @@ export interface DataTableCellEdit<Row> {
 export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   header: string;
   priority?: number;
-  /** Page default pin side; a user's column menu choice overrides it. */
   pinned?: "left" | "right";
   width?: number;
   rich?: boolean;

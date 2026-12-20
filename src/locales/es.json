@@ -2977,6 +2977,7 @@
     "wider": "Más ancha",
     "narrower": "Más estrecha",
     "resizeColumn": "Cambiar ancho de columna",
+    "resizeHint": "Ajusta con ← y →, Mayús para pasos mayores, Intro o Esc para terminar",
     "resizingColumn": "Cambiando el ancho de {{column}}: {{width}} px",
     "confirmBulk_one": "¿{{action}} {{count}} fila?",
     "confirmBulk_other": "¿{{action}} {{count}} filas?",
