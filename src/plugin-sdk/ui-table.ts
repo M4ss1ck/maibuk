@@ -797,7 +797,7 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
     host: "DataTable",
     interactive: true,
     summary:
-      "A sortable, filterable table drawn from declared columns and rows; the host owns sort, filter, and selection state.",
+      "A sortable, filterable table drawn from declared columns and rows; the host owns sort, filter, and selection state, and its Export CSV button and Command save the selection, else the filtered rows, with no Plugin Permission.",
     props: {
       label: {
         kind: "string",
