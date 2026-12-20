@@ -24,11 +24,15 @@ import { renderRemoteUi, type RemoteUiHarness } from "@/test/support/plugin-remo
 import { pluginFolder } from "@/test/support/plugin-fixtures";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
-const { mockOpenExternal } = vi.hoisted(() => ({ mockOpenExternal: vi.fn() }));
+const { mockOpenExternal, mockSaveCsvFile } = vi.hoisted(() => ({
+  mockOpenExternal: vi.fn(),
+  mockSaveCsvFile: vi.fn(),
+}));
 vi.mock("@/lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/platform")>()),
   openExternal: mockOpenExternal,
 }));
+vi.mock("@/features/data-table/save-csv-file", () => ({ saveCsvFile: mockSaveCsvFile }));
 
 let harness: RemoteUiHarness | null = null;
 const pluginCleanups: Array<() => void> = [];
@@ -1103,6 +1107,42 @@ describe("the Remote UI renderer", () => {
       const grid = screen.getByRole("grid", { name: "Words by chapter" });
       expect(bodyRowTexts(grid)[0]).toContain("Alpha");
       expect(bodyRowTexts(grid)[1]).toContain("Beta");
+      expect(harness.violations).toEqual([]);
+    });
+
+    it("exports CSV from the toolbar keyboard with formula-like cells prefixed and no Plugin Permission @ui-kbd:maibuk-data-table", async () => {
+      resetViews();
+      mockSaveCsvFile.mockClear();
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by chapter"
+          columns={COLUMNS}
+          rows={[
+            ...ROWS,
+            {
+              id: "c",
+              name: "=SUM(1,2)",
+              words: 5,
+              created: "2024-03-17T12:00:00Z",
+              done: false,
+            },
+          ]}
+        />
+      );
+      await screen.findByRole("grid", { name: "Words by chapter" });
+      const exportButton = screen.getByRole("button", { name: "Export CSV" });
+      for (let attempt = 0; attempt < 8 && document.activeElement !== exportButton; attempt++) {
+        await userEvent.tab();
+      }
+      expect(exportButton).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() => expect(mockSaveCsvFile).toHaveBeenCalledTimes(1));
+      const [filename, csv] = mockSaveCsvFile.mock.calls[0] ?? [];
+      expect(filename).toBe("Words by chapter.csv");
+      expect(csv).toContain("'=SUM(1,2)");
+      expect(csv?.split("\r\n")[0]).toBe("Name,Words,Created,Done");
       expect(harness.violations).toEqual([]);
     });
 
