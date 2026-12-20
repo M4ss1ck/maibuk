@@ -4229,6 +4229,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-data-table-pinning",
+    area: "plugins",
+    workflow:
+      "The fixture Plugin's maibuk-data-table named Fixture pinning opens with Name, Status, Pages, and Format columns; focusing the Name header and opening its column menu with Alt+ArrowDown then choosing Move right reorders the headers to Status, Name, Pages, Format; Arrowing to the Pages header, opening its menu, and choosing Pin right makes Pages the last header with a sticky computed position; reloading the page keeps both the reordered headers and the pinned Pages column, and activating Reset view restores the original header order and unpins Pages; asserts: the header order after each step, Pages as the last header with position sticky, and the restored order after reload and Reset view; persists: yes (device-local Data Table view)",
+    edges: [
+      "Choosing Move right from the Name header menu opened by Alt+ArrowDown reorders the headers",
+      "Choosing Pin right from the Pages header menu makes Pages the last header with position sticky",
+      "Reloading the page keeps the reordered headers and the pinned Pages column, and Reset view restores the original order",
+    ],
+    terms: ["Plugin", "Data Table"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "plugins-data-table-custom-cells",
     area: "plugins",
     workflow:

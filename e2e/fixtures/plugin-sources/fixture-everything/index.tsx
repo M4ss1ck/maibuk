@@ -43,6 +43,18 @@ const FIXTURE_GROUP_ROWS: readonly FixtureTableRow[] = [
   { id: "done-three", name: "Done three", status: "Done", pages: 30 },
 ];
 
+const FIXTURE_PINNING_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
+  { id: "name", header: "Name", kind: "text" },
+  { id: "status", header: "Status", kind: "text" },
+  { id: "pages", header: "Pages", kind: "number" },
+  { id: "format", header: "Format", kind: "text" },
+];
+
+const FIXTURE_PINNING_ROWS: readonly FixtureTableRow[] = [
+  { id: "pinning-one", name: "Pinning one", status: "Draft", pages: 120, format: "Print" },
+  { id: "pinning-two", name: "Pinning two", status: "Done", pages: 80, format: "Ebook" },
+];
+
 const FIXTURE_MORE_ROWS: readonly FixtureTableRow[] = [
   { id: "delta", name: "Delta", size: 40, parentId: null, hasChildren: true },
   { id: "epsilon", name: "Epsilon", size: 50, parentId: null, hasChildren: true },
@@ -378,6 +390,11 @@ function Panel() {
         mode="client"
         groupBy="status"
         aggregations={[{ column: "pages", fn: "sum" }]}
+      />
+      <FixtureDataTable
+        label="Fixture pinning"
+        columns={FIXTURE_PINNING_COLUMNS}
+        rows={FIXTURE_PINNING_ROWS}
       />
       <ui.Text>{`Opened: ${openedTitle}`}</ui.Text>
       <FixtureDataTable
