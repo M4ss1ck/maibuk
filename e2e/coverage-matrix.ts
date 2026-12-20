@@ -4212,6 +4212,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-data-table-groups",
+    area: "plugins",
+    workflow:
+      "The fixture Plugin's maibuk-data-table named Fixture groups opens grouped by status with pages summed: the Done group row has aria-level 1, aria-expanded true, and a sum cell showing 60, while the Draft group sums to 1,500; ArrowLeft collapses Done so its three member rows disappear, ArrowRight expands it again, ArrowRight moves focus to its first member row, and ArrowLeft returns focus to the group row; ArrowUp and ArrowRight reach the Status column header, Alt+ArrowDown opens its column menu, and choosing Ungroup returns the five rows flat with no group rows; asserts: the group row level, expanded state, and sum cells, the member row visibility and focus moves, and the five flat rows after Ungroup; persists: no",
+    edges: [
+      "The Done group row has aria-level 1, aria-expanded true, and a sum cell of 60, and the Draft group sums to 1,500",
+      "ArrowLeft collapses Done and hides its member rows, ArrowRight expands it, ArrowRight again focuses its first member row, and ArrowLeft returns focus to the group row",
+      "Choosing Ungroup from the Status column header menu opened by keyboard shows the five rows flat with no group rows",
+    ],
+    terms: ["Plugin", "Data Table"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "plugins-data-table-custom-cells",
     area: "plugins",
     workflow:

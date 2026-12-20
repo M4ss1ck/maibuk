@@ -29,6 +29,20 @@ const FIXTURE_ROOT_ROWS: readonly FixtureTableRow[] = [
   { id: "gamma", name: "Gamma", size: 30, parentId: null, hasChildren: true },
 ];
 
+const FIXTURE_GROUP_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
+  { id: "name", header: "Name", kind: "text" },
+  { id: "status", header: "Status", kind: "text" },
+  { id: "pages", header: "Pages", kind: "number" },
+];
+
+const FIXTURE_GROUP_ROWS: readonly FixtureTableRow[] = [
+  { id: "draft-one", name: "Draft one", status: "Draft", pages: 1200 },
+  { id: "draft-two", name: "Draft two", status: "Draft", pages: 300 },
+  { id: "done-one", name: "Done one", status: "Done", pages: 10 },
+  { id: "done-two", name: "Done two", status: "Done", pages: 20 },
+  { id: "done-three", name: "Done three", status: "Done", pages: 30 },
+];
+
 const FIXTURE_MORE_ROWS: readonly FixtureTableRow[] = [
   { id: "delta", name: "Delta", size: 40, parentId: null, hasChildren: true },
   { id: "epsilon", name: "Epsilon", size: 50, parentId: null, hasChildren: true },
@@ -356,6 +370,14 @@ function Panel() {
           void expandRow(event.detail);
         }}
         onMore={showMoreRows}
+      />
+      <FixtureDataTable
+        label="Fixture groups"
+        columns={FIXTURE_GROUP_COLUMNS}
+        rows={FIXTURE_GROUP_ROWS}
+        mode="client"
+        groupBy="status"
+        aggregations={[{ column: "pages", fn: "sum" }]}
       />
       <ui.Text>{`Opened: ${openedTitle}`}</ui.Text>
       <FixtureDataTable

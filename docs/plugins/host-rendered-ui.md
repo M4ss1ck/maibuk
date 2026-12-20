@@ -126,6 +126,8 @@ function HelloPage() {
 
 Maibuk limits what one mounted page or Settings row may send, and stops a Plugin that passes a limit with `remote-ui-limit`. A mount may hold at most 10,000 nodes, where every element and every text node counts. One batch may carry at most 2,000 changes, and at most 120 batches may arrive in one second. A Data Table's custom cells have their own window budget: at most 750 nodes under its `DataTableCell` children at once, so a table of thousands of rich rows fills only the window its `rangechange` event reports. An option or key list, such as a Select's `options`, is one prop rather than a node per entry, and holds at most 2,000 entries. The SDK splits a large batch and sends at most one batch every 16 ms, so the node count is the limit a page can reach. The SDK exports the numbers as `PLUGIN_UI_LIMITS`. Component string props carry their own caps in the UI table (for example a CollectionRow label at 512 and its description at 1024 UTF-16 code units), and the host refuses a longer prop the same way, so fit every label, description, and option list to its cap before sending; when an option list must be cut to the cap, keep the currently selected option among those kept.
 
+A Data Table can group its rows by a column with `groupBy`, with per-group totals from `aggregations` (`{ column, fn }`). The author changes the grouping, or clears it with Ungroup, from a column's header menu. Grouping works only in client mode, and not on a table with tree rows (`parentId`).
+
 ## Wiring the page and answering the host
 
 `start()` hands the host renderer the pages by id and, through `onHostRequest`, the handlers for the host's requests: the health check and this Plugin's Command run. From templates/plugin/plugin.tsx:
