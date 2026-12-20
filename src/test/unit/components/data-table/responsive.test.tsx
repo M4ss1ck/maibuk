@@ -126,6 +126,10 @@ const COLUMNS: DataTableColumnDef<TestRow>[] = [
   { id: "tag", kind: "custom", header: "Tag", cell: (row) => row.tag },
 ];
 
+const LEFT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) =>
+  column.id === "name" ? { ...column, pinned: "left" } : column
+);
+
 const PRIORITY_COLUMNS: DataTableColumnDef<TestRow>[] = [
   { id: "name", kind: "text", header: "Name", priority: 100, value: (row) => row.name },
   { id: "size", kind: "number", header: "Size", priority: 1, value: (row) => row.size },
@@ -200,8 +204,8 @@ beforeEach(() => {
 });
 
 describe("DataTable responsive columns", () => {
-  it("pins the first data column after the checkbox column by default", async () => {
-    renderTable({ selectable: true });
+  it("keeps the selection column and a left-pinned data column sticky", async () => {
+    renderTable({ selectable: true, columns: LEFT_PINNED_COLUMNS });
     const grid = await findGrid();
     const headers = headerCells(grid);
 
@@ -279,7 +283,7 @@ describe("DataTable responsive columns", () => {
     expect(headerRow.style.minWidth).toBe("480px");
   });
 
-  it("lets the author's explicit left pin override the default first column pin", async () => {
+  it("pins a column left from the view store after the checkbox column", async () => {
     useDataTableViewStore.getState().setView(TABLE_ID, { pinnedColumns: { size: "left" } });
     renderTable({ selectable: true });
     const grid = await findGrid();

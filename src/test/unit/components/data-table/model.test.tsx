@@ -29,6 +29,10 @@ const COLUMNS: DataTableColumnDef<Row>[] = [
   { id: "bytes", kind: "bytes", header: "Bytes", value: (row) => row.bytes },
 ];
 
+const LEFT_PINNED_COLUMNS: DataTableColumnDef<Row>[] = COLUMNS.map((column) =>
+  column.id === "bytes" ? { ...column, pinned: "left" } : column
+);
+
 const ROWS: Row[] = [
   { id: "a", name: "Item 2", size: 10, created: "2024-01-02T00:00:00.000Z", bytes: 2048 },
   { id: "b", name: "Item 10", size: 2, created: "2023-12-31T00:00:00.000Z", bytes: 1024 },
@@ -55,10 +59,14 @@ function makeView(patch: Partial<TableView> = {}): TableView {
   };
 }
 
-function renderModel(view: TableView, rows: Row[] = ROWS): DataTableModel<Row> {
+function renderModel(
+  view: TableView,
+  rows: Row[] = ROWS,
+  columns: DataTableColumnDef<Row>[] = COLUMNS
+): DataTableModel<Row> {
   const { result } = renderHook(() =>
     useDataTableModel<Row>({
-      columns: COLUMNS,
+      columns,
       rows,
       getRowId: GET_ROW_ID,
       locale: "en",
@@ -138,26 +146,37 @@ describe("useDataTableModel", () => {
     ]);
   });
 
-  it("pins the first visible column left by default", () => {
+  it("pins no column by default", () => {
     const model = renderModel(makeView());
     expect(model.columns.map(({ column, side }) => [column.id, side])).toEqual([
-      ["name", "left"],
+      ["name", "center"],
       ["size", "center"],
       ["created", "center"],
       ["bytes", "center"],
     ]);
   });
 
-  it("pins the first visible column left by default after ordering and hiding", () => {
+  it("pins a column whose definition sets pinned left after ordering and hiding", () => {
     const view = makeView({
       columnOrder: ["bytes", "name"],
       hiddenColumns: ["name"],
     });
-    const model = renderModel(view);
+    const model = renderModel(view, ROWS, LEFT_PINNED_COLUMNS);
     expect(model.columns.map(({ column, side }) => [column.id, side])).toEqual([
       ["bytes", "left"],
       ["size", "center"],
       ["created", "center"],
+    ]);
+  });
+
+  it("lets a view none override a column definition's left pin", () => {
+    const view = makeView({ pinnedColumns: { bytes: "none" } });
+    const model = renderModel(view, ROWS, LEFT_PINNED_COLUMNS);
+    expect(model.columns.map(({ column, side }) => [column.id, side])).toEqual([
+      ["name", "center"],
+      ["size", "center"],
+      ["created", "center"],
+      ["bytes", "center"],
     ]);
   });
 
@@ -174,7 +193,7 @@ describe("useDataTableModel", () => {
     ]);
   });
 
-  it("lets an explicit left pin disable the first-column default", () => {
+  it("pins an explicit left column and keeps the rest centered", () => {
     const view = makeView({
       pinnedColumns: { size: "left" },
     });
@@ -187,7 +206,7 @@ describe("useDataTableModel", () => {
     ]);
   });
 
-  it("does not add the default pin when the first column is explicitly pinned right", () => {
+  it("keeps an explicitly right-pinned column out of the center", () => {
     const view = makeView({
       pinnedColumns: { name: "right" },
     });

@@ -81,14 +81,6 @@ export function useDataTableModel<Row>(input: DataTableModelInput<Row>): DataTab
     return orderColumns(columns, columnOrder).filter((column) => !hidden.has(column.id));
   }, [columns, columnOrder, hiddenColumns]);
 
-  const effectivePinnedColumns = useMemo(() => {
-    const hasLeftPin = Object.values(pinnedColumns).includes("left");
-    const firstColumn = orderedVisibleColumns[0];
-    if (hasLeftPin || firstColumn === undefined) return pinnedColumns;
-    if (pinnedColumns[firstColumn.id] !== undefined) return pinnedColumns;
-    return { ...pinnedColumns, [firstColumn.id]: "left" as const };
-  }, [orderedVisibleColumns, pinnedColumns]);
-
   const sorting = useMemo<SortingState>(
     () => sort.map((entry) => ({ id: entry.columnId, desc: entry.direction === "desc" })),
     [sort]
@@ -103,12 +95,13 @@ export function useDataTableModel<Row>(input: DataTableModelInput<Row>): DataTab
     const start: string[] = [];
     const end: string[] = [];
     for (const column of orderedVisibleColumns) {
-      const side = effectivePinnedColumns[column.id];
+      const override = pinnedColumns[column.id];
+      const side = override === "none" ? undefined : (override ?? column.pinned);
       if (side === "left") start.push(column.id);
       else if (side === "right") end.push(column.id);
     }
     return { start, end };
-  }, [orderedVisibleColumns, effectivePinnedColumns]);
+  }, [orderedVisibleColumns, pinnedColumns]);
 
   const sortedRows = useMemo(
     () => (manualSorting ? [...rows] : sortRows([...rows], [...columns], sort, locale)),
