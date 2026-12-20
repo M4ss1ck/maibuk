@@ -89,6 +89,14 @@ const LEFT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) 
   column.id === "name" ? { ...column, pinned: "left" } : column
 );
 
+const TWO_LEFT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) =>
+  column.id === "name" || column.id === "size" ? { ...column, pinned: "left" } : column
+);
+
+const RIGHT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) =>
+  column.id === "tag" ? { ...column, pinned: "right" } : column
+);
+
 function renderTable(
   rows: TestRow[] = ROWS,
   rowActions?: (row: TestRow) => ItemAction[],
@@ -594,6 +602,77 @@ describe("DataTable header sorting and column menu", () => {
     const moveRight = within(lastMenu).getByRole("menuitem", { name: "Move right" });
     expect(moveRight).toHaveAttribute("aria-disabled", "true");
     await pressDisabledMenuItem(user, "Move right");
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+  });
+
+  it("disables Move left on a center column right after a left-pinned column", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+
+    await openMenuWithArrowDown(user, grid, 1);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move left" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Move left");
+
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+  });
+
+  it("moves left-pinned columns only within the left pin group", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, TWO_LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+
+    const secondHeader = await openMenuWithArrowDown(user, grid, 1);
+    const secondMenu = await screen.findByRole("menu");
+    expect(within(secondMenu).getByRole("menuitem", { name: "Move right" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    await pressDisabledMenuItem(user, "Move right");
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(secondHeader).toHaveFocus());
+    await user.keyboard("{ArrowLeft}");
+    const firstHeader = headerCells(grid)[0];
+    if (!firstHeader) throw new Error("Header 0 is missing");
+    await reopenMenu(user, firstHeader);
+    await chooseMenuItem(user, "Move right");
+
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Size", "Name", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toEqual([
+      "size",
+      "name",
+      "tag",
+    ]);
+  });
+
+  it("disables Move right on a center column right before a right-pinned column", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, RIGHT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+
+    await openMenuWithArrowDown(user, grid, 1);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move right" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Move right");
+
     expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
   });

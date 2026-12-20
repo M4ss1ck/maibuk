@@ -1078,14 +1078,29 @@ export default function DataTableGrid<Row>({
     setView(tableId, { sort: nextSort });
   };
 
+  const pinGroupNeighbor = (columnId: string, delta: -1 | 1): string | null => {
+    const index = visibleColumns.findIndex((entry) => entry.column.id === columnId);
+    if (index < 0) return null;
+    const side = visibleColumns[index]?.side;
+    for (let probe = index + delta; probe >= 0 && probe < visibleColumns.length; probe += delta) {
+      const candidate = visibleColumns[probe];
+      if (candidate === undefined || candidate.column.id === SELECTION_COLUMN_ID) continue;
+      return candidate.side === side ? candidate.column.id : null;
+    }
+    return null;
+  };
+
   const moveColumn = (column: DataTableColumnDef<Row>, delta: -1 | 1) => {
+    const neighborId = pinGroupNeighbor(column.id, delta);
+    if (neighborId === null) return;
     const ids = fullOrderedColumns.map((entry) => entry.id);
     const index = ids.indexOf(column.id);
-    const target = index + delta;
-    if (index < 0 || target < 0 || target >= ids.length) return;
-    const [moved] = ids.splice(index, 1);
-    if (moved === undefined) return;
-    ids.splice(target, 0, moved);
+    const neighborIndex = ids.indexOf(neighborId);
+    const moved = ids[index];
+    const neighbor = ids[neighborIndex];
+    if (index < 0 || neighborIndex < 0 || moved === undefined || neighbor === undefined) return;
+    ids[index] = neighbor;
+    ids[neighborIndex] = moved;
     setView(tableId, { columnOrder: ids });
   };
 
@@ -1138,19 +1153,18 @@ export default function DataTableGrid<Row>({
         });
       }
     }
-    const fullIndex = fullOrderedColumns.findIndex((entry) => entry.id === column.id);
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "move-left",
       label: t("dataTable.moveLeft"),
-      isDisabled: fullIndex <= 0,
+      isDisabled: pinGroupNeighbor(column.id, -1) === null,
       onAction: () => moveColumn(column, -1),
     });
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "move-right",
       label: t("dataTable.moveRight"),
-      isDisabled: fullIndex < 0 || fullIndex >= fullOrderedColumns.length - 1,
+      isDisabled: pinGroupNeighbor(column.id, 1) === null,
       onAction: () => moveColumn(column, 1),
     });
     // command-exempt: Data Table Commands land in the Commands ticket
