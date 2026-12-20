@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { exportCsv } from "@/features/data-table/csv";
+import { describe, expect, it, vi } from "vitest";
+import { exportCsv, exportCsvAsync } from "@/features/data-table/csv";
+import type { CsvExportOptions } from "@/features/data-table/csv";
 import { emptySelection, selectAllMatching, toggleRow } from "@/features/data-table/selection";
 import type { Selection } from "@/features/data-table/selection";
 import type { DataTableColumn, FilterModel, SortState } from "@/features/data-table/types";
@@ -28,6 +29,28 @@ const columns: DataTableColumn<TableRow>[] = [
   { id: "status", kind: "badge", value: (row) => row.status },
 ];
 
+function buildOptions(
+  inputRows: TableRow[],
+  options: Partial<{
+    columns: DataTableColumn<TableRow>[];
+    filter: FilterModel;
+    sort: SortState;
+    selection: Selection;
+    headers: Record<string, string>;
+  }> = {}
+): CsvExportOptions<TableRow> {
+  return {
+    rows: inputRows,
+    columns: options.columns ?? columns,
+    getRowId: (row) => row.id,
+    filter: options.filter ?? noFilter,
+    sort: options.sort ?? noSort,
+    locale: "en",
+    ...(options.selection !== undefined ? { selection: options.selection } : {}),
+    ...(options.headers !== undefined ? { headers: options.headers } : {}),
+  };
+}
+
 function exportRows(
   inputRows: TableRow[],
   options: Partial<{
@@ -38,16 +61,21 @@ function exportRows(
     headers: Record<string, string>;
   }> = {}
 ): string {
-  return exportCsv({
-    rows: inputRows,
-    columns: options.columns ?? columns,
-    getRowId: (row) => row.id,
-    filter: options.filter ?? noFilter,
-    sort: options.sort ?? noSort,
-    locale: "en",
-    ...(options.selection !== undefined ? { selection: options.selection } : {}),
-    ...(options.headers !== undefined ? { headers: options.headers } : {}),
-  });
+  return exportCsv(buildOptions(inputRows, options));
+}
+
+function exportRowsAsync(
+  inputRows: TableRow[],
+  options: Partial<{
+    columns: DataTableColumn<TableRow>[];
+    filter: FilterModel;
+    sort: SortState;
+    selection: Selection;
+    headers: Record<string, string>;
+  }> = {},
+  schedule?: { chunkSize?: number; yieldToMain?: () => Promise<void> }
+): Promise<string> {
+  return exportCsvAsync(buildOptions(inputRows, options), schedule);
 }
 
 describe("exportCsv", () => {
@@ -267,5 +295,55 @@ describe("exportCsv", () => {
       visibleColumnIds: ["text"],
     });
     expect(csv).toBe("text\r\nthree\r\none");
+  });
+});
+
+describe("exportCsvAsync", () => {
+  const asyncRows: TableRow[] = [
+    { id: "one", text: "Alpha", number: 1 },
+    { id: "two", text: "Alpine", number: 2 },
+    { id: "three", text: "Beta", number: 3 },
+  ];
+  const asyncColumns: DataTableColumn<TableRow>[] = [
+    { id: "text", kind: "text", value: (row) => row.text },
+    { id: "number", kind: "number", value: (row) => row.number },
+  ];
+
+  it("matches exportCsv with neither selection nor filter", async () => {
+    const options = { columns: asyncColumns };
+
+    await expect(exportRowsAsync(asyncRows, options)).resolves.toBe(exportRows(asyncRows, options));
+  });
+
+  it("matches exportCsv with a filter", async () => {
+    const options = { columns: asyncColumns, filter: { search: "alp", columns: {} } };
+
+    await expect(exportRowsAsync(asyncRows, options)).resolves.toBe(exportRows(asyncRows, options));
+  });
+
+  it("matches exportCsv with a selection", async () => {
+    const options = {
+      columns: asyncColumns,
+      selection: { kind: "ids" as const, ids: ["three"] },
+    };
+
+    await expect(exportRowsAsync(asyncRows, options)).resolves.toBe(exportRows(asyncRows, options));
+  });
+
+  it("yields between chunks", async () => {
+    const yieldToMain = vi.fn(async () => {});
+    const fiveRows: TableRow[] = Array.from({ length: 5 }, (_, index) => ({
+      id: `row-${index}`,
+      text: `Text ${index}`,
+    }));
+
+    const csv = await exportRowsAsync(
+      fiveRows,
+      { columns: [{ id: "text", kind: "text", value: (row) => row.text }] },
+      { chunkSize: 2, yieldToMain }
+    );
+
+    expect(yieldToMain).toHaveBeenCalledTimes(2);
+    expect(csv).toBe("text\r\nText 0\r\nText 1\r\nText 2\r\nText 3\r\nText 4");
   });
 });
