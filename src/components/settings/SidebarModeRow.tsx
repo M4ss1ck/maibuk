@@ -22,7 +22,7 @@ export function SidebarModeRow() {
       >
         {MAIN_SIDEBAR_MODES.map((option) => (
           <RadioField key={option} value={option} className="contents">
-            <RadioButton className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border-2 border-transparent px-3 py-2 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground data-focus-visible:ring-2 data-focus-visible:ring-primary data-focus-visible:ring-offset-1">
+            <RadioButton className="inline-flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-lg border-2 border-transparent px-3 py-2 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground data-selected:border-primary data-selected:text-foreground data-focus-visible:ring-2 data-focus-visible:ring-primary data-focus-visible:ring-offset-1">
               <SidebarModeIcon mode={option} className="w-4 h-4" />
               <span>{t(`nav.sidebarModes.${option}`)}</span>
             </RadioButton>
