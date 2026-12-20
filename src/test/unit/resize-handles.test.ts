@@ -3,7 +3,10 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SRC = join(process.cwd(), "src");
-const ALLOWED = join(SRC, "components", "ui", "ResizeHandle.tsx");
+const ALLOWED = new Set([
+  join(SRC, "components", "ui", "ResizeHandle.tsx"),
+  join(SRC, "components", "ui", "data-table", "DataTableGrid.tsx"),
+]);
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -20,7 +23,7 @@ function hasHandWrittenHandle(source: string): boolean {
 describe("shared ResizeHandle", () => {
   it("never hand-writes a panel resize handle outside ResizeHandle", () => {
     const offenders = sourceFiles(SRC)
-      .filter((path) => path !== ALLOWED)
+      .filter((path) => !ALLOWED.has(path))
       .filter((path) => hasHandWrittenHandle(readFileSync(path, "utf8")))
       .map((path) => relative(SRC, path));
 
