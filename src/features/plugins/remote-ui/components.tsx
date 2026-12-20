@@ -98,6 +98,7 @@ import { openExternal } from "@/lib/platform";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { PLUGIN_UI_TABLE } from "@/plugin-sdk/ui-table";
 import type {
+  PluginUiDataTableAggregation,
   PluginUiDataTableColumn,
   PluginUiDataTableRow,
   PluginUiOption,
@@ -1511,6 +1512,8 @@ interface DataTableHostProps {
   moreLabel?: string;
   selectable?: boolean;
   mode?: "client" | "manual";
+  groupBy?: string;
+  aggregations?: readonly PluginUiDataTableAggregation[];
   total?: number;
   querySeq?: number;
   children?: ReactNode;
@@ -1577,6 +1580,8 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     moreLabel,
     selectable = false,
     mode = "client",
+    groupBy,
+    aggregations,
     total,
     querySeq,
     children,
@@ -1626,6 +1631,13 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     const parentId = row.parentId;
     return typeof parentId === "string" ? parentId : null;
   }, []);
+  const aggregationSpecs = useMemo(
+    () =>
+      treeMode || aggregations === undefined
+        ? undefined
+        : aggregations.map(({ column, fn }) => ({ columnId: column, fn })),
+    [aggregations, treeMode]
+  );
   const hasChildren = useCallback((row: PluginUiDataTableRow) => row.hasChildren === true, []);
   const showMore = useMemo(
     () => (moreLabel === undefined ? undefined : { label: moreLabel, onPress: () => onMore?.() }),
@@ -1859,6 +1871,8 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
           onRangeChange={isManual ? handleRangeChange : undefined}
           onWindowChange={hasCustomColumns ? handleWindowChange : undefined}
           getParentId={treeMode ? getParentId : undefined}
+          groupBy={treeMode ? undefined : groupBy}
+          aggregations={aggregationSpecs}
           hasChildren={treeMode ? hasChildren : undefined}
           onExpand={onExpand}
           onRowAction={handleRowAction}

@@ -7,6 +7,7 @@ export type PluginUiPropKind =
   | "keys"
   | "series"
   | "columns"
+  | "aggregations"
   | "rows"
   | "node";
 
@@ -842,6 +843,16 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         values: ["client", "manual"],
         description:
           "`client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns.",
+      },
+      groupBy: {
+        kind: "string",
+        description:
+          "Column id the table opens grouped by; the user can change it from the column header menu. Client mode only, and not on a tree (rows with `parentId`).",
+      },
+      aggregations: {
+        kind: "aggregations",
+        description:
+          "Column totals, each `{ column, fn }` with `fn` one of `sum`, `avg`, `min`, `max`, or `count`; at most 32. `sum`, `avg`, `min`, and `max` need a `number` column. Values are formatted by the host for the user's locale.",
       },
       total: {
         kind: "number",

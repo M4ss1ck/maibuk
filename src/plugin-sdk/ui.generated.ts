@@ -80,6 +80,13 @@ export interface PluginUiDataTableColumn {
   value?: string;
 }
 
+export interface PluginUiDataTableAggregation {
+  /** The column id the aggregation summarizes. */
+  column: string;
+  /** The aggregate function; `sum`, `avg`, `min`, and `max` need a `number` column. */
+  fn: "sum" | "avg" | "min" | "max" | "count";
+}
+
 export interface PluginUiDataTableRow {
   /** Stable row identity. */
   id: string;
@@ -408,6 +415,10 @@ export interface PluginUiElementProps {
     selectable?: boolean;
     /** `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. */
     mode?: "client" | "manual";
+    /** Column id the table opens grouped by; the user can change it from the column header menu. Client mode only, and not on a tree (rows with `parentId`). */
+    groupBy?: string;
+    /** Column totals, each `{ column, fn }` with `fn` one of `sum`, `avg`, `min`, `max`, or `count`; at most 32. `sum`, `avg`, `min`, and `max` need a `number` column. Values are formatted by the host for the user's locale. */
+    aggregations?: readonly PluginUiDataTableAggregation[];
     /** In manual mode, the total number of matching rows for the row count and pager. */
     total?: number;
     /** In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped. */

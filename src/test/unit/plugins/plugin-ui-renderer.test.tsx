@@ -997,6 +997,55 @@ describe("the Remote UI renderer", () => {
       expect(harness.violations).toEqual([]);
     });
 
+    it("groups rows from groupBy with a sum aggregation and collapses the group from the keyboard", async () => {
+      resetViews();
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Words by status"
+          columns={[
+            { id: "name", header: "Name", kind: "text" },
+            { id: "words", header: "Words", kind: "number" },
+          ]}
+          rows={[
+            { id: "draft-1", name: "Draft", words: 1000 },
+            { id: "draft-2", name: "Draft", words: 2000 },
+            { id: "done-1", name: "Published", words: 500 },
+          ]}
+          groupBy="name"
+          aggregations={[{ column: "words", fn: "sum" }]}
+        />
+      );
+      const grid = await screen.findByRole("grid", { name: "Words by status" });
+      const groupRowFor = (value: string) =>
+        within(grid)
+          .getAllByRole("row")
+          .find(
+            (row) =>
+              row.getAttribute("aria-level") === "1" && (row.textContent ?? "").includes(value)
+          );
+      await waitFor(() => expect(groupRowFor("Draft")).toBeDefined());
+      const draft = groupRowFor("Draft") as HTMLElement;
+      expect(draft).toHaveAttribute("aria-level", "1");
+      expect(draft).toHaveAttribute("aria-expanded", "true");
+      expect(within(draft).getByText(new Intl.NumberFormat("en").format(3000))).toBeInTheDocument();
+
+      await tabToGridBody();
+      await userEvent.keyboard("{ArrowLeft}");
+      await waitFor(() => expect(groupRowFor("Draft")).toHaveAttribute("aria-expanded", "false"));
+      expect(
+        within(grid)
+          .getAllByRole("row")
+          .filter(
+            (row) =>
+              row.getAttribute("aria-rowindex") !== "1" &&
+              row.getAttribute("aria-level") !== "1" &&
+              (row.textContent ?? "").includes("Draft")
+          )
+      ).toHaveLength(0);
+      expect(harness.violations).toEqual([]);
+    });
+
     it("sorts from the header keyboard and fires the sort event @ui-kbd:maibuk-data-table", async () => {
       resetViews();
       const sorts: unknown[] = [];
