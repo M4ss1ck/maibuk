@@ -2985,7 +2985,11 @@
     "ungroup": "Ungroup",
     "groupEmpty": "Empty",
     "groupCount_one": "{{count}} row",
-    "groupCount_other": "{{count}} rows"
+    "groupCount_other": "{{count}} rows",
+    "editCell": "Edit {{column}}",
+    "savingCell": "Saving...",
+    "editRejected": "Could not save the cell",
+    "invalidNumber": "Enter a valid number"
   },
   "chart": {
     "showData": "Show data",

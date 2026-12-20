@@ -1,4 +1,5 @@
 export type {
+  ColumnEditorKind,
   ColumnFilter,
   ColumnFilterKind,
   ColumnKind,

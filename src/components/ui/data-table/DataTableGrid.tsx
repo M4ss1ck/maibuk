@@ -15,6 +15,7 @@ import { Checkbox, ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
 import { useItemContextMenu } from "@/hooks";
 import { useItemCommands } from "@/hooks/useItemCommands";
+import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import {
   buildGroups,
   buildTree,
@@ -46,10 +47,16 @@ import type {
   SortState,
 } from "@/features/data-table";
 import { DataTableBulkBar } from "./DataTableBulkBar";
+import { DataTableCellEditor } from "./DataTableCellEditor";
 import { DataTablePager } from "./DataTablePager";
 import { DataTableRowMenu, ROW_ACTIONS_COLUMN_WIDTH } from "./DataTableRowMenu";
 import { DataTableToolbar } from "./DataTableToolbar";
-import type { DataTableBulkAction, DataTableColumnDef, DataTableProps } from "./types";
+import type {
+  DataTableBulkAction,
+  DataTableCellEdit,
+  DataTableColumnDef,
+  DataTableProps,
+} from "./types";
 import { useDataTableMaxHeight } from "./useDataTableMaxHeight";
 import { useResponsiveColumns } from "./useResponsiveColumns";
 import { useColumnResize, COLUMN_WIDTH_STEP, MIN_COLUMN_WIDTH } from "./useColumnResize";
@@ -104,6 +111,47 @@ function stretchColumns<T extends StretchableColumn>(
 interface CellPosition {
   rowIndex: number;
   columnIndex: number;
+}
+
+interface EditingCell<Row> {
+  token: number;
+  rowId: RowId;
+  columnId: string;
+  column: DataTableColumnDef<Row>;
+  row: Row;
+  value: unknown;
+  error: string | null;
+  pending: boolean;
+  focusToken: number;
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
+  return typeof (value as { then?: unknown }).then === "function";
+}
+
+function padDatePart(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function dateDraftValue(raw: unknown): string {
+  if (raw === null || raw === undefined || raw === "") return "";
+  if (typeof raw === "string") {
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
+    if (match !== null) return match[1] ?? "";
+  }
+  const date = raw instanceof Date ? raw : new Date(String(raw));
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+}
+
+function initialDraftValue<Row>(column: DataTableColumnDef<Row>, row: Row): unknown {
+  const kind = column.editor?.kind;
+  const raw = cellValue(column, row);
+  if (kind === "switch") return Boolean(raw);
+  if (kind === "date") return dateDraftValue(raw);
+  if (raw === null || raw === undefined) return "";
+  return String(raw);
 }
 
 type GridEntry<Row> =
@@ -221,7 +269,10 @@ interface GridCellProps {
   indent?: number;
   centered?: boolean;
   rich?: boolean;
+  editing?: boolean;
+  busy?: boolean;
   onActivate?: () => void;
+  onStartEdit?: () => void;
   children: ReactNode;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
 }
@@ -237,7 +288,10 @@ function GridCell({
   indent,
   centered = false,
   rich = false,
+  editing = false,
+  busy = false,
   onActivate,
+  onStartEdit,
   children,
   onFocusCell,
 }: GridCellProps) {
@@ -257,14 +311,37 @@ function GridCell({
           onFocusCell(rowIndex, columnIndex);
         },
       };
+  const ignoresEditStart = (target: EventTarget | null): boolean =>
+    target instanceof Element &&
+    target.closest(
+      "button, input, textarea, select, a, [role='button'], [role='checkbox'], [role='switch']"
+    ) !== null;
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a grid cell is handled by the grid keyboard handler.
     <div
       role={readOnly ? "cell" : "gridcell"}
       data-row-index={rowIndex}
       data-col-index={columnIndex}
+      data-editing-cell={editing ? "" : undefined}
+      aria-busy={busy ? true : undefined}
       tabIndex={readOnly ? undefined : focused ? 0 : -1}
       {...interactiveProps}
+      onDoubleClick={
+        onStartEdit === undefined
+          ? undefined
+          : (event) => {
+              if (ignoresEditStart(event.target)) return;
+              onStartEdit();
+            }
+      }
+      onPointerUp={
+        onStartEdit === undefined
+          ? undefined
+          : (event) => {
+              if (event.pointerType !== "touch" || ignoresEditStart(event.target)) return;
+              onStartEdit();
+            }
+      }
       onClick={
         onActivate === undefined
           ? undefined
@@ -519,6 +596,7 @@ export default function DataTableGrid<Row>({
   hasChildren,
   onExpand,
   onRowAction,
+  onCellEdit,
   showMore,
 }: DataTableProps<Row>) {
   const { t, i18n } = useTranslation();
@@ -702,6 +780,10 @@ export default function DataTableGrid<Row>({
     rowIndex: rows.length === 0 ? 0 : 1,
     columnIndex: 0,
   }));
+  const [editingCell, setEditingCell] = useState<EditingCell<Row> | null>(null);
+  const editingRef = useRef<EditingCell<Row> | null>(editingCell);
+  editingRef.current = editingCell;
+  const editingTokenRef = useRef(0);
   const [menuColumnId, setMenuColumnId] = useState<string | null>(null);
   const [rowMenu, setRowMenu] = useState<{
     rowId: RowId;
@@ -731,12 +813,30 @@ export default function DataTableGrid<Row>({
   const tableMaxHeight = useDataTableMaxHeight(scrollRef, !isPaged);
   const pageCount = isPaged ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
   const currentPage = Math.min(Math.max(page, 1), pageCount);
-  const gridEntries = useMemo(() => {
+  const baseGridEntries = useMemo(() => {
     if (manual || pageSize === undefined || pageSize <= 0) return displayedEntries;
     const start = (currentPage - 1) * pageSize;
     return displayedEntries.slice(start, start + pageSize);
   }, [manual, displayedEntries, pageSize, currentPage]);
+  const hasEditingCell = editingCell !== null;
+  const editingRowId = editingCell?.rowId;
+  const editingRow = editingCell?.row;
+  const gridEntries = useMemo(() => {
+    if (!hasEditingCell || editingRowId === undefined || editingRow === undefined) {
+      return baseGridEntries;
+    }
+    if (baseGridEntries.some((entry) => entry.type === "row" && entry.id === editingRowId)) {
+      return baseGridEntries;
+    }
+    return [...baseGridEntries, { type: "row" as const, id: editingRowId, row: editingRow }];
+  }, [baseGridEntries, hasEditingCell, editingRowId, editingRow]);
   const focusedEntry = focusedCell.rowIndex > 0 ? gridEntries[focusedCell.rowIndex - 1] : undefined;
+  const baseGridEntriesRef = useRef(baseGridEntries);
+  baseGridEntriesRef.current = baseGridEntries;
+  const visibleColumnsRef = useRef(visibleColumns);
+  visibleColumnsRef.current = visibleColumns;
+  const focusedCellRef = useRef(focusedCell);
+  focusedCellRef.current = focusedCell;
 
   const [selection, setSelection] = useState<Selection>(() => emptySelection());
   const liveRowIds = useMemo(() => rows.map(getRowId), [rows, getRowId]);
@@ -1198,6 +1298,126 @@ export default function DataTableGrid<Row>({
     labels: { true: t("common.yes"), false: t("common.no") },
   };
 
+  const rejectionMessage = (reason: unknown): string =>
+    reason instanceof Error && reason.message !== "" ? reason.message : t("dataTable.editRejected");
+
+  const finishEditing = (rowId: RowId, columnId: string) => {
+    const entries = baseGridEntriesRef.current;
+    const visible = visibleColumnsRef.current;
+    const entryIndex = entries.findIndex((entry) => entry.type === "row" && entry.id === rowId);
+    const fallbackRowIndex = Math.min(
+      Math.max(focusedCellRef.current.rowIndex, 0),
+      entries.length + (showMore === undefined ? 0 : 1)
+    );
+    const rowIndex = entryIndex === -1 ? fallbackRowIndex : entryIndex + 1;
+    const visibleColumnIndex = visible.findIndex((entry) => entry.column.id === columnId);
+    const fallbackColumnIndex = Math.min(
+      Math.max(focusedCellRef.current.columnIndex, 0),
+      Math.max(visible.length - 1, 0)
+    );
+    const columnIndex = visibleColumnIndex === -1 ? fallbackColumnIndex : visibleColumnIndex;
+    setEditingCell(null);
+    pendingFocusRef.current = true;
+    setFocusedCell({ rowIndex, columnIndex });
+  };
+
+  const startEditing = (
+    rowIndex: number,
+    entry: { id: RowId; row: Row },
+    column: DataTableColumnDef<Row>,
+    columnIndex: number
+  ) => {
+    if (readOnly || column.editor === undefined) return;
+    editingTokenRef.current += 1;
+    setEditingCell({
+      token: editingTokenRef.current,
+      rowId: entry.id,
+      columnId: column.id,
+      column,
+      row: entry.row,
+      value: initialDraftValue(column, entry.row),
+      error: null,
+      pending: false,
+      focusToken: 0,
+    });
+    setFocusedCell({ rowIndex, columnIndex });
+  };
+
+  const changeEditingValue = (value: unknown) => {
+    setEditingCell((current) => (current === null ? null : { ...current, value, error: null }));
+  };
+
+  const rejectEditing = (current: EditingCell<Row>, value: unknown, message: string) => {
+    setEditingCell((candidate) =>
+      candidate !== null && candidate.token === current.token
+        ? {
+            ...candidate,
+            value,
+            pending: false,
+            error: message,
+            focusToken: candidate.focusToken + 1,
+          }
+        : candidate
+    );
+  };
+
+  const commitEditing = (value: unknown) => {
+    const current = editingRef.current;
+    if (current === null || current.pending) return;
+    const validation = current.column.editor?.validate?.(value, current.row);
+    if (typeof validation === "string" && validation !== "") {
+      setEditingCell((candidate) =>
+        candidate !== null && candidate.token === current.token
+          ? {
+              ...candidate,
+              value,
+              error: validation,
+              focusToken: candidate.focusToken + 1,
+            }
+          : candidate
+      );
+      return;
+    }
+    const change: DataTableCellEdit<Row> = {
+      rowId: current.rowId,
+      columnId: current.columnId,
+      value,
+      row: current.row,
+    };
+    let result: void | Promise<void> | undefined;
+    try {
+      result = onCellEdit?.(change);
+    } catch (reason) {
+      rejectEditing(current, value, rejectionMessage(reason));
+      return;
+    }
+    if (isThenable(result)) {
+      setEditingCell((candidate) =>
+        candidate !== null && candidate.token === current.token
+          ? { ...candidate, value, error: null, pending: true }
+          : candidate
+      );
+      void Promise.resolve(result).then(
+        () => {
+          if (editingRef.current?.token !== current.token) return;
+          finishEditing(current.rowId, current.columnId);
+        },
+        (reason: unknown) => {
+          if (editingRef.current?.token !== current.token) return;
+          rejectEditing(current, value, rejectionMessage(reason));
+        }
+      );
+      return;
+    }
+    finishEditing(current.rowId, current.columnId);
+  };
+
+  const cancelEditing = () => {
+    const current = editingRef.current;
+    if (current === null || current.pending) return;
+    finishEditing(current.rowId, current.columnId);
+  };
+
   const typeaheadColumn = visibleColumns.find(
     (entry) => entry.column.id !== SELECTION_COLUMN_ID
   )?.column;
@@ -1228,6 +1448,14 @@ export default function DataTableGrid<Row>({
       }
       if (columnResize.handleResizeKey(event)) return;
       const { key } = event;
+      if (event.target instanceof Element && event.target.closest("[data-editing-cell]") !== null) {
+        event.continuePropagation();
+        return;
+      }
+      if (editingRef.current?.pending === true) {
+        event.continuePropagation();
+        return;
+      }
       if (
         event.target instanceof Element &&
         event.target.closest(
@@ -1250,6 +1478,28 @@ export default function DataTableGrid<Row>({
             cellSelector(focusedCell.rowIndex, columnCount)
           ) ?? (event.target instanceof Element ? event.target : null);
         openRowMenu(getRowId(focusedRow), anchor, rowActions(focusedRow));
+        return;
+      }
+      const focusedColumn =
+        focusedCell.rowIndex > 0 && focusedCell.columnIndex < columnCount
+          ? visibleColumns[focusedCell.columnIndex]?.column
+          : undefined;
+      if (
+        !readOnly &&
+        focusedEntry !== undefined &&
+        focusedEntry.type === "row" &&
+        focusedCell.rowIndex > 0 &&
+        focusedColumn !== undefined &&
+        focusedColumn.id !== SELECTION_COLUMN_ID &&
+        focusedColumn.editor !== undefined &&
+        (key === "Enter" || key === "F2")
+      ) {
+        if (key === "Enter" && isIgnoredKeyEvent(event.nativeEvent)) {
+          event.continuePropagation();
+          return;
+        }
+        event.preventDefault();
+        startEditing(focusedCell.rowIndex, focusedEntry, focusedColumn, focusedCell.columnIndex);
         return;
       }
       const targetInInput =
@@ -1870,17 +2120,35 @@ export default function DataTableGrid<Row>({
                           treeMeta !== undefined &&
                           !isSelectionCell &&
                           columnIndex === firstDataColumnIndex;
-                        const cellContent = isSelectionCell ? (
-                          <CellCheckbox
-                            checked={selectedSet.has(rowId)}
-                            label={t("dataTable.selectRow")}
-                            onChange={() => toggleRowSelection(rowId)}
-                          />
-                        ) : column.cell ? (
-                          column.cell(row)
-                        ) : (
-                          formatCell(column, cellValue(column, row), formatContext)
-                        );
+                        const activeEditing =
+                          editingCell !== null &&
+                          editingCell.rowId === rowId &&
+                          editingCell.columnId === column.id
+                            ? editingCell
+                            : null;
+                        const cellContent =
+                          activeEditing !== null ? (
+                            <DataTableCellEditor
+                              column={column}
+                              value={activeEditing.value}
+                              error={activeEditing.error ?? undefined}
+                              pending={activeEditing.pending}
+                              focusToken={activeEditing.focusToken}
+                              onCommit={commitEditing}
+                              onCancel={cancelEditing}
+                              onChangeDraft={changeEditingValue}
+                            />
+                          ) : isSelectionCell ? (
+                            <CellCheckbox
+                              checked={selectedSet.has(rowId)}
+                              label={t("dataTable.selectRow")}
+                              onChange={() => toggleRowSelection(rowId)}
+                            />
+                          ) : column.cell ? (
+                            column.cell(row)
+                          ) : (
+                            formatCell(column, cellValue(column, row), formatContext)
+                          );
                         return (
                           <GridCell
                             key={column.id}
@@ -1896,11 +2164,19 @@ export default function DataTableGrid<Row>({
                             pin={pinLayout.get(column.id)}
                             indent={isTreeLeadCell ? treeMeta?.depth : undefined}
                             centered={isSelectionCell}
-                            rich={column.rich === true}
+                            rich={column.rich === true || activeEditing !== null}
+                            editing={activeEditing !== null}
+                            busy={activeEditing?.pending === true}
                             onActivate={
                               onRowAction === undefined || isSelectionCell
                                 ? undefined
                                 : () => onRowAction(row)
+                            }
+                            onStartEdit={
+                              readOnly || isSelectionCell || column.editor === undefined
+                                ? undefined
+                                : () =>
+                                    startEditing(rowIndex, { id: rowId, row }, column, columnIndex)
                             }
                             onFocusCell={handleCellFocus}
                           >

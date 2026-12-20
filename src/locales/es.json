@@ -3010,7 +3010,11 @@
     "ungroup": "Desagrupar",
     "groupEmpty": "Vacío",
     "groupCount_one": "{{count}} fila",
-    "groupCount_other": "{{count}} filas"
+    "groupCount_other": "{{count}} filas",
+    "editCell": "Editar {{column}}",
+    "savingCell": "Guardando...",
+    "editRejected": "No se pudo guardar la celda",
+    "invalidNumber": "Introduce un número válido"
   },
   "chart": {
     "showData": "Mostrar datos",
