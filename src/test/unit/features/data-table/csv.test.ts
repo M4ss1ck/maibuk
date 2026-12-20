@@ -330,7 +330,7 @@ describe("exportCsvAsync", () => {
     await expect(exportRowsAsync(asyncRows, options)).resolves.toBe(exportRows(asyncRows, options));
   });
 
-  it("yields between chunks", async () => {
+  it("yields between filter chunks, after sorting, and between output chunks", async () => {
     const yieldToMain = vi.fn(async () => {});
     const fiveRows: TableRow[] = Array.from({ length: 5 }, (_, index) => ({
       id: `row-${index}`,
@@ -343,7 +343,7 @@ describe("exportCsvAsync", () => {
       { chunkSize: 2, yieldToMain }
     );
 
-    expect(yieldToMain).toHaveBeenCalledTimes(2);
+    expect(yieldToMain).toHaveBeenCalledTimes(5);
     expect(csv).toBe("text\r\nText 0\r\nText 1\r\nText 2\r\nText 3\r\nText 4");
   });
 });

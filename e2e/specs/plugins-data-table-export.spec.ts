@@ -50,7 +50,7 @@ test.describe("Fixture Plugin Data Table export @wf:plugins-data-table-export", 
     const csv = await exportCsv(page, exportButton(page));
     const lines = csv.split("\r\n");
     expect(lines[0]).toBe("Name,Words,Created");
-    expect(lines).toContain("'=SUM(1,2),-5,2024-03-15T12:00:00.000Z");
+    expect(lines).toContain(`"'=SUM(1,2)",-5,2024-03-15T12:00:00.000Z`);
     expect(csv).toContain("'+cmd");
     expect(csv).toContain("'@user");
     expect(csv).toContain("'-dash");
@@ -59,14 +59,12 @@ test.describe("Fixture Plugin Data Table export @wf:plugins-data-table-export", 
   test("selecting the Plain row with Space exports only that row", async ({ page }) => {
     await openFixturePanel(page);
     const grid = exportGrid(page);
-    const plain = grid.getByRole("gridcell", { name: "Plain row", exact: true });
-    await tabTo(page, plain, { max: 200 });
-    await expect(plain).toBeFocused();
+    const plainRow = grid.getByRole("row").filter({ hasText: "Plain row" });
+    const checkboxCell = plainRow.getByRole("gridcell").first();
+    await tabTo(page, checkboxCell, { max: 200 });
+    await expect(checkboxCell).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(grid.getByRole("row").filter({ has: plain })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
+    await expect(plainRow).toHaveAttribute("aria-selected", "true");
 
     const csv = await exportCsv(page, exportButton(page), true);
     expect(csv.split("\r\n")).toEqual([
