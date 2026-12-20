@@ -292,6 +292,28 @@ describe("DataTable responsive columns", () => {
     });
   });
 
+  it("offsets a second left pin and keeps a right pin at zero in a narrow viewport", async () => {
+    scrollerWidth = 300;
+    useDataTableViewStore.getState().setView(TABLE_ID, {
+      pinnedColumns: { name: "left", tag: "left", size: "right" },
+    });
+    renderTable({ selectable: true });
+    const grid = await findGrid();
+    const headers = headerCells(grid);
+
+    expect(headers.slice(1).map(headerLabel)).toEqual(["Name", "Tag", "Size"]);
+    const widths = headers.map((header) => Number.parseFloat(header.style.width));
+    expect(widths).toEqual([44, 160, 160, 160]);
+    expect(headers[0]?.style.position).toBe("sticky");
+    expect(headers[0]?.style.left).toBe("0px");
+    expect(headers[1]?.style.position).toBe("sticky");
+    expect(headers[1]?.style.left).toBe("44px");
+    expect(headers[2]?.style.position).toBe("sticky");
+    expect(headers[2]?.style.left).toBe(`${widths[0] + widths[1]}px`);
+    expect(headers[3]?.style.position).toBe("sticky");
+    expect(headers[3]?.style.right).toBe("0px");
+  });
+
   it("hides priority columns when the scroller is narrow and restores them when it widens", async () => {
     scrollerWidth = 400;
     useDataTableViewStore.getState().setView(TABLE_ID, { hiddenColumns: [] });

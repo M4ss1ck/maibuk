@@ -448,6 +448,50 @@ describe("DataTable header sorting and column menu", () => {
     });
   });
 
+  it("restores a moved and a right-pinned column after unmounting and rerendering", async () => {
+    const user = userEvent.setup();
+    const view = renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Move right");
+    const reordered = headerCells(grid);
+    expect(reordered.map(headerLabel)).toEqual(["Size", "Name", "Tag"]);
+
+    await waitFor(() => expect(reordered[1]).toHaveFocus());
+    await user.keyboard("{ArrowLeft}");
+    await waitFor(() => expect(reordered[0]).toHaveFocus());
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    const menu = await screen.findByRole("menu");
+    await waitFor(() => {
+      const items = within(menu).getAllByRole("menuitem");
+      expect(items.some((item) => item === document.activeElement)).toBe(true);
+    });
+
+    await chooseMenuItem(user, "Pin right");
+
+    const headers = headerCells(grid);
+    expect(headers.map(headerLabel)).toEqual(["Name", "Tag", "Size"]);
+    expect(headers[2]?.style.position).toBe("sticky");
+    expect(headers[2]?.style.right).toBe("0px");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toEqual([
+      "size",
+      "name",
+      "tag",
+    ]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      size: "right",
+    });
+
+    view.unmount();
+    renderTable();
+    const remounted = await findGrid();
+    const remountedHeaders = headerCells(remounted);
+    expect(remountedHeaders.map(headerLabel)).toEqual(["Name", "Tag", "Size"]);
+    expect(remountedHeaders[2]?.style.position).toBe("sticky");
+    expect(remountedHeaders[2]?.style.right).toBe("0px");
+  });
+
   it("unpins a right-pinned column back to the center", async () => {
     useDataTableViewStore.getState().setView(TABLE_ID, { pinnedColumns: { size: "right" } });
     const user = userEvent.setup();
