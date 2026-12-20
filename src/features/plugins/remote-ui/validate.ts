@@ -177,6 +177,20 @@ const DATA_TABLE_COLUMN_KINDS: ReadonlySet<string> = new Set([
   "boolean",
   "custom",
 ]);
+const DATA_TABLE_AGGREGATION_FNS: ReadonlySet<string> = new Set([
+  "sum",
+  "avg",
+  "min",
+  "max",
+  "count",
+]);
+const DATA_TABLE_NUMBER_AGGREGATION_FNS: ReadonlySet<string> = new Set([
+  "sum",
+  "avg",
+  "min",
+  "max",
+]);
+const MAX_DATA_TABLE_AGGREGATIONS = 32;
 const JSON_ENCODER = new TextEncoder();
 
 function jsonByteLength(value: unknown): number | null {
@@ -322,6 +336,26 @@ function propertyProblem(
       }
       return null;
     }
+    case "aggregations": {
+      if (!Array.isArray(value)) return "is not a valid aggregation list";
+      if (value.length > MAX_DATA_TABLE_AGGREGATIONS) {
+        return `has more than ${MAX_DATA_TABLE_AGGREGATIONS} entries`;
+      }
+      for (const aggregation of value) {
+        if (!isRecord(aggregation)) return "is not a valid aggregation list";
+        if (
+          typeof aggregation.column !== "string" ||
+          aggregation.column === "" ||
+          aggregation.column.length > 512
+        ) {
+          return "has an aggregation without a valid column";
+        }
+        if (typeof aggregation.fn !== "string" || !DATA_TABLE_AGGREGATION_FNS.has(aggregation.fn)) {
+          return "has an aggregation with an unknown function";
+        }
+      }
+      return null;
+    }
     case "rows": {
       if (!Array.isArray(value)) return "is not a valid row list";
       if (value.length > limits.maxRows) return `has more than ${limits.maxRows} rows`;
@@ -384,6 +418,63 @@ function chartProblem(
   }
   if (props.stacked === true && type !== "bar" && type !== "area") {
     return { prop: "stacked", message: "can only be true for bar or area charts" };
+  }
+  return null;
+}
+
+function dataTableColumnKinds(
+  props: Readonly<Record<string, unknown>>
+): Map<string, string> | null {
+  const columns = props.columns;
+  if (!Array.isArray(columns)) return null;
+  const kinds = new Map<string, string>();
+  for (const column of columns) {
+    if (!isRecord(column) || typeof column.id !== "string") return null;
+    kinds.set(column.id, typeof column.kind === "string" ? column.kind : "text");
+  }
+  return kinds;
+}
+
+function dataTableProblem(
+  props: Readonly<Record<string, unknown>>
+): { prop: string; message: string } | null {
+  const columns = dataTableColumnKinds(props);
+  const groupBy = props.groupBy;
+  if (typeof groupBy === "string") {
+    if (columns !== null && !columns.has(groupBy)) {
+      return { prop: "groupBy", message: "must name one of the table's columns" };
+    }
+    if (props.mode !== undefined && props.mode !== null && props.mode !== "client") {
+      return { prop: "groupBy", message: "can only be set in client mode" };
+    }
+    const rows = props.rows;
+    if (
+      Array.isArray(rows) &&
+      rows.some((row) => isRecord(row) && Object.hasOwn(row, "parentId"))
+    ) {
+      return { prop: "groupBy", message: "cannot be set on a tree: rows have parentId" };
+    }
+  }
+  const aggregations = props.aggregations;
+  if (Array.isArray(aggregations) && columns !== null) {
+    for (const aggregation of aggregations) {
+      if (
+        !isRecord(aggregation) ||
+        typeof aggregation.column !== "string" ||
+        typeof aggregation.fn !== "string"
+      ) {
+        continue;
+      }
+      if (!columns.has(aggregation.column)) {
+        return { prop: "aggregations", message: "must name one of the table's columns" };
+      }
+      if (
+        DATA_TABLE_NUMBER_AGGREGATION_FNS.has(aggregation.fn) &&
+        columns.get(aggregation.column) !== "number"
+      ) {
+        return { prop: "aggregations", message: `needs a number column for ${aggregation.fn}` };
+      }
+    }
   }
   return null;
 }
@@ -681,6 +772,20 @@ export function createValidatedConnection(options: PluginUiValidatorOptions): Re
       const tag = shadow.tags.get(id);
       if (tag !== "maibuk-chart") continue;
       const problem = chartProblem(shadow.props.get(id) ?? {});
+      if (problem === null) continue;
+      refuse({
+        code: "invalid-prop",
+        message: `The prop ${tag}.${problem.prop} ${problem.message}`,
+        tag,
+        prop: problem.prop,
+      });
+      return;
+    }
+
+    for (const id of tracking.setProps.keys()) {
+      const tag = shadow.tags.get(id);
+      if (tag !== "maibuk-data-table") continue;
+      const problem = dataTableProblem(shadow.props.get(id) ?? {});
       if (problem === null) continue;
       refuse({
         code: "invalid-prop",

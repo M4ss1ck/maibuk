@@ -868,6 +868,8 @@ Props:
 | `moreLabel` | `string` | no | At most 512 characters. When set, shows a Show more row after the rows with this label; pressing it fires `more`. |
 | `selectable` | `boolean` | no | Whether rows can be selected; defaults to false. |
 | `mode` | `"client" \| "manual"` | no | One of `client`, `manual`. `client` (the default) sorts, filters, and pages rows in the host; `manual` sends `query` events and renders the rows each answer returns. |
+| `groupBy` | `string` | no | Column id the table opens grouped by; the user can change it from the column header menu. Client mode only, and not on a tree (rows with `parentId`). |
+| `aggregations` | `readonly PluginUiDataTableAggregation[]` | no | Column totals, each `{ column, fn }` with `fn` one of `sum`, `avg`, `min`, `max`, or `count`; at most 32. `sum`, `avg`, `min`, and `max` need a `number` column. Values are formatted by the host for the user's locale. |
 | `total` | `number` | no | Between 0 and 9007199254740991. A whole number. In manual mode, the total number of matching rows for the row count and pager. |
 | `querySeq` | `number` | no | Between 0 and 9007199254740991. A whole number. In manual mode, the sequence number of the query an answer is for; an answer older than the latest query sent is dropped. |
 

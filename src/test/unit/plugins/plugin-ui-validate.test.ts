@@ -1057,6 +1057,161 @@ describe("the connection validator", () => {
     });
   });
 
+  it("accepts a data table grouped by a column with count and number aggregations", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement(
+          [
+            { id: "a", name: "Alpha", words: 1200 },
+            { id: "b", name: "Beta", words: 300 },
+          ],
+          DATA_TABLE_COLUMNS,
+          {
+            groupBy: "name",
+            aggregations: [
+              { column: "words", fn: "sum" },
+              { column: "name", fn: "count" },
+            ],
+          }
+        )
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses a data table groupBy that names no column", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+          groupBy: "ghost",
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "groupBy",
+      message: "The prop maibuk-data-table.groupBy must name one of the table's columns",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a data table aggregation that names no column", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+          aggregations: [{ column: "ghost", fn: "sum" }],
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "aggregations",
+      message: "The prop maibuk-data-table.aggregations must name one of the table's columns",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it.each([
+    "sum",
+    "avg",
+    "min",
+    "max",
+  ])("refuses a data table %s aggregation on a non-number column", (fn) => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+          aggregations: [{ column: "name", fn }],
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "aggregations",
+      message: `The prop maibuk-data-table.aggregations needs a number column for ${fn}`,
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a data table aggregation list over 32 entries or with an unknown function", () => {
+    const tooMany = setup();
+    tooMany.connection.mutate([
+      insert(
+        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+          aggregations: Array.from({ length: 33 }, () => ({ column: "words", fn: "sum" })),
+        })
+      ),
+    ]);
+    expect(tooMany.violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "aggregations",
+      message: "The prop maibuk-data-table.aggregations has more than 32 entries",
+    });
+
+    const badFn = setup();
+    badFn.connection.mutate([
+      insert(
+        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+          aggregations: [{ column: "words", fn: "median" }],
+        })
+      ),
+    ]);
+    expect(badFn.violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "aggregations",
+      message:
+        "The prop maibuk-data-table.aggregations has an aggregation with an unknown function",
+    });
+  });
+
+  it("refuses a data table groupBy outside client mode", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+          groupBy: "name",
+          mode: "manual",
+        })
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "groupBy",
+      message: "The prop maibuk-data-table.groupBy can only be set in client mode",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a data table groupBy on tree rows", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement(
+          [{ id: "a", name: "Alpha", words: 1200, parentId: null }],
+          DATA_TABLE_COLUMNS,
+          { groupBy: "name" }
+        )
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "groupBy",
+      message: "The prop maibuk-data-table.groupBy cannot be set on a tree: rows have parentId",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
   it("accepts inline text, strong, emphasis, code, and links inside Text", () => {
     const { receiver, violations, connection } = setup();
     connection.mutate([

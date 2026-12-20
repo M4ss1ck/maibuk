@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import type { ItemAction } from "@/components/ui";
-import type { DataTableColumn, FilterModel, RowId, SortState } from "@/features/data-table";
+import type {
+  AggregationSpec,
+  DataTableColumn,
+  FilterModel,
+  RowId,
+  SortState,
+} from "@/features/data-table";
 
 export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   header: string;
@@ -59,6 +65,8 @@ export interface DataTableProps<Row> {
   onRangeChange?: (range: { start: number; end: number }) => void;
   onWindowChange?: (window: DataTableWindow) => void;
   getParentId?: (row: Row) => RowId | null | undefined;
+  groupBy?: string;
+  aggregations?: readonly AggregationSpec[];
   hasChildren?: (row: Row) => boolean;
   onExpand?: (id: RowId) => void;
   onRowAction?: (row: Row) => void;

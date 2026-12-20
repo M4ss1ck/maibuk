@@ -32,6 +32,8 @@ function propType(prop: PluginUiProp): string {
       return "readonly PluginUiChartSeries[]";
     case "columns":
       return "readonly PluginUiDataTableColumn[]";
+    case "aggregations":
+      return "readonly PluginUiDataTableAggregation[]";
     case "rows":
       return "readonly PluginUiDataTableRow[]";
     case "node":
@@ -221,6 +223,13 @@ export interface PluginUiDataTableColumn {
   filterable?: boolean;
   /** A custom column's row field that sorts and filters it; without it a custom column cannot be sorted or filtered. */
   value?: string;
+}
+
+export interface PluginUiDataTableAggregation {
+  /** The column id the aggregation summarizes. */
+  column: string;
+  /** The aggregate function; \`sum\`, \`avg\`, \`min\`, and \`max\` need a \`number\` column. */
+  fn: "sum" | "avg" | "min" | "max" | "count";
 }
 
 export interface PluginUiDataTableRow {

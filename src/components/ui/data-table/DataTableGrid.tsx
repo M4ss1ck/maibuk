@@ -16,6 +16,7 @@ import type { ItemAction } from "@/components/ui";
 import { useItemContextMenu } from "@/hooks";
 import { useItemCommands } from "@/hooks/useItemCommands";
 import {
+  buildGroups,
   buildTree,
   canSort,
   cellValue,
@@ -24,9 +25,11 @@ import {
   emptySelection,
   exportCsv,
   filterRows,
+  flattenGroups,
   flattenTree,
   formatCell,
   reconcileSelection,
+  resolveHierarchy,
   resolveSelectedIds,
   resolveTableView,
   selectAllMatching,
@@ -101,6 +104,20 @@ function stretchColumns<T extends StretchableColumn>(
 interface CellPosition {
   rowIndex: number;
   columnIndex: number;
+}
+
+type GridEntry<Row> =
+  | { type: "row"; id: RowId; row: Row; groupKey?: string }
+  | {
+      type: "group";
+      key: string;
+      count: number;
+      aggregates: Record<string, number | undefined>;
+      expanded: boolean;
+    };
+
+function formatAggregate(formatter: Intl.NumberFormat, value: number | undefined): string {
+  return value === undefined ? "" : formatter.format(value);
 }
 
 interface PinLayoutEntry {
@@ -497,6 +514,8 @@ export default function DataTableGrid<Row>({
   onRangeChange,
   onWindowChange,
   getParentId,
+  groupBy: groupByProp,
+  aggregations,
   hasChildren,
   onExpand,
   onRowAction,
@@ -507,6 +526,7 @@ export default function DataTableGrid<Row>({
   const selectable = selectableProp && !readOnly;
   const treeMode = getParentId !== undefined;
   const [expandedIds, setExpandedIds] = useState<Set<RowId>>(() => new Set());
+  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(() => new Set());
 
   const views = useDataTableViewStore((state) => state.views);
   const setView = useDataTableViewStore((state) => state.setView);
@@ -515,6 +535,12 @@ export default function DataTableGrid<Row>({
     () => (readOnly ? resolveTableView({}, tableId) : resolveTableView(views, tableId)),
     [readOnly, views, tableId]
   );
+  const effectiveGroupBy = view.groupBy === undefined ? (groupByProp ?? null) : view.groupBy;
+  resolveHierarchy({ tree: getParentId, groupBy: effectiveGroupBy });
+  const groupByColumnId =
+    !treeMode && !manual && effectiveGroupBy !== null && effectiveGroupBy !== ""
+      ? effectiveGroupBy
+      : null;
   const filteredRows = useMemo(
     () =>
       treeMode || manual || readOnly ? [...rows] : filterRows([...rows], [...columns], view.filter),
@@ -532,22 +558,67 @@ export default function DataTableGrid<Row>({
     });
     return flattenTree(nodes, expandedIds);
   }, [treeMode, getParentId, rows, columns, getRowId, view.sort, view.filter, locale, expandedIds]);
+  const groupRows = useMemo(() => {
+    if (groupByColumnId === null) return null;
+    const groups = buildGroups([...rows], {
+      columns: [...columns],
+      groupBy: groupByColumnId,
+      aggregations: aggregations === undefined ? undefined : [...aggregations],
+      sort: view.sort,
+      filter: view.filter,
+      locale,
+    });
+    const expandedKeys = new Set(
+      groups.map((group) => group.key).filter((key) => !collapsedGroupKeys.has(key))
+    );
+    return flattenGroups(groups, expandedKeys, getRowId);
+  }, [
+    groupByColumnId,
+    rows,
+    columns,
+    aggregations,
+    view.sort,
+    view.filter,
+    locale,
+    collapsedGroupKeys,
+    getRowId,
+  ]);
   const treeRowsById = useMemo(
     () => new Map((treeRows ?? []).map((entry) => [entry.id, entry])),
     [treeRows]
   );
   const { rows: modelRows, columns: modelColumns } = useDataTableModel({
     columns,
-    rows: treeMode ? [] : filteredRows,
+    rows: treeMode || groupByColumnId !== null ? [] : filteredRows,
     getRowId,
     locale,
     view,
-    manualSorting: manual || readOnly || treeMode,
+    manualSorting: manual || readOnly || treeMode || groupByColumnId !== null,
   });
-  const displayedRows = useMemo(
-    () => (treeRows === null ? modelRows : treeRows.map((entry) => entry.row)),
-    [treeRows, modelRows]
+  const displayedEntries = useMemo<GridEntry<Row>[]>(() => {
+    if (groupRows !== null) {
+      return groupRows.map((entry) =>
+        entry.type === "group"
+          ? {
+              type: "group",
+              key: entry.key,
+              count: entry.count,
+              aggregates: entry.aggregates,
+              expanded: entry.expanded,
+            }
+          : { type: "row", id: entry.id, row: entry.row, groupKey: entry.groupKey }
+      );
+    }
+    if (treeRows !== null) {
+      return treeRows.map((entry) => ({ type: "row", id: entry.id, row: entry.row }));
+    }
+    return modelRows.map((row) => ({ type: "row", id: getRowId(row), row }));
+  }, [groupRows, treeRows, modelRows, getRowId]);
+  const displayedRowCount = displayedEntries.reduce(
+    (count, entry) => count + (entry.type === "row" ? 1 : 0),
+    0
   );
+  const numberFormatter = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectionColumn = useMemo<DataTableModelColumn<Row>>(
     () => ({
@@ -655,16 +726,17 @@ export default function DataTableGrid<Row>({
     setPage(1);
   }, [filterKey, sortKey]);
   const reportedTotal = manual ? (totalRowCount ?? rows.length) : rows.length;
-  const pageTotal = manual ? (totalRowCount ?? displayedRows.length) : displayedRows.length;
+  const pageTotal = manual ? (totalRowCount ?? displayedEntries.length) : displayedEntries.length;
   const isPaged = pageSize !== undefined && pageSize > 0;
   const tableMaxHeight = useDataTableMaxHeight(scrollRef, !isPaged);
   const pageCount = isPaged ? Math.max(1, Math.ceil(pageTotal / pageSize)) : 1;
   const currentPage = Math.min(Math.max(page, 1), pageCount);
-  const gridRows = useMemo(() => {
-    if (manual || pageSize === undefined || pageSize <= 0) return displayedRows;
+  const gridEntries = useMemo(() => {
+    if (manual || pageSize === undefined || pageSize <= 0) return displayedEntries;
     const start = (currentPage - 1) * pageSize;
-    return displayedRows.slice(start, start + pageSize);
-  }, [manual, displayedRows, pageSize, currentPage]);
+    return displayedEntries.slice(start, start + pageSize);
+  }, [manual, displayedEntries, pageSize, currentPage]);
+  const focusedEntry = focusedCell.rowIndex > 0 ? gridEntries[focusedCell.rowIndex - 1] : undefined;
 
   const [selection, setSelection] = useState<Selection>(() => emptySelection());
   const liveRowIds = useMemo(() => rows.map(getRowId), [rows, getRowId]);
@@ -690,7 +762,7 @@ export default function DataTableGrid<Row>({
   }, [selectedIds, onSelectionChange]);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const selectionCount = selectedIds.length;
-  const pageRowIds = gridRows.map((row) => getRowId(row));
+  const pageRowIds = gridEntries.flatMap((entry) => (entry.type === "row" ? [entry.id] : []));
   const selectedOnPage = pageRowIds.filter((id) => selectedSet.has(id)).length;
   const pageFullySelected = pageRowIds.length > 0 && selectedOnPage === pageRowIds.length;
   const pagePartiallySelected = selectedOnPage > 0 && selectedOnPage < pageRowIds.length;
@@ -698,7 +770,7 @@ export default function DataTableGrid<Row>({
   const offerSelectAllMatching =
     selectable && !allMatchingSelected && pageFullySelected && reportedTotal > pageRowIds.length;
 
-  const rowCount = gridRows.length;
+  const rowCount = gridEntries.length;
   const bodyRowCount = rowCount + (showMore === undefined ? 0 : 1);
   const columnCount = visibleColumns.length;
   const focusedRowIndex = bodyRowCount === 0 ? null : Math.min(focusedCell.rowIndex, bodyRowCount);
@@ -779,12 +851,14 @@ export default function DataTableGrid<Row>({
     const empty = windowStart < 0 || windowEnd < windowStart;
     const start = empty ? 0 : windowStart;
     const end = empty ? 0 : Math.min(windowEnd + 1, rowCount);
-    const rowIds = empty ? [] : gridRows.slice(start, end).map(getRowId);
+    const rowIds = empty
+      ? []
+      : gridEntries.slice(start, end).flatMap((entry) => (entry.type === "row" ? [entry.id] : []));
     const windowKey = `${start}:${end}:${rowIds.join("\u0000")}`;
     if (previousWindowKey.current === windowKey) return;
     previousWindowKey.current = windowKey;
     onWindowChange({ start, end, rowIds });
-  }, [onWindowChange, windowStart, windowEnd, rowCount, gridRows, getRowId]);
+  }, [onWindowChange, windowStart, windowEnd, rowCount, gridEntries]);
 
   useLayoutEffect(() => {
     if (!pendingFocusRef.current) return;
@@ -941,6 +1015,23 @@ export default function DataTableGrid<Row>({
           }),
       });
     }
+    if (!treeMode && !manual) {
+      if (effectiveGroupBy === column.id) {
+        // command-exempt: Data Table Commands land in the Commands ticket
+        actions.push({
+          id: "ungroup",
+          label: t("dataTable.ungroup"),
+          onAction: () => setView(tableId, { groupBy: null }),
+        });
+      } else {
+        // command-exempt: Data Table Commands land in the Commands ticket
+        actions.push({
+          id: "group-by",
+          label: t("dataTable.groupByColumn"),
+          onAction: () => setView(tableId, { groupBy: column.id }),
+        });
+      }
+    }
     const fullIndex = fullOrderedColumns.findIndex((entry) => entry.id === column.id);
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
@@ -1058,6 +1149,15 @@ export default function DataTableGrid<Row>({
     if (!expanded) onExpand?.(rowId);
   };
 
+  const toggleGroupExpanded = (groupKey: string) => {
+    setCollapsedGroupKeys((current) => {
+      const next = new Set(current);
+      if (next.has(groupKey)) next.delete(groupKey);
+      else next.add(groupKey);
+      return next;
+    });
+  };
+
   const togglePageSelection = () => {
     if (pageRowIds.length === 0) return;
     setSelection((current) => {
@@ -1101,13 +1201,22 @@ export default function DataTableGrid<Row>({
   const typeaheadColumn = visibleColumns.find(
     (entry) => entry.column.id !== SELECTION_COLUMN_ID
   )?.column;
+  const typeaheadRowEntries = useMemo(
+    () => gridEntries.flatMap((entry) => (entry.type === "row" ? [entry] : [])),
+    [gridEntries]
+  );
+  const focusedTypeaheadIndex =
+    focusedEntry?.type === "row" ? typeaheadRowEntries.indexOf(focusedEntry) + 1 : 0;
   const handleTypeahead = useTypeahead<Row>({
-    rows: gridRows,
-    currentRowIndex: focusedCell.rowIndex,
+    rows: typeaheadRowEntries.map((entry) => entry.row),
+    currentRowIndex: focusedTypeaheadIndex,
     column: typeaheadColumn,
     formatContext,
     onMatch: (rowIndex) => {
-      moveFocus(rowIndex, focusedCell.columnIndex);
+      const target = typeaheadRowEntries[rowIndex - 1];
+      if (target === undefined) return;
+      const entryIndex = gridEntries.indexOf(target);
+      if (entryIndex !== -1) moveFocus(entryIndex + 1, focusedCell.columnIndex);
     },
   });
 
@@ -1128,7 +1237,7 @@ export default function DataTableGrid<Row>({
         event.continuePropagation();
         return;
       }
-      const focusedRow = focusedCell.rowIndex > 0 ? gridRows[focusedCell.rowIndex - 1] : undefined;
+      const focusedRow = focusedEntry?.type === "row" ? focusedEntry.row : undefined;
       if (
         rowActions !== undefined &&
         focusedRow !== undefined &&
@@ -1158,10 +1267,10 @@ export default function DataTableGrid<Row>({
             return;
           }
         } else {
-          const row = gridRows[focusedCell.rowIndex - 1];
-          if (row !== undefined) {
+          const entry = gridEntries[focusedCell.rowIndex - 1];
+          if (entry?.type === "row") {
             event.preventDefault();
-            toggleRowSelection(getRowId(row));
+            toggleRowSelection(entry.id);
             return;
           }
         }
@@ -1199,9 +1308,9 @@ export default function DataTableGrid<Row>({
               return;
             }
             if (expandable && expanded) {
-              const nextRow = gridRows[focusedCell.rowIndex];
+              const nextEntry = gridEntries[focusedCell.rowIndex];
               const nextMeta =
-                nextRow === undefined ? undefined : treeRowsById.get(getRowId(nextRow));
+                nextEntry?.type === "row" ? treeRowsById.get(nextEntry.id) : undefined;
               if (
                 nextMeta !== undefined &&
                 nextMeta.depth === treeMeta.depth + 1 &&
@@ -1221,7 +1330,9 @@ export default function DataTableGrid<Row>({
             if (treeMeta.depth > 0) {
               const parentId = getParentId?.(focusedRow) ?? null;
               if (parentId !== null) {
-                const parentIndex = gridRows.findIndex((entry) => getRowId(entry) === parentId);
+                const parentIndex = gridEntries.findIndex(
+                  (entry) => entry.type === "row" && entry.id === parentId
+                );
                 if (parentIndex !== -1) {
                   if (moveFocus(parentIndex + 1, focusedCell.columnIndex)) {
                     event.preventDefault();
@@ -1229,6 +1340,56 @@ export default function DataTableGrid<Row>({
                   return;
                 }
               }
+            }
+          }
+        }
+      }
+      if (
+        groupByColumnId !== null &&
+        focusedEntry !== undefined &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        if (focusedEntry.type === "group" && key === "Enter") {
+          event.preventDefault();
+          toggleGroupExpanded(focusedEntry.key);
+          return;
+        }
+        if (
+          focusedCell.columnIndex === firstDataColumnIndex &&
+          (key === "ArrowLeft" || key === "ArrowRight")
+        ) {
+          if (focusedEntry.type === "group") {
+            if (key === "ArrowRight") {
+              if (!focusedEntry.expanded) {
+                event.preventDefault();
+                toggleGroupExpanded(focusedEntry.key);
+                return;
+              }
+              const nextEntry = gridEntries[focusedCell.rowIndex];
+              if (
+                nextEntry?.type === "row" &&
+                nextEntry.groupKey === focusedEntry.key &&
+                moveFocus(focusedCell.rowIndex + 1, focusedCell.columnIndex)
+              ) {
+                event.preventDefault();
+                return;
+              }
+            }
+            if (key === "ArrowLeft" && focusedEntry.expanded) {
+              event.preventDefault();
+              toggleGroupExpanded(focusedEntry.key);
+              return;
+            }
+          } else if (key === "ArrowLeft" && focusedEntry.groupKey !== undefined) {
+            const groupIndex = gridEntries.findIndex(
+              (entry) => entry.type === "group" && entry.key === focusedEntry.groupKey
+            );
+            if (groupIndex !== -1 && moveFocus(groupIndex + 1, focusedCell.columnIndex)) {
+              event.preventDefault();
+              return;
             }
           }
         }
@@ -1409,7 +1570,7 @@ export default function DataTableGrid<Row>({
         )}
         <DataTableBulkBar
           selectedCount={selectionCount}
-          matchingCount={manual ? reportedTotal : displayedRows.length}
+          matchingCount={manual ? reportedTotal : displayedRowCount}
           allMatchingSelected={allMatchingSelected}
           offerSelectAllMatching={offerSelectAllMatching}
           actions={bulkActions ?? []}
@@ -1545,7 +1706,7 @@ export default function DataTableGrid<Row>({
                 </div>
               )}
             </div>
-            {displayedRows.length === 0 && showMore === undefined ? (
+            {displayedEntries.length === 0 && showMore === undefined ? (
               readOnly ? null : (
                 <div
                   className="flex flex-col items-center gap-2 p-6 text-sm text-muted-foreground"
@@ -1593,14 +1754,93 @@ export default function DataTableGrid<Row>({
                       />
                     );
                   }
-                  const row = gridRows[virtualItem.index];
-                  if (row === undefined) return null;
+                  const entry = gridEntries[virtualItem.index];
+                  if (entry === undefined) return null;
                   const rowIndex = virtualItem.index + 1;
-                  const rowId = getRowId(row);
+                  if (entry.type === "group") {
+                    const groupValue = entry.key === "" ? t("dataTable.groupEmpty") : entry.key;
+                    return (
+                      <DataTableRowMenu
+                        key={`group:${entry.key}:${virtualItem.index}`}
+                        rowId={entry.key}
+                        rowIndex={rowIndex}
+                        dataIndex={virtualItem.index}
+                        rowHeight={rowHeight}
+                        offset={virtualItem.start}
+                        measureElement={measureElement}
+                        level={1}
+                        expanded={entry.expanded}
+                        actionsLabel={t("dataTable.rowActions")}
+                        actionsColumnIndex={columnCount}
+                        focused={false}
+                        onFocusCell={handleCellFocus}
+                        menuOpen={false}
+                        onOpenMenu={openRowMenu}
+                      >
+                        {visibleColumns.map((columnEntry, columnIndex) => {
+                          const column = columnEntry.column;
+                          const isSelectionCell = column.id === SELECTION_COLUMN_ID;
+                          const isLeadCell =
+                            !isSelectionCell && columnIndex === firstDataColumnIndex;
+                          const aggregateValues = (aggregations ?? [])
+                            .filter((spec) => spec.columnId === column.id)
+                            .map((spec) =>
+                              formatAggregate(
+                                numberFormatter,
+                                entry.aggregates[`${column.id}:${spec.fn}`]
+                              )
+                            )
+                            .filter((text) => text !== "");
+                          const hasContent = isLeadCell || aggregateValues.length > 0;
+                          return (
+                            <GridCell
+                              key={column.id}
+                              rowIndex={rowIndex}
+                              columnIndex={columnIndex}
+                              focused={
+                                focusedCell.rowIndex === rowIndex &&
+                                focusedCell.columnIndex === columnIndex
+                              }
+                              readOnly={readOnly}
+                              width={columnEntry.width}
+                              rowHeight={rowHeight}
+                              pin={pinLayout.get(column.id)}
+                              centered={isSelectionCell}
+                              onFocusCell={handleCellFocus}
+                            >
+                              {isSelectionCell || !hasContent ? null : (
+                                <span className="flex min-w-0 items-center gap-1">
+                                  {isLeadCell ? (
+                                    <>
+                                      <span className="truncate">{groupValue}</span>
+                                      <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                                        {t("dataTable.groupCount", { count: entry.count })}
+                                      </span>
+                                    </>
+                                  ) : null}
+                                  {aggregateValues.length > 0 ? (
+                                    <span className="truncate">{aggregateValues.join(" ")}</span>
+                                  ) : null}
+                                </span>
+                              )}
+                            </GridCell>
+                          );
+                        })}
+                      </DataTableRowMenu>
+                    );
+                  }
+                  const row = entry.row;
+                  const rowId = entry.id;
                   const treeMeta = treeMode ? treeRowsById.get(rowId) : undefined;
                   const treeExpandable =
                     treeMeta !== undefined && (treeMeta.hasChildren || hasChildren?.(row) === true);
                   const treeExpanded = treeExpandable && expandedIds.has(rowId);
+                  const rowLevel =
+                    treeMeta !== undefined
+                      ? treeMeta.depth + 1
+                      : entry.groupKey === undefined
+                        ? undefined
+                        : 2;
                   return (
                     <DataTableRowMenu
                       key={rowId}
@@ -1610,7 +1850,7 @@ export default function DataTableGrid<Row>({
                       rowHeight={rowHeight}
                       offset={virtualItem.start}
                       measureElement={measureElement}
-                      level={treeMeta === undefined ? undefined : treeMeta.depth + 1}
+                      level={rowLevel}
                       expanded={treeExpandable ? treeExpanded : undefined}
                       selected={selectable ? selectedSet.has(rowId) : undefined}
                       actions={rowActions === undefined ? undefined : rowActions(row)}
