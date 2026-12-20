@@ -809,7 +809,7 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         kind: "columns",
         required: true,
         description:
-          "Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale.",
+          "Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), optional `sortable` and `filterable` flags (both default to true), and an optional `editor` (`{ kind, options }` with kind `text`, `number`, `select`, `switch`, or `date`, and options for `select`) that makes its cells editable with Enter or F2. A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale.",
       },
       rows: {
         kind: "rows",
@@ -911,6 +911,13 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
         event: "rowaction",
         detail: "string",
         description: "Fires with the row's id when the row is activated by Enter or click.",
+      },
+      {
+        prop: "onCellEdit",
+        event: "celledit",
+        detail: "object",
+        description:
+          "Fires with `{ rowId, columnId, value }` when a cell edit is committed; update `rows` to accept it. Only columns with an `editor` are editable.",
       },
       {
         prop: "onMore",

@@ -67,6 +67,18 @@ export interface PluginUiChartSeries {
   values: readonly (number | null)[];
 }
 
+export interface PluginUiDataTableEditorOption {
+  value: string;
+  label: string;
+}
+
+export interface PluginUiDataTableColumnEditor {
+  /** Editor kind: `text`, `number`, `select`, `switch`, or `date`. */
+  kind: "text" | "number" | "select" | "switch" | "date";
+  /** Options for a `select` editor. */
+  options?: readonly PluginUiDataTableEditorOption[];
+}
+
 export interface PluginUiDataTableColumn {
   id: string;
   header: string;
@@ -78,6 +90,8 @@ export interface PluginUiDataTableColumn {
   filterable?: boolean;
   /** A custom column's row field that sorts and filters it; without it a custom column cannot be sorted or filtered. */
   value?: string;
+  /** Makes the column's cells editable; commits fire `celledit` with `{ rowId, columnId, value }`. */
+  editor?: PluginUiDataTableColumnEditor;
 }
 
 export interface PluginUiDataTableAggregation {
@@ -401,7 +415,7 @@ export interface PluginUiElementProps {
   "maibuk-data-table": {
     /** Accessible name of the table. */
     label: string;
-    /** Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale. */
+    /** Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), optional `sortable` and `filterable` flags (both default to true), and an optional `editor` (`{ kind, options }` with kind `text`, `number`, `select`, `switch`, or `date`, and options for `select`) that makes its cells editable with Enter or F2. A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale. */
     columns: readonly PluginUiDataTableColumn[];
     /** Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. */
     rows: readonly PluginUiDataTableRow[];
@@ -435,6 +449,8 @@ export interface PluginUiElementProps {
     onExpand?: (event: { detail: string }) => void;
     /** Fires with the row's id when the row is activated by Enter or click. */
     onRowAction?: (event: { detail: string }) => void;
+    /** Fires with `{ rowId, columnId, value }` when a cell edit is committed; update `rows` to accept it. Only columns with an `editor` are editable. */
+    onCellEdit?: (event: { detail: Record<string, unknown> }) => void;
     /** Fires when the show-more row is activated. */
     onMore?: () => void;
     /** Fires with `{ start, end, ids }`, the rows the table is drawing in display order, when that window changes. Fill custom cells for these ids only; each window is capped at the Data Table node budget. */

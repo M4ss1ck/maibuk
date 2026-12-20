@@ -72,7 +72,11 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import { PluginFrame, type PluginFrameHost } from "@/components/plugins/PluginFrame";
 import { DataTable } from "@/components/ui/data-table/DataTable";
-import type { DataTableColumnDef, DataTableWindow } from "@/components/ui/data-table/types";
+import type {
+  DataTableCellEdit,
+  DataTableColumnDef,
+  DataTableWindow,
+} from "@/components/ui/data-table/types";
 import {
   formatCell,
   resolveTableView,
@@ -1504,6 +1508,12 @@ interface DataTableRangeDetail {
   ids: readonly string[];
 }
 
+interface DataTableCellEditDetail {
+  rowId: string;
+  columnId: string;
+  value: unknown;
+}
+
 interface DataTableHostProps {
   label: string;
   columns: readonly PluginUiDataTableColumn[];
@@ -1524,6 +1534,7 @@ interface DataTableHostProps {
   onRangeChange?: (detail: DataTableRangeDetail) => void;
   onExpand?: (id: string) => void;
   onRowAction?: (id: string) => void;
+  onCellEdit?: (detail: DataTableCellEditDetail) => void;
   onMore?: () => void;
   pluginId?: string;
 }
@@ -1592,6 +1603,7 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     onRangeChange,
     onExpand,
     onRowAction,
+    onCellEdit,
     onMore,
     pluginId,
   },
@@ -1646,6 +1658,15 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
   const handleRowAction = useCallback(
     (row: PluginUiDataTableRow) => onRowAction?.(row.id),
     [onRowAction]
+  );
+  const handleCellEdit = useCallback(
+    (change: DataTableCellEdit<PluginUiDataTableRow>) =>
+      onCellEdit?.({
+        rowId: change.rowId,
+        columnId: change.columnId,
+        value: change.value,
+      }),
+    [onCellEdit]
   );
   const latestSeq = useRef(0);
   const nextSeq = useRef(0);
@@ -1771,6 +1792,7 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
     };
     return columns.map((column) => {
       const kind = column.kind ?? "text";
+      const editor = column.editor === undefined ? undefined : { ...column.editor };
       if (kind === "custom") {
         const valueField = column.value;
         return {
@@ -1781,6 +1803,7 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
           sortable: column.sortable,
           filterable: column.filterable,
           searchable: column.filterable !== false && valueField !== undefined,
+          editor,
           value:
             valueField === undefined ? undefined : (row: PluginUiDataTableRow) => row[valueField],
           cell: (row: PluginUiDataTableRow) => {
@@ -1800,6 +1823,7 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
         filterable: column.filterable,
         value: (row: PluginUiDataTableRow) => row[column.id],
         searchable: column.filterable ?? kind === "text",
+        editor,
       };
     });
   }, [columns, locale, t]);
@@ -1876,6 +1900,7 @@ const DataTableHost = forwardRef<DataTableHandle, DataTableHostProps>(function D
           hasChildren={treeMode ? hasChildren : undefined}
           onExpand={onExpand}
           onRowAction={handleRowAction}
+          onCellEdit={handleCellEdit}
           showMore={showMore}
           rowActions={rowActions}
         />

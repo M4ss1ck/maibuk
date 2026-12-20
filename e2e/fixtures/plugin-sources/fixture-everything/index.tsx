@@ -43,6 +43,15 @@ const FIXTURE_GROUP_ROWS: readonly FixtureTableRow[] = [
   { id: "done-three", name: "Done three", status: "Done", pages: 30 },
 ];
 
+const FIXTURE_EDITING_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
+  { id: "name", header: "Name", kind: "text", editor: { kind: "text" } },
+];
+
+const FIXTURE_EDITING_ROWS: readonly FixtureTableRow[] = [
+  { id: "edit-one", name: "Edit one" },
+  { id: "edit-two", name: "Edit two" },
+];
+
 const FIXTURE_PINNING_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
   { id: "name", header: "Name", kind: "text" },
   { id: "status", header: "Status", kind: "text" },
@@ -234,6 +243,7 @@ function Panel() {
   const [runtimeHost, setRuntimeHost] = useState("(not run)");
   const [runtimeFetch, setRuntimeFetch] = useState("(not run)");
   const [moreRows, setMoreRows] = useState(true);
+  const [editingRows, setEditingRows] = useState<readonly FixtureTableRow[]>(FIXTURE_EDITING_ROWS);
   const [libraryWindow, setLibraryWindow] = useState<readonly string[]>([]);
   const [openedTitle, setOpenedTitle] = useState("(none)");
   const tableRef = useRef<FixtureTableHandle | null>(null);
@@ -390,6 +400,24 @@ function Panel() {
         mode="client"
         groupBy="status"
         aggregations={[{ column: "pages", fn: "sum" }]}
+      />
+      <FixtureDataTable
+        label="Fixture editing"
+        columns={FIXTURE_EDITING_COLUMNS}
+        rows={editingRows}
+        mode="client"
+        onCellEdit={(event) => {
+          const { rowId, columnId, value } = event.detail as {
+            rowId: string;
+            columnId: string;
+            value: unknown;
+          };
+          setEditingRows((current) =>
+            current.map((row) =>
+              row.id === rowId ? { ...row, [columnId]: String(value ?? "") } : row
+            )
+          );
+        }}
       />
       <FixtureDataTable
         label="Fixture pinning"

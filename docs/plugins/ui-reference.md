@@ -861,7 +861,7 @@ Props:
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `label` | `string` | yes | At most 512 characters. Accessible name of the table. |
-| `columns` | `readonly PluginUiDataTableColumn[]` | yes | Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), and optional `sortable` and `filterable` flags (both default to true). A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale. |
+| `columns` | `readonly PluginUiDataTableColumn[]` | yes | Columns in order. Each has an `id`, a `header`, an optional `kind` (`text`, `number`, `date`, `boolean`, or `custom`; defaults to `text`), optional `sortable` and `filterable` flags (both default to true), and an optional `editor` (`{ kind, options }` with kind `text`, `number`, `select`, `switch`, or `date`, and options for `select`) that makes its cells editable with Enter or F2. A `custom` column draws its cells from `DataTableCell` children and may give a `value`: the row field that sorts and filters it. Without a `value` it cannot be sorted or filtered and its header shows no sort control. Cell values are formatted by the host for the user's locale. |
 | `rows` | `readonly PluginUiDataTableRow[]` | yes | Records keyed by a string `id`: at most 10,000 rows and 4 MB of JSON. A cell is a string, a finite number, a boolean, or null; a date cell is an ISO date string or epoch milliseconds. Reserved row fields: `parentId` (a string or null) makes the table a tree, and `hasChildren` (a boolean) marks a row whose children are not loaded yet. |
 | `children` | `ReactNode` | no | Custom cell nodes: one `DataTableCell` per drawn custom cell, filled for the rows in the last `rangechange` only. |
 | `itemKind` | `string` | no | At most 256 characters. One of this Plugin's Plugin Item Kinds, plugin.<pluginId>.<localId>; each root row's id is the item id. Maibuk adds this Plugin's Commands for the kind to each root row's Item Menu and runs them on the row; a tree's child rows are not items. |
@@ -883,6 +883,7 @@ Events:
 | `onQuery` | `query` | `Record<string, unknown>` | In manual mode, fires with `{ seq, sort, filter, range, search }` once on mount and whenever the sort, filter, search, or visible range changes. Answer by setting `rows`, `total`, and `querySeq` to `seq`. |
 | `onExpand` | `expand` | `string` | Fires with the row's id when a tree row expands; answer with `upsertRows` to add its children. |
 | `onRowAction` | `rowaction` | `string` | Fires with the row's id when the row is activated by Enter or click. |
+| `onCellEdit` | `celledit` | `Record<string, unknown>` | Fires with `{ rowId, columnId, value }` when a cell edit is committed; update `rows` to accept it. Only columns with an `editor` are editable. |
 | `onMore` | `more` | `void` | Fires when the show-more row is activated. |
 | `onRangeChange` | `rangechange` | `Record<string, unknown>` | Fires with `{ start, end, ids }`, the rows the table is drawing in display order, when that window changes. Fill custom cells for these ids only; each window is capped at the Data Table node budget. |
 

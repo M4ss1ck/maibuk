@@ -1,5 +1,7 @@
 export type RowId = string;
 
+export type ColumnEditorKind = "text" | "number" | "select" | "switch" | "date";
+
 export type ColumnKind =
   | "text"
   | "number"

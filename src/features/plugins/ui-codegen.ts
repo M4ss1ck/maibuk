@@ -212,6 +212,18 @@ export interface PluginUiChartSeries {
   values: readonly (number | null)[];
 }
 
+export interface PluginUiDataTableEditorOption {
+  value: string;
+  label: string;
+}
+
+export interface PluginUiDataTableColumnEditor {
+  /** Editor kind: \`text\`, \`number\`, \`select\`, \`switch\`, or \`date\`. */
+  kind: "text" | "number" | "select" | "switch" | "date";
+  /** Options for a \`select\` editor. */
+  options?: readonly PluginUiDataTableEditorOption[];
+}
+
 export interface PluginUiDataTableColumn {
   id: string;
   header: string;
@@ -223,6 +235,8 @@ export interface PluginUiDataTableColumn {
   filterable?: boolean;
   /** A custom column's row field that sorts and filters it; without it a custom column cannot be sorted or filtered. */
   value?: string;
+  /** Makes the column's cells editable; commits fire \`celledit\` with \`{ rowId, columnId, value }\`. */
+  editor?: PluginUiDataTableColumnEditor;
 }
 
 export interface PluginUiDataTableAggregation {

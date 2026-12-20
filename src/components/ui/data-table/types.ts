@@ -2,11 +2,30 @@ import type { ReactNode } from "react";
 import type { ItemAction } from "@/components/ui";
 import type {
   AggregationSpec,
+  ColumnEditorKind,
   DataTableColumn,
   FilterModel,
   RowId,
   SortState,
 } from "@/features/data-table";
+
+export interface DataTableEditorOption {
+  value: string;
+  label: string;
+}
+
+export interface DataTableColumnEditor<Row> {
+  kind: ColumnEditorKind;
+  options?: readonly DataTableEditorOption[];
+  validate?: (value: unknown, row: Row) => string | null | undefined;
+}
+
+export interface DataTableCellEdit<Row> {
+  rowId: RowId;
+  columnId: string;
+  value: unknown;
+  row: Row;
+}
 
 export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   header: string;
@@ -14,6 +33,7 @@ export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   width?: number;
   rich?: boolean;
   cell?: (row: Row) => ReactNode;
+  editor?: DataTableColumnEditor<Row>;
 }
 
 export interface DataTablePageSizeOption {
@@ -70,5 +90,6 @@ export interface DataTableProps<Row> {
   hasChildren?: (row: Row) => boolean;
   onExpand?: (id: RowId) => void;
   onRowAction?: (row: Row) => void;
+  onCellEdit?: (change: DataTableCellEdit<Row>) => void | Promise<void>;
   showMore?: { label: string; onPress: () => void };
 }
