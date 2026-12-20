@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-20
+
+### Added
+- New table view for lists with sorting, filtering, search, paging and row selection for bulk actions
+- Columns can be pinned, resized and reordered, and tables fill their space with compact page buttons
+- Rows can be grouped with totals, or shown as an expandable tree with more loaded on demand
+- Cells can be edited in place, and the whole table can be exported to a CSV file
+- Tables work fully from the keyboard: typing to jump to a row, arrow keys, resizing and column menus
+- New Diagnostics section in Settings with a diagnostic log and a problem report you can share with support
+- MCP Server Plugin: new `create_canvas`, `rename_canvas` and `delete_canvas` tools let assistants manage Canvases
+- Plugin API: Plugins can create, rename and delete Canvases with `library.canvases.create`, `update` and `delete`
+- Plugin API: Plugins can render tables with `maibuk-data-table`: sorting, grouping, tree rows, in-place editing and CSV export
+
+### Changed
+- Backups and MCP activity lists now use the new table view with sorting and filtering
+
+### Fixed
+- Settings sidebar options now fill the full width of their row
+- Settings page is now centered on wide screens instead of sticking to one side
+
 ## [0.30.1] - 2026-12-18
 
 ### Added

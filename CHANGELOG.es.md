@@ -5,6 +5,26 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-20
+
+### Added
+- Nueva vista de tabla para listas con ordenación, filtrado, búsqueda, paginación y selección de filas para acciones en lote
+- Las columnas se pueden fijar, redimensionar y reordenar, y las tablas llenan su espacio con botones de página compactos
+- Las filas se pueden agrupar con totales o mostrar como un árbol expandible con más elementos cargados a demanda
+- Las celdas se pueden editar in situ y toda la tabla se puede exportar a un archivo CSV
+- Las tablas funcionan completamente desde el teclado: escribir para saltar a una fila, teclas de flecha, redimensionar y menús de columnas
+- Nueva sección Diagnósticos en Ajustes con un registro de diagnóstico y un informe de problema que puedes compartir con soporte
+- Plugin MCP Server: las nuevas herramientas `create_canvas`, `rename_canvas` y `delete_canvas` permiten a los asistentes gestionar Lienzos
+- API de Plugin: los Plugins pueden crear, renombrar y eliminar Lienzos con `library.canvases.create`, `update` y `delete`
+- API de Plugin: los Plugins pueden renderizar tablas con `maibuk-data-table`: ordenación, agrupación, filas de árbol, edición in situ y exportación a CSV
+
+### Changed
+- Las listas de Copias de seguridad y de actividad de MCP ahora usan la nueva vista de tabla con ordenación y filtrado
+
+### Fixed
+- Las opciones de la barra lateral de Ajustes ahora ocupan todo el ancho de su fila
+- La página de Ajustes ahora está centrada en pantallas anchas en lugar de quedarse pegada a un lado
+
 ## [0.30.1] - 2026-12-18
 
 ### Added
