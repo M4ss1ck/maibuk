@@ -1,7 +1,8 @@
 import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Download, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { Tooltip } from "@/components/ui";
 import {
   activeFilterCount,
   canFilter,
@@ -162,22 +163,28 @@ export function DataTableToolbar<Row>({
           </Popover>
         </DialogTrigger>
         {onExport === undefined ? null : (
-          <button
-            type="button"
-            onClick={onExport}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:h-11"
-          >
-            {t("dataTable.exportCsv")}
-          </button>
+          <Tooltip content={t("dataTable.exportCsv")}>
+            <button
+              type="button"
+              onClick={onExport}
+              aria-label={t("dataTable.exportCsv")}
+              className={TRIGGER_CLASS}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
         )}
         {onResetView === undefined ? null : (
-          <button
-            type="button"
-            onClick={onResetView}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:h-11"
-          >
-            {t("dataTable.resetView")}
-          </button>
+          <Tooltip content={t("dataTable.resetView")}>
+            <button
+              type="button"
+              onClick={onResetView}
+              aria-label={t("dataTable.resetView")}
+              className={TRIGGER_CLASS}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
         )}
       </div>
 
