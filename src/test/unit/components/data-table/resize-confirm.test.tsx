@@ -129,15 +129,21 @@ function headerWidth(grid: HTMLElement, columnIndex: number): number {
   return Number.parseFloat(headerCells(grid)[columnIndex]?.style.width ?? "");
 }
 
+async function tabIntoGrid(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  for (let step = 0; step < 20; step += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="grid"]') !== null) return;
+  }
+  throw new Error("Tab never reached the grid");
+}
+
 async function focusHeader(
   user: ReturnType<typeof userEvent.setup>,
   grid: HTMLElement,
   columnIndex: number
 ): Promise<HTMLElement> {
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
+  await tabIntoGrid(user);
   await user.keyboard("{ArrowUp}");
   for (let step = 0; step < columnIndex; step += 1) await user.keyboard("{ArrowRight}");
   const header = headerCells(grid)[columnIndex];
@@ -177,10 +183,7 @@ async function startResize(
 }
 
 async function focusFirstGridCell(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
+  await tabIntoGrid(user);
   return document.activeElement as HTMLElement;
 }
 
@@ -323,10 +326,7 @@ describe("DataTable destructive bulk confirmation", () => {
     const search = screen.getByRole("searchbox", { name: "Search" });
     expect(search).toHaveFocus();
     await user.type(search, "a");
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await tabIntoGrid(user);
     await user.keyboard("{ArrowUp}");
     expect(headerCells(grid)[0]).toHaveFocus();
     await user.keyboard(" ");
@@ -342,6 +342,7 @@ describe("DataTable destructive bulk confirmation", () => {
     const deleteButton = within(bar).getByRole("button", { name: "Delete" });
     await user.tab();
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveFocus();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Checkbox, ItemActionsPopover } from "@/components/ui";
 import type { ItemAction } from "@/components/ui";
+import { toast } from "@/components/ui/Toast";
 import { useItemContextMenu } from "@/hooks";
 import { useItemCommands } from "@/hooks/useItemCommands";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
@@ -24,7 +25,7 @@ import {
   clearSelection,
   emptyFilterModel,
   emptySelection,
-  exportCsv,
+  exportCsvAsync,
   filterRows,
   flattenGroups,
   flattenTree,
@@ -33,6 +34,7 @@ import {
   resolveHierarchy,
   resolveSelectedIds,
   resolveTableView,
+  saveCsvFile,
   selectAllMatching,
   selectPage,
   serializeFilterModel,
@@ -1746,10 +1748,9 @@ export default function DataTableGrid<Row>({
       ? undefined
       : visibleColumns.find((entry) => entry.column.id === menuColumnId);
 
-  const handleExport = () => {
-    if (onExport === undefined) return;
-    onExport(
-      exportCsv({
+  const handleExport = async () => {
+    try {
+      const csv = await exportCsvAsync({
         rows: [...rows],
         columns: [...columns],
         getRowId,
@@ -1759,8 +1760,17 @@ export default function DataTableGrid<Row>({
         selection: selection.kind === "ids" ? { kind: "ids", ids: selectedIds } : selection,
         headers: Object.fromEntries(columns.map((column) => [column.id, column.header])),
         visibleColumnIds: modelColumns.map((entry) => entry.column.id),
-      })
-    );
+      });
+      if (onExport !== undefined) {
+        onExport(csv);
+        return;
+      }
+      const filename = `${label.replace(/[\\/:*?"<>|]/g, "-")}.csv`;
+      if (await saveCsvFile(filename, csv)) toast.success(t("dataTable.exportSuccess"));
+    } catch (error) {
+      console.error("CSV export failed:", error);
+      toast.error(t("dataTable.exportFailed"));
+    }
   };
 
   useItemCommands(
@@ -1787,7 +1797,6 @@ export default function DataTableGrid<Row>({
       },
       {
         commandId: "dataTable.export",
-        isDisabled: onExport === undefined,
         onAction: handleExport,
       },
       {
@@ -1815,6 +1824,7 @@ export default function DataTableGrid<Row>({
             filter={view.filter}
             onFilterChange={(filter) => setView(tableId, { filter })}
             searchInputRef={searchInputRef}
+            onExport={handleExport}
             onResetView={() => resetView(tableId)}
           />
         )}

@@ -13,6 +13,7 @@ import type {
 
 const DATE_KINDS: ReadonlySet<ColumnKind> = new Set(["date", "datetime", "relative-time"]);
 const FORMULA_PREFIXES = ["=", "+", "-", "@"];
+const DEFAULT_CHUNK_SIZE = 1000;
 
 export interface CsvExportOptions<Row> {
   rows: Row[];
@@ -26,40 +27,89 @@ export interface CsvExportOptions<Row> {
   visibleColumnIds?: string[];
 }
 
-export function exportCsv<Row>(options: CsvExportOptions<Row>): string {
-  const { rows, columns, getRowId, filter, sort, locale, selection, headers, visibleColumnIds } =
-    options;
-  const baseRows = rowsToExport(rows, columns, getRowId, filter, selection);
+interface PreparedCsvExport<Row> {
+  sortedRows: Row[];
+  exportColumns: DataTableColumn<Row>[];
+  headers?: Record<string, string>;
+}
+
+function prepareCsvExport<Row>(
+  options: CsvExportOptions<Row>,
+  baseRows: Row[]
+): PreparedCsvExport<Row> {
+  const { columns, sort, locale, headers, visibleColumnIds } = options;
   const sortedRows = sortRows(baseRows, columns, sort, locale);
   const exportColumns = (
     visibleColumnIds === undefined
       ? columns
       : visibleColumnIds.flatMap((id) => columns.filter((column) => column.id === id))
   ).filter(canExportColumn);
-  const lines = [
-    exportColumns.map((column) => quoteField(headers?.[column.id] ?? column.id)).join(","),
-  ];
+  return { sortedRows, exportColumns, headers };
+}
+
+function headerLine<Row>(
+  exportColumns: DataTableColumn<Row>[],
+  headers: Record<string, string> | undefined
+): string {
+  return exportColumns.map((column) => quoteField(headers?.[column.id] ?? column.id)).join(",");
+}
+
+function rowLine<Row>(exportColumns: DataTableColumn<Row>[], row: Row): string {
+  return exportColumns.map((column) => quoteField(csvValue(column, row))).join(",");
+}
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export function exportCsv<Row>(options: CsvExportOptions<Row>): string {
+  const baseRows =
+    selectedRows(options) ?? filterRows(options.rows, options.columns, options.filter);
+  const { sortedRows, exportColumns, headers } = prepareCsvExport(options, baseRows);
+  const lines = [headerLine(exportColumns, headers)];
   for (const row of sortedRows) {
-    lines.push(exportColumns.map((column) => quoteField(csvValue(column, row))).join(","));
+    lines.push(rowLine(exportColumns, row));
   }
   return lines.join("\r\n");
 }
 
-function rowsToExport<Row>(
-  rows: Row[],
-  columns: DataTableColumn<Row>[],
-  getRowId: (row: Row) => RowId,
-  filter: FilterModel,
-  selection: Selection | undefined
-): Row[] {
-  if (selection !== undefined) {
-    const selectedIds = resolveSelectedIds(selection, rows, columns, getRowId);
-    if (selectedIds.length > 0) {
-      const selected = new Set(selectedIds);
-      return rows.filter((row) => selected.has(getRowId(row)));
+export async function exportCsvAsync<Row>(
+  options: CsvExportOptions<Row>,
+  schedule?: { chunkSize?: number; yieldToMain?: () => Promise<void> }
+): Promise<string> {
+  const chunkSize = schedule?.chunkSize ?? DEFAULT_CHUNK_SIZE;
+  const yieldToMain = schedule?.yieldToMain ?? yieldToEventLoop;
+  let baseRows = selectedRows(options);
+  if (baseRows === undefined) {
+    baseRows = [];
+    for (let index = 0; index < options.rows.length; index += chunkSize) {
+      if (index > 0) await yieldToMain();
+      const chunk = options.rows.slice(index, index + chunkSize);
+      baseRows.push(...filterRows(chunk, options.columns, options.filter));
     }
   }
-  return filterRows(rows, columns, filter);
+  const { sortedRows, exportColumns, headers } = prepareCsvExport(options, baseRows);
+  const lines = [headerLine(exportColumns, headers)];
+  for (let index = 0; index < sortedRows.length; index += chunkSize) {
+    if (index === 0 && sortedRows.length > chunkSize) await yieldToMain();
+    const chunk = sortedRows.slice(index, index + chunkSize);
+    for (const row of chunk) {
+      lines.push(rowLine(exportColumns, row));
+    }
+    if (index + chunkSize < sortedRows.length) {
+      await yieldToMain();
+    }
+  }
+  return lines.join("\r\n");
+}
+
+function selectedRows<Row>(options: CsvExportOptions<Row>): Row[] | undefined {
+  const { rows, columns, getRowId, selection } = options;
+  if (selection === undefined) return undefined;
+  const selectedIds = resolveSelectedIds(selection, rows, columns, getRowId);
+  if (selectedIds.length === 0) return undefined;
+  const selected = new Set(selectedIds);
+  return rows.filter((row) => selected.has(getRowId(row)));
 }
 
 function canExportColumn<Row>(column: DataTableColumn<Row>): boolean {

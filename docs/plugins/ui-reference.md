@@ -849,7 +849,7 @@ None.
 
 ## `maibuk-data-table`
 
-A sortable, filterable table drawn from declared columns and rows; the host owns sort, filter, and selection state.
+A sortable, filterable table drawn from declared columns and rows; the host owns sort, filter, and selection state, and its Export CSV button and Command save the selection, else the filtered rows, with no Plugin Permission.
 
 - Component: `DataTable`
 - Category: `organization`

@@ -64,6 +64,20 @@ const FIXTURE_PINNING_ROWS: readonly FixtureTableRow[] = [
   { id: "pinning-two", name: "Pinning two", status: "Done", pages: 80, format: "Ebook" },
 ];
 
+const FIXTURE_EXPORT_COLUMNS: PluginUiElementProps["maibuk-data-table"]["columns"] = [
+  { id: "name", header: "Name", kind: "text" },
+  { id: "words", header: "Words", kind: "number" },
+  { id: "created", header: "Created", kind: "date" },
+];
+
+const FIXTURE_EXPORT_ROWS: readonly FixtureTableRow[] = [
+  { id: "x1", name: "Plain row", words: 10, created: "2024-03-15T12:00:00Z" },
+  { id: "x2", name: "=SUM(1,2)", words: -5, created: "2024-03-15T12:00:00Z" },
+  { id: "x3", name: "+cmd", words: 3, created: "2024-03-15T12:00:00Z" },
+  { id: "x4", name: "@user", words: 4, created: "2024-03-15T12:00:00Z" },
+  { id: "x5", name: "-dash", words: 5, created: "2024-03-15T12:00:00Z" },
+];
+
 const FIXTURE_MORE_ROWS: readonly FixtureTableRow[] = [
   { id: "delta", name: "Delta", size: 40, parentId: null, hasChildren: true },
   { id: "epsilon", name: "Epsilon", size: 50, parentId: null, hasChildren: true },
@@ -423,6 +437,12 @@ function Panel() {
         label="Fixture pinning"
         columns={FIXTURE_PINNING_COLUMNS}
         rows={FIXTURE_PINNING_ROWS}
+      />
+      <FixtureDataTable
+        label="Fixture export"
+        columns={FIXTURE_EXPORT_COLUMNS}
+        rows={FIXTURE_EXPORT_ROWS}
+        selectable
       />
       <ui.Text>{`Opened: ${openedTitle}`}</ui.Text>
       <FixtureDataTable

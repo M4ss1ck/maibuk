@@ -4245,6 +4245,22 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-data-table-export",
+    area: "plugins",
+    workflow:
+      "The fixture Plugin's maibuk-data-table named Fixture export has Name, Words, and Created columns whose Name cells begin with =, +, @, and -: tabbing to its Export CSV toolbar button and pressing Enter downloads Fixture export.csv with no Plugin Permission beyond the ones it was granted, prefixing every formula-like cell with an apostrophe while the plain row and ISO dates stay intact; focusing the Plain row, selecting it with Space, and exporting writes only the header and the Plain row; asserts: the CSV header and row lines with the apostrophe prefixes, the ISO dates, and the selected-only export; persists: no",
+    edges: [
+      "Exporting the whole table from the keyboard writes Name,Words,Created and apostrophe-prefixed =SUM(1,2), +cmd, @user, and -dash cells with ISO dates",
+      "Selecting the Plain row with Space and exporting writes only the header and the Plain row",
+    ],
+    terms: ["Plugin", "Data Table"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "plugins-data-table-pinning",
     area: "plugins",
     workflow:

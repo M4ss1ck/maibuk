@@ -51,6 +51,7 @@ interface DataTableToolbarProps<Row> {
   filter: FilterModel;
   onFilterChange: (filter: FilterModel) => void;
   searchInputRef?: RefObject<HTMLInputElement | null>;
+  onExport?: () => void;
   onResetView?: () => void;
 }
 
@@ -60,6 +61,7 @@ export function DataTableToolbar<Row>({
   filter,
   onFilterChange,
   searchInputRef,
+  onExport,
   onResetView,
 }: DataTableToolbarProps<Row>) {
   const { t } = useTranslation();
@@ -159,6 +161,15 @@ export function DataTableToolbar<Row>({
             </Dialog>
           </Popover>
         </DialogTrigger>
+        {onExport === undefined ? null : (
+          <button
+            type="button"
+            onClick={onExport}
+            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:h-11"
+          >
+            {t("dataTable.exportCsv")}
+          </button>
+        )}
         {onResetView === undefined ? null : (
           <button
             type="button"

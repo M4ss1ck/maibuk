@@ -59,7 +59,8 @@ export {
   toggleRow,
 } from "@/features/data-table/selection";
 export type { CsvExportOptions } from "@/features/data-table/csv";
-export { exportCsv } from "@/features/data-table/csv";
+export { exportCsv, exportCsvAsync } from "@/features/data-table/csv";
+export { saveCsvFile } from "@/features/data-table/save-csv-file";
 export {
   DATA_TABLE_VIEWS_STORAGE_KEY,
   resolveTableView,

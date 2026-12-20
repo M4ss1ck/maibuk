@@ -125,15 +125,21 @@ function firstColumnTexts(grid: HTMLElement): string[] {
   return bodyRows(grid).map((row) => within(row).getAllByRole("gridcell")[0]?.textContent ?? "");
 }
 
+async function tabIntoGrid(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  for (let step = 0; step < 20; step += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="grid"]') !== null) return;
+  }
+  throw new Error("Tab never reached the grid");
+}
+
 async function focusHeader(
   user: ReturnType<typeof userEvent.setup>,
   grid: HTMLElement,
   columnIndex: number
 ): Promise<HTMLElement> {
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
+  await tabIntoGrid(user);
   await user.keyboard("{ArrowUp}");
   for (let step = 0; step < columnIndex; step += 1) await user.keyboard("{ArrowRight}");
   const header = headerCells(grid)[columnIndex];
