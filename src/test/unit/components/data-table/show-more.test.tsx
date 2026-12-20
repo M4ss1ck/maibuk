@@ -190,10 +190,12 @@ function cellAt(grid: HTMLElement, rowIndex: number, columnIndex: number): HTMLE
 }
 
 async function focusFirstCell(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
+  for (let step = 0; step < 20; step += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="grid"]') !== null) return;
+  }
+  throw new Error("Tab never reached the grid");
 }
 
 function showMoreRow(): HTMLElement {

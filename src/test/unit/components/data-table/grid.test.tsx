@@ -125,6 +125,15 @@ async function findGrid(): Promise<HTMLElement> {
   return screen.findByRole("grid", { name: LABEL });
 }
 
+async function tabIntoGrid(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  for (let step = 0; step < 20; step += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="grid"]') !== null) return;
+  }
+  throw new Error("Tab never reached the grid");
+}
+
 function bodyRows(grid: HTMLElement): HTMLElement[] {
   return within(grid)
     .getAllByRole("row")
@@ -286,10 +295,7 @@ describe("DataTable grid", () => {
     renderTable();
     const grid = await findGrid();
 
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await tabIntoGrid(user);
     expect(cellAt(grid, 0, 0)).toHaveFocus();
 
     await user.tab();
@@ -300,10 +306,7 @@ describe("DataTable grid", () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await tabIntoGrid(user);
 
     await user.keyboard("{ArrowRight}");
     expect(cellAt(grid, 0, 1)).toHaveFocus();
@@ -347,10 +350,7 @@ describe("DataTable grid", () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await tabIntoGrid(user);
 
     await user.keyboard("{ArrowUp}");
     await user.keyboard("{Control>}{End}{/Control}");
@@ -362,10 +362,7 @@ describe("DataTable grid", () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await tabIntoGrid(user);
 
     const renderedIndexes = bodyRows(grid)
       .map((row) => Number(row.getAttribute("aria-rowindex")) - 2)

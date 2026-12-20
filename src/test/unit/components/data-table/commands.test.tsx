@@ -1,13 +1,18 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useModalStore } from "@/components/ui/modal-store";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
 import { useDataTableViewStore } from "@/features/data-table";
+import { saveCsvFile } from "@/features/data-table/save-csv-file";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import { DEFAULT_SHORTCUT_SETTINGS } from "@/lib/shortcut-resolve";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
+
+vi.mock("@/features/data-table/save-csv-file", () => ({
+  saveCsvFile: vi.fn(async () => true),
+}));
 
 const STRINGS: Record<string, string> = {
   "common.yes": "Yes",
@@ -35,6 +40,9 @@ const STRINGS: Record<string, string> = {
   "dataTable.clearFilters": "Clear filters",
   "dataTable.clearAll": "Clear all",
   "dataTable.resetView": "Reset view",
+  "dataTable.exportCsv": "Export CSV",
+  "dataTable.exportSuccess": "Exported as CSV",
+  "dataTable.exportFailed": "CSV export failed",
   "dataTable.rowCount": "{{shown}} of {{total}} rows",
   "dataTable.noRowsMatch": "No rows match",
   "dataTable.selected": "{{count}} selected",
@@ -195,6 +203,8 @@ beforeEach(() => {
   settings.setCommandShortcuts("dataTable.resetView", [["Mod+Alt+r"]]);
   settings.setCommandShortcuts("dataTable.export", [["Mod+Alt+e"]]);
   settings.setCommandShortcuts("dataTable.openColumnMenu", [["Mod+Alt+o"]]);
+  vi.mocked(saveCsvFile).mockClear();
+  vi.mocked(saveCsvFile).mockResolvedValue(true);
 });
 
 describe("DataTable commands", () => {
@@ -323,6 +333,57 @@ describe("DataTable commands", () => {
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Hide" })).not.toBeInTheDocument();
+  });
+
+  it("exports to a CSV file from the command when no onExport is given", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await focusGridCell(user, grid);
+
+    await user.keyboard(KEYS.export);
+
+    await waitFor(() => expect(saveCsvFile).toHaveBeenCalledTimes(1));
+    const [filename, csv] = vi.mocked(saveCsvFile).mock.calls[0] ?? [];
+    expect(filename).toBe("Files.csv");
+    expect(csv?.split("\r\n")[0]).toBe("Name,Size");
+    expect(csv).toContain("Alpha,1");
+  });
+
+  it("exports to a CSV file from the toolbar button reached by Tab", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    await findGrid();
+
+    const exportButton = screen.getByRole("button", { name: "Export CSV" });
+    for (let step = 0; step < 12 && document.activeElement !== exportButton; step += 1) {
+      await user.tab();
+    }
+    expect(exportButton).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(saveCsvFile).toHaveBeenCalledTimes(1));
+    const [filename, csv] = vi.mocked(saveCsvFile).mock.calls[0] ?? [];
+    expect(filename).toBe("Files.csv");
+    expect(csv?.split("\r\n")[0]).toBe("Name,Size");
+  });
+
+  it("exports only the filtered rows when no selection is active", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    const search = await focusSearch(user);
+    await user.type(search, "Alpha");
+
+    await focusGridCell(user, grid);
+    await user.keyboard(KEYS.export);
+
+    await waitFor(() => expect(saveCsvFile).toHaveBeenCalledTimes(1));
+    const [, csv] = vi.mocked(saveCsvFile).mock.calls[0] ?? [];
+    expect(csv?.split("\r\n")[0]).toBe("Name,Size");
+    expect(csv).toContain("Alpha,1");
+    expect(csv).not.toContain("Beta");
+    expect(csv).not.toContain("Gamma");
   });
 
   it("Reset view button clears the view on click", async () => {

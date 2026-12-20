@@ -178,11 +178,14 @@ async function shiftTabTo(user: ReturnType<typeof userEvent.setup>, target: HTML
 }
 
 async function focusFirstGridCell(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  await user.tab();
-  return document.activeElement as HTMLElement;
+  for (let step = 0; step < 20; step += 1) {
+    await user.tab();
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="grid"]') !== null) {
+      return active;
+    }
+  }
+  throw new Error("Tab never reached the grid");
 }
 
 beforeEach(() => {
@@ -225,10 +228,7 @@ describe("DataTable selection", () => {
     const search = screen.getByRole("searchbox", { name: "Search" });
     expect(search).toHaveFocus();
     await user.type(search, "a");
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await focusFirstGridCell(user);
     expect(cellAt(grid, 0, 0)).toHaveFocus();
 
     await user.keyboard("{ArrowUp}");
@@ -260,6 +260,7 @@ describe("DataTable selection", () => {
     expect(archive).toHaveAttribute("data-command-exempt", COMMAND_EXEMPT);
     await user.tab();
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveFocus();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();
