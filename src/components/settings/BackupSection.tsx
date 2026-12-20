@@ -325,6 +325,7 @@ export function BackupSection() {
         value: (row) => row.createdAt.getTime(),
         filter: "date-range",
         header: t("backup.columnDate"),
+        pinned: "left",
         cell: (row) => formatBackupDate(row.createdAt, i18n.language),
       },
       {

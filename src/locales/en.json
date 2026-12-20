@@ -2952,6 +2952,7 @@
     "wider": "Wider",
     "narrower": "Narrower",
     "resizeColumn": "Resize column",
+    "resizeHint": "Resize with ← and →, Shift for bigger steps, Enter or Esc to finish",
     "resizingColumn": "Resizing {{column}}: {{width}} px",
     "confirmBulk_one": "{{action}} {{count}} row?",
     "confirmBulk_other": "{{action}} {{count}} rows?",

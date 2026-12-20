@@ -85,12 +85,28 @@ const COLUMNS: DataTableColumnDef<TestRow>[] = [
   },
 ];
 
-function renderTable(rows: TestRow[] = ROWS, rowActions?: (row: TestRow) => ItemAction[]) {
+const LEFT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) =>
+  column.id === "name" ? { ...column, pinned: "left" } : column
+);
+
+const TWO_LEFT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) =>
+  column.id === "name" || column.id === "size" ? { ...column, pinned: "left" } : column
+);
+
+const RIGHT_PINNED_COLUMNS: DataTableColumnDef<TestRow>[] = COLUMNS.map((column) =>
+  column.id === "tag" ? { ...column, pinned: "right" } : column
+);
+
+function renderTable(
+  rows: TestRow[] = ROWS,
+  rowActions?: (row: TestRow) => ItemAction[],
+  columns: DataTableColumnDef<TestRow>[] = COLUMNS
+) {
   return render(
     <DataTable
       tableId={TABLE_ID}
       label={LABEL}
-      columns={COLUMNS}
+      columns={columns}
       rows={rows}
       getRowId={(row) => row.id}
       locale="en"
@@ -286,6 +302,82 @@ describe("DataTable header sorting and column menu", () => {
     expect(headerCells(remounted).map(headerLabel)).toEqual(["Size", "Name", "Tag"]);
   });
 
+  it("pins no column by default", async () => {
+    renderTable();
+    const grid = await findGrid();
+    const headers = headerCells(grid);
+
+    expect(headers.map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    for (const header of headers) {
+      expect(header.style.position).toBe("");
+      expect(header.style.left).toBe("");
+      expect(header.style.right).toBe("");
+    }
+  });
+
+  it("renders a column definition's default left pin as sticky and disables Pin left", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    const headers = headerCells(grid);
+
+    expect(headers.map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(headers[0]?.style.position).toBe("sticky");
+    expect(headers[0]?.style.left).toBe("0px");
+
+    await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Pin left" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Unpin" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+  });
+
+  it("unpins a default-left column, persists none, and keeps it unpinned after remount", async () => {
+    const user = userEvent.setup();
+    const view = renderTable(ROWS, undefined, LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Unpin");
+
+    const headers = headerCells(grid);
+    expect(headers.map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(headers[0]?.style.position).toBe("");
+    expect(headers[0]?.style.left).toBe("");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      name: "none",
+    });
+
+    view.unmount();
+    renderTable(ROWS, undefined, LEFT_PINNED_COLUMNS);
+    const remounted = await findGrid();
+    const remountedHeaders = headerCells(remounted);
+    expect(remountedHeaders[0]?.style.position).toBe("");
+    expect(remountedHeaders[0]?.style.left).toBe("");
+  });
+
+  it("moves a default-left column right when Pin right is chosen", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+
+    await chooseMenuItem(user, "Pin right");
+
+    const headers = headerCells(grid);
+    expect(headers.map(headerLabel)).toEqual(["Size", "Tag", "Name"]);
+    expect(headers[2]?.style.position).toBe("sticky");
+    expect(headers[2]?.style.right).toBe("0px");
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      name: "right",
+    });
+  });
+
   it("pins a column left, moving it first with a sticky left offset", async () => {
     const user = userEvent.setup();
     renderTable();
@@ -378,17 +470,98 @@ describe("DataTable header sorting and column menu", () => {
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort).toEqual([]);
   });
 
-  it("keeps Clear sort a no-op when the column is not sorted", async () => {
+  it("disables Clear sort when the column is not sorted", async () => {
     const user = userEvent.setup();
     renderTable();
     const grid = await findGrid();
     await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Clear sort" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
 
-    await chooseMenuItem(user, "Clear sort");
+    await pressDisabledMenuItem(user, "Clear sort");
 
     expect(firstColumnTexts(grid)).toEqual(["Charlie", "Alice", "Bob"]);
     expect(headerCells(grid)[0]).not.toHaveAttribute("aria-sort");
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort ?? []).toEqual([]);
+  });
+
+  it("disables Sort ascending when it is the column's only sort entry", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, {
+      sort: [{ columnId: "name", direction: "asc" }],
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Sort ascending" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Sort descending" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Sort ascending");
+
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort).toEqual([
+      { columnId: "name", direction: "asc" },
+    ]);
+    expect(firstColumnTexts(grid)).toEqual(["Alice", "Bob", "Charlie"]);
+  });
+
+  it("keeps Sort ascending enabled when another column is also sorted", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, {
+      sort: [
+        { columnId: "name", direction: "asc" },
+        { columnId: "size", direction: "asc" },
+      ],
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Sort ascending" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await chooseMenuItem(user, "Sort ascending");
+
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort).toEqual([
+      { columnId: "name", direction: "asc" },
+    ]);
+  });
+
+  it("disables Sort descending when it is the column's only sort entry", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, {
+      sort: [{ columnId: "name", direction: "desc" }],
+    });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Sort descending" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Sort ascending" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Sort descending");
+
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.sort).toEqual([
+      { columnId: "name", direction: "desc" },
+    ]);
+    expect(firstColumnTexts(grid)).toEqual(["Charlie", "Bob", "Alice"]);
   });
 
   it("moves a column left through the store", async () => {
@@ -429,6 +602,77 @@ describe("DataTable header sorting and column menu", () => {
     const moveRight = within(lastMenu).getByRole("menuitem", { name: "Move right" });
     expect(moveRight).toHaveAttribute("aria-disabled", "true");
     await pressDisabledMenuItem(user, "Move right");
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+  });
+
+  it("disables Move left on a center column right after a left-pinned column", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+
+    await openMenuWithArrowDown(user, grid, 1);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move left" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Move left");
+
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+  });
+
+  it("moves left-pinned columns only within the left pin group", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, TWO_LEFT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+
+    const secondHeader = await openMenuWithArrowDown(user, grid, 1);
+    const secondMenu = await screen.findByRole("menu");
+    expect(within(secondMenu).getByRole("menuitem", { name: "Move right" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    await pressDisabledMenuItem(user, "Move right");
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(secondHeader).toHaveFocus());
+    await user.keyboard("{ArrowLeft}");
+    const firstHeader = headerCells(grid)[0];
+    if (!firstHeader) throw new Error("Header 0 is missing");
+    await reopenMenu(user, firstHeader);
+    await chooseMenuItem(user, "Move right");
+
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Size", "Name", "Tag"]);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toEqual([
+      "size",
+      "name",
+      "tag",
+    ]);
+  });
+
+  it("disables Move right on a center column right before a right-pinned column", async () => {
+    const user = userEvent.setup();
+    renderTable(ROWS, undefined, RIGHT_PINNED_COLUMNS);
+    const grid = await findGrid();
+    expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
+
+    await openMenuWithArrowDown(user, grid, 1);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Move right" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Move right");
+
     expect(headerCells(grid).map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnOrder).toBeUndefined();
   });
@@ -511,7 +755,78 @@ describe("DataTable header sorting and column menu", () => {
     expect(headers.map(headerLabel)).toEqual(["Name", "Size", "Tag"]);
     expect(headers[1]?.style.position).toBe("");
     expect(headers[1]?.style.right).toBe("");
-    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({});
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      size: "none",
+    });
+  });
+
+  it("disables Pin left when the column is already pinned left", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, { pinnedColumns: { name: "left" } });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Pin left" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Pin right" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Pin left");
+
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      name: "left",
+    });
+    expect(headerCells(grid)[0]?.style.position).toBe("sticky");
+  });
+
+  it("disables Pin right when the column is already pinned right", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, { pinnedColumns: { name: "right" } });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 2);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Pin right" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Pin left" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Pin right");
+
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns).toEqual({
+      name: "right",
+    });
+    expect(headerCells(grid)[2]?.style.position).toBe("sticky");
+  });
+
+  it("disables Unpin when the column is not pinned", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await openMenuWithArrowDown(user, grid, 0);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Unpin" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Pin left" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Unpin");
+
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.pinnedColumns ?? {}).toEqual({});
+    expect(headerCells(grid)[0]?.style.position).toBe("");
   });
 
   it("narrows a column by 16 pixels from its rendered width and stops at the 48 px minimum", async () => {
@@ -540,13 +855,38 @@ describe("DataTable header sorting and column menu", () => {
     });
 
     await reopenMenu(user, header);
-    await chooseMenuItem(user, "Narrower");
-    renderedBefore = renderedAfter;
-    renderedAfter = Number.parseFloat(headerCells(grid)[0]?.style.width ?? "");
-    expect(renderedAfter).toBe(48);
-    expect(renderedAfter).toBe(Math.max(48, renderedBefore - 16));
+    const menu = await screen.findByRole("menu");
+    const narrower = within(menu).getByRole("menuitem", { name: "Narrower" });
+    expect(narrower).toHaveAttribute("aria-disabled", "true");
+    await pressDisabledMenuItem(user, "Narrower");
+    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
-      name: renderedAfter,
+      name: 48,
+    });
+  });
+
+  it("disables Narrower at the 48 px minimum and keeps the width", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, { columnWidths: { name: 48 } });
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    const header = await openMenuWithArrowDown(user, grid, 0);
+    expect(Number.parseFloat(header.style.width)).toBe(48);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Narrower" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Wider" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+
+    await pressDisabledMenuItem(user, "Narrower");
+
+    expect(Number.parseFloat(headerCells(grid)[0]?.style.width ?? "")).toBe(48);
+    expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({
+      name: 48,
     });
   });
 

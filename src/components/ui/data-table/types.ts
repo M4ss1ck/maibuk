@@ -30,6 +30,7 @@ export interface DataTableCellEdit<Row> {
 export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   header: string;
   priority?: number;
+  pinned?: "left" | "right";
   width?: number;
   rich?: boolean;
   cell?: (row: Row) => ReactNode;

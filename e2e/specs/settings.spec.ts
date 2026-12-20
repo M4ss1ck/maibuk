@@ -8,6 +8,7 @@ import {
 import { capture } from "../support/capture";
 import { longestAnimationMs } from "../support/layout";
 import { paletteDialog, runPaletteCommand } from "../support/palette";
+import { columnHeaderWidth, dragColumnResizeHandle } from "../support/pointer";
 import { expect, test } from "../support/test";
 
 test.use({ library: "oneBookThreeChapters" });
@@ -554,5 +555,74 @@ test.describe("Backups Data Table @wf:settings-backups-data-table", () => {
     await expect(dailyRow).toBeVisible();
     await expect(manualRow).toBeVisible();
     await expect(dateHeader).not.toHaveAttribute("aria-sort", "ascending");
+  });
+});
+
+test.describe("Data Table column resize @wf:data-table-column-resize", () => {
+  test("drags the Date header resize handle to widen the column @pointer", async ({ page }) => {
+    const main = settingsMain(page);
+    const grid = main.getByRole("grid", { name: "Backups" });
+    const dailyRow = grid.getByRole("row").filter({ hasText: "Daily" });
+    const dateHeader = grid.getByRole("columnheader", { name: "Date" });
+
+    await openSettings(page);
+    await expect
+      .poll(
+        async () => {
+          if ((await dailyRow.count()) > 0) return true;
+          await page.reload();
+          await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+          return (await dailyRow.count()) > 0;
+        },
+        { timeout: 20_000 }
+      )
+      .toBe(true);
+
+    const widthBefore = await columnHeaderWidth(dateHeader);
+    await dragColumnResizeHandle(page, dateHeader, 40);
+    await expect.poll(() => columnHeaderWidth(dateHeader)).toBeGreaterThan(widthBefore);
+  });
+
+  test("shows the resize hint from the Date column menu and hides it on Escape", async ({
+    page,
+  }) => {
+    const main = settingsMain(page);
+    const grid = main.getByRole("grid", { name: "Backups" });
+    const dailyRow = grid.getByRole("row").filter({ hasText: "Daily" });
+    const dateHeader = grid.getByRole("columnheader", { name: "Date" });
+
+    await openSettings(page);
+    await expect
+      .poll(
+        async () => {
+          if ((await dailyRow.count()) > 0) return true;
+          await page.reload();
+          await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+          return (await dailyRow.count()) > 0;
+        },
+        { timeout: 20_000 }
+      )
+      .toBe(true);
+
+    await tabTo(page, grid.getByRole("gridcell").first(), { max: 200 });
+    await pressUntilFocused(page, "ArrowUp", grid.getByRole("columnheader").first(), { max: 6 });
+    await pressUntilFocused(page, "ArrowRight", dateHeader, { max: 6 });
+    await page.keyboard.press("Alt+ArrowDown");
+    const menu = page.getByRole("menu", { name: "Column options for Date" });
+    await expect(menu).toBeVisible();
+    await pressUntilFocused(
+      page,
+      "ArrowDown",
+      menu.getByRole("menuitem", { name: "Resize column" }),
+      { max: 12 }
+    );
+    await page.keyboard.press("Enter");
+
+    const hint = page
+      .getByRole("status")
+      .filter({ hasText: "Resize with ← and →, Shift for bigger steps, Enter or Esc to finish" });
+    await expect(hint).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(hint).toBeHidden();
   });
 });

@@ -41,14 +41,21 @@ describe("the Table View store", () => {
     expect(resolveTableView(views(), "settings.backups")).toEqual(DEFAULT_VIEW);
   });
 
-  it("normalizes pinned columns and clears them on resetView", () => {
+  it("normalizes pinned columns keeping none and dropping junk, and clears them on resetView", () => {
     useDataTableViewStore.getState().setView("settings.backups", {
-      pinnedColumns: { name: "left", size: "right", title: "middle", pages: 3 },
+      pinnedColumns: {
+        name: "left",
+        size: "right",
+        pages: "none",
+        title: "middle",
+        author: 3,
+      },
     } as unknown as Partial<TableView>);
 
     expect(resolveTableView(views(), "settings.backups").pinnedColumns).toEqual({
       name: "left",
       size: "right",
+      pages: "none",
     });
 
     useDataTableViewStore.getState().resetView("settings.backups");
@@ -185,7 +192,13 @@ describe("the Table View store", () => {
               columnOrder: ["date", 3, "name"],
               columnWidths: { date: 180, name: 0, size: -4, pages: null, title: "wide" },
               hiddenColumns: "size",
-              pinnedColumns: { date: "left", name: "middle", size: 3, pages: "right" },
+              pinnedColumns: {
+                date: "left",
+                name: "middle",
+                size: 3,
+                pages: "right",
+                title: "none",
+              },
               density: "roomy",
             },
             "settings.other": {
@@ -211,7 +224,7 @@ describe("the Table View store", () => {
         columnOrder: ["date", "name"],
         columnWidths: { date: 180 },
         hiddenColumns: [],
-        pinnedColumns: { date: "left", pages: "right" },
+        pinnedColumns: { date: "left", pages: "right", title: "none" },
         density: "comfortable",
       },
       "settings.other": DEFAULT_VIEW,

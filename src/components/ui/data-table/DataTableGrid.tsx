@@ -466,6 +466,7 @@ interface HeaderCellProps {
   onActivate: () => void;
   onOpenMenu?: () => void;
   onEndResize: () => void;
+  onResizeTo?: (width: number) => void;
   onPointerColumn: () => void;
   registerRef: (node: HTMLElement | null) => void;
 }
@@ -490,10 +491,12 @@ function HeaderCell({
   onActivate,
   onOpenMenu,
   onEndResize,
+  onResizeTo,
   onPointerColumn,
   registerRef,
 }: HeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
+  const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const style: CSSProperties = { width, height: rowHeight - 1, ...pinStyle(pin) };
   const interactiveProps = readOnly
     ? {}
@@ -524,7 +527,7 @@ function HeaderCell({
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
-      className={`group/header flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
+      className={`group/header relative flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap px-2 text-left text-xs font-medium text-muted-foreground outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
@@ -565,6 +568,41 @@ function HeaderCell({
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
+      )}
+      {onResizeTo === undefined ? null : (
+        <div
+          aria-hidden="true"
+          data-resize-handle=""
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            event.preventDefault();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            dragRef.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startWidth: width,
+            };
+          }}
+          onPointerMove={(event) => {
+            const drag = dragRef.current;
+            if (drag === null || drag.pointerId !== event.pointerId) return;
+            onResizeTo(
+              Math.max(MIN_COLUMN_WIDTH, Math.round(drag.startWidth + event.clientX - drag.startX))
+            );
+          }}
+          onPointerUp={(event) => {
+            if (dragRef.current === null) return;
+            dragRef.current = null;
+            event.currentTarget.releasePointerCapture?.(event.pointerId);
+          }}
+          onPointerCancel={(event) => {
+            if (dragRef.current === null) return;
+            dragRef.current = null;
+            event.currentTarget.releasePointerCapture?.(event.pointerId);
+          }}
+          onClick={(event) => event.stopPropagation()}
+          className="absolute inset-y-0 right-0 w-1.5 cursor-col-resize touch-none opacity-0 group-hover/header:opacity-100 pointer-coarse:w-3 pointer-coarse:opacity-100"
+        />
       )}
     </div>
   );
@@ -746,12 +784,20 @@ export default function DataTableGrid<Row>({
     () => visibleColumns.findIndex((entry) => entry.column.id !== SELECTION_COLUMN_ID),
     [visibleColumns]
   );
+  const lastDataColumnId = useMemo(() => {
+    for (let index = visibleColumns.length - 1; index >= 0; index -= 1) {
+      const entry = visibleColumns[index];
+      if (entry !== undefined && entry.column.id !== SELECTION_COLUMN_ID) return entry.column.id;
+    }
+    return null;
+  }, [visibleColumns]);
+  const setColumnWidth = (columnId: string, width: number) =>
+    setView(tableId, {
+      columnWidths: { ...view.columnWidths, [columnId]: width },
+    });
   const columnResize = useColumnResize({
     widthOf: (columnId) => visibleColumns.find((entry) => entry.column.id === columnId)?.width,
-    onWidthChange: (columnId, width) =>
-      setView(tableId, {
-        columnWidths: { ...view.columnWidths, [columnId]: width },
-      }),
+    onWidthChange: setColumnWidth,
   });
   const fullOrderedColumns = useMemo(
     () => orderColumns(columns, view.columnOrder),
@@ -1078,19 +1124,35 @@ export default function DataTableGrid<Row>({
     setView(tableId, { sort: nextSort });
   };
 
+  const pinGroupNeighbor = (columnId: string, delta: -1 | 1): string | null => {
+    const index = visibleColumns.findIndex((entry) => entry.column.id === columnId);
+    if (index < 0) return null;
+    const side = visibleColumns[index]?.side;
+    for (let probe = index + delta; probe >= 0 && probe < visibleColumns.length; probe += delta) {
+      const candidate = visibleColumns[probe];
+      if (candidate === undefined || candidate.column.id === SELECTION_COLUMN_ID) continue;
+      return candidate.side === side ? candidate.column.id : null;
+    }
+    return null;
+  };
+
   const moveColumn = (column: DataTableColumnDef<Row>, delta: -1 | 1) => {
+    const neighborId = pinGroupNeighbor(column.id, delta);
+    if (neighborId === null) return;
     const ids = fullOrderedColumns.map((entry) => entry.id);
     const index = ids.indexOf(column.id);
-    const target = index + delta;
-    if (index < 0 || target < 0 || target >= ids.length) return;
-    const [moved] = ids.splice(index, 1);
-    if (moved === undefined) return;
-    ids.splice(target, 0, moved);
+    const neighborIndex = ids.indexOf(neighborId);
+    const moved = ids[index];
+    const neighbor = ids[neighborIndex];
+    if (index < 0 || neighborIndex < 0 || moved === undefined || neighbor === undefined) return;
+    ids[index] = neighbor;
+    ids[neighborIndex] = moved;
     setView(tableId, { columnOrder: ids });
   };
 
   const buildMenuActions = (entry: DataTableModelColumn<Row>): ItemAction[] => {
-    const { column, width } = entry;
+    const { column, width, side } = entry;
+    const sortEntry = view.sort.find((sort) => sort.columnId === column.id);
     const actions: ItemAction[] = [];
     if (canSort(column)) {
       // command-exempt: Data Table Commands land in the Commands ticket
@@ -1098,6 +1160,7 @@ export default function DataTableGrid<Row>({
         id: "sort-asc",
         label: t("dataTable.sortAscending"),
         icon: ArrowUp,
+        isDisabled: view.sort.length === 1 && sortEntry?.direction === "asc",
         onAction: () => setView(tableId, { sort: [{ columnId: column.id, direction: "asc" }] }),
       });
       // command-exempt: Data Table Commands land in the Commands ticket
@@ -1105,12 +1168,14 @@ export default function DataTableGrid<Row>({
         id: "sort-desc",
         label: t("dataTable.sortDescending"),
         icon: ArrowDown,
+        isDisabled: view.sort.length === 1 && sortEntry?.direction === "desc",
         onAction: () => setView(tableId, { sort: [{ columnId: column.id, direction: "desc" }] }),
       });
       // command-exempt: Data Table Commands land in the Commands ticket
       actions.push({
         id: "sort-clear",
         label: t("dataTable.clearSort"),
+        isDisabled: sortEntry === undefined,
         onAction: () =>
           setView(tableId, {
             sort: view.sort.filter((entry) => entry.columnId !== column.id),
@@ -1134,25 +1199,25 @@ export default function DataTableGrid<Row>({
         });
       }
     }
-    const fullIndex = fullOrderedColumns.findIndex((entry) => entry.id === column.id);
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "move-left",
       label: t("dataTable.moveLeft"),
-      isDisabled: fullIndex <= 0,
+      isDisabled: pinGroupNeighbor(column.id, -1) === null,
       onAction: () => moveColumn(column, -1),
     });
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "move-right",
       label: t("dataTable.moveRight"),
-      isDisabled: fullIndex < 0 || fullIndex >= fullOrderedColumns.length - 1,
+      isDisabled: pinGroupNeighbor(column.id, 1) === null,
       onAction: () => moveColumn(column, 1),
     });
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "pin-left",
       label: t("dataTable.pinLeft"),
+      isDisabled: side === "left",
       onAction: () =>
         setView(tableId, {
           pinnedColumns: { ...view.pinnedColumns, [column.id]: "left" },
@@ -1162,6 +1227,7 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "pin-right",
       label: t("dataTable.pinRight"),
+      isDisabled: side === "right",
       onAction: () =>
         setView(tableId, {
           pinnedColumns: { ...view.pinnedColumns, [column.id]: "right" },
@@ -1171,11 +1237,11 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "unpin",
       label: t("dataTable.unpin"),
-      onAction: () => {
-        const pinnedColumns = { ...view.pinnedColumns };
-        delete pinnedColumns[column.id];
-        setView(tableId, { pinnedColumns });
-      },
+      isDisabled: side === "center",
+      onAction: () =>
+        setView(tableId, {
+          pinnedColumns: { ...view.pinnedColumns, [column.id]: "none" },
+        }),
     });
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
@@ -1210,6 +1276,7 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "narrower",
       label: t("dataTable.narrower"),
+      isDisabled: width <= MIN_COLUMN_WIDTH,
       onAction: () =>
         setView(tableId, {
           columnWidths: {
@@ -1853,6 +1920,15 @@ export default function DataTableGrid<Row>({
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...(readOnly ? {} : keyboardProps)}
         >
+          {columnResize.resizingColumnId === null ? null : (
+            <p
+              role="status"
+              data-resize-hint=""
+              className="border-b border-border px-2 py-1 text-xs text-muted-foreground"
+            >
+              {t("dataTable.resizeHint")}
+            </p>
+          )}
           <div
             ref={scrollRef}
             className={isPaged ? "overflow-auto" : "max-h-[60vh] overflow-auto"}
@@ -1942,6 +2018,11 @@ export default function DataTableGrid<Row>({
                     onActivate={() => cycleSort(column, false)}
                     onOpenMenu={readOnly ? undefined : () => toggleColumnMenu(column.id)}
                     onEndResize={columnResize.endResize}
+                    onResizeTo={
+                      readOnly || column.id === lastDataColumnId
+                        ? undefined
+                        : (nextWidth) => setColumnWidth(column.id, nextWidth)
+                    }
                     onPointerColumn={() => {
                       pressedHeaderColumnRef.current = column.id;
                     }}

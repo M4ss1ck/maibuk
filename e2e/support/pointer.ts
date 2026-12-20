@@ -149,3 +149,17 @@ export async function tooltipFor(page: Page, button: Locator): Promise<string | 
   await expect(tooltip).toBeHidden();
   return text;
 }
+
+export async function dragColumnResizeHandle(
+  page: Page,
+  header: Locator,
+  dx: number
+): Promise<void> {
+  await header.hover();
+  const handle = header.locator("[data-resize-handle]");
+  await dragBoxBy(page, await boxOf(handle), dx, 0);
+}
+
+export async function columnHeaderWidth(header: Locator): Promise<number> {
+  return (await boxOf(header)).width;
+}
