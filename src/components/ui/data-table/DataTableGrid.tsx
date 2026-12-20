@@ -1091,6 +1091,7 @@ export default function DataTableGrid<Row>({
 
   const buildMenuActions = (entry: DataTableModelColumn<Row>): ItemAction[] => {
     const { column, width } = entry;
+    const sortEntry = view.sort.find((sort) => sort.columnId === column.id);
     const actions: ItemAction[] = [];
     if (canSort(column)) {
       // command-exempt: Data Table Commands land in the Commands ticket
@@ -1098,6 +1099,7 @@ export default function DataTableGrid<Row>({
         id: "sort-asc",
         label: t("dataTable.sortAscending"),
         icon: ArrowUp,
+        isDisabled: view.sort.length === 1 && sortEntry?.direction === "asc",
         onAction: () => setView(tableId, { sort: [{ columnId: column.id, direction: "asc" }] }),
       });
       // command-exempt: Data Table Commands land in the Commands ticket
@@ -1105,12 +1107,14 @@ export default function DataTableGrid<Row>({
         id: "sort-desc",
         label: t("dataTable.sortDescending"),
         icon: ArrowDown,
+        isDisabled: view.sort.length === 1 && sortEntry?.direction === "desc",
         onAction: () => setView(tableId, { sort: [{ columnId: column.id, direction: "desc" }] }),
       });
       // command-exempt: Data Table Commands land in the Commands ticket
       actions.push({
         id: "sort-clear",
         label: t("dataTable.clearSort"),
+        isDisabled: sortEntry === undefined,
         onAction: () =>
           setView(tableId, {
             sort: view.sort.filter((entry) => entry.columnId !== column.id),
@@ -1153,6 +1157,7 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "pin-left",
       label: t("dataTable.pinLeft"),
+      isDisabled: view.pinnedColumns[column.id] === "left",
       onAction: () =>
         setView(tableId, {
           pinnedColumns: { ...view.pinnedColumns, [column.id]: "left" },
@@ -1162,6 +1167,7 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "pin-right",
       label: t("dataTable.pinRight"),
+      isDisabled: view.pinnedColumns[column.id] === "right",
       onAction: () =>
         setView(tableId, {
           pinnedColumns: { ...view.pinnedColumns, [column.id]: "right" },
@@ -1171,6 +1177,7 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "unpin",
       label: t("dataTable.unpin"),
+      isDisabled: view.pinnedColumns[column.id] === undefined,
       onAction: () => {
         const pinnedColumns = { ...view.pinnedColumns };
         delete pinnedColumns[column.id];
@@ -1210,6 +1217,7 @@ export default function DataTableGrid<Row>({
     actions.push({
       id: "narrower",
       label: t("dataTable.narrower"),
+      isDisabled: width <= MIN_COLUMN_WIDTH,
       onAction: () =>
         setView(tableId, {
           columnWidths: {
