@@ -1046,6 +1046,40 @@ describe("the Remote UI renderer", () => {
       expect(harness.violations).toEqual([]);
     });
 
+    it("commits an inline cell edit from the keyboard and fires celledit with the detail", async () => {
+      resetViews();
+      const edits: unknown[] = [];
+      harness = renderRemoteUi();
+      await harness.mount(
+        <ui.DataTable
+          label="Editable words"
+          columns={[
+            { id: "name", header: "Name", kind: "text", editor: { kind: "text" } },
+            { id: "words", header: "Words", kind: "number" },
+          ]}
+          rows={[
+            { id: "b", name: "Beta", words: 200 },
+            { id: "a", name: "Alpha", words: 100 },
+          ]}
+          onCellEdit={(event) => edits.push(event.detail)}
+        />
+      );
+      await screen.findByRole("grid", { name: "Editable words" });
+      const cell = await tabToGridBody();
+      expect(cell.textContent).toContain("Beta");
+
+      await userEvent.keyboard("{Enter}");
+      const input = await screen.findByLabelText("Edit Name");
+      await userEvent.clear(input);
+      await userEvent.type(input, "Renamed");
+      await userEvent.keyboard("{Enter}");
+
+      await waitFor(() =>
+        expect(edits).toEqual([{ rowId: "b", columnId: "name", value: "Renamed" }])
+      );
+      expect(harness.violations).toEqual([]);
+    });
+
     it("sorts from the header keyboard and fires the sort event @ui-kbd:maibuk-data-table", async () => {
       resetViews();
       const sorts: unknown[] = [];

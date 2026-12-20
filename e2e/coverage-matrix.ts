@@ -4229,6 +4229,22 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-data-table-editing",
+    area: "plugins",
+    workflow:
+      "The fixture Plugin's maibuk-data-table named Fixture editing has an editable text Name column: focusing the Edit one cell and pressing Enter opens the Edit Name textbox, selecting it and typing Renamed one then Enter commits the edit through celledit so the cell shows Renamed one and holds focus; pressing Enter again, typing Discard me, and pressing Escape closes the editor without changing the cell; asserts: the editor focus, the renamed cell text and focus after Enter, and the unchanged cell after Escape; persists: no",
+    edges: [
+      "Enter on the Edit one Name cell opens the Edit Name editor, and typing Renamed one then Enter updates the cell and returns focus",
+      "Escape cancels a second edit and leaves the cell unchanged",
+    ],
+    terms: ["Plugin", "Data Table"],
+    shortcuts: [],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "plugins-data-table-pinning",
     area: "plugins",
     workflow:

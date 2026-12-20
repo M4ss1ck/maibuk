@@ -860,6 +860,7 @@ describe("the connection validator", () => {
             expand: () => {},
             rowaction: () => {},
             more: () => {},
+            celledit: () => {},
           },
         })
       ),
@@ -1208,6 +1209,89 @@ describe("the connection validator", () => {
       tag: "maibuk-data-table",
       prop: "groupBy",
       message: "The prop maibuk-data-table.groupBy cannot be set on a tree: rows have parentId",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("accepts data table columns with editor specs", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement(
+          [
+            {
+              id: "a",
+              name: "Alpha",
+              words: 1200,
+              status: "draft",
+              done: true,
+              created: "2026-01-02",
+            },
+          ],
+          [
+            { id: "name", header: "Name", kind: "text", editor: { kind: "text" } },
+            { id: "words", header: "Words", kind: "number", editor: { kind: "number" } },
+            {
+              id: "status",
+              header: "Status",
+              kind: "text",
+              editor: {
+                kind: "select",
+                options: [
+                  { value: "draft", label: "Draft" },
+                  { value: "done", label: "Done" },
+                ],
+              },
+            },
+            { id: "done", header: "Done", kind: "boolean", editor: { kind: "switch" } },
+            { id: "created", header: "Created", kind: "date", editor: { kind: "date" } },
+          ]
+        )
+      ),
+    ]);
+    expect(violations).toEqual([]);
+    expect(receiver.root.children).toHaveLength(1);
+  });
+
+  it("refuses a data table column with an unknown editor kind", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement(
+          [{ id: "a", name: "Alpha" }],
+          [{ id: "name", header: "Name", kind: "text", editor: { kind: "markdown" } }]
+        )
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "columns",
+    });
+    expect(receiver.root.children).toHaveLength(0);
+  });
+
+  it("refuses a data table column editor with a malformed option list", () => {
+    const { receiver, violations, connection } = setup();
+    connection.mutate([
+      insert(
+        dataTableElement(
+          [{ id: "a", name: "Alpha" }],
+          [
+            {
+              id: "name",
+              header: "Name",
+              kind: "text",
+              editor: { kind: "select", options: [{ value: "alpha" }] },
+            },
+          ]
+        )
+      ),
+    ]);
+    expect(violations[0]).toMatchObject({
+      code: "invalid-prop",
+      tag: "maibuk-data-table",
+      prop: "columns",
     });
     expect(receiver.root.children).toHaveLength(0);
   });

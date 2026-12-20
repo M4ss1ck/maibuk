@@ -128,6 +128,8 @@ Maibuk limits what one mounted page or Settings row may send, and stops a Plugin
 
 A Data Table can group its rows by a column with `groupBy`, with per-group totals from `aggregations` (`{ column, fn }`). The author changes the grouping, or clears it with Ungroup, from a column's header menu. Grouping works only in client mode, and not on a table with tree rows (`parentId`).
 
+A Data Table column with an `editor` (`{ kind, options }` with kind `text`, `number`, `select`, `switch`, or `date`; `options` for `select`) is editable with Enter or F2. A committed edit fires `celledit` with `{ rowId, columnId, value }`; the Plugin owns the rows, so update `rows` to accept it. Escape cancels the edit.
+
 ## Wiring the page and answering the host
 
 `start()` hands the host renderer the pages by id and, through `onHostRequest`, the handlers for the host's requests: the health check and this Plugin's Command run. From templates/plugin/plugin.tsx:

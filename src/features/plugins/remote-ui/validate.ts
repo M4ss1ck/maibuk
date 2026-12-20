@@ -177,6 +177,13 @@ const DATA_TABLE_COLUMN_KINDS: ReadonlySet<string> = new Set([
   "boolean",
   "custom",
 ]);
+const DATA_TABLE_EDITOR_KINDS: ReadonlySet<string> = new Set([
+  "text",
+  "number",
+  "select",
+  "switch",
+  "date",
+]);
 const DATA_TABLE_AGGREGATION_FNS: ReadonlySet<string> = new Set([
   "sum",
   "avg",
@@ -332,6 +339,32 @@ function propertyProblem(
         }
         if (column.filterable !== undefined && typeof column.filterable !== "boolean") {
           return "has a column whose filterable flag is not a boolean";
+        }
+        if (column.editor !== undefined) {
+          if (!isRecord(column.editor)) return "has a column with an invalid editor";
+          if (
+            typeof column.editor.kind !== "string" ||
+            !DATA_TABLE_EDITOR_KINDS.has(column.editor.kind)
+          ) {
+            return "has a column with an unknown editor kind";
+          }
+          const options = column.editor.options;
+          if (options !== undefined) {
+            if (!Array.isArray(options)) return "has a column editor with an invalid option list";
+            if (options.length > maxOptions) {
+              return `has a column editor with more than ${maxOptions} entries`;
+            }
+            if (
+              !options.every(
+                (option) =>
+                  isRecord(option) &&
+                  typeof option.value === "string" &&
+                  typeof option.label === "string"
+              )
+            ) {
+              return "has a column editor with an invalid option list";
+            }
+          }
         }
       }
       return null;
