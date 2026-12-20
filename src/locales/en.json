@@ -2980,7 +2980,12 @@
     "dateTo": "{{column}} to",
     "rangeSummary": "{{from}} to {{to}}",
     "minSummary": "At least {{value}}",
-    "maxSummary": "At most {{value}}"
+    "maxSummary": "At most {{value}}",
+    "groupByColumn": "Group by this column",
+    "ungroup": "Ungroup",
+    "groupEmpty": "Empty",
+    "groupCount_one": "{{count}} row",
+    "groupCount_other": "{{count}} rows"
   },
   "chart": {
     "showData": "Show data",

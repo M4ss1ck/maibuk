@@ -8,6 +8,7 @@ export const DATA_TABLE_VIEWS_STORAGE_KEY = "maibuk-data-table-views";
 export interface TableView {
   sort: SortState;
   filter: FilterModel;
+  groupBy?: string | null;
   columnOrder: string[];
   columnWidths: Record<string, number>;
   hiddenColumns: string[];
@@ -80,8 +81,14 @@ function normalizeDensity(raw: unknown): TableView["density"] {
   return raw === "compact" || raw === "comfortable" ? raw : "comfortable";
 }
 
+function normalizeGroupBy(raw: unknown): string | null | undefined {
+  if (typeof raw === "string" || raw === null) return raw;
+  return undefined;
+}
+
 function normalizeView(raw: unknown): TableView {
   if (!isRecord(raw)) return defaultView();
+  const groupBy = normalizeGroupBy(raw.groupBy);
   return {
     sort: normalizeSort(raw.sort),
     filter: parseFilterModel(raw.filter),
@@ -90,6 +97,7 @@ function normalizeView(raw: unknown): TableView {
     hiddenColumns: normalizeStringList(raw.hiddenColumns),
     pinnedColumns: normalizePinnedColumns(raw.pinnedColumns),
     density: normalizeDensity(raw.density),
+    ...(groupBy === undefined ? {} : { groupBy }),
   };
 }
 

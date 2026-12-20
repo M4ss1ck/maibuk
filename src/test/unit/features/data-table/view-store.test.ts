@@ -218,6 +218,27 @@ describe("the Table View store", () => {
     });
   });
 
+  it("normalizes groupBy keeping a column id or null and dropping anything else", async () => {
+    localStorage.setItem(
+      DATA_TABLE_VIEWS_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          views: {
+            "grouped.by-id": { ...DEFAULT_VIEW, groupBy: "status" },
+            "grouped.ungrouped": { ...DEFAULT_VIEW, groupBy: null },
+            "grouped.garbage": { ...DEFAULT_VIEW, groupBy: 42 },
+          },
+        },
+        version: 1,
+      })
+    );
+    await useDataTableViewStore.persist.rehydrate();
+
+    expect(resolveTableView(views(), "grouped.by-id").groupBy).toBe("status");
+    expect(resolveTableView(views(), "grouped.ungrouped").groupBy).toBeNull();
+    expect(resolveTableView(views(), "grouped.garbage").groupBy).toBeUndefined();
+  });
+
   it("strips extra keys such as rows when rehydrating", async () => {
     localStorage.setItem(
       DATA_TABLE_VIEWS_STORAGE_KEY,

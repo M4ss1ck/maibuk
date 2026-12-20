@@ -3005,7 +3005,12 @@
     "dateTo": "{{column}} hasta",
     "rangeSummary": "{{from}} a {{to}}",
     "minSummary": "Al menos {{value}}",
-    "maxSummary": "Como máximo {{value}}"
+    "maxSummary": "Como máximo {{value}}",
+    "groupByColumn": "Agrupar por esta columna",
+    "ungroup": "Desagrupar",
+    "groupEmpty": "Vacío",
+    "groupCount_one": "{{count}} fila",
+    "groupCount_other": "{{count}} filas"
   },
   "chart": {
     "showData": "Mostrar datos",
