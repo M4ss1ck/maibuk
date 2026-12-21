@@ -60,7 +60,7 @@ export function DataTablePager({
     pageSizeOptions !== undefined &&
     onPageSizeChange !== undefined;
   return (
-    <div className="@container mt-2 flex flex-nowrap items-center justify-between gap-3 text-sm text-foreground">
+    <div className="@container mt-2 flex flex-nowrap items-center justify-between gap-2 text-sm text-foreground">
       {showsPageSize ? (
         <div className="flex min-w-0 items-center gap-2">
           <span className="hidden truncate @[26rem]:inline">{pageSizeLabel}</span>
@@ -76,10 +76,13 @@ export function DataTablePager({
       ) : null}
       <nav
         aria-label={t("dataTable.pagination")}
-        className="ml-auto flex shrink-0 items-center gap-1"
+        className="ml-auto flex shrink-0 items-center gap-0.5 @[24rem]:gap-1"
       >
-        <span className="px-1 whitespace-nowrap">
+        <span className="sr-only px-1 whitespace-nowrap @[24rem]:not-sr-only">
           {t("dataTable.pagerPage", { page, pages: pageCount })}
+        </span>
+        <span aria-hidden="true" className="px-1 whitespace-nowrap tabular-nums @[24rem]:hidden">
+          {page}/{pageCount}
         </span>
         <PagerButton
           label={t("dataTable.pagerFirst")}

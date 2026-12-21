@@ -1,7 +1,8 @@
 import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Download, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { Tooltip } from "@/components/ui";
 import {
   activeFilterCount,
   canFilter,
@@ -126,8 +127,8 @@ export function DataTableToolbar<Row>({
   const label = count > 0 ? t("dataTable.filtersActive", { count }) : t("dataTable.filters");
 
   return (
-    <div className="mb-2 grid gap-2">
-      <div className="flex items-center gap-2">
+    <div className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <input
           ref={searchInputRef}
           type="search"
@@ -135,7 +136,7 @@ export function DataTableToolbar<Row>({
           placeholder={t("dataTable.searchPlaceholder")}
           value={filter.search}
           onChange={(event) => onFilterChange({ ...filter, search: event.target.value })}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 pointer-coarse:h-11"
+          className="h-9 w-0 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 pointer-coarse:h-11"
         />
         <DialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
           <Button
@@ -162,22 +163,28 @@ export function DataTableToolbar<Row>({
           </Popover>
         </DialogTrigger>
         {onExport === undefined ? null : (
-          <button
-            type="button"
-            onClick={onExport}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:h-11"
-          >
-            {t("dataTable.exportCsv")}
-          </button>
+          <Tooltip content={t("dataTable.exportCsv")}>
+            <button
+              type="button"
+              onClick={onExport}
+              aria-label={t("dataTable.exportCsv")}
+              className={TRIGGER_CLASS}
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
         )}
         {onResetView === undefined ? null : (
-          <button
-            type="button"
-            onClick={onResetView}
-            className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 pointer-coarse:h-11"
-          >
-            {t("dataTable.resetView")}
-          </button>
+          <Tooltip content={t("dataTable.resetView")}>
+            <button
+              type="button"
+              onClick={onResetView}
+              aria-label={t("dataTable.resetView")}
+              className={TRIGGER_CLASS}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </Tooltip>
         )}
       </div>
 
