@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/react";
 import {
   CaseSensitive,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Regex,
   Replace,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -47,6 +49,8 @@ function IconButton({
   active,
   label,
   shortcut,
+  expanded,
+  onMouseDown,
   children,
 }: {
   onClick: () => void;
@@ -54,6 +58,8 @@ function IconButton({
   active?: boolean;
   label: string;
   shortcut?: CommandId;
+  expanded?: boolean;
+  onMouseDown?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
 }) {
   return (
@@ -61,8 +67,10 @@ function IconButton({
       <button
         type="button"
         onClick={onClick}
+        onMouseDown={onMouseDown}
         disabled={disabled}
         aria-label={label}
+        aria-expanded={expanded}
         className={`flex h-6 w-6 items-center justify-center rounded transition-colors ${
           active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
         } ${disabled ? "cursor-not-allowed opacity-40" : ""}`}
@@ -94,20 +102,37 @@ export function FindReplace({
   const toggleMatchCase = useSearchSwitchesStore((state) => state.toggleMatchCase);
   const toggleWholeWord = useSearchSwitchesStore((state) => state.toggleWholeWord);
   const toggleRegex = useSearchSwitchesStore((state) => state.toggleRegex);
+  const replaceOpen = useSearchSwitchesStore((state) => state.replaceOpen);
+  const toggleReplace = useSearchSwitchesStore((state) => state.toggleReplace);
+
+  const findInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const focusReplaceOnExpandRef = useRef(false);
+
+  const toggleReplaceRow = useCallback(() => {
+    if (replaceOpen) {
+      if (document.activeElement === replaceInputRef.current) {
+        findInputRef.current?.focus();
+      }
+    } else {
+      focusReplaceOnExpandRef.current = true;
+    }
+    toggleReplace();
+  }, [replaceOpen, toggleReplace]);
+
   useShortcuts(
     [
       { id: "common.matchCase", allowInInput: true, onTrigger: toggleMatchCase },
       { id: "common.wholeWord", allowInInput: true, onTrigger: toggleWholeWord },
       { id: "common.useRegex", allowInInput: true, onTrigger: toggleRegex },
+      { id: "editor.toggleReplace", allowInInput: true, onTrigger: toggleReplaceRow },
     ],
     { enabled: isOpen }
   );
   const [matches, setMatches] = useState<SearchMatch[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [regexError, setRegexError] = useState(false);
-
-  const findInputRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
 
   const options = useMemo(
     () => ({ caseSensitive, wholeWord, regex }),
@@ -183,6 +208,12 @@ export function FindReplace({
     findInputRef.current?.focus();
     findInputRef.current?.select();
   }, [isOpen, focusSignal]);
+
+  useEffect(() => {
+    if (!replaceOpen || !focusReplaceOnExpandRef.current) return;
+    focusReplaceOnExpandRef.current = false;
+    replaceInputRef.current?.focus();
+  }, [replaceOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -390,6 +421,18 @@ export function FindReplace({
             </div>
           </div>
 
+          <IconButton
+            expanded={replaceOpen}
+            onClick={toggleReplaceRow}
+            onMouseDown={(event) => event.preventDefault()}
+            label={replaceOpen ? t("editor.hideReplace") : t("editor.showReplace")}
+            shortcut="editor.toggleReplace"
+          >
+            <ChevronRight
+              className={`h-4 w-4 transition-transform ${replaceOpen ? "rotate-90" : ""}`}
+            />
+          </IconButton>
+
           <span className="min-w-[72px] text-center text-xs text-muted-foreground tabular-nums">
             {status}
           </span>
@@ -419,22 +462,25 @@ export function FindReplace({
           </IconButton>
         </div>
 
-        <div className="flex items-center gap-1">
-          <input
-            type="text"
-            placeholder={t("editor.replaceWith")}
-            value={replaceTerm}
-            onChange={(e) => setReplaceTerm(e.target.value)}
-            onKeyDown={handleReplaceKeyDown}
-            className="h-7 min-w-0 flex-1 rounded border border-border bg-background px-2 text-sm text-foreground outline-none focus:border-primary"
-          />
-          <IconButton onClick={replaceCurrent} disabled={!hasMatches} label={t("editor.replace")}>
-            <Replace className="h-4 w-4" />
-          </IconButton>
-          <IconButton onClick={replaceAll} disabled={!hasMatches} label={t("editor.replaceAll")}>
-            <ReplaceAll className="h-4 w-4" />
-          </IconButton>
-        </div>
+        {replaceOpen ? (
+          <div className="flex items-center gap-1">
+            <input
+              ref={replaceInputRef}
+              type="text"
+              placeholder={t("editor.replaceWith")}
+              value={replaceTerm}
+              onChange={(e) => setReplaceTerm(e.target.value)}
+              onKeyDown={handleReplaceKeyDown}
+              className="h-7 min-w-0 flex-1 rounded border border-border bg-background px-2 text-sm text-foreground outline-none focus:border-primary"
+            />
+            <IconButton onClick={replaceCurrent} disabled={!hasMatches} label={t("editor.replace")}>
+              <Replace className="h-4 w-4" />
+            </IconButton>
+            <IconButton onClick={replaceAll} disabled={!hasMatches} label={t("editor.replaceAll")}>
+              <ReplaceAll className="h-4 w-4" />
+            </IconButton>
+          </div>
+        ) : null}
       </div>
     </TooltipGroup>
   );

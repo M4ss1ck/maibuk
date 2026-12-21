@@ -370,7 +370,7 @@ Governs: `src/features/search/statements.ts`
 
 ### Library Search and Find and Replace share one device-local switch store.
 
-useSearchSwitchesStore in src/features/search/switches.ts persists matchCase, wholeWord, and regex under SEARCH_SWITCHES_STORAGE_KEY. One shared store keeps the palette field and the editor panel in agreement. Separate stores let the two surfaces diverge, and syncing or backing up the switches moves device-local preference state off the device.
+useSearchSwitchesStore in src/features/search/switches.ts persists matchCase, wholeWord, and regex under SEARCH_SWITCHES_STORAGE_KEY. One shared store keeps the palette field and the editor panel in agreement. Separate stores let the two surfaces diverge, and syncing or backing up the switches moves device-local preference state off the device. The same store also persists `replaceOpen`, whether the editor's Find and Replace panel shows its Replace row, so the choice is shared by every editor and stays on the device.
 
 Governs: `src/features/search/switches.ts`
 

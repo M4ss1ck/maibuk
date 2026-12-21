@@ -1143,10 +1143,16 @@ export const ROWS: MatrixRow[] = [
     id: "editor-find-replace",
     area: "editor",
     workflow:
-      "Mod+F opens; type; Enter next, Shift+Enter previous; replace, replace all; Esc closes and returns focus to editor; asserts: Match counter text; persists: yes after replace",
+      "Mod+F opens with only the Find row, the Replace row hidden until the toggle expands it; type; Enter next, Shift+Enter previous; replace, replace all; Esc closes and returns focus to editor; asserts: Match counter text, expanded Replace input focus; persists: yes after replace",
     edges: ["No matches"],
     terms: [],
-    shortcuts: ["common.find", "editor.findNext", "editor.findPrevious", "editor.closeFindReplace"],
+    shortcuts: [
+      "common.find",
+      "editor.findNext",
+      "editor.findPrevious",
+      "editor.closeFindReplace",
+      "editor.toggleReplace",
+    ],
     routes: ["/book/:bookId"],
     fixture: "oneBookThreeChapters",
     tags: [],

@@ -468,7 +468,7 @@ A transform applied to selected text: upper, lower, and playful effects such as 
 _UI_: es "Mayúsculas y minúsculas"
 
 **Find and Replace**:
-The panel in the editor that finds each match of a query in the open Chapter or Note and replaces it, sharing its Match case, Whole word, and Regular expression switches with Library Search. Literal matching ignores accents as the fixed default, with no fourth switch: "cancion" finds "canción" and back, and "ELENA" finds "Eléna" unless Match case is on. A Regular expression runs against the text as written, so it pins the exact accents.
+The panel in the editor that finds each match of a query in the open Chapter or Note and replaces it, sharing its Match case, Whole word, and Regular expression switches with Library Search. Literal matching ignores accents as the fixed default, with no fourth switch: "cancion" finds "canción" and back, and "ELENA" finds "Eléna" unless Match case is on. A Regular expression runs against the text as written, so it pins the exact accents. The panel shows only the find row at first; the author can expand it to show the replace row, and that choice is kept on this device for every editor.
 _UI_: en "Find & Replace" / es "Buscar y Reemplazar"
 
 **Paste Cleanup**:

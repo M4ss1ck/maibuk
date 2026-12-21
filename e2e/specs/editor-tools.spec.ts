@@ -41,7 +41,7 @@ async function focusToolbarControl(page: Page, target: Locator) {
   await pressUntilFocused(page, "ArrowRight", target, { max: 120 });
 }
 
-test.describe("find and replace @wf:editor-find-replace @sc:common.find @sc:editor.findNext @sc:editor.findPrevious @sc:editor.closeFindReplace", () => {
+test.describe("find and replace @wf:editor-find-replace @sc:common.find @sc:editor.findNext @sc:editor.findPrevious @sc:editor.closeFindReplace @sc:editor.toggleReplace", () => {
   test("Mod+F finds, Enter and Shift+Enter step, and a replacement persists", async ({ page }) => {
     await openEditor(page);
     await page.keyboard.press("ControlOrMeta+f");
@@ -57,8 +57,10 @@ test.describe("find and replace @wf:editor-find-replace @sc:common.find @sc:edit
     await page.keyboard.press("Shift+Enter");
     await expect(page.getByText("1 of 2")).toBeVisible();
 
+    await tabTo(page, page.getByRole("button", { name: "Show replace" }));
+    await page.keyboard.press("Enter");
     const replace = page.getByPlaceholder("Replace with...");
-    await tabTo(page, replace);
+    await expect(replace).toBeFocused();
     await page.keyboard.type("a");
     await page.keyboard.press("Enter");
     await expect(page.getByText("1 of 1")).toBeVisible();
@@ -78,7 +80,9 @@ test.describe("find and replace @wf:editor-find-replace @sc:common.find @sc:edit
     await page.keyboard.press("ControlOrMeta+f");
     await page.keyboard.type("warning");
     await expect(page.getByText("1 of 1")).toBeVisible();
-    await tabTo(page, page.getByPlaceholder("Replace with..."));
+    await tabTo(page, page.getByRole("button", { name: "Show replace" }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByPlaceholder("Replace with...")).toBeFocused();
     await page.keyboard.type("notice");
     await tabTo(page, page.getByRole("button", { name: "Replace All" }));
     await page.keyboard.press("Enter");
