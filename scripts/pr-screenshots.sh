@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Before/after screenshots for a PR that changes what the app looks like
-# (AGENTS.md "Visual changes ship screenshots"). Runs the E2E specs you select
+# (docs/agents/pr-screenshots.md). Runs the E2E specs you select
 # twice, on the base and on this branch, with E2E_CAPTURE_DIR set, so every
 # `capture(page, name)` call in them (e2e/support/capture.ts) saves a light and
 # a dark shot. Then writes a Markdown body block and the matching `gh --attach`
