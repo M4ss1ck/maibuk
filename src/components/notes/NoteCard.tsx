@@ -79,6 +79,7 @@ export const NoteCard = memo(function NoteCard({
             dateLabel={timeAgo(note.contentUpdatedAt, i18n.language, t)}
             dateTooltip={noteFullDate(note.contentUpdatedAt, i18n.language)}
             interactiveOverflow={false}
+            layout="stacked"
           />
         </div>
       </div>

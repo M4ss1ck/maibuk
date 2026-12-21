@@ -105,6 +105,23 @@ describe("NoteCard", () => {
     expect(screen.getByText("Untitled note")).toBeInTheDocument();
   });
 
+  it("stacks the card footer with tags above a right-aligned date row", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(30);
+    const contentUpdatedAt = Math.floor(Date.now() / 1000);
+    render(
+      <GridList aria-label="Notes" selectionMode="none">
+        <NoteCard note={buildNote({ tags: ["idea"], contentUpdatedAt })} onClick={vi.fn()} />
+      </GridList>
+    );
+    const tag = screen.getAllByText("idea")[0];
+    const date = screen.getAllByText("notes.secondsAgo")[0];
+
+    expect(tag.compareDocumentPosition(date) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(date.parentElement).toHaveClass("justify-end");
+    expect(tag.parentElement).not.toBe(date.parentElement);
+  });
+
   it("describes the card with the full date on the keyboard path", async () => {
     const user = userEvent.setup();
     const contentUpdatedAt = Math.floor(Date.now() / 1000);

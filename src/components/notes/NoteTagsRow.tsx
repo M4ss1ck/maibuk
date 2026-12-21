@@ -12,6 +12,7 @@ interface NoteTagsRowProps {
   action?: ReactNode;
   interactiveOverflow?: boolean;
   dateTooltip?: string;
+  layout?: "inline" | "stacked";
 }
 
 function TagChip({ tag, className = "" }: { tag: string; className?: string }) {
@@ -50,6 +51,7 @@ export function NoteTagsRow({
   action,
   interactiveOverflow = true,
   dateTooltip,
+  layout = "inline",
 }: NoteTagsRowProps) {
   const descriptionId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,6 +59,7 @@ export function NoteTagsRow({
   const actionRef = useRef<HTMLSpanElement>(null);
   const [visibleCount, setVisibleCount] = useState(0);
   const [showHiddenTags, setShowHiddenTags] = useState(false);
+  const isStacked = layout === "stacked";
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -70,7 +73,7 @@ export function NoteTagsRow({
         return;
       }
 
-      const dateWidth = children[0]?.offsetWidth ?? 0;
+      const dateWidth = isStacked ? 0 : (children[0]?.offsetWidth ?? 0);
       const counterWidth = children[children.length - 1]?.offsetWidth ?? 0;
       const tagWidths = children.slice(1, 1 + tags.length).map((el) => el.offsetWidth);
       const actionWidth = actionRef.current?.offsetWidth ?? 0;
@@ -107,7 +110,7 @@ export function NoteTagsRow({
     observer.observe(container);
     if (actionRef.current) observer.observe(actionRef.current);
     return () => observer.disconnect();
-  }, [tags, action]);
+  }, [tags, action, isStacked]);
 
   const hiddenTags = tags.slice(visibleCount);
   const hiddenCount = hiddenTags.length;
@@ -115,7 +118,7 @@ export function NoteTagsRow({
   const dateEl = (
     <span
       className={`shrink-0 text-xs text-muted-foreground ${
-        datePosition === "right" ? "ml-auto" : ""
+        !isStacked && datePosition === "right" ? "ml-auto" : ""
       }`}
     >
       {dateLabel}
@@ -125,57 +128,63 @@ export function NoteTagsRow({
   const datedEl = dateTooltip ? <Tooltip content={dateTooltip}>{dateEl}</Tooltip> : dateEl;
 
   return (
-    <div ref={containerRef} className="relative flex min-w-0 items-center gap-1">
-      {datePosition === "left" && datedEl}
-      {action && (
-        <span ref={actionRef} className="shrink-0">
-          {action}
-        </span>
-      )}
+    <div
+      ref={containerRef}
+      className={`relative flex min-w-0 ${isStacked ? "flex-col gap-1" : "items-center gap-1"}`}
+    >
+      {!isStacked && datePosition === "left" && datedEl}
+      <div className={isStacked ? "relative flex min-w-0 items-center gap-1" : "contents"}>
+        {action && (
+          <span ref={actionRef} className="shrink-0">
+            {action}
+          </span>
+        )}
 
-      {tags.slice(0, visibleCount).map((tag) => (
-        <TagChip key={tag} tag={tag} className="min-w-0 truncate" />
-      ))}
+        {tags.slice(0, visibleCount).map((tag) => (
+          <TagChip key={tag} tag={tag} className="min-w-0 truncate" />
+        ))}
 
-      {hiddenCount > 0 && interactiveOverflow && (
-        <button
-          type="button"
-          className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={(event) => {
-            event.stopPropagation();
-            setShowHiddenTags((current) => !current);
-          }}
-          onBlur={(event) => {
-            if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) {
-              setShowHiddenTags(false);
-            }
-          }}
-          aria-expanded={showHiddenTags}
-        >
-          +{hiddenCount}
-        </button>
-      )}
+        {hiddenCount > 0 && interactiveOverflow && (
+          <button
+            type="button"
+            className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={(event) => {
+              event.stopPropagation();
+              setShowHiddenTags((current) => !current);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) {
+                setShowHiddenTags(false);
+              }
+            }}
+            aria-expanded={showHiddenTags}
+          >
+            +{hiddenCount}
+          </button>
+        )}
 
-      {hiddenCount > 0 && !interactiveOverflow && (
-        <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] text-muted-foreground">
-          +{hiddenCount}
-        </span>
-      )}
+        {hiddenCount > 0 && !interactiveOverflow && (
+          <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            +{hiddenCount}
+          </span>
+        )}
 
-      {datePosition === "right" && datedEl}
+        {showHiddenTags && hiddenCount > 0 && interactiveOverflow && (
+          <div className="absolute left-0 top-full z-20 mt-1 flex max-w-56 flex-wrap gap-1 rounded-lg border border-border bg-background p-2 shadow-lg">
+            {hiddenTags.map((tag) => (
+              <TagChip key={tag} tag={tag} className="shrink-0" />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {isStacked && <div className="flex justify-end">{datedEl}</div>}
+      {!isStacked && datePosition === "right" && datedEl}
 
       {dateTooltip && (
         <span id={descriptionId} ref={describeRow} hidden>
           {dateTooltip}
         </span>
-      )}
-
-      {showHiddenTags && hiddenCount > 0 && interactiveOverflow && (
-        <div className="absolute left-0 top-full z-20 mt-1 flex max-w-56 flex-wrap gap-1 rounded-lg border border-border bg-background p-2 shadow-lg">
-          {hiddenTags.map((tag) => (
-            <TagChip key={tag} tag={tag} className="shrink-0" />
-          ))}
-        </div>
       )}
 
       <div
