@@ -127,8 +127,8 @@ export function DataTableToolbar<Row>({
   const label = count > 0 ? t("dataTable.filtersActive", { count }) : t("dataTable.filters");
 
   return (
-    <div className="mb-2 grid gap-2">
-      <div className="flex items-center gap-2">
+    <div className="mb-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <input
           ref={searchInputRef}
           type="search"
@@ -136,7 +136,7 @@ export function DataTableToolbar<Row>({
           placeholder={t("dataTable.searchPlaceholder")}
           value={filter.search}
           onChange={(event) => onFilterChange({ ...filter, search: event.target.value })}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 pointer-coarse:h-11"
+          className="h-9 w-0 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 pointer-coarse:h-11"
         />
         <DialogTrigger isOpen={isOpen} onOpenChange={setIsOpen}>
           <Button
