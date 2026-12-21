@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.1] - 2026-12-20
+
+### Fixed
+- Las tablas se adaptan mejor a las pantallas estrechas, con acciones solo de icono, un paginador más compacto y un campo de búsqueda que se reduce
+
 ## [0.31.0] - 2026-12-20
 
 ### Added
