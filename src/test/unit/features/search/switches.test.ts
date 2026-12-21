@@ -5,7 +5,12 @@ import { SEARCH_SWITCHES_STORAGE_KEY, useSearchSwitchesStore } from "@/features/
 
 beforeEach(() => {
   localStorage.clear();
-  useSearchSwitchesStore.setState({ matchCase: false, wholeWord: false, regex: false });
+  useSearchSwitchesStore.setState({
+    matchCase: false,
+    wholeWord: false,
+    regex: false,
+    replaceOpen: false,
+  });
 });
 
 function switches() {
@@ -66,6 +71,63 @@ describe("search switches", () => {
     expect(switches().matchCase).toBe(false);
     expect(switches().wholeWord).toBe(false);
     expect(switches().regex).toBe(false);
+  });
+
+  describe("replaceOpen", () => {
+    it("starts closed", () => {
+      expect(switches().replaceOpen).toBe(false);
+    });
+
+    it("toggleReplace flips it without touching the switches", () => {
+      switches().toggleMatchCase();
+      switches().toggleReplace();
+      expect(switches().replaceOpen).toBe(true);
+      expect(switches().matchCase).toBe(true);
+
+      switches().toggleReplace();
+      expect(switches().replaceOpen).toBe(false);
+    });
+
+    it("persists on this device across a simulated reload", async () => {
+      switches().toggleReplace();
+
+      const saved = localStorage.getItem(SEARCH_SWITCHES_STORAGE_KEY) ?? "";
+      expect(JSON.parse(saved).state).toMatchObject({ replaceOpen: true });
+
+      useSearchSwitchesStore.setState({ replaceOpen: false });
+      localStorage.setItem(SEARCH_SWITCHES_STORAGE_KEY, saved);
+      await useSearchSwitchesStore.persist.rehydrate();
+
+      expect(switches().replaceOpen).toBe(true);
+    });
+
+    it("rehydrates an old stored shape without it as closed, keeping the switches", async () => {
+      localStorage.setItem(
+        SEARCH_SWITCHES_STORAGE_KEY,
+        JSON.stringify({
+          state: { matchCase: true, wholeWord: false, regex: true },
+          version: 1,
+        })
+      );
+
+      await useSearchSwitchesStore.persist.rehydrate();
+
+      expect(switches().replaceOpen).toBe(false);
+      expect(switches().matchCase).toBe(true);
+      expect(switches().wholeWord).toBe(false);
+      expect(switches().regex).toBe(true);
+    });
+
+    it("normalizes a non-boolean stored value to closed", async () => {
+      localStorage.setItem(
+        SEARCH_SWITCHES_STORAGE_KEY,
+        JSON.stringify({ state: { replaceOpen: "true" }, version: 1 })
+      );
+
+      await useSearchSwitchesStore.persist.rehydrate();
+
+      expect(switches().replaceOpen).toBe(false);
+    });
   });
 
   it("answers Voice Commands with its labels", () => {
