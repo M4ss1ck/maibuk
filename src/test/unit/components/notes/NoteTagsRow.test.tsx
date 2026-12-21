@@ -48,6 +48,16 @@ describe("NoteTagsRow", () => {
     expect(screen.queryByRole("button", { name: "+2" })).not.toBeInTheDocument();
   });
 
+  it("gives tags the full width when the date stacks on its own row", () => {
+    clientWidthSpy.mockReturnValue(100);
+
+    render(<NoteTagsRow tags={["draft", "ideas"]} dateLabel="Edited today" layout="stacked" />);
+
+    expect(screen.getAllByText("ideas")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^\+/ })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Edited today")[0]).toBeInTheDocument();
+  });
+
   it("accounts for the action slot between the date and tags", async () => {
     clientWidthSpy.mockReturnValue(135);
 
