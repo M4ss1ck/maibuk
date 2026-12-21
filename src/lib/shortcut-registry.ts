@@ -993,6 +993,11 @@ export const COMMANDS = {
     fixedReasonKey: FIXED_FIELD,
     voice: { phrases: { en: ["close find"], es: ["cerrar búsqueda"] } },
   },
+  "editor.toggleReplace": {
+    labelKey: "editor.toggleReplace",
+    contexts: ["editor"],
+    defaults: [],
+  },
 
   "image.editAlt": { labelKey: "editor.imageEditAlt", contexts: ["image"], defaults: [] },
   "image.copy": { labelKey: "editor.imageCopy", contexts: ["image"], defaults: [] },

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
 import { useSearchSwitchesStore } from "@/features/search/switches";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -33,8 +33,23 @@ function renderFindReplace(onClose: () => void, content = "", onParentKeyDown?: 
   return { editor, ...result };
 }
 
+beforeEach(() => {
+  localStorage.clear();
+  useSearchSwitchesStore.setState({
+    matchCase: false,
+    wholeWord: false,
+    regex: false,
+    replaceOpen: false,
+  });
+});
+
 afterEach(() => {
-  useSearchSwitchesStore.setState({ matchCase: false, wholeWord: false, regex: false });
+  useSearchSwitchesStore.setState({
+    matchCase: false,
+    wholeWord: false,
+    regex: false,
+    replaceOpen: false,
+  });
   for (const editor of editors.splice(0)) editor.destroy();
 });
 
@@ -164,6 +179,7 @@ describe("FindReplace", () => {
     await user.keyboard("cat");
     await waitFor(() => expect(document.querySelectorAll(".search-result")).toHaveLength(2));
 
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
     const replace = screen.getByPlaceholderText("editor.replaceWith");
     await user.click(replace);
     await user.keyboard("dog");
@@ -193,6 +209,7 @@ describe("FindReplace", () => {
     const onClose = vi.fn();
     renderFindReplace(onClose);
 
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
     await user.click(screen.getByPlaceholderText("editor.replaceWith"));
     await user.keyboard("{Escape}");
 
@@ -231,6 +248,7 @@ describe("FindReplace", () => {
     const onParentKeyDown = vi.fn();
     renderFindReplace(onClose, "", onParentKeyDown);
 
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
     await user.click(screen.getByPlaceholderText("editor.replaceWith"));
     await user.keyboard("{Escape}");
 
@@ -238,9 +256,87 @@ describe("FindReplace", () => {
     expect(onParentKeyDown).not.toHaveBeenCalled();
   });
 
-  it("sizes inputs from available panel width instead of fixed 224px, keeping every action", () => {
+  it("hides the Replace row until the toggle expands it and focuses the Replace input", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderFindReplace(() => {});
+
+    expect(screen.queryByPlaceholderText("editor.replaceWith")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "editor.replace" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "editor.replaceAll" })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "editor.showReplace" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+
+    const replace = screen.getByPlaceholderText("editor.replaceWith");
+    expect(replace).toBeInTheDocument();
+    expect(replace).toHaveFocus();
+    expect(screen.getByRole("button", { name: "editor.hideReplace" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "editor.replace" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "editor.replaceAll" })).toBeInTheDocument();
+    expect(useSearchSwitchesStore.getState().replaceOpen).toBe(true);
+    unmount();
+  });
+
+  it("returns focus to the Find input when collapsing from the Replace input and keeps the typed replacement", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderFindReplace(() => {});
+
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
+    const replace = screen.getByPlaceholderText("editor.replaceWith");
+    expect(replace).toHaveFocus();
+    await user.keyboard("dog");
+
+    await user.click(screen.getByRole("button", { name: "editor.hideReplace" }));
+
+    expect(screen.queryByPlaceholderText("editor.replaceWith")).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("editor.find")).toHaveFocus();
+    expect(useSearchSwitchesStore.getState().replaceOpen).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
+    expect(screen.getByPlaceholderText("editor.replaceWith")).toHaveValue("dog");
+    unmount();
+  });
+
+  it("keeps focus in the Find input when opened with the Replace row already expanded", async () => {
+    useSearchSwitchesStore.setState({ replaceOpen: true });
+    const { unmount } = renderFindReplace(() => {});
+
+    expect(screen.getByPlaceholderText("editor.replaceWith")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "editor.hideReplace" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    expect(screen.getByPlaceholderText("editor.find")).toHaveFocus();
+    unmount();
+  });
+
+  it("replaces all matches once the Replace row is expanded", async () => {
+    const user = userEvent.setup();
+    const { editor, unmount } = renderFindReplace(() => {}, "<p>cat sat cat</p>");
+
+    const find = screen.getByPlaceholderText("editor.find");
+    await user.click(find);
+    await user.keyboard("cat");
+    await waitFor(() => expect(document.querySelectorAll(".search-result")).toHaveLength(2));
+
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
+    expect(screen.getByPlaceholderText("editor.replaceWith")).toHaveFocus();
+    await user.keyboard("dog");
+    await user.click(screen.getByRole("button", { name: "editor.replaceAll" }));
+
+    await waitFor(() => expect(editor.getText()).toBe("dog sat dog"));
+    unmount();
+  });
+
+  it("sizes inputs from available panel width instead of fixed 224px, keeping every action", async () => {
+    const user = userEvent.setup();
     const onClose = vi.fn();
     renderFindReplace(onClose);
+    await user.click(screen.getByRole("button", { name: "editor.showReplace" }));
 
     const findInput = screen.getByPlaceholderText("editor.find");
     expect(findInput).not.toHaveClass("w-56");
