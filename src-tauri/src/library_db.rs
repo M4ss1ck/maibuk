@@ -120,11 +120,8 @@ async fn guard_connection(conn: &mut sqlx::SqliteConnection) -> Result<(), sqlx:
     let db = handle.as_raw_handle().as_ptr();
     unsafe {
         // SAFETY: db is a live open SQLite handle borrowed from the locked
-        let auth_rc = libsqlite3_sys::sqlite3_set_authorizer(
-            db,
-            Some(authorize),
-            std::ptr::null_mut(),
-        );
+        let auth_rc =
+            libsqlite3_sys::sqlite3_set_authorizer(db, Some(authorize), std::ptr::null_mut());
         if auth_rc != libsqlite3_sys::SQLITE_OK {
             return Err(sqlx::Error::Configuration(
                 "failed to install the Library SQLite authorizer".into(),
@@ -327,7 +324,10 @@ mod tests {
     use tauri::test::MockRuntime;
 
     fn temp_dir(name: &str) -> PathBuf {
-        std::env::temp_dir().join(format!("maibuk-library-db-test-{name}-{}", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "maibuk-library-db-test-{name}-{}",
+            std::process::id()
+        ))
     }
 
     fn build_app() -> tauri::App<MockRuntime> {
@@ -349,7 +349,9 @@ mod tests {
     }
 
     fn outside_is_empty(outside: &Path) -> bool {
-        std::fs::read_dir(outside).map(|mut d| d.next().is_none()).unwrap_or(false)
+        std::fs::read_dir(outside)
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(false)
     }
 
     #[test]
@@ -438,32 +440,43 @@ mod tests {
         let pool = installed_pool(app.handle());
         tauri::async_runtime::block_on(async {
             let direct = format!("ATTACH '{}' AS x", outside.join("x.db").display());
-            assert!(sqlx::query(sqlx::AssertSqlSafe(direct.as_str())).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(direct.as_str()))
+                .execute(&pool)
+                .await
+                .is_err());
 
             let bound_path = outside.join("p.db").to_string_lossy().to_string();
-            assert!(
-                sqlx::query("ATTACH ? AS x")
-                    .bind(bound_path)
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
+            assert!(sqlx::query("ATTACH ? AS x")
+                .bind(bound_path)
+                .execute(&pool)
+                .await
+                .is_err());
 
             let concat = format!("ATTACH '{}' || '.db' AS x", outside.join("c").display());
-            assert!(sqlx::query(sqlx::AssertSqlSafe(concat.as_str())).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(concat.as_str()))
+                .execute(&pool)
+                .await
+                .is_err());
 
-            let uri = format!("ATTACH 'file:{}?mode=rwc' AS x", outside.join("u.db").display());
-            assert!(sqlx::query(sqlx::AssertSqlSafe(uri.as_str())).execute(&pool).await.is_err());
-
-            assert!(
-                sqlx::query("ATTACH ':memory:' AS m")
-                    .execute(&pool)
-                    .await
-                    .is_err()
+            let uri = format!(
+                "ATTACH 'file:{}?mode=rwc' AS x",
+                outside.join("u.db").display()
             );
+            assert!(sqlx::query(sqlx::AssertSqlSafe(uri.as_str()))
+                .execute(&pool)
+                .await
+                .is_err());
+
+            assert!(sqlx::query("ATTACH ':memory:' AS m")
+                .execute(&pool)
+                .await
+                .is_err());
 
             let vacuum_into = format!("VACUUM INTO '{}'", outside.join("y.db").display());
-            assert!(sqlx::query(sqlx::AssertSqlSafe(vacuum_into.as_str())).execute(&pool).await.is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(vacuum_into.as_str()))
+                .execute(&pool)
+                .await
+                .is_err());
         });
         assert!(outside_is_empty(&outside));
         std::fs::remove_dir_all(&dir).unwrap();
@@ -627,24 +640,18 @@ mod tests {
             let mut second = pool.acquire().await.unwrap();
             let mut third = pool.acquire().await.unwrap();
             let attack = format!("ATTACH '{}' AS x", outside.join("x.db").display());
-            assert!(
-                sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
-                    .execute(&mut *first)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
-                    .execute(&mut *second)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
-                    .execute(&mut *third)
-                    .await
-                    .is_err()
-            );
+            assert!(sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
+                .execute(&mut *first)
+                .await
+                .is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
+                .execute(&mut *second)
+                .await
+                .is_err());
+            assert!(sqlx::query(sqlx::AssertSqlSafe(attack.as_str()))
+                .execute(&mut *third)
+                .await
+                .is_err());
         });
         assert!(outside_is_empty(&outside));
         std::fs::remove_dir_all(&dir).unwrap();
@@ -688,7 +695,9 @@ mod tests {
             r#"["DELETE FROM notes", {"sql": "INSERT INTO notes (title) VALUES (?)", "params": ["it's", 1, null, 2.5, true]}]"#,
         )
         .unwrap();
-        assert!(matches!(&statements[0], AtomicStatement::Plain(sql) if sql == "DELETE FROM notes"));
+        assert!(
+            matches!(&statements[0], AtomicStatement::Plain(sql) if sql == "DELETE FROM notes")
+        );
         match &statements[1] {
             AtomicStatement::Bound { sql, params } => {
                 assert_eq!(sql, "INSERT INTO notes (title) VALUES (?)");
@@ -950,7 +959,9 @@ mod tests {
                     .unwrap();
             }
             let statements: Vec<AtomicStatement> = (0..5000)
-                .map(|i| AtomicStatement::Plain(format!("INSERT INTO notes (title) VALUES ('bulk {i}')")))
+                .map(|i| {
+                    AtomicStatement::Plain(format!("INSERT INTO notes (title) VALUES ('bulk {i}')"))
+                })
                 .collect();
 
             let done = Arc::new(AtomicBool::new(false));
@@ -1073,42 +1084,32 @@ mod tests {
         let pool = installed_pool(app.handle());
         tauri::async_runtime::block_on(async {
             let target = outside.join("evil.db").display().to_string();
-            assert!(
-                sqlx::query(sqlx::AssertSqlSafe(format!("PRAGMA temp_store_directory = '{target}'")))
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query("PRAGMA writable_schema = ON")
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query("PRAGMA journal_mode = OFF")
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query("PRAGMA user_version = 7")
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query("PRAGMA foreign_keys = OFF")
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
-            assert!(
-                sqlx::query("PRAGMA page_size = 1024")
-                    .execute(&pool)
-                    .await
-                    .is_err()
-            );
+            assert!(sqlx::query(sqlx::AssertSqlSafe(format!(
+                "PRAGMA temp_store_directory = '{target}'"
+            )))
+            .execute(&pool)
+            .await
+            .is_err());
+            assert!(sqlx::query("PRAGMA writable_schema = ON")
+                .execute(&pool)
+                .await
+                .is_err());
+            assert!(sqlx::query("PRAGMA journal_mode = OFF")
+                .execute(&pool)
+                .await
+                .is_err());
+            assert!(sqlx::query("PRAGMA user_version = 7")
+                .execute(&pool)
+                .await
+                .is_err());
+            assert!(sqlx::query("PRAGMA foreign_keys = OFF")
+                .execute(&pool)
+                .await
+                .is_err());
+            assert!(sqlx::query("PRAGMA page_size = 1024")
+                .execute(&pool)
+                .await
+                .is_err());
             let foreign_keys: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
                 .fetch_one(&pool)
                 .await
@@ -1118,11 +1119,10 @@ mod tests {
         assert!(outside_is_empty(&outside));
         tauri::async_runtime::block_on(async {
             use sqlx::Connection as _;
-            let mut conn = sqlx::SqliteConnection::connect_with(&connect_options(
-                &library_db_path(&dir),
-            ))
-            .await
-            .unwrap();
+            let mut conn =
+                sqlx::SqliteConnection::connect_with(&connect_options(&library_db_path(&dir)))
+                    .await
+                    .unwrap();
             let version: i64 = sqlx::query_scalar("PRAGMA user_version")
                 .fetch_one(&mut conn)
                 .await

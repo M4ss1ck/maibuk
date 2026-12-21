@@ -1132,11 +1132,7 @@ mod tests {
                 "setContextMs": set_context_ms.map(round3),
                 "clips": clips,
             });
-            let stem = format!(
-                "phrases-{}{}",
-                run,
-                if realtime { ".realtime" } else { "" }
-            );
+            let stem = format!("phrases-{}{}", run, if realtime { ".realtime" } else { "" });
             let path = root.join("conformance").join(bias.file_name(&stem));
             write_trace(&path, &doc);
             println!(

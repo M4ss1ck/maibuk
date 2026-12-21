@@ -28,9 +28,15 @@ mod tests {
     #[test]
     fn override_replaces_the_endpoints() {
         let mut config = config_with_updater();
-        apply_endpoint_override(&mut config, Some("http://127.0.0.1:8123/latest.json".into()));
+        apply_endpoint_override(
+            &mut config,
+            Some("http://127.0.0.1:8123/latest.json".into()),
+        );
         let updater = &config.plugins.0["updater"];
-        assert_eq!(updater["endpoints"], serde_json::json!(["http://127.0.0.1:8123/latest.json"]));
+        assert_eq!(
+            updater["endpoints"],
+            serde_json::json!(["http://127.0.0.1:8123/latest.json"])
+        );
         assert_eq!(updater["dangerousInsecureTransportProtocol"], true);
         assert_eq!(updater["pubkey"], "k");
     }
