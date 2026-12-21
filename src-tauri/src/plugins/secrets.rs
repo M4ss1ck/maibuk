@@ -451,7 +451,10 @@ mod tests {
         secrets.delete("tracer", "missing").unwrap();
 
         assert_eq!(secrets.list_names("tracer").unwrap(), vec!["kept"]);
-        assert_eq!(secrets.read("tracer", "kept").unwrap().as_deref(), Some("value"));
+        assert_eq!(
+            secrets.read("tracer", "kept").unwrap().as_deref(),
+            Some("value")
+        );
     }
 
     #[test]
@@ -533,14 +536,20 @@ mod tests {
         let refused_index = secrets.list_names("tracer").unwrap_err();
         assert!(!refused_index.contains(value), "{refused_index}");
 
-        assert_eq!(secrets.read("tracer", "token").unwrap().as_deref(), Some(value));
+        assert_eq!(
+            secrets.read("tracer", "token").unwrap().as_deref(),
+            Some(value)
+        );
     }
 
     #[test]
     fn a_missing_store_answers_lists_reads_and_clears_as_empty() {
         let available = Available::from_store(None);
 
-        assert_eq!(available.list_names("tracer").unwrap(), Vec::<String>::new());
+        assert_eq!(
+            available.list_names("tracer").unwrap(),
+            Vec::<String>::new()
+        );
         assert_eq!(available.read("tracer", "token").unwrap(), None);
         assert!(available.clear_plugin("tracer").is_ok());
         assert!(available.clear_all().is_ok());
@@ -569,7 +578,10 @@ mod tests {
             Some("s3cr3t")
         );
         available.clear_plugin("tracer").unwrap();
-        assert_eq!(available.list_names("tracer").unwrap(), Vec::<String>::new());
+        assert_eq!(
+            available.list_names("tracer").unwrap(),
+            Vec::<String>::new()
+        );
         available.clear_all().unwrap();
     }
 
@@ -602,10 +614,15 @@ mod tests {
             plugin_id: plugin_id.clone(),
         };
 
-        secrets.set(&plugin_id, "alpha", "dummy-alpha-value").unwrap();
+        secrets
+            .set(&plugin_id, "alpha", "dummy-alpha-value")
+            .unwrap();
         secrets.set(&plugin_id, "beta", "dummy-beta-value").unwrap();
 
-        assert_eq!(secrets.list_names(&plugin_id).unwrap(), vec!["alpha", "beta"]);
+        assert_eq!(
+            secrets.list_names(&plugin_id).unwrap(),
+            vec!["alpha", "beta"]
+        );
         assert_eq!(
             secrets.read(&plugin_id, "alpha").unwrap().as_deref(),
             Some("dummy-alpha-value")
@@ -622,6 +639,9 @@ mod tests {
         secrets.clear_plugin(&plugin_id).unwrap();
 
         assert_eq!(secrets.read(&plugin_id, "beta").unwrap(), None);
-        assert_eq!(secrets.list_names(&plugin_id).unwrap(), Vec::<String>::new());
+        assert_eq!(
+            secrets.list_names(&plugin_id).unwrap(),
+            Vec::<String>::new()
+        );
     }
 }

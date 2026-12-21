@@ -135,7 +135,10 @@ mod tests {
         for event in fixture["events"].as_array().unwrap() {
             assert_eq!(&roundtrip::<DictationEvent>(event), event);
         }
-        assert_eq!(roundtrip::<DictationError>(&fixture["error"]), fixture["error"]);
+        assert_eq!(
+            roundtrip::<DictationError>(&fixture["error"]),
+            fixture["error"]
+        );
     }
 
     #[test]
@@ -153,6 +156,9 @@ mod tests {
             },
             HostMessage::Stopped,
         ];
-        assert_eq!(serde_json::to_value(msgs).unwrap(), fixture()["hostMessages"]);
+        assert_eq!(
+            serde_json::to_value(msgs).unwrap(),
+            fixture()["hostMessages"]
+        );
     }
 }

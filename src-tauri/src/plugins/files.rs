@@ -1127,21 +1127,19 @@ pub mod android {
         offset: u64,
         length: u32,
     ) -> Result<tauri::ipc::Response, String> {
-        let bytes = tauri::async_runtime::spawn_blocking(
-            move || -> Result<Vec<u8>, String> {
-                use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
+        let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
+            use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
-                let grants = app.state::<GrantStore>();
-                grants.read_range_with(&plugin_id, &grant, offset, length, |uri| {
-                    let url = tauri::Url::parse(uri).map_err(|error| {
-                        std::io::Error::new(std::io::ErrorKind::InvalidInput, error)
-                    })?;
-                    let mut options = OpenOptions::new();
-                    options.read(true);
-                    app.fs().open(FilePath::Url(url), options)
-                })
-            },
-        )
+            let grants = app.state::<GrantStore>();
+            grants.read_range_with(&plugin_id, &grant, offset, length, |uri| {
+                let url = tauri::Url::parse(uri).map_err(|error| {
+                    std::io::Error::new(std::io::ErrorKind::InvalidInput, error)
+                })?;
+                let mut options = OpenOptions::new();
+                options.read(true);
+                app.fs().open(FilePath::Url(url), options)
+            })
+        })
         .await
         .map_err(|_| internal_error("the read stopped"))??;
         Ok(tauri::ipc::Response::new(bytes))

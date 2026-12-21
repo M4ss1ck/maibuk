@@ -721,7 +721,10 @@ mod tests {
 
         for name in ["..", "a/b", ".hidden"] {
             let error = stage_from_assets(|_| None, name, &staging).unwrap_err();
-            assert!(error.contains("PLUGIN_FOLDER_INVALID_NAME"), "{name}: {error}");
+            assert!(
+                error.contains("PLUGIN_FOLDER_INVALID_NAME"),
+                "{name}: {error}"
+            );
         }
         std::fs::remove_dir_all(&staging).unwrap();
     }
@@ -768,7 +771,10 @@ mod tests {
             let error =
                 stage_from_assets(|key| files.get(key).cloned(), "tracer", &staging).unwrap_err();
 
-            assert!(error.contains("PLUGIN_BUILT_IN_UNSAFE_PATH"), "{path}: {error}");
+            assert!(
+                error.contains("PLUGIN_BUILT_IN_UNSAFE_PATH"),
+                "{path}: {error}"
+            );
             assert!(!parent.join("evil.txt").exists());
             std::fs::remove_dir_all(&parent).unwrap();
         }
