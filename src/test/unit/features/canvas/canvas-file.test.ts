@@ -323,6 +323,12 @@ describe("canvas file", () => {
     expect(() => serializeCanvasFile("T", { schemaVersion: 1.5, nodes: [], edges: [] })).toThrow();
   });
 
+  it("throws instead of exporting a file that Import would refuse as damaged", () => {
+    const node = { id: "twin", kind: "text", position: { x: 0, y: 0 }, html: "<p>a</p>" };
+    const doc = { schemaVersion: 7, nodes: [node, node], edges: [], strokes: [] };
+    expect(() => serializeCanvasFile("T", doc)).toThrow();
+  });
+
   it.each([
     "nodes",
     "edges",

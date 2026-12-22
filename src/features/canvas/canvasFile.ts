@@ -62,11 +62,13 @@ function importableDocBody(doc: unknown): Omit<CanvasDoc, "viewport"> {
 }
 
 export function serializeCanvasFile(title: string, doc: unknown): string {
-  const body =
-    isRecord(doc) && isNewerVersion(doc.schemaVersion)
-      ? withoutViewport(doc)
-      : importableDocBody(doc);
-  return JSON.stringify({ format: CANVAS_FILE_FORMAT, title, doc: body });
+  const newer = isRecord(doc) && isNewerVersion(doc.schemaVersion);
+  const body = newer ? withoutViewport(doc) : importableDocBody(doc);
+  const text = JSON.stringify({ format: CANVAS_FILE_FORMAT, title, doc: body });
+  if (!newer && !parseCanvasFile(text).ok) {
+    throw new Error("Canvas File would not import again");
+  }
+  return text;
 }
 
 function nodeKind(node: unknown): CanvasFileItemKind {
