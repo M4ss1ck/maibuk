@@ -192,7 +192,8 @@ export function laneExitCode(summaries: PlatformSummary[]): ExitCode {
   if (summaries.length === 0) return 2;
   return summaries.reduce<ExitCode>((worst, summary) => {
     const { exitCode } = summary.outcome;
-    return exitCode > worst ? exitCode : worst;
+    if (exitCode > worst) return exitCode;
+    return worst;
   }, 0);
 }
 
