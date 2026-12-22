@@ -4,7 +4,7 @@ import { runPaletteCommand } from "../support/palette";
 import { expect, test } from "../support/test";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
-const items = (page: Page): Locator => editor(page).getByRole("listitem");
+const items = (page: Page): Locator => editor(page).getByRole("listitem").locator("> div");
 const editorOptions = (page: Page) => page.getByRole("menu", { name: "Editor options" });
 
 async function openEphemeral(page: Page) {

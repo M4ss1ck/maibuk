@@ -148,7 +148,7 @@ Governs: `src/components/editor/SelectionToolbar.tsx`
 
 ### Moving focus into the selection toolbar reads the DOM selection first
 
-In src/components/editor/SelectionToolbar.tsx, focusFirstControl calls readDomSelection before focusing a control. The focus Command runs in the capture phase, before DomSelectionSync's keydown flush, so the last Shift+Arrow step may still be unread by ProseMirror. Skipping the read keeps a selection one step short once focus leaves the text.
+In src/components/editor/SelectionToolbar.tsx, focusFirstControl calls readDomSelection before focusing a control. The focus Command runs in the capture phase, before ProseMirror's keydown flush, so the last Shift+Arrow step may still be unread by ProseMirror. Skipping the read keeps a selection one step short once focus leaves the text.
 
 Governs: `src/components/editor/SelectionToolbar.tsx`
 
@@ -236,15 +236,15 @@ CustomCode in src/components/editor/extensions/CustomCode.ts extends TipTap's Co
 
 Governs: `src/components/editor/extensions/CustomCode.ts`
 
-### DomSelectionSync reaches ProseMirror's private domObserver and input.lastFocus
+### The DOM selection helpers reach ProseMirror's private domObserver and input.lastFocus
 
 readDomSelection and keepCaretAfterFocus in src/components/editor/extensions/DomSelectionSync.ts cast the EditorView to reach view.domObserver.flush and view.input.lastFocus, which ProseMirror does not expose. flush applies ProseMirror's own reading of a pending DOM selection, node views and node selections included. Zeroing lastFocus switches off ProseMirror's repair that, for 200 ms after a focus event, reads a caret at the document start as the browser resetting it and puts the old caret back, which undid a Home pressed in that window. No public API does either; a prosemirror-view upgrade that renames these fields silently disables both, so its tests must keep covering a pending caret move and Home right after focus.
 
 Governs: `src/components/editor/extensions/DomSelectionSync.ts`
 
-### DomSelectionSync flushes the DOM selection from a keydown DOM handler at top priority, not from handleKeyDown
+### ProseMirror, not a Maibuk plugin, reads the DOM selection on keydown
 
-DomSelectionSync in src/components/editor/extensions/DomSelectionSync.ts reads the pending DOM selection into editor state on every non-passive keydown, because ProseMirror only reads a caret move on selectionchange, a moment after the DOM changed, so a fast Backspace, Enter, or shortcut acted on the old caret. It runs as a handleDOMEvents keydown handler with priority 10000 because ProseMirror calls the editor's own editorProps.handleKeyDown before any plugin's, and the Book Editor's Escape there moves focus away before a handleKeyDown plugin would run. Moving it into handleKeyDown or lowering its priority loses the last selection step before Escape.
+Since prosemirror-view 1.43 the editor flushes a pending DOM selection on every keydown before any key binding or editorProps.handleKeyDown runs, so the DomSelectionSync keydown plugin that did this was removed. src/test/unit/components/editor/DomSelectionSync.test.ts keeps the guard: a fast Backspace, Enter, shortcut, or Escape must act on the caret the DOM shows. One difference is accepted: ProseMirror skips the flush for keyCode 229 (an IME composition key), which the old plugin did not; this is untested on real Android and Apple input methods. readDomSelection stays for readers that run before ProseMirror's flush.
 
 Governs: `src/components/editor/extensions/DomSelectionSync.ts`
 

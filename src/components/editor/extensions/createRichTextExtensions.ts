@@ -35,7 +35,6 @@ import { WritingQuotes } from "@/components/editor/extensions/WritingQuotes";
 import { OpeningMarks } from "@/components/editor/extensions/OpeningMarks";
 import { ShortcutOverrides } from "@/components/editor/extensions/ShortcutOverrides";
 import { Dictation } from "@/components/editor/extensions/Dictation";
-import { DomSelectionSync } from "@/components/editor/extensions/DomSelectionSync";
 import type { WritingLanguage } from "@/lib/writing-language";
 
 export interface RichTextExtensionsOptions {
@@ -60,7 +59,6 @@ export function createRichTextExtensions({
   nameHeadingsOnOpen = true,
 }: RichTextExtensionsOptions = {}): Extensions {
   return [
-    DomSelectionSync,
     ShortcutOverrides,
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },

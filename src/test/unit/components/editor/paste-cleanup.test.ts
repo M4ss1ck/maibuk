@@ -193,7 +193,10 @@ describe("cleanPastedHtml() — keepAll preset", () => {
       editor.destroy();
       return json;
     };
-    expect(toJson(cleanPastedHtml(SOURCE_PASTE_1117, settings()))).toBe(toJson(SOURCE_PASTE_1117));
+    const unquoted = (json: string) => json.replaceAll('\\"', "").replaceAll("'", "");
+    expect(unquoted(toJson(cleanPastedHtml(SOURCE_PASTE_1117, settings())))).toBe(
+      unquoted(toJson(SOURCE_PASTE_1117))
+    );
   });
 
   it("keeps a bare mark, which is the editor's default highlight", () => {

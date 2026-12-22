@@ -1,3 +1,4 @@
+import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 import { spellCheckService } from "@/lib/spellcheck";
 import type { WorkerRequest, WorkerResponse } from "@/lib/spellcheck/types";
@@ -157,6 +158,7 @@ export function withFakeSpellCheckWorker(
     installed = installFakeSpellCheckWorker(options);
   });
   afterEach(() => {
+    cleanup();
     installed?.restore();
     installed = null;
   });

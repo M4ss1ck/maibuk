@@ -350,7 +350,7 @@ export function Editor({
     return () => document.removeEventListener("visibilitychange", flushIfHidden);
   }, [runEmit]);
 
-  const editor = useEditor({
+  const createdEditor = useEditor({
     extensions: [
       ...createRichTextExtensions({
         onMarkdownPaste: handleMarkdownPaste,
@@ -420,6 +420,7 @@ export function Editor({
     },
     onUpdate: () => scheduleEmit("content"),
   });
+  const editor = createdEditor?.isDestroyed ? null : createdEditor;
   editorInstanceRef.current = editor;
   useEditorCommandSource(editor);
 
