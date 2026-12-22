@@ -47,6 +47,9 @@ test.describe("Sign in to a Sync Account @wf:sync-sign-in", () => {
     const dialog = authDialog(page);
     await expect(dialog.getByText("Failed to authenticate.")).toBeVisible();
     await expect(dialog).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     await expect(syncSection(page).getByText("Not logged in")).toBeVisible();
   });
 

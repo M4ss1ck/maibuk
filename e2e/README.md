@@ -382,7 +382,8 @@ deletes the directory.
 **Fixtures** (`support/sync.ts`). Every test gets a fresh Sync Account,
 deleted afterwards, with a random password and Passphrase; nothing in the lane
 prints them, a token, or note content. `openDevice()` opens another device: a
-new browser context, hermetic and seeded like `page`. "Sync automatically" is
+new browser context, hermetic and seeded like `page` (on WebKit, a persistent
+one on its own temporary profile, so its Library survives a reload). "Sync automatically" is
 off on every device unless a spec sets `test.use({ autoSync: true })`, so an
 idle run cannot race the step under test. The keyboard helpers sign in, enter
 the Passphrase, run Sync from Settings, pick a Scope or Direction, and read

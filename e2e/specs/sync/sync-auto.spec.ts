@@ -64,7 +64,8 @@ test.describe("Auto Sync after an edit @wf:sync-auto", () => {
     await page.clock.install();
     await signInAndSync(page, syncUrl, account, `Pushed book ${TITLE}`);
     const toggle = syncSection(page).getByRole("switch", { name: "Sync automatically" });
-    await tabTo(page, toggle, { max: 40, backwards: true });
+    await openSettings(page);
+    await tabTo(page, toggle, { max: 80 });
     await page.keyboard.press("Space");
     await expect(toggle).not.toBeChecked();
 
@@ -89,6 +90,7 @@ test.describe("Auto Sync after an edit @wf:sync-auto", () => {
     const deviceB = await openDevice();
     await deviceB.clock.install();
     await signInAndSync(deviceB, syncUrl, account, pulled);
+    await openFirstBook(deviceB, TITLE, STORM);
 
     await openFirstBook(page, TITLE, STORM);
     await appendAndSave(page, " A's line.");
@@ -96,19 +98,23 @@ test.describe("Auto Sync after an edit @wf:sync-auto", () => {
     const panelA = await openStatusPanel(page);
     await expect(logEntries(panelA).filter({ hasText: `Pushed book ${TITLE}` })).toHaveCount(1);
 
-    await openFirstBook(deviceB, TITLE, STORM);
     await appendAndSave(deviceB, " B's line.");
     await deviceB.clock.fastForward(QUIET_MS);
     const panelB = await openStatusPanel(deviceB);
     await expect(
       logEntries(panelB).filter({ hasText: "run a manual sync to choose" }).first()
     ).toBeVisible();
-    await expect(deviceB.getByRole("dialog", { name: "Sync Conflict" })).toHaveCount(0);
+    const conflict = deviceB.getByRole("alertdialog", { name: "Sync Conflict" });
+    await expect(conflict).toHaveCount(0);
 
     await deviceB.keyboard.press("Escape");
     await openSettings(deviceB);
+    await expect(
+      logEntries(syncSection(deviceB)).filter({ hasText: "run a manual sync to choose" })
+    ).toHaveCount(1);
+    await expect(syncButton(deviceB)).toHaveText("Sync", { timeout: 20_000 });
     await tabTo(deviceB, syncButton(deviceB), { max: 80 });
     await deviceB.keyboard.press("Enter");
-    await expect(deviceB.getByRole("dialog", { name: "Sync Conflict" })).toContainText(TITLE);
+    await expect(conflict).toContainText(TITLE);
   });
 });

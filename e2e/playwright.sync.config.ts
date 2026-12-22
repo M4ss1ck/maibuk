@@ -5,7 +5,7 @@ import { shared } from "./shared";
 
 const OUTPUT = resolve(import.meta.dirname, ".output/sync");
 
-export default defineConfig({
+export default defineConfig<{ persistentContext: boolean }>({
   testDir: "./specs/sync",
   outputDir: resolve(OUTPUT, "test-results"),
   globalSetup: "./support/global-setup.ts",
@@ -24,6 +24,9 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], ...shared } },
-    { name: "webkit", use: { ...devices["Desktop Safari"], ...shared } },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"], ...shared, persistentContext: true },
+    },
   ],
 });

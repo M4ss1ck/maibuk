@@ -5060,7 +5060,7 @@ export const ROWS: MatrixRow[] = [
     edges: [
       "Keep Local & Push: B's text wins and A pulls it",
       "Use Remote & Pull: B gets A's text",
-      "Escape cancels: nothing changes on either device",
+      "Escape keeps the dialog open; Cancel changes nothing on either device",
     ],
     terms: ["Conflict"],
     shortcuts: [],

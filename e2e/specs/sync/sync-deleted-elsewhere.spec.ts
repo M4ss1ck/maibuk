@@ -4,6 +4,7 @@ import { SEED_BOOK, SEED_CHAPTERS } from "../../support/seed/names";
 import {
   appendAndSave,
   bookCard,
+  countObjectsRequests,
   deleteOpenBook,
   expect,
   logEntries,
@@ -58,6 +59,7 @@ async function deleteOnA(
   await expect(
     syncSection(page).getByText("Deletions made on this device", { exact: true })
   ).toHaveCount(0);
+  await expect(syncButton(page)).toHaveText("Sync", { timeout: 20_000 });
   return deviceB;
 }
 
@@ -121,7 +123,7 @@ test.describe("Deleted Elsewhere and the Deletion Review @wf:sync-deleted-elsewh
     await openSettings(deviceB);
     await tabTo(deviceB, syncButton(deviceB), { max: 80 });
     await deviceB.keyboard.press("Enter");
-    const dialog = deviceB.getByRole("dialog", { name: "Deleted on Another Device" });
+    const dialog = deviceB.getByRole("alertdialog", { name: "Deleted on Another Device" });
     await expect(dialog).toContainText(TITLE);
     await tabTo(deviceB, dialog.getByRole("button", { name: "Keep & Push", exact: true }), {
       max: 10,
@@ -145,7 +147,11 @@ test.describe("Deleted Elsewhere and the Deletion Review @wf:sync-deleted-elsewh
     openDevice,
   }) => {
     await deleteOnA(page, syncUrl, account, openDevice);
+    await openSettings(page);
+    const requests = countObjectsRequests(page, syncUrl);
     await syncFromSettings(page);
+    await expect.poll(requests).toBeGreaterThan(0);
+    await expect(syncButton(page)).toHaveText("Sync", { timeout: 20_000 });
     await expect(logEntries(syncSection(page)).filter({ hasText: /^Pulled/ })).toHaveCount(0);
     await openHome(page);
     await expect(bookCard(page, TITLE)).toHaveCount(0);
