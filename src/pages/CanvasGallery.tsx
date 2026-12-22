@@ -25,9 +25,17 @@ export function CanvasGallery() {
   const search = useSettingsStore((state) => state.canvasSearch);
   const setSearch = useSettingsStore((state) => state.setCanvasSearch);
 
+  const mounted = useRef(false);
   const importing = useRef(false);
   const [isImporting, setIsImporting] = useState(false);
   const [canvasAwaitingWidgetNotice, setCanvasAwaitingWidgetNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     void loadCanvases();
@@ -56,9 +64,10 @@ export function CanvasGallery() {
     importing.current = true;
     setIsImporting(true);
     const outcome = await importCanvasFile(createCanvas);
+    if (outcome.status === "refused") toast.error(t(`canvas.importRefused.${outcome.reason}`));
+    if (!mounted.current) return;
     importing.current = false;
     setIsImporting(false);
-    if (outcome.status === "refused") toast.error(t(`canvas.importRefused.${outcome.reason}`));
     if (outcome.status !== "created") return;
     if (outcome.hasWidgets && !useSettingsStore.getState().widgetRiskNoticeDismissed) {
       setCanvasAwaitingWidgetNotice(outcome.id);

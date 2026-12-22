@@ -150,6 +150,25 @@ describe("CanvasGallery Import by keyboard", () => {
     expect(importMock).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves the author where they went when the Gallery closes before the import ends", async () => {
+    let finish!: (outcome: { status: "created"; id: string; hasWidgets: boolean }) => void;
+    importMock.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const user = userEvent.setup();
+    const { unmount } = render(<CanvasGallery />);
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(importMock).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await act(async () => finish({ status: "created", id: "c9", hasWidgets: false }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it("runs from its Command", async () => {
     render(<CanvasGallery />);
 
