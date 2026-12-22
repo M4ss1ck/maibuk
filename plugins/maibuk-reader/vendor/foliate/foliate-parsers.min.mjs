@@ -2283,30 +2283,30 @@ var Yn = /* @__PURE__ */ st(at, 9, 1), Zn = /* @__PURE__ */ st(Se, 5, 1), Et = f
   // determined by compression function
   "no callback",
   "invalid UTF-8 data",
-  "extra field too long",
+  "invalid extra field",
   "date not in range 1980-2099",
   "filename too long",
   "stream finishing",
-  "invalid zip data"
+  "invalid zip data",
   // determined by unknown compression method
+  "comment too long"
 ], X = function(n, t, e) {
   var s = new Error(t || ts[n]);
   if (s.code = n, Error.captureStackTrace && Error.captureStackTrace(s, X), !e)
     throw s;
   return s;
 }, es = function(n, t, e, s) {
-  var r = n.length, i = s ? s.length : 0;
-  if (!r || t.f && !t.l)
-    return e || new $(0);
-  var o = !e, a = o || t.i != 2, u = t.i;
-  o && (e = new $(r * 3));
-  var h = function(Pt) {
+  var r = n.length, i = s ? s.length : 0, o = r * 8, a = !e, u = t.i, h = a || u != 2, l = t.f || 0, c = t.p || 0, f = t.b || 0, d = t.l, p = t.d, g = t.m, y = t.n;
+  if (!r || l && !d)
+    return a ? new $(0) : e.subarray(0, t.b || 0);
+  a && (e = new $(r * 3));
+  var b = function(Pt) {
     var Xt = e.length;
     if (Pt > Xt) {
       var jt = new $(Math.max(Xt * 2, Pt));
       jt.set(e), e = jt;
     }
-  }, l = t.f || 0, c = t.p || 0, f = t.b || 0, d = t.l, p = t.d, g = t.m, y = t.n, b = r * 8;
+  };
   do {
     if (!d) {
       l = P(n, c, 1);
@@ -2339,22 +2339,22 @@ var Yn = /* @__PURE__ */ st(at, 9, 1), Zn = /* @__PURE__ */ st(Se, 5, 1), Et = f
       else {
         var S = Jn(c) + 4, E = n[S - 4] | n[S - 3] << 8, L = S + E;
         if (L > r) {
-          u && X(0);
+          X(0);
           break;
         }
-        a && h(f + E), e.set(n.subarray(S, L), f), t.b = f += E, t.p = c = L * 8, t.f = l;
+        h && b(f + E), e.set(n.subarray(S, Math.min(L, S + e.length - f)), f), t.b = f += E, t.p = c = L * 8, t.f = l;
         continue;
       }
-      if (c > b) {
-        u && X(0);
+      if (c > o) {
+        X(0);
         break;
       }
     }
-    a && h(f + 131072);
+    h && b(f + 131072);
     for (var Ee = (1 << g) - 1, Ae = (1 << y) - 1, bt = c; ; bt = c) {
       var B = d[At(n, c) & Ee], Z = B >> 4;
-      if (c += B & 15, c > b) {
-        u && X(0);
+      if (c += B & 15, c > o) {
+        X(0);
         break;
       }
       if (B || X(2), Z < 256)
@@ -2375,11 +2375,11 @@ var Yn = /* @__PURE__ */ st(at, 9, 1), Zn = /* @__PURE__ */ st(Se, 5, 1), Et = f
           var et = be[vt];
           G += At(n, c) & (1 << et) - 1, c += et;
         }
-        if (c > b) {
-          u && X(0);
+        if (c > o) {
+          X(0);
           break;
         }
-        a && h(f + 131072);
+        h && b(f + 131072);
         var Ft = f + Dt;
         if (f < G) {
           var Ht = i - G, Te = Math.min(G, Ft);
@@ -2391,8 +2391,8 @@ var Yn = /* @__PURE__ */ st(at, 9, 1), Zn = /* @__PURE__ */ st(Se, 5, 1), Et = f
       }
     }
     t.l = d, t.p = bt, t.b = f, t.f = l, d && (l = 1, t.m = g, t.d = p, t.n = y);
-  } while (!l);
-  return f != e.length && o ? Qn(e, 0, f) : e.subarray(0, f);
+  } while (!l && (h || f < e.length));
+  return f != e.length && a ? Qn(e, 0, f) : e.subarray(0, f);
 }, ns = /* @__PURE__ */ new $(0), ss = function(n, t) {
   return ((n[0] & 15) != 8 || n[0] >> 4 > 7 || (n[0] << 8 | n[1]) % 31) && X(6, "invalid zlib data"), (n[1] >> 5 & 1) == +!t && X(6, "invalid zlib data: " + (n[1] & 32 ? "need" : "unexpected") + " dictionary"), (n[1] >> 3 & 4) + 2;
 };
