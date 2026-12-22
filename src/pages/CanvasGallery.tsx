@@ -1,12 +1,14 @@
-import { useEffect, useMemo } from "react";
-import { Network, Plus, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FileUp, Network, Plus, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { CanvasCard } from "@/components/canvas/CanvasCard";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toast";
-import { exportStoredCanvasFile } from "@/features/canvas/canvasFileTransfer";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { exportStoredCanvasFile, importCanvasFile } from "@/features/canvas/canvasFileTransfer";
+import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -22,6 +24,10 @@ export function CanvasGallery() {
   const updateCanvas = useCanvasStore((state) => state.updateCanvas);
   const search = useSettingsStore((state) => state.canvasSearch);
   const setSearch = useSettingsStore((state) => state.setCanvasSearch);
+
+  const importing = useRef(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [canvasAwaitingWidgetNotice, setCanvasAwaitingWidgetNotice] = useState<string | null>(null);
 
   useEffect(() => {
     void loadCanvases();
@@ -45,7 +51,31 @@ export function CanvasGallery() {
     navigate(`/canvas/${canvas.id}`);
   };
 
-  useShortcuts([{ id: "canvas.newCanvas", onTrigger: () => void handleCreate() }]);
+  const handleImport = async () => {
+    if (importing.current) return;
+    importing.current = true;
+    setIsImporting(true);
+    const outcome = await importCanvasFile(createCanvas);
+    importing.current = false;
+    setIsImporting(false);
+    if (outcome.status === "refused") toast.error(t(`canvas.importRefused.${outcome.reason}`));
+    if (outcome.status !== "created") return;
+    if (outcome.hasWidgets && !useSettingsStore.getState().widgetRiskNoticeDismissed) {
+      setCanvasAwaitingWidgetNotice(outcome.id);
+    } else {
+      navigate(`/canvas/${outcome.id}`);
+    }
+  };
+
+  const openCanvasAfterWidgetNotice = () => {
+    setCanvasAwaitingWidgetNotice(null);
+    navigate(`/canvas/${canvasAwaitingWidgetNotice}`);
+  };
+
+  useShortcuts([
+    { id: "canvas.newCanvas", onTrigger: () => void handleCreate() },
+    { id: "canvas.importCanvas", onTrigger: () => void handleImport() },
+  ]);
 
   return (
     <div className="@container h-full overflow-auto p-4 sm:p-8">
@@ -61,10 +91,31 @@ export function CanvasGallery() {
               </p>
             )}
           </div>
-          <Button onClick={() => void handleCreate()} data-tutorial="canvas-gallery.new">
-            <Plus className="size-5" aria-hidden="true" />
-            {t("canvas.newCanvas")}
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Tooltip content={t("canvas.importCanvas")}>
+              <Button
+                variant="secondary"
+                onClick={() => void handleImport()}
+                className={isImporting ? "cursor-progress opacity-50" : ""}
+                aria-disabled={isImporting || undefined}
+                aria-label={t("canvas.importCanvas")}
+                data-tutorial="canvas-gallery.import"
+              >
+                <FileUp className="size-5" aria-hidden="true" />
+                <span className="hidden @lg:inline">{t("canvas.importCanvas")}</span>
+              </Button>
+            </Tooltip>
+            <Tooltip content={t("canvas.newCanvas")}>
+              <Button
+                onClick={() => void handleCreate()}
+                aria-label={t("canvas.newCanvas")}
+                data-tutorial="canvas-gallery.new"
+              >
+                <Plus className="size-5" aria-hidden="true" />
+                <span className="hidden @lg:inline">{t("canvas.newCanvas")}</span>
+              </Button>
+            </Tooltip>
+          </div>
         </div>
 
         {canvases.length > 0 && (
@@ -126,6 +177,11 @@ export function CanvasGallery() {
           )}
         </GridList>
       )}
+
+      <WidgetRiskNotice
+        isOpen={canvasAwaitingWidgetNotice !== null}
+        onClose={openCanvasAfterWidgetNotice}
+      />
     </div>
   );
 }

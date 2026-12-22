@@ -41,6 +41,7 @@ vi.mock("@/features/canvas/store", () => ({
 
 vi.mock("@/features/canvas/canvasFileTransfer", () => ({
   exportStoredCanvasFile: vi.fn(),
+  importCanvasFile: vi.fn(),
 }));
 
 vi.mock("@/components/ui/Toast", () => ({

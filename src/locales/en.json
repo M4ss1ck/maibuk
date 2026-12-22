@@ -474,6 +474,14 @@
     "exportCanvas": "Export canvas",
     "exportSuccess": "Canvas exported",
     "exportFailed": "The canvas couldn't be exported",
+    "importCanvas": "Import canvas",
+    "importRefused": {
+      "not-json": "This file can't be read as a Canvas File. Choose a .canvas.json file exported from Maibuk.",
+      "not-canvas-file": "This isn't a Canvas File. Choose a .canvas.json file exported from Maibuk.",
+      "newer-version": "This Canvas File comes from a newer version of Maibuk. Update Maibuk to import it.",
+      "damaged": "This Canvas File is damaged, so nothing was imported.",
+      "failed": "The canvas couldn't be imported"
+    },
     "unpinCanvas": "Unpin canvas",
     "edgeLabel": "Connection label",
     "directedEdge": "Directed connection",
@@ -2285,6 +2293,10 @@
         "new": {
           "title": "New Canvas",
           "body": "Start a blank Canvas here."
+        },
+        "import": {
+          "title": "Import a Canvas",
+          "body": "Bring in a Canvas File, a whole Canvas saved with Export. It always becomes a new Canvas."
         }
       },
       "canvas": {

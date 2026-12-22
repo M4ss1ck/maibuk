@@ -3,7 +3,7 @@ import {
   serializeCanvasFile,
   type CanvasFileRefusal,
 } from "@/features/canvas/canvasFile";
-import type { CanvasDoc } from "@/features/canvas/types";
+import type { CanvasDoc, CreateCanvasInput } from "@/features/canvas/types";
 import { readStoredCanvasForExport } from "@/features/canvas/write";
 import { errorFields, recordDiagnostic } from "@/features/diagnostics";
 import type { CanvasFileDiagnosticEvent } from "@/features/diagnostics/types";
@@ -12,10 +12,17 @@ import { IS_WEB, getDialog, getFileSystem, getWebDialog } from "@/lib/platform";
 
 export type CanvasFileExportOutcome = "saved" | "cancelled" | "failed";
 
-export type CanvasFileImportOutcome =
-  | { status: "imported"; title: string; doc: CanvasDoc }
+type NothingImported =
   | { status: "cancelled" }
   | { status: "refused"; reason: CanvasFileRefusal["reason"] | "failed" };
+
+export type CanvasFilePickOutcome =
+  | { status: "picked"; title: string; doc: CanvasDoc }
+  | NothingImported;
+
+export type CanvasFileImportOutcome =
+  | { status: "created"; id: string; hasWidgets: boolean }
+  | NothingImported;
 
 const JSON_FILTER = { name: "JSON", extensions: ["json"] };
 const CANVAS_FILE_EXTENSION = "canvas.json";
@@ -70,7 +77,7 @@ async function readPickedBytes(): Promise<Uint8Array | null> {
   return (await getFileSystem()).readFile(path);
 }
 
-export async function pickCanvasFile(): Promise<CanvasFileImportOutcome> {
+export async function pickCanvasFile(): Promise<CanvasFilePickOutcome> {
   let bytes: Uint8Array | null;
   try {
     bytes = await readPickedBytes();
@@ -91,5 +98,23 @@ export async function pickCanvasFile(): Promise<CanvasFileImportOutcome> {
     });
     return { status: "refused", reason: parsed.reason };
   }
-  return { status: "imported", title: parsed.title, doc: parsed.doc };
+  return { status: "picked", title: parsed.title, doc: parsed.doc };
+}
+
+export async function importCanvasFile(
+  createCanvas: (input: CreateCanvasInput) => Promise<{ id: string }>
+): Promise<CanvasFileImportOutcome> {
+  const picked = await pickCanvasFile();
+  if (picked.status !== "picked") return picked;
+  try {
+    const { id } = await createCanvas({ title: picked.title, doc: picked.doc });
+    return {
+      status: "created",
+      id,
+      hasWidgets: picked.doc.nodes.some((node) => node.kind === "widget"),
+    };
+  } catch (error) {
+    recordCanvasFile({ operation: "import", reason: "failed", ...errorFields(error) });
+    return { status: "refused", reason: "failed" };
+  }
 }

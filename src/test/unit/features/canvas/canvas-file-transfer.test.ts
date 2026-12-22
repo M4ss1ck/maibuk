@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   exportCanvasFile,
   exportStoredCanvasFile,
+  importCanvasFile,
   pickCanvasFile,
 } from "@/features/canvas/canvasFileTransfer";
 import { createDefaultCanvasDoc, type CanvasDoc } from "@/features/canvas/types";
+import { WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import type { DiagnosticEvent } from "@/features/diagnostics/types";
 
 const platform = vi.hoisted(() => ({
@@ -85,6 +87,10 @@ function withBom(bytes: Uint8Array): Uint8Array {
 
 function encode(text: string): Uint8Array {
   return new TextEncoder().encode(text);
+}
+
+function pickWeb(bytes: Uint8Array): void {
+  platform.webDialog.openWithData.mockResolvedValue({ name: FILE_NAME, data: bytes });
 }
 
 function recordedEvents(): DiagnosticEvent[] {
@@ -227,10 +233,6 @@ describe("exportStoredCanvasFile", () => {
 });
 
 describe("pickCanvasFile", () => {
-  function pickWeb(bytes: Uint8Array): void {
-    platform.webDialog.openWithData.mockResolvedValue({ name: FILE_NAME, data: bytes });
-  }
-
   it("reports cancelled on web without recording", async () => {
     await expect(pickCanvasFile()).resolves.toEqual({ status: "cancelled" });
     expect(recordedEvents()).toEqual([]);
@@ -255,7 +257,7 @@ describe("pickCanvasFile", () => {
     const outcome = await pickCanvasFile();
 
     expect(platform.fs.readFile).toHaveBeenCalledWith("/home/user/plan.canvas.json");
-    expect(outcome).toEqual({ status: "imported", title: TITLE, doc: sampleDoc() });
+    expect(outcome).toEqual({ status: "picked", title: TITLE, doc: sampleDoc() });
     expect(recordedEvents()).toEqual([]);
   });
 
@@ -373,7 +375,7 @@ describe("pickCanvasFile", () => {
     pickWeb(withBom(encode(json)));
 
     await expect(pickCanvasFile()).resolves.toEqual({
-      status: "imported",
+      status: "picked",
       title: TITLE,
       doc: sampleDoc(),
     });
@@ -384,7 +386,7 @@ describe("pickCanvasFile", () => {
     pickWeb(lastSavedBytes());
 
     await expect(pickCanvasFile()).resolves.toEqual({
-      status: "imported",
+      status: "picked",
       title: TITLE,
       doc: sampleDoc(),
     });
@@ -404,5 +406,80 @@ describe("pickCanvasFile", () => {
       expect(serialized).not.toContain("secret-zebra");
       expect(serialized).not.toContain(FILE_NAME);
     }
+  });
+});
+
+describe("importCanvasFile", () => {
+  const create = vi.fn<(input: { title?: string; doc?: CanvasDoc }) => Promise<{ id: string }>>();
+
+  function pickCanvas(doc: CanvasDoc) {
+    pickWeb(encode(JSON.stringify({ format: "maibuk-canvas", title: TITLE, doc })));
+  }
+
+  beforeEach(() => {
+    platform.web = true;
+    create.mockReset();
+    create.mockResolvedValue({ id: "new-canvas" });
+  });
+
+  it("creates a new Canvas from the picked file", async () => {
+    pickCanvas(sampleDoc());
+
+    await expect(importCanvasFile(create)).resolves.toEqual({
+      status: "created",
+      id: "new-canvas",
+      hasWidgets: false,
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith({ title: TITLE, doc: sampleDoc() });
+  });
+
+  it("says when the new Canvas holds Widgets", async () => {
+    pickCanvas({
+      ...createDefaultCanvasDoc(),
+      nodes: [
+        {
+          id: "widget",
+          kind: "widget",
+          html: "<p>12:00</p>",
+          position: { x: 0, y: 0 },
+          width: 200,
+          height: 100,
+          live: false,
+          permissions: WIDGET_NO_PERMISSIONS,
+          storage: {},
+        },
+      ],
+    });
+
+    await expect(importCanvasFile(create)).resolves.toMatchObject({
+      status: "created",
+      hasWidgets: true,
+    });
+  });
+
+  it("creates nothing when the picker is dismissed or the file is refused", async () => {
+    platform.webDialog.openWithData.mockResolvedValue(null);
+    await expect(importCanvasFile(create)).resolves.toEqual({ status: "cancelled" });
+
+    pickWeb(encode("{"));
+    await expect(importCanvasFile(create)).resolves.toEqual({
+      status: "refused",
+      reason: "not-json",
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("refuses and records only the error class when the Canvas cannot be stored", async () => {
+    pickCanvas(sampleDoc());
+    create.mockRejectedValue(new TypeError(TITLE));
+
+    await expect(importCanvasFile(create)).resolves.toEqual({
+      status: "refused",
+      reason: "failed",
+    });
+    expect(recordedEvents()).toEqual([
+      { kind: "canvas-file", operation: "import", reason: "failed", errorClass: "TypeError" },
+    ]);
   });
 });

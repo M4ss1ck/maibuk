@@ -474,6 +474,14 @@
     "exportCanvas": "Exportar lienzo",
     "exportSuccess": "Lienzo exportado",
     "exportFailed": "No se pudo exportar el lienzo",
+    "importCanvas": "Importar lienzo",
+    "importRefused": {
+      "not-json": "Este archivo no se puede leer como archivo de lienzo. Elige un archivo .canvas.json exportado desde Maibuk.",
+      "not-canvas-file": "Este no es un archivo de lienzo. Elige un archivo .canvas.json exportado desde Maibuk.",
+      "newer-version": "Este archivo de lienzo viene de una versión más nueva de Maibuk. Actualiza Maibuk para importarlo.",
+      "damaged": "Este archivo de lienzo está dañado, así que no se importó nada.",
+      "failed": "No se pudo importar el lienzo"
+    },
     "unpinCanvas": "Quitar fijado",
     "edgeLabel": "Etiqueta de conexión",
     "directedEdge": "Conexión dirigida",
@@ -2310,6 +2318,10 @@
         "new": {
           "title": "Nuevo Lienzo",
           "body": "Empieza aquí un Lienzo en blanco."
+        },
+        "import": {
+          "title": "Importar un Lienzo",
+          "body": "Trae un archivo de lienzo: un Lienzo completo guardado con Exportar. Siempre se convierte en un Lienzo nuevo."
         }
       },
       "canvas": {
