@@ -237,10 +237,15 @@ describe("stepsFromEvent", () => {
 
 describe("isIgnoredKeyEvent", () => {
   it("ignores composing, keyCode 229 and dead keys", () => {
+    // deprecated-api: the code under test reads keyCode, so the event must carry it.
     expect(isIgnoredKeyEvent({ isComposing: true, key: "a", keyCode: 0 })).toBe(true);
+    // deprecated-api: the code under test reads keyCode, so the event must carry it.
     expect(isIgnoredKeyEvent({ isComposing: false, key: "a", keyCode: 229 })).toBe(true);
+    // deprecated-api: the code under test reads keyCode, so the event must carry it.
     expect(isIgnoredKeyEvent({ isComposing: false, key: "Dead", keyCode: 0 })).toBe(true);
+    // deprecated-api: the code under test reads keyCode, so the event must carry it.
     expect(isIgnoredKeyEvent({ isComposing: false, key: "Process", keyCode: 0 })).toBe(true);
+    // deprecated-api: the code under test reads keyCode, so the event must carry it.
     expect(isIgnoredKeyEvent({ isComposing: false, key: "a", keyCode: 65 })).toBe(false);
   });
 });

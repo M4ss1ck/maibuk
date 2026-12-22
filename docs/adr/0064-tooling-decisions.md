@@ -308,9 +308,9 @@ scripts/deprecated-apis.mjs main asks each project for suggestion diagnostics fi
 
 Governs: `scripts/deprecated-apis.mjs`
 
-### The deprecation gate pins the TypeScript compiler it imports through the unstable sync API path
+### The deprecation gate runs on the sync API of the pinned TypeScript compiler
 
-In scripts/deprecated-apis.mjs main, the compiler API ships with TypeScript 7 as typescript/unstable/sync. It is pinned with the compiler in package.json, so a bump that moves the unstable API fails in this gate first rather than in unrelated code. Treating the unstable path as durable would let a compiler upgrade break the deprecation gate silently inside a larger change.
+In scripts/deprecated-apis.mjs main, the compiler API ships with TypeScript 7 as typescript/sync. package.json pins the compiler to one minor with a tilde, so an API change (7.1 moved it from typescript/unstable/sync and replaced updateSnapshot with createSnapshot) fails in this gate during a deliberate bump rather than inside unrelated work.
 
 Governs: `scripts/deprecated-apis.mjs`
 

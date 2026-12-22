@@ -34,7 +34,9 @@ function fakeMatchMedia(query: string): MediaQueryList {
         coarseListeners.delete(listener as MediaListener);
       }
     },
+    // deprecated-api: MediaQueryList still declares it, so the mock must carry it.
     addListener() {},
+    // deprecated-api: MediaQueryList still declares it, so the mock must carry it.
     removeListener() {},
     dispatchEvent: () => false,
   } as MediaQueryList;
