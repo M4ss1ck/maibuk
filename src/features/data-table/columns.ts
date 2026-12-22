@@ -4,6 +4,7 @@ import type {
   DataTableColumn,
   FormatContext,
 } from "@/features/data-table/types";
+import { formatBytes } from "@/lib/format-bytes";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -19,15 +20,6 @@ const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["hour", HOUR],
   ["minute", MINUTE],
   ["second", SECOND],
-];
-
-type ByteUnit = "byte" | "kilobyte" | "megabyte" | "gigabyte";
-
-const BYTE_UNITS: Array<[ByteUnit, number]> = [
-  ["gigabyte", 1024 ** 3],
-  ["megabyte", 1024 ** 2],
-  ["kilobyte", 1024],
-  ["byte", 1],
 ];
 
 export function canSort<Row>(column: DataTableColumn<Row>): boolean {
@@ -147,24 +139,6 @@ function formatRelativeTime(value: unknown, context: FormatContext): string {
     }
   }
   return formatter.format(0, "second");
-}
-
-function formatBytes(value: number, locale: string): string {
-  const magnitude = Math.abs(value);
-  let unit: ByteUnit = "byte";
-  let size = 1;
-  for (const [candidate, candidateSize] of BYTE_UNITS) {
-    if (magnitude >= candidateSize) {
-      unit = candidate;
-      size = candidateSize;
-      break;
-    }
-  }
-  return new Intl.NumberFormat(locale, {
-    style: "unit",
-    unit,
-    maximumFractionDigits: 1,
-  }).format(value / size);
 }
 
 function formatDuration(value: number, locale: string): string {
