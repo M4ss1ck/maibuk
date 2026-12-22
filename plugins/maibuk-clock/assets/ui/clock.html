@@ -363,12 +363,6 @@
         font-variant-numeric: tabular-nums;
       }
 
-      .field input:focus-visible {
-        border-color: var(--maibuk-color-primary);
-        outline: 2px solid var(--maibuk-color-primary);
-        outline-offset: 2px;
-      }
-
       .field label {
         font-size: 0.75rem;
         font-weight: 600;
@@ -1046,12 +1040,6 @@
         gap: 8px;
       }
 
-      .dialog .field input {
-        width: 120px;
-        height: 104px;
-        font-size: 4rem;
-      }
-
       .dialog .field-separator {
         font-size: 4rem;
         line-height: 104px;
@@ -1077,11 +1065,6 @@
         background: var(--maibuk-color-background);
         color: var(--maibuk-color-foreground);
         font-size: 0.9375rem;
-      }
-
-      .dialog-label input:focus-visible {
-        outline: 2px solid var(--maibuk-color-primary);
-        outline-offset: 2px;
       }
 
       .dialog-repeat {
@@ -1247,6 +1230,23 @@
         padding: 0 14px;
         border-radius: 12px;
         font-variant-numeric: tabular-nums;
+      }
+
+      .field input:focus-visible {
+        border-color: var(--maibuk-color-primary);
+        outline: 2px solid var(--maibuk-color-primary);
+        outline-offset: 2px;
+      }
+
+      .dialog .field input {
+        width: 120px;
+        height: 104px;
+        font-size: 4rem;
+      }
+
+      .dialog-label input:focus-visible {
+        outline: 2px solid var(--maibuk-color-primary);
+        outline-offset: 2px;
       }
 
       .dialog input[aria-invalid="true"] {

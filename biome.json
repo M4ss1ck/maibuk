@@ -34,8 +34,7 @@
       },
       "style": {
         "noNonNullAssertion": "off",
-        "useImportType": "off",
-        "noDescendingSpecificity": "off"
+        "useImportType": "off"
       },
       "suspicious": {
         "noExplicitAny": "off",

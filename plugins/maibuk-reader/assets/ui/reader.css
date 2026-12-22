@@ -615,15 +615,17 @@ body[data-mode="flow"] #stage {
 }
 
 :root[data-reading-theme] body,
-:root[data-reading-theme] #viewer,
-:root[data-reading-theme] body[data-mode="flow"] #viewer,
-:root[data-reading-theme] body[data-mode="flow"] #stage {
+:root[data-reading-theme] #viewer {
   background: var(--reading-page);
 }
 
-:root[data-reading-theme] #viewer,
+:root[data-reading-theme] #viewer {
+  color: var(--reading-ink);
+}
+
 :root[data-reading-theme] body[data-mode="flow"] #viewer,
 :root[data-reading-theme] body[data-mode="flow"] #stage {
+  background: var(--reading-page);
   color: var(--reading-ink);
 }
 
@@ -1163,11 +1165,6 @@ body[data-mode="flow"] #stage {
   padding: var(--space-3) var(--space-6) 0;
 }
 
-.code-view__controls .kit-button svg {
-  width: 16px;
-  height: 16px;
-}
-
 .code-view__tabs {
   display: flex;
   flex: none;
@@ -1200,11 +1197,6 @@ body[data-mode="flow"] #stage {
   outline-offset: -2px;
 }
 
-.code-view__panel:focus-within {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
 .code-view__caption {
   flex: none;
   margin: 10px var(--space-6) 0;
@@ -1221,6 +1213,11 @@ body[data-mode="flow"] #stage {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg);
+}
+
+.code-view__panel:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .code-view__label {
@@ -1317,12 +1314,6 @@ body[data-mode="flow"] #stage {
   height: 14px;
 }
 
-.custom-style__chip:focus-visible,
-.custom-style__editor:focus-within {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
 .custom-style__editor {
   display: flex;
   flex: 1;
@@ -1333,6 +1324,12 @@ body[data-mode="flow"] #stage {
   border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--bg);
+}
+
+.custom-style__chip:focus-visible,
+.custom-style__editor:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .custom-style__file {
@@ -1347,10 +1344,6 @@ body[data-mode="flow"] #stage {
   color: var(--mfg);
 }
 
-.custom-style__report:empty {
-  display: none;
-}
-
 .custom-style__report {
   display: flex;
   flex: none;
@@ -1363,6 +1356,10 @@ body[data-mode="flow"] #stage {
   background: var(--bg);
   font-size: 13px;
   line-height: 18px;
+}
+
+.custom-style__report:empty {
+  display: none;
 }
 
 .custom-style__report strong {
@@ -2023,6 +2020,11 @@ body[data-bars="shown"] #contents.side-panel {
 .highlights__actions svg {
   width: 20px;
   height: 20px;
+}
+
+.code-view__controls .kit-button svg {
+  width: 16px;
+  height: 16px;
 }
 
 .look-up {
