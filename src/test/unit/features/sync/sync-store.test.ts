@@ -165,6 +165,16 @@ describe("useSyncStore", () => {
       await useSyncStore.getState().login("user@test.com", "password");
       expect(useSyncStore.getState().authVerified).toBe(true);
     });
+
+    it("records the refresh time so the keep-alive interval starts from login", async () => {
+      vi.spyOn(Date, "now").mockReturnValue(42_000);
+      mockPbLogin.mockResolvedValue({ email: "user@test.com", token: "t" });
+
+      await useSyncStore.getState().login("user@test.com", "pw");
+
+      expect(useSyncStore.getState().authRefreshedAt).toBe(42_000);
+      vi.restoreAllMocks();
+    });
   });
 
   describe("register()", () => {
@@ -894,18 +904,6 @@ describe("useSyncStore", () => {
 
       await expect(useSyncStore.getState().keepSessionAlive()).resolves.toBe("refreshed");
       expect(useSyncStore.getState().authVerified).toBe(true);
-    });
-  });
-
-  describe("login()", () => {
-    it("records the refresh time so the keep-alive interval starts from login", async () => {
-      vi.spyOn(Date, "now").mockReturnValue(42_000);
-      mockPbLogin.mockResolvedValue({ email: "user@test.com", token: "t" });
-
-      await useSyncStore.getState().login("user@test.com", "pw");
-
-      expect(useSyncStore.getState().authRefreshedAt).toBe(42_000);
-      vi.restoreAllMocks();
     });
   });
 
