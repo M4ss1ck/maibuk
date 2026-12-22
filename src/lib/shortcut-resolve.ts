@@ -424,13 +424,7 @@ export function serializeShortcutFile(
 }
 
 export type DropReason =
-  | "unknown"
-  | "invalid"
-  | "sealed"
-  | "reserved"
-  | "conflict"
-  | "notVoice"
-  | "tooShort";
+  "unknown" | "invalid" | "sealed" | "reserved" | "conflict" | "notVoice" | "tooShort";
 
 export interface DroppedBinding {
   id: string;

@@ -259,19 +259,19 @@ describe("NotesList", () => {
       expect(onSelectNote).not.toHaveBeenCalled();
     });
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the row's Edit button renames, never opens the Note", async (key) => {
-      const user = userEvent.setup();
-      const { props, row } = renderActionList();
-      await arrowToButton(user, row, "common.edit");
-      await user.keyboard(key);
-      await waitFor(() =>
-        expect(screen.getByRole("textbox", { name: "common.rename" })).toHaveFocus()
-      );
-      expect(props.onSelectNote).not.toHaveBeenCalled();
-    });
+    it.each(["{Enter}", " "])(
+      "%s on the row's Edit button renames, never opens the Note",
+      async (key) => {
+        const user = userEvent.setup();
+        const { props, row } = renderActionList();
+        await arrowToButton(user, row, "common.edit");
+        await user.keyboard(key);
+        await waitFor(() =>
+          expect(screen.getByRole("textbox", { name: "common.rename" })).toHaveFocus()
+        );
+        expect(props.onSelectNote).not.toHaveBeenCalled();
+      }
+    );
 
     it("makes no row draggable while a Note title is being renamed, and restores it after", async () => {
       const user = userEvent.setup();
@@ -315,42 +315,42 @@ describe("NotesList", () => {
       expect(props.onRenameNote).toHaveBeenCalledWith(expect.anything(), "Two words");
     });
 
-    it.each([
-      "{Enter}",
-      "{Escape}",
-    ])("%s in the rename field hands focus back to the row", async (key) => {
-      const user = userEvent.setup();
-      const { row } = renderActionList();
-      await arrowToButton(user, row, "common.edit");
-      await user.keyboard("{Enter}");
-      await waitFor(() => expect(screen.getByDisplayValue("Alpha")).toHaveFocus());
-      await user.keyboard(key);
-      await waitFor(() => expect(row).toHaveFocus());
-    });
+    it.each(["{Enter}", "{Escape}"])(
+      "%s in the rename field hands focus back to the row",
+      async (key) => {
+        const user = userEvent.setup();
+        const { row } = renderActionList();
+        await arrowToButton(user, row, "common.edit");
+        await user.keyboard("{Enter}");
+        await waitFor(() => expect(screen.getByDisplayValue("Alpha")).toHaveFocus());
+        await user.keyboard(key);
+        await waitFor(() => expect(row).toHaveFocus());
+      }
+    );
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the row's Duplicate button duplicates, never opens the Note", async (key) => {
-      const user = userEvent.setup();
-      const { props, row } = renderActionList();
-      await arrowToButton(user, row, "notes.duplicate");
-      await user.keyboard(key);
-      expect(props.onDuplicateNote).toHaveBeenCalledTimes(1);
-      expect(props.onSelectNote).not.toHaveBeenCalled();
-    });
+    it.each(["{Enter}", " "])(
+      "%s on the row's Duplicate button duplicates, never opens the Note",
+      async (key) => {
+        const user = userEvent.setup();
+        const { props, row } = renderActionList();
+        await arrowToButton(user, row, "notes.duplicate");
+        await user.keyboard(key);
+        expect(props.onDuplicateNote).toHaveBeenCalledTimes(1);
+        expect(props.onSelectNote).not.toHaveBeenCalled();
+      }
+    );
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the row's Delete button asks to delete, never opens the Note", async (key) => {
-      const user = userEvent.setup();
-      const { props, row } = renderActionList();
-      await arrowToButton(user, row, "common.delete");
-      await user.keyboard(key);
-      await screen.findByRole("dialog", { name: "notes.deleteConfirm" });
-      expect(props.onSelectNote).not.toHaveBeenCalled();
-    });
+    it.each(["{Enter}", " "])(
+      "%s on the row's Delete button asks to delete, never opens the Note",
+      async (key) => {
+        const user = userEvent.setup();
+        const { props, row } = renderActionList();
+        await arrowToButton(user, row, "common.delete");
+        await user.keyboard(key);
+        await screen.findByRole("dialog", { name: "notes.deleteConfirm" });
+        expect(props.onSelectNote).not.toHaveBeenCalled();
+      }
+    );
   });
 
   it("renders list and tree view toggle in the title bar", () => {

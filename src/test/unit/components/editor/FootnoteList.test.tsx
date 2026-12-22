@@ -344,31 +344,31 @@ describe("nested row controls by keyboard", () => {
     expect(target).toHaveFocus();
   }
 
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on an entry's Edit button edits, never goes to the reference", async (key) => {
-    const user = userEvent.setup();
-    const { onGoTo } = renderGrid();
-    const rowEl = screen.getByRole("row");
-    const edit = screen.getByRole("button", { name: "editor.editFootnote" });
-    await arrowToButton(user, rowEl, edit);
-    await user.keyboard(key);
-    await screen.findByRole("dialog", { name: "editor.editFootnote" });
-    expect(onGoTo).not.toHaveBeenCalled();
-  });
+  it.each(["{Enter}", " "])(
+    "%s on an entry's Edit button edits, never goes to the reference",
+    async (key) => {
+      const user = userEvent.setup();
+      const { onGoTo } = renderGrid();
+      const rowEl = screen.getByRole("row");
+      const edit = screen.getByRole("button", { name: "editor.editFootnote" });
+      await arrowToButton(user, rowEl, edit);
+      await user.keyboard(key);
+      await screen.findByRole("dialog", { name: "editor.editFootnote" });
+      expect(onGoTo).not.toHaveBeenCalled();
+    }
+  );
 
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on an entry's Delete button deletes, never goes to the reference", async (key) => {
-    const user = userEvent.setup();
-    const { onGoTo, onDelete } = renderGrid();
-    const rowEl = screen.getByRole("row");
-    const del = screen.getByRole("button", { name: "editor.deleteFootnote" });
-    await arrowToButton(user, rowEl, del);
-    await user.keyboard(key);
-    expect(onDelete).toHaveBeenCalledTimes(1);
-    expect(onGoTo).not.toHaveBeenCalled();
-  });
+  it.each(["{Enter}", " "])(
+    "%s on an entry's Delete button deletes, never goes to the reference",
+    async (key) => {
+      const user = userEvent.setup();
+      const { onGoTo, onDelete } = renderGrid();
+      const rowEl = screen.getByRole("row");
+      const del = screen.getByRole("button", { name: "editor.deleteFootnote" });
+      await arrowToButton(user, rowEl, del);
+      await user.keyboard(key);
+      expect(onDelete).toHaveBeenCalledTimes(1);
+      expect(onGoTo).not.toHaveBeenCalled();
+    }
+  );
 });

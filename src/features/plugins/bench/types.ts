@@ -1,11 +1,7 @@
 import type { PluginApproval } from "@/features/plugins/types";
 
 export type PluginsBenchMode =
-  | "launch"
-  | "startToReady"
-  | "commandToEffect"
-  | "remoteUiEcho"
-  | "remoteUiBurst";
+  "launch" | "startToReady" | "commandToEffect" | "remoteUiEcho" | "remoteUiBurst";
 
 export interface PluginsBenchStartTarget {
   pluginId: string;

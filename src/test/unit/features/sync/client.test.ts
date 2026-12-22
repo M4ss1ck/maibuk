@@ -253,30 +253,30 @@ describe("generic object sync core", () => {
     expect(formData.get("deleted")).toBe("false");
   });
 
-  it.each([
-    "create",
-    "update",
-  ] as const)("identifies a rejected note %s without exposing payloads", async (operation) => {
-    const error = Object.assign(new Error("Failed to create record."), {
-      status: 400,
-      data: { data: { key: { code: "validation_not_unique", message: "private server value" } } },
-    });
-    (operation === "create" ? mockSyncCreate : mockUpdate).mockRejectedValueOnce(error);
-    const result = await pushNoteBlob(
-      "note-1",
-      new Blob(["private note text"]),
-      "sum",
-      operation === "update" ? "remote-1" : undefined
-    ).catch((failure: unknown) => failure);
-    expect(result).toBeInstanceOf(Error);
-    expect((result as Error).message).toContain(`objects.${operation}`);
-    expect((result as Error).message).toContain("note-1");
-    expect((result as Error).message).toContain("HTTP 400");
-    expect((result as Error).message).toContain("key=validation_not_unique");
-    expect((result as Error).message).not.toContain("private");
-    expect(isKeyUniqueConstraintError(result)).toBe(true);
-    if (operation === "create") expect(mockUpdate).not.toHaveBeenCalled();
-  });
+  it.each(["create", "update"] as const)(
+    "identifies a rejected note %s without exposing payloads",
+    async (operation) => {
+      const error = Object.assign(new Error("Failed to create record."), {
+        status: 400,
+        data: { data: { key: { code: "validation_not_unique", message: "private server value" } } },
+      });
+      (operation === "create" ? mockSyncCreate : mockUpdate).mockRejectedValueOnce(error);
+      const result = await pushNoteBlob(
+        "note-1",
+        new Blob(["private note text"]),
+        "sum",
+        operation === "update" ? "remote-1" : undefined
+      ).catch((failure: unknown) => failure);
+      expect(result).toBeInstanceOf(Error);
+      expect((result as Error).message).toContain(`objects.${operation}`);
+      expect((result as Error).message).toContain("note-1");
+      expect((result as Error).message).toContain("HTTP 400");
+      expect((result as Error).message).toContain("key=validation_not_unique");
+      expect((result as Error).message).not.toContain("private");
+      expect(isKeyUniqueConstraintError(result)).toBe(true);
+      if (operation === "create") expect(mockUpdate).not.toHaveBeenCalled();
+    }
+  );
 
   it("keeps connection failures identifiable without inventing an HTTP status", async () => {
     mockSyncCreate.mockRejectedValueOnce(new Error("Failed to fetch"));

@@ -707,43 +707,46 @@ describe("renderPage", () => {
   it.each([
     ["TextField", "textbox"],
     ["TextArea", "textbox"],
-  ] as const)("gives a Modal's autoFocus %s the focus when the dialog opens (#744)", async (component, role) => {
-    const host = createTestHost({ manifest: fixtureManifest() });
-    try {
-      const client = createPluginClient(host.port);
+  ] as const)(
+    "gives a Modal's autoFocus %s the focus when the dialog opens (#744)",
+    async (component, role) => {
+      const host = createTestHost({ manifest: fixtureManifest() });
+      try {
+        const client = createPluginClient(host.port);
 
-      function FormPage() {
-        const [open, setOpen] = useState(false);
-        return createElement(
-          Fragment,
-          null,
-          createElement(ui.Button, { onPress: () => setOpen(true) }, "New"),
-          createElement(
-            ui.Modal,
-            {
-              title: "New thing",
-              isOpen: open,
-              onOpenChange: (event: { detail: boolean }) => setOpen(event.detail),
-            },
-            createElement(ui.Button, { onPress: () => {} }, "Before"),
-            createElement(ui[component], { label: "Name", autoFocus: true })
-          )
-        );
+        function FormPage() {
+          const [open, setOpen] = useState(false);
+          return createElement(
+            Fragment,
+            null,
+            createElement(ui.Button, { onPress: () => setOpen(true) }, "New"),
+            createElement(
+              ui.Modal,
+              {
+                title: "New thing",
+                isOpen: open,
+                onOpenChange: (event: { detail: boolean }) => setOpen(event.detail),
+              },
+              createElement(ui.Button, { onPress: () => {} }, "Before"),
+              createElement(ui[component], { label: "Name", autoFocus: true })
+            )
+          );
+        }
+
+        servePluginUi(client, { pages: { main: FormPage } });
+        await host.renderPage("main");
+        const user = userEvent.setup();
+
+        const trigger = await screen.findByRole("button", { name: "New" });
+        for (let i = 0; i < 10 && document.activeElement !== trigger; i++) await user.tab();
+        await user.keyboard("{Enter}");
+        const dialog = await screen.findByRole("dialog", { name: "New thing" });
+        await waitFor(() => expect(within(dialog).getByRole(role, { name: "Name" })).toHaveFocus());
+      } finally {
+        await host.stop();
       }
-
-      servePluginUi(client, { pages: { main: FormPage } });
-      await host.renderPage("main");
-      const user = userEvent.setup();
-
-      const trigger = await screen.findByRole("button", { name: "New" });
-      for (let i = 0; i < 10 && document.activeElement !== trigger; i++) await user.tab();
-      await user.keyboard("{Enter}");
-      const dialog = await screen.findByRole("dialog", { name: "New thing" });
-      await waitFor(() => expect(within(dialog).getByRole(role, { name: "Name" })).toHaveFocus());
-    } finally {
-      await host.stop();
     }
-  });
+  );
 
   it("rejects rendering a page the Plugin never declared", async () => {
     const host = createTestHost({ manifest: fixtureManifest() });
@@ -2475,27 +2478,27 @@ describe("createTestHost() System Notifications", () => {
     }
   });
 
-  it.each([
-    "denied",
-    "default",
-  ] as const)("falls back to an info toast while the device answers %s", async (permission) => {
-    const host = createTestHost({ manifest: notificationsManifest() });
-    try {
-      host.systemNotifications.setPermission(permission);
-      const client = createPluginClient(host.port);
+  it.each(["denied", "default"] as const)(
+    "falls back to an info toast while the device answers %s",
+    async (permission) => {
+      const host = createTestHost({ manifest: notificationsManifest() });
+      try {
+        host.systemNotifications.setPermission(permission);
+        const client = createPluginClient(host.port);
 
-      await expect(
-        client.notifications.system({ id: "pomodoro", title: "Break time", body: "Stand up" })
-      ).resolves.toBeNull();
+        await expect(
+          client.notifications.system({ id: "pomodoro", title: "Break time", body: "Stand up" })
+        ).resolves.toBeNull();
 
-      expect(host.systemNotifications.log).toEqual([]);
-      expect(host.notifications).toEqual([
-        { variant: "info", message: "Tracer Fixture: Break time. Stand up" },
-      ]);
-    } finally {
-      await host.stop();
+        expect(host.systemNotifications.log).toEqual([]);
+        expect(host.notifications).toEqual([
+          { variant: "info", message: "Tracer Fixture: Break time. Stand up" },
+        ]);
+      } finally {
+        await host.stop();
+      }
     }
-  });
+  );
 
   it("reports the device's answer, whether it fires while closed, and whether it fires on time", async () => {
     const host = createTestHost({ manifest: notificationsManifest() });

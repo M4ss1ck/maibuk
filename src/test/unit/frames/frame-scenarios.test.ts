@@ -17,14 +17,15 @@ describe("frame scenarios", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each(
-    FRAME_SCENARIOS.map((s) => [s.id, s] as const)
-  )("%s names an existing seed, a budget entry, and a driver", (_id, scenario) => {
-    expect(Object.keys(SEED_LIBRARIES)).toContain(scenario.seed);
-    expect(FRAME_BUDGETS[scenario.id]).toBeDefined();
-    expect(FRAME_DRIVERS[scenario.id]).toBeDefined();
-    expect(scenario.repetitions).toBeGreaterThanOrEqual(1);
-  });
+  it.each(FRAME_SCENARIOS.map((s) => [s.id, s] as const))(
+    "%s names an existing seed, a budget entry, and a driver",
+    (_id, scenario) => {
+      expect(Object.keys(SEED_LIBRARIES)).toContain(scenario.seed);
+      expect(FRAME_BUDGETS[scenario.id]).toBeDefined();
+      expect(FRAME_DRIVERS[scenario.id]).toBeDefined();
+      expect(scenario.repetitions).toBeGreaterThanOrEqual(1);
+    }
+  );
 
   it("budget and drive only declared scenarios", () => {
     expect(Object.keys(FRAME_BUDGETS).sort()).toEqual([...ids].sort());

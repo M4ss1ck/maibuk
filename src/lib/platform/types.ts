@@ -56,12 +56,7 @@ export interface OSAdapter {
 export type BundleType = "appimage" | "deb" | "rpm" | "nsis" | "unknown";
 
 export type UpdateFailureReason =
-  | "offline"
-  | "cancelled-auth"
-  | "not-writable"
-  | "bad-signature"
-  | "no-asset"
-  | "other";
+  "offline" | "cancelled-auth" | "not-writable" | "bad-signature" | "no-asset" | "other";
 
 export class UpdateError extends Error {
   readonly reason: UpdateFailureReason;
@@ -76,9 +71,7 @@ export class UpdateError extends Error {
 }
 
 export type UpdateProgressEvent =
-  | { kind: "started"; total?: number }
-  | { kind: "progress"; bytes: number }
-  | { kind: "finished" };
+  { kind: "started"; total?: number } | { kind: "progress"; bytes: number } | { kind: "finished" };
 
 export interface UpdaterAdapter {
   bundleType(): Promise<BundleType>;
@@ -166,8 +159,7 @@ export interface PluginFolderPick {
 }
 
 export type PluginDroppedFile =
-  | { file: File; handle: Promise<FileSystemHandle | null> | null }
-  | { path: string };
+  { file: File; handle: Promise<FileSystemHandle | null> | null } | { path: string };
 
 export interface PluginFileStat {
   name: string;

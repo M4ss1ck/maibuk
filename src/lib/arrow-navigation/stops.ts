@@ -79,9 +79,7 @@ function isTwoDimensional(widget: Element): boolean {
 }
 
 export type ArrowOutcome =
-  | { kind: "inside" }
-  | { kind: "edge" }
-  | { kind: "move"; to: HTMLElement };
+  { kind: "inside" } | { kind: "edge" } | { kind: "move"; to: HTMLElement };
 
 export function arrowOutcome(el: HTMLElement, key: ArrowKey): ArrowOutcome {
   const widget = widgetOf(el);

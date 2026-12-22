@@ -169,5 +169,4 @@ export interface PluginModulePlanRequest {
 }
 
 export type PluginModulePlanResponse =
-  | { type: "result"; plan: PluginModulePlan }
-  | { type: "error"; message: string };
+  { type: "result"; plan: PluginModulePlan } | { type: "error"; message: string };

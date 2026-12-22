@@ -521,20 +521,15 @@ describe("loadSceneV2()", () => {
     }
   });
 
-  it.each([
-    null,
-    undefined,
-    "",
-    "{not json",
-    "{}",
-    "null",
-    "[]",
-  ])("gives an empty v2 scene using fallbackDoc for raw %j", (raw) => {
-    const loaded = loadSceneV2(raw, fallback);
-    expect(loaded.schemaVersion).toBe(2);
-    expect(loaded.doc).toEqual(fallback);
-    expect(loaded.background).toEqual({ type: "solid", color: "#1a1a2e" });
-    expect(loaded.layers).toEqual([]);
-    expect(isNewerSceneV2(loaded)).toBe(false);
-  });
+  it.each([null, undefined, "", "{not json", "{}", "null", "[]"])(
+    "gives an empty v2 scene using fallbackDoc for raw %j",
+    (raw) => {
+      const loaded = loadSceneV2(raw, fallback);
+      expect(loaded.schemaVersion).toBe(2);
+      expect(loaded.doc).toEqual(fallback);
+      expect(loaded.background).toEqual({ type: "solid", color: "#1a1a2e" });
+      expect(loaded.layers).toEqual([]);
+      expect(isNewerSceneV2(loaded)).toBe(false);
+    }
+  );
 });

@@ -16,8 +16,7 @@ import { PLUGIN_COMMAND_PREFIX, type CommandId } from "@/lib/shortcut-registry";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
 
 export type PluginItemTarget =
-  | { kind: Exclude<PluginTarget, "selection">; id: string }
-  | PluginSelectionTarget;
+  { kind: Exclude<PluginTarget, "selection">; id: string } | PluginSelectionTarget;
 
 export interface PluginSelectionTarget {
   kind: "selection";

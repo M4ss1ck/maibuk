@@ -948,12 +948,7 @@ export function createPluginManagementStore(options: PluginManagementOptions = {
 export const usePluginManagementStore = createPluginManagementStore();
 
 export type PluginFilterCategory =
-  | "installed"
-  | "available"
-  | "builtIn"
-  | "disabled"
-  | "removed"
-  | "unsupported";
+  "installed" | "available" | "builtIn" | "disabled" | "removed" | "unsupported";
 
 export const PLUGIN_FILTER_CATEGORIES = [
   "installed",

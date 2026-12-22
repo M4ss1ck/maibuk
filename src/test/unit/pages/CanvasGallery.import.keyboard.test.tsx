@@ -79,20 +79,19 @@ describe("CanvasGallery Import by keyboard", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "not-json",
-    "not-canvas-file",
-    "newer-version",
-    "damaged",
-    "failed",
-  ] as const)("explains a file refused as %s and stays in the Gallery", async (reason) => {
-    importMock.mockResolvedValue({ status: "refused", reason });
-    const { button } = await pressImport("{Enter}");
+  it.each(["not-json", "not-canvas-file", "newer-version", "damaged", "failed"] as const)(
+    "explains a file refused as %s and stays in the Gallery",
+    async (reason) => {
+      importMock.mockResolvedValue({ status: "refused", reason });
+      const { button } = await pressImport("{Enter}");
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(`canvas.importRefused.${reason}`));
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(button).toHaveFocus();
-  });
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(`canvas.importRefused.${reason}`)
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(button).toHaveFocus();
+    }
+  );
 
   it("says nothing when the picker is dismissed", async () => {
     importMock.mockResolvedValue({ status: "cancelled" });
@@ -103,24 +102,24 @@ describe("CanvasGallery Import by keyboard", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "{Escape}",
-    "{Enter}",
-  ])("warns about Widgets and opens the Canvas once %s closes the notice", async (key) => {
-    importMock.mockResolvedValue({ status: "created", id: "c9", hasWidgets: true });
-    const { user } = await pressImport("{Enter}");
+  it.each(["{Escape}", "{Enter}"])(
+    "warns about Widgets and opens the Canvas once %s closes the notice",
+    async (key) => {
+      importMock.mockResolvedValue({ status: "created", id: "c9", hasWidgets: true });
+      const { user } = await pressImport("{Enter}");
 
-    await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
-    expect(mockNavigate).not.toHaveBeenCalled();
+      await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
+      expect(mockNavigate).not.toHaveBeenCalled();
 
-    const ok = screen.getByRole("button", { name: "common.ok" });
-    for (let step = 0; step < 6 && document.activeElement !== ok; step++) await user.tab();
-    expect(ok).toHaveFocus();
-    await user.keyboard(key);
+      const ok = screen.getByRole("button", { name: "common.ok" });
+      for (let step = 0; step < 6 && document.activeElement !== ok; step++) await user.tab();
+      expect(ok).toHaveFocus();
+      await user.keyboard(key);
 
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/canvas/c9"));
-    expect(mockNavigate).toHaveBeenCalledTimes(1);
-  });
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/canvas/c9"));
+      expect(mockNavigate).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("skips the Widget notice once it has been dismissed for good", async () => {
     useSettingsStore.setState({ widgetRiskNoticeDismissed: true });

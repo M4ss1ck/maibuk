@@ -62,8 +62,7 @@ export interface PluginModuleProblem {
 }
 
 export type PluginModulePlan =
-  | { ok: true; modules: PluginModulePlanEntry[] }
-  | { ok: false; problems: PluginModuleProblem[] };
+  { ok: true; modules: PluginModulePlanEntry[] } | { ok: false; problems: PluginModuleProblem[] };
 
 export interface PluginSandboxFrame {
   readonly element: HTMLIFrameElement;
@@ -111,8 +110,7 @@ export interface PluginStartOptions {
 }
 
 export type PluginStartResult =
-  | { ok: true; plugin: PluginRuntime }
-  | { ok: false; refusal: PluginStartRefusal };
+  { ok: true; plugin: PluginRuntime } | { ok: false; refusal: PluginStartRefusal };
 
 export interface BuiltInPlugin {
   id: string;
@@ -302,8 +300,7 @@ export type PluginActivationRefusal =
   | { code: "review-required"; status: Exclude<PluginReviewStatus, "approved"> };
 
 export type PluginActivationResult =
-  | { ok: true; startReason: PluginStartReason }
-  | { ok: false; refusal: PluginActivationRefusal };
+  { ok: true; startReason: PluginStartReason } | { ok: false; refusal: PluginActivationRefusal };
 
 export type PluginLifecycleState =
   | {
@@ -534,10 +531,7 @@ export interface TestHost {
 }
 
 export type PluginRenameProblem =
-  | "not-local-id"
-  | "source-declared"
-  | "target-undeclared"
-  | "cycle";
+  "not-local-id" | "source-declared" | "target-undeclared" | "cycle";
 
 export interface Semver {
   readonly major: number;
@@ -607,8 +601,7 @@ export interface ManifestProblem {
 }
 
 export type ManifestValidation =
-  | { ok: true; manifest: PluginManifest }
-  | { ok: false; problems: ManifestProblem[] };
+  { ok: true; manifest: PluginManifest } | { ok: false; problems: ManifestProblem[] };
 
 export interface ManifestValidationOptions {
   builtIn?: boolean;
@@ -618,8 +611,7 @@ export interface ManifestValidationOptions {
 export type PluginLocale = Readonly<Record<string, string | readonly string[]>>;
 
 export type LocaleValidation =
-  | { ok: true; locale: PluginLocale }
-  | { ok: false; problems: ManifestProblem[] };
+  { ok: true; locale: PluginLocale } | { ok: false; problems: ManifestProblem[] };
 
 export type PluginApiPermission = PluginPermissionName | "network" | null;
 

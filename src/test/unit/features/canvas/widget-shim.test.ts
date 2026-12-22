@@ -50,12 +50,7 @@ interface FakePort {
 }
 
 type ScrollMetric =
-  | "scrollTop"
-  | "clientHeight"
-  | "scrollHeight"
-  | "scrollLeft"
-  | "clientWidth"
-  | "scrollWidth";
+  "scrollTop" | "clientHeight" | "scrollHeight" | "scrollLeft" | "clientWidth" | "scrollWidth";
 
 function makeWindow(): Harness {
   const listeners = new Map<string, Registration[]>();

@@ -10,16 +10,12 @@ function input(type?: string): HTMLInputElement {
 }
 
 describe("isTypingTarget()", () => {
-  it.each([
-    "checkbox",
-    "button",
-    "submit",
-    "reset",
-    "color",
-    "file",
-  ])("treats <input type=%s> as a control, not a typing target", (type) => {
-    expect(isTypingTarget(input(type))).toBe(false);
-  });
+  it.each(["checkbox", "button", "submit", "reset", "color", "file"])(
+    "treats <input type=%s> as a control, not a typing target",
+    (type) => {
+      expect(isTypingTarget(input(type))).toBe(false);
+    }
+  );
 
   it.each(["text", "radio", "range"])("treats <input type=%s> as a typing target", (type) => {
     expect(isTypingTarget(input(type))).toBe(true);

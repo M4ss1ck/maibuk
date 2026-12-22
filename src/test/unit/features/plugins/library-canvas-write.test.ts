@@ -537,24 +537,21 @@ describe("Plugin Library Canvas writes", () => {
     });
   });
 
-  it.each([
-    "text-node",
-    "reference-node",
-    "image-node",
-    "label-node",
-    "widget-node",
-  ])("removes node %s", async (nodeId) => {
-    const result = await removePluginCanvasNode({
-      canvasId: "cv1",
-      expectedUpdatedAt: await canvasUpdatedAt(),
-      nodeId,
-    });
+  it.each(["text-node", "reference-node", "image-node", "label-node", "widget-node"])(
+    "removes node %s",
+    async (nodeId) => {
+      const result = await removePluginCanvasNode({
+        canvasId: "cv1",
+        expectedUpdatedAt: await canvasUpdatedAt(),
+        nodeId,
+      });
 
-    const canvas = await getPluginCanvas("cv1");
-    expect(result.id).toBe(nodeId);
-    expect(result.updatedAt).toBe(canvas?.updatedAt);
-    expect(canvas?.nodes.some((node) => node.id === nodeId)).toBe(false);
-  });
+      const canvas = await getPluginCanvas("cv1");
+      expect(result.id).toBe(nodeId);
+      expect(result.updatedAt).toBe(canvas?.updatedAt);
+      expect(canvas?.nodes.some((node) => node.id === nodeId)).toBe(false);
+    }
+  );
 
   it("drops every edge touching a removed node", async () => {
     await removePluginCanvasNode({

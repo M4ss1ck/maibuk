@@ -153,29 +153,28 @@ describe("WindowSection", () => {
     expect(screen.getByText("50 MB")).toBeVisible();
   });
 
-  it.each([
-    "cpu",
-    "ram",
-    "storage total",
-  ] as const)("hides the panel until %s has arrived", async (missing) => {
-    usage.current =
-      missing === "cpu"
-        ? summary({ cpu: null })
-        : missing === "ram"
-          ? summary({ ram: null })
-          : summary({ storage: { total: null } });
-    useSettingsStore.setState({ trayResourceUsage: true });
-    render(<WindowSection />);
-    await vi.waitFor(() => expect(usage.listener).not.toBeNull());
+  it.each(["cpu", "ram", "storage total"] as const)(
+    "hides the panel until %s has arrived",
+    async (missing) => {
+      usage.current =
+        missing === "cpu"
+          ? summary({ cpu: null })
+          : missing === "ram"
+            ? summary({ ram: null })
+            : summary({ storage: { total: null } });
+      useSettingsStore.setState({ trayResourceUsage: true });
+      render(<WindowSection />);
+      await vi.waitFor(() => expect(usage.listener).not.toBeNull());
 
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("img", { name: "Storage breakdown by category" })
-    ).not.toBeInTheDocument();
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("img", { name: "Storage breakdown by category" })
+      ).not.toBeInTheDocument();
 
-    act(() => usage.listener?.(summary()));
-    expect(screen.getByRole("progressbar", { name: "CPU usage" })).toBeVisible();
-  });
+      act(() => usage.listener?.(summary()));
+      expect(screen.getByRole("progressbar", { name: "CPU usage" })).toBeVisible();
+    }
+  );
 
   it("keeps storage proportions when the total is stale at zero and skips zero categories", async () => {
     usage.current = summary({

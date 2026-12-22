@@ -367,64 +367,21 @@ const CASES = SCREENS.flatMap((screen) =>
 
 export function describeNavigatingCommands(kind: "flagged" | "unflagged") {
   describe("navigating Commands (issue #319)", { concurrent: false }, () => {
-    it.each(
-      CASES.filter((testCase) => testCase.kind === kind)
-    )("a run of a $kind Command on $name changes the route iff it is flagged navigates", async ({
-      path: screenPath,
-      kind,
-    }) => {
-      const book = await createBookRow({ title: "Nav Book", authorName: "Nav Author" }, "local");
-      const note = await createNoteRow({ title: "Nav Note", bookId: null }, "local");
-      const canvas = await createCanvasRow({ title: "Nav Canvas" }, "local");
-      const screen = screenPath({ book: book.id, note: note.id, canvas: canvas.id });
-      const undoStoppedPluginPage =
-        screen === STOPPED_PLUGIN_PAGE ? installStoppedPluginPage() : null;
-      if (undoStoppedPluginPage !== null) onTestFinished(undoStoppedPluginPage);
-      renderApp("/");
+    it.each(CASES.filter((testCase) => testCase.kind === kind))(
+      "a run of a $kind Command on $name changes the route iff it is flagged navigates",
+      async ({ path: screenPath, kind }) => {
+        const book = await createBookRow({ title: "Nav Book", authorName: "Nav Author" }, "local");
+        const note = await createNoteRow({ title: "Nav Note", bookId: null }, "local");
+        const canvas = await createCanvasRow({ title: "Nav Canvas" }, "local");
+        const screen = screenPath({ book: book.id, note: note.id, canvas: canvas.id });
+        const undoStoppedPluginPage =
+          screen === STOPPED_PLUGIN_PAGE ? installStoppedPluginPage() : null;
+        if (undoStoppedPluginPage !== null) onTestFinished(undoStoppedPluginPage);
+        renderApp("/");
 
-      navigateTo(screen);
-      await settleOn(screen);
-      if (screen === "/ephemeral") {
-        useEphemeralStore.setState({ content: "<p>draft</p>", wordCount: 1 });
-        await waitFor(() =>
-          expect(useBoundShortcutStore.getState().counts["ephemeral.createNote"]).toBeGreaterThan(0)
-        );
-      }
-      if (screen === STOPPED_PLUGIN_PAGE) {
-        await waitFor(() =>
-          expect(
-            useBoundShortcutStore.getState().counts["pluginPage.openSettings"]
-          ).toBeGreaterThan(0)
-        );
-      }
-      const bound = Object.keys(useBoundShortcutStore.getState().counts) as CommandId[];
-
-      let negatives: { id: CommandId; mark: number }[] = [];
-      const judgeNegatives = async () => {
-        if (negatives.length === 0) return;
-        const windowsEnd = pathLog.length;
-        const witnessTo = path === "/notes" ? "/" : "/notes";
-        const witnessId: CommandId = witnessTo === "/" ? "global.gotoProjects" : "global.gotoNotes";
-        await runCommand(witnessId, { source: "palette" });
-        await waitFor(() => expect(path).toBe(witnessTo));
-        const moves = negatives.flatMap((negative, index) => {
-          const end = negatives[index + 1]?.mark ?? windowsEnd;
-          return pathLog.slice(negative.mark, end).map((to) => `${negative.id} -> ${to}`);
-        });
-        const judged = negatives.map((negative) => negative.id).join(", ");
-        negatives = [];
-        expect(moves, `non-navigating Commands (${judged}) on ${screen} moved the route`).toEqual(
-          []
-        );
         navigateTo(screen);
         await settleOn(screen);
-      };
-      for (const id of bound) {
-        const skipReason = SKIP[id] ?? SKIP_ON_SCREEN[screen]?.[id];
-        if (skipReason) continue;
-        if ((getCommand(id).navigates === true) !== (kind === "flagged")) continue;
-        if (GOTO_TARGET[id] === path) continue;
-        if (id === "ephemeral.createNote") {
+        if (screen === "/ephemeral") {
           useEphemeralStore.setState({ content: "<p>draft</p>", wordCount: 1 });
           await waitFor(() =>
             expect(useBoundShortcutStore.getState().counts["ephemeral.createNote"]).toBeGreaterThan(
@@ -432,34 +389,78 @@ export function describeNavigatingCommands(kind: "flagged" | "unflagged") {
             )
           );
         }
-        if (!(useBoundShortcutStore.getState().counts[id] ?? 0)) continue;
-        seen.add(id);
-        const before = path;
-        const inPlaceReason = IN_PLACE[id]?.(screen);
-        if (getCommand(id).navigates === true && !inPlaceReason) await judgeNegatives();
-        const mark = pathLog.length;
-        const outcome = await runCommand(id, { source: "palette" });
-        if (getCommand(id).navigates === true && !inPlaceReason) {
+        if (screen === STOPPED_PLUGIN_PAGE) {
           await waitFor(() =>
             expect(
-              path,
-              `${id} on ${screen}: route stayed ${before}, navigates=true, outcome=${outcome}`
-            ).not.toBe(before)
+              useBoundShortcutStore.getState().counts["pluginPage.openSettings"]
+            ).toBeGreaterThan(0)
           );
-          const after = path;
-          if (outcome === "ran") exercised.add(id);
-          if (after !== before) {
-            navigateTo(screen);
-            await settleOn(screen);
-          }
-        } else {
-          negatives.push({ id, mark });
         }
-        await closeLeftoverDialogs();
-      }
+        const bound = Object.keys(useBoundShortcutStore.getState().counts) as CommandId[];
 
-      await judgeNegatives();
-    });
+        let negatives: { id: CommandId; mark: number }[] = [];
+        const judgeNegatives = async () => {
+          if (negatives.length === 0) return;
+          const windowsEnd = pathLog.length;
+          const witnessTo = path === "/notes" ? "/" : "/notes";
+          const witnessId: CommandId =
+            witnessTo === "/" ? "global.gotoProjects" : "global.gotoNotes";
+          await runCommand(witnessId, { source: "palette" });
+          await waitFor(() => expect(path).toBe(witnessTo));
+          const moves = negatives.flatMap((negative, index) => {
+            const end = negatives[index + 1]?.mark ?? windowsEnd;
+            return pathLog.slice(negative.mark, end).map((to) => `${negative.id} -> ${to}`);
+          });
+          const judged = negatives.map((negative) => negative.id).join(", ");
+          negatives = [];
+          expect(moves, `non-navigating Commands (${judged}) on ${screen} moved the route`).toEqual(
+            []
+          );
+          navigateTo(screen);
+          await settleOn(screen);
+        };
+        for (const id of bound) {
+          const skipReason = SKIP[id] ?? SKIP_ON_SCREEN[screen]?.[id];
+          if (skipReason) continue;
+          if ((getCommand(id).navigates === true) !== (kind === "flagged")) continue;
+          if (GOTO_TARGET[id] === path) continue;
+          if (id === "ephemeral.createNote") {
+            useEphemeralStore.setState({ content: "<p>draft</p>", wordCount: 1 });
+            await waitFor(() =>
+              expect(
+                useBoundShortcutStore.getState().counts["ephemeral.createNote"]
+              ).toBeGreaterThan(0)
+            );
+          }
+          if (!(useBoundShortcutStore.getState().counts[id] ?? 0)) continue;
+          seen.add(id);
+          const before = path;
+          const inPlaceReason = IN_PLACE[id]?.(screen);
+          if (getCommand(id).navigates === true && !inPlaceReason) await judgeNegatives();
+          const mark = pathLog.length;
+          const outcome = await runCommand(id, { source: "palette" });
+          if (getCommand(id).navigates === true && !inPlaceReason) {
+            await waitFor(() =>
+              expect(
+                path,
+                `${id} on ${screen}: route stayed ${before}, navigates=true, outcome=${outcome}`
+              ).not.toBe(before)
+            );
+            const after = path;
+            if (outcome === "ran") exercised.add(id);
+            if (after !== before) {
+              navigateTo(screen);
+              await settleOn(screen);
+            }
+          } else {
+            negatives.push({ id, mark });
+          }
+          await closeLeftoverDialogs();
+        }
+
+        await judgeNegatives();
+      }
+    );
 
     if (kind === "flagged") {
       it("ran every flagged Command on some screen", () => {

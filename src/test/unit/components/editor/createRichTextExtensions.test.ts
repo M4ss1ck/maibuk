@@ -80,17 +80,17 @@ describe("createRichTextExtensions", () => {
     expect(autoClose?.options.getLanguage).toBe(writingLanguage);
   });
 
-  it.each([
-    false,
-    true,
-  ])("leaves double quotes to the quote extension when autoclose is %s", (autoClose) => {
-    const typography = createRichTextExtensions({ autoClose }).find(
-      (extension) => extension.name === "typography"
-    );
+  it.each([false, true])(
+    "leaves double quotes to the quote extension when autoclose is %s",
+    (autoClose) => {
+      const typography = createRichTextExtensions({ autoClose }).find(
+        (extension) => extension.name === "typography"
+      );
 
-    expect(typography?.options.openDoubleQuote).toBe(false);
-    expect(typography?.options.closeDoubleQuote).toBe(false);
-  });
+      expect(typography?.options.openDoubleQuote).toBe(false);
+      expect(typography?.options.closeDoubleQuote).toBe(false);
+    }
+  );
 
   it("includes Opening Marks only when given a language getter", () => {
     const without = createRichTextExtensions().map((extension) => extension.name);

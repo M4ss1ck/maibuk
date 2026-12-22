@@ -417,12 +417,10 @@ describe("isBlankTextBoxHtml", () => {
     expect(isBlankTextBoxHtml(html)).toBe(true);
   });
 
-  it.each([
-    "<p>a</p>",
-    '<p><img src="x"></p>',
-    "<hr>",
-    "<table></table>",
-  ])("treats %s as content", (html) => {
-    expect(isBlankTextBoxHtml(html)).toBe(false);
-  });
+  it.each(["<p>a</p>", '<p><img src="x"></p>', "<hr>", "<table></table>"])(
+    "treats %s as content",
+    (html) => {
+      expect(isBlankTextBoxHtml(html)).toBe(false);
+    }
+  );
 });

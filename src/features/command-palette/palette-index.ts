@@ -3,13 +3,7 @@ import type { Prepared, Result as FuzzysortResult } from "fuzzysort";
 import type { KeyTranslate } from "@/lib/locale-keys";
 
 export type PaletteItemKind =
-  | "command"
-  | "page"
-  | "book"
-  | "chapter"
-  | "note"
-  | "canvas"
-  | "settingsRow";
+  "command" | "page" | "book" | "chapter" | "note" | "canvas" | "settingsRow";
 export type PalettePage = "root" | "chapters" | "books" | "notes" | "canvases";
 export type PaletteMode = "commands" | "library";
 export type PaletteSectionId =

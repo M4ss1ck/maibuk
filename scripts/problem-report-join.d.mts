@@ -44,10 +44,7 @@ export interface ServerRecordMetadata {
 }
 
 export type TimelineSource =
-  | "device-event"
-  | "device-sync-state"
-  | "device-tombstone"
-  | "server-object";
+  "device-event" | "device-sync-state" | "device-tombstone" | "server-object";
 
 export interface TimelineEntry {
   source: TimelineSource;

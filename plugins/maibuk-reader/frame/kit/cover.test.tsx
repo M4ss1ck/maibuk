@@ -98,26 +98,22 @@ describe("Cover", () => {
     { width: 128, height: 192, pad: "12px", gap: "8px", title: "19px", author: "10px" },
     { width: 176, height: 264, pad: "16px", gap: "11px", title: "26px", author: "13px" },
     { width: 40, height: 60, pad: "6px", gap: "4px", title: "9px", author: "7px" },
-  ])("keeps the 2:3 ratio and the size-derived type at $width px", async ({
-    width,
-    height,
-    pad,
-    gap,
-    title,
-    author,
-  }) => {
-    await mount(<Cover title={`Cover ${width}`} author="Author" format="EPUB" width={width} />);
+  ])(
+    "keeps the 2:3 ratio and the size-derived type at $width px",
+    async ({ width, height, pad, gap, title, author }) => {
+      await mount(<Cover title={`Cover ${width}`} author="Author" format="EPUB" width={width} />);
 
-    const cover = coverOf(`Cover ${width}`);
-    expect(cover.style.width).toBe(`${width}px`);
-    expect(cover.style.height).toBe(`${height}px`);
+      const cover = coverOf(`Cover ${width}`);
+      expect(cover.style.width).toBe(`${width}px`);
+      expect(cover.style.height).toBe(`${height}px`);
 
-    const generated = generatedOf(cover);
-    expect(generated.style.padding).toBe(pad);
-    expect(generated.style.gap).toBe(gap);
-    expect(screen.getByText(`Cover ${width}`)).toHaveStyle({ fontSize: title });
-    expect(screen.getByText("Author")).toHaveStyle({ fontSize: author });
-  });
+      const generated = generatedOf(cover);
+      expect(generated.style.padding).toBe(pad);
+      expect(generated.style.gap).toBe(gap);
+      expect(screen.getByText(`Cover ${width}`)).toHaveStyle({ fontSize: title });
+      expect(screen.getByText("Author")).toHaveStyle({ fontSize: author });
+    }
+  );
 
   it("draws each of the eight tone pairs and wraps the tone around", async () => {
     const tones = [

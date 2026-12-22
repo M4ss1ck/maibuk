@@ -30,8 +30,7 @@ export interface SerializedDbError {
 }
 
 export type DbResponse =
-  | { id: number; ok: true; value: unknown }
-  | { id: number; ok: false; error: SerializedDbError };
+  { id: number; ok: true; value: unknown } | { id: number; ok: false; error: SerializedDbError };
 
 export interface DbOpenValue {
   mode: LibraryStorageMode;

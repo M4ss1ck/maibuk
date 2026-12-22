@@ -405,28 +405,31 @@ describe("ResponsiveLayer", () => {
   it.each([
     ["Wide", 1024, "kit-layer--dialog", false],
     ["Narrow", 500, "kit-layer--sheet", true],
-  ])("draws one layer on %s, closes on Escape and on Done, and returns focus", async (_mode, width, layerClass, hasEnd) => {
-    setWidth(width);
-    const user = userEvent.setup({ delay: null });
-    await mount(<ResponsiveCase />);
-    const trigger = screen.getByRole("button", { name: "Open layer" });
+  ])(
+    "draws one layer on %s, closes on Escape and on Done, and returns focus",
+    async (_mode, width, layerClass, hasEnd) => {
+      setWidth(width);
+      const user = userEvent.setup({ delay: null });
+      await mount(<ResponsiveCase />);
+      const trigger = screen.getByRole("button", { name: "Open layer" });
 
-    await press(() => user.click(trigger));
-    const layer = screen.getByRole("dialog", { name: "Document stats" });
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(layer.closest(".kit-layer")?.classList.contains(layerClass)).toBe(true);
-    expect(within(layer).queryByRole("button", { name: "Sheet end" }) !== null).toBe(hasEnd);
-    await press(() => user.keyboard("{Escape}"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(trigger);
+      await press(() => user.click(trigger));
+      const layer = screen.getByRole("dialog", { name: "Document stats" });
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+      expect(layer.closest(".kit-layer")?.classList.contains(layerClass)).toBe(true);
+      expect(within(layer).queryByRole("button", { name: "Sheet end" }) !== null).toBe(hasEnd);
+      await press(() => user.keyboard("{Escape}"));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(trigger);
 
-    await press(() => user.click(trigger));
-    await press(() =>
-      user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }))
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(document.activeElement).toBe(trigger);
-  });
+      await press(() => user.click(trigger));
+      await press(() =>
+        user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Done" }))
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(trigger);
+    }
+  );
 });
 
 function PopoverCase({ triggerRef }: { triggerRef: RefObject<HTMLButtonElement | null> }) {

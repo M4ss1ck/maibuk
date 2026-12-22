@@ -389,17 +389,20 @@ describe("pluginFetch(): secret placeholder injection", () => {
     ["host after three slashes", "https:///1234.example.com/x", "1234"],
     ["userinfo after backslashes", "https:\\\\1234@api.example.com/x", "1234"],
     ["port that normalizes to the secret", "https:api.example.com:08080/x", "8080"],
-  ])("refuses a placeholder the URL parser reads as part of the %s, even when the secret matches it", async (_part, url, secret) => {
-    const placeholder = url.includes("08080") ? "08080" : "1234";
-    const fetch = vi.fn<PluginFetchAdapter>();
-    await expect(
-      pluginFetch(
-        { url, secretPlaceholders: { [placeholder]: "pin" } },
-        { pluginId: "p1", store: storeWith({ pin: secret }), fetch }
-      )
-    ).rejects.toMatchObject({ code: "invalid-params" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
+  ])(
+    "refuses a placeholder the URL parser reads as part of the %s, even when the secret matches it",
+    async (_part, url, secret) => {
+      const placeholder = url.includes("08080") ? "08080" : "1234";
+      const fetch = vi.fn<PluginFetchAdapter>();
+      await expect(
+        pluginFetch(
+          { url, secretPlaceholders: { [placeholder]: "pin" } },
+          { pluginId: "p1", store: storeWith({ pin: secret }), fetch }
+        )
+      ).rejects.toMatchObject({ code: "invalid-params" });
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  );
 
   it("replaces a lowercase percent-encoded form a server echoes back", async () => {
     const fetch = vi.fn<PluginFetchAdapter>(
@@ -633,52 +636,55 @@ describe("pluginFetch(): redirects", () => {
     ["arrayBuffer", "arrayBuffer"],
   ] as const;
 
-  it.each(
-    MODES
-  )("refuses a 302 as network-error and aborts the request in %s mode", async (_mode, responseType) => {
-    const signals: AbortSignal[] = [];
-    const fetch = vi.fn<PluginFetchAdapter>(async (_url, init) => {
-      signals.push(init.signal as AbortSignal);
-      return new Response("moved", {
-        status: 302,
-        statusText: "Found",
-        headers: { location: "https://other.example.com/" },
+  it.each(MODES)(
+    "refuses a 302 as network-error and aborts the request in %s mode",
+    async (_mode, responseType) => {
+      const signals: AbortSignal[] = [];
+      const fetch = vi.fn<PluginFetchAdapter>(async (_url, init) => {
+        signals.push(init.signal as AbortSignal);
+        return new Response("moved", {
+          status: 302,
+          statusText: "Found",
+          headers: { location: "https://other.example.com/" },
+        });
       });
-    });
-    await expect(
-      pluginFetch({ url: URL_, responseType }, { pluginId: "p1", store: storeWith(), fetch })
-    ).rejects.toMatchObject({
-      name: "PluginApiError",
-      code: "network-error",
-      message: "redirect refused",
-    });
-    expect(signals[0]?.aborted).toBe(true);
-  });
+      await expect(
+        pluginFetch({ url: URL_, responseType }, { pluginId: "p1", store: storeWith(), fetch })
+      ).rejects.toMatchObject({
+        name: "PluginApiError",
+        code: "network-error",
+        message: "redirect refused",
+      });
+      expect(signals[0]?.aborted).toBe(true);
+    }
+  );
 
-  it.each(
-    MODES
-  )("refuses any other 3xx, with or without a Location in %s mode", async (_mode, responseType) => {
-    const fetch = vi.fn<PluginFetchAdapter>(
-      async () => new Response(null, { status: 300, statusText: "Multiple Choices" })
-    );
-    await expect(
-      pluginFetch({ url: URL_, responseType }, { pluginId: "p1", store: storeWith(), fetch })
-    ).rejects.toMatchObject({ code: "network-error", message: "redirect refused" });
-  });
+  it.each(MODES)(
+    "refuses any other 3xx, with or without a Location in %s mode",
+    async (_mode, responseType) => {
+      const fetch = vi.fn<PluginFetchAdapter>(
+        async () => new Response(null, { status: 300, statusText: "Multiple Choices" })
+      );
+      await expect(
+        pluginFetch({ url: URL_, responseType }, { pluginId: "p1", store: storeWith(), fetch })
+      ).rejects.toMatchObject({ code: "network-error", message: "redirect refused" });
+    }
+  );
 
-  it.each(
-    MODES
-  )("returns a 304 Not Modified as an ordinary head, not a redirect in %s mode", async (_mode, responseType) => {
-    const fetch = vi.fn<PluginFetchAdapter>(
-      async () => new Response(null, { status: 304, statusText: "Not Modified" })
-    );
-    const stream = await pluginFetch(
-      { url: URL_, responseType },
-      { pluginId: "p1", store: storeWith(), fetch }
-    );
-    expect(stream.result).toMatchObject({ status: 304, statusText: "Not Modified" });
-    expect(await collect(stream.body)).toEqual([]);
-  });
+  it.each(MODES)(
+    "returns a 304 Not Modified as an ordinary head, not a redirect in %s mode",
+    async (_mode, responseType) => {
+      const fetch = vi.fn<PluginFetchAdapter>(
+        async () => new Response(null, { status: 304, statusText: "Not Modified" })
+      );
+      const stream = await pluginFetch(
+        { url: URL_, responseType },
+        { pluginId: "p1", store: storeWith(), fetch }
+      );
+      expect(stream.result).toMatchObject({ status: 304, statusText: "Not Modified" });
+      expect(await collect(stream.body)).toEqual([]);
+    }
+  );
 });
 
 describe("pluginFetch(): transport failures", () => {

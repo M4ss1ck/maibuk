@@ -116,11 +116,7 @@ export interface MapShape {
 export const LINE_STYLE_IDS = ["coast", "river", "road", "border", "coastRipple", "plain"] as const;
 export type LineStyleId = (typeof LINE_STYLE_IDS)[number];
 export type MapElement =
-  | MapLineElement
-  | MapFillElement
-  | MapStampElement
-  | MapLabelElement
-  | MapImageElement;
+  MapLineElement | MapFillElement | MapStampElement | MapLabelElement | MapImageElement;
 export function isAreaFill(
   element: MapElement
 ): element is MapFillElement & { outline: MapFillOutline } {

@@ -268,29 +268,29 @@ describe("ChapterList", () => {
     useShortcutSettingsStore.setState({ shortcuts: structuredClone(DEFAULT_SHORTCUT_SETTINGS) });
   });
 
-  it.each([
-    "normal",
-    "compact",
-  ] as const)("hands off a %s Chapter Item Menu to another Chapter", async (view) => {
-    const user = userEvent.setup();
-    storeState.chapterListView = view;
-    const onSelect = vi.fn();
-    renderCL({
-      chapters: [
-        buildChapter({ id: "ch-1", title: "First", order: 1 }),
-        buildChapter({ id: "ch-2", title: "Second", order: 2 }),
-      ],
-      onSelectChapter: onSelect,
-    });
-    await user.pointer({ target: screen.getByText("First"), keys: "[MouseRight]" });
-    await screen.findByRole("menu");
-    expect(screen.getByText("Second").closest("[inert], [aria-hidden='true']")).toBeNull();
-    await user.pointer({ target: screen.getByText("Second"), keys: "[MouseRight]" });
-    expect(screen.getAllByRole("menu")).toHaveLength(1);
-    await user.click(screen.getByRole("menuitem", { name: "chapters.editChapter" }));
-    expect(await screen.findByDisplayValue("Second")).toHaveFocus();
-    expect(onSelect).not.toHaveBeenCalled();
-  });
+  it.each(["normal", "compact"] as const)(
+    "hands off a %s Chapter Item Menu to another Chapter",
+    async (view) => {
+      const user = userEvent.setup();
+      storeState.chapterListView = view;
+      const onSelect = vi.fn();
+      renderCL({
+        chapters: [
+          buildChapter({ id: "ch-1", title: "First", order: 1 }),
+          buildChapter({ id: "ch-2", title: "Second", order: 2 }),
+        ],
+        onSelectChapter: onSelect,
+      });
+      await user.pointer({ target: screen.getByText("First"), keys: "[MouseRight]" });
+      await screen.findByRole("menu");
+      expect(screen.getByText("Second").closest("[inert], [aria-hidden='true']")).toBeNull();
+      await user.pointer({ target: screen.getByText("Second"), keys: "[MouseRight]" });
+      expect(screen.getAllByRole("menu")).toHaveLength(1);
+      await user.click(screen.getByRole("menuitem", { name: "chapters.editChapter" }));
+      expect(await screen.findByDisplayValue("Second")).toHaveFocus();
+      expect(onSelect).not.toHaveBeenCalled();
+    }
+  );
 
   it("makes no row draggable while a Chapter title is being renamed, and restores it after, because a browser starts a row drag rather than a text selection inside a draggable row", async () => {
     const user = userEvent.setup();
@@ -724,24 +724,24 @@ describe("ChapterList", () => {
     });
   });
 
-  it.each([
-    "normal",
-    "compact",
-  ] as const)("positions a %s Chapter's Item Menu beside its row with the desktop button hidden", async (view) => {
-    storeState.chapterListView = view;
-    const onSelect = vi.fn();
-    renderCL({
-      chapters: [buildChapter({ id: "ch-1", title: "First", order: 1 })],
-      onSelectChapter: onSelect,
-    });
-    mockItemMenuLayout(screen.getByRole("row", { name: "First" }));
-    fireEvent.contextMenu(screen.getByText("First"), { clientX: 400, clientY: 250 });
-    const menu = await screen.findByRole("menu");
-    await waitFor(() =>
-      expect(menu.closest("[data-placement]")).toHaveStyle({ left: "380px", top: "384px" })
-    );
-    expect(onSelect).not.toHaveBeenCalled();
-  });
+  it.each(["normal", "compact"] as const)(
+    "positions a %s Chapter's Item Menu beside its row with the desktop button hidden",
+    async (view) => {
+      storeState.chapterListView = view;
+      const onSelect = vi.fn();
+      renderCL({
+        chapters: [buildChapter({ id: "ch-1", title: "First", order: 1 })],
+        onSelectChapter: onSelect,
+      });
+      mockItemMenuLayout(screen.getByRole("row", { name: "First" }));
+      fireEvent.contextMenu(screen.getByText("First"), { clientX: 400, clientY: 250 });
+      const menu = await screen.findByRole("menu");
+      await waitFor(() =>
+        expect(menu.closest("[data-placement]")).toHaveStyle({ left: "380px", top: "384px" })
+      );
+      expect(onSelect).not.toHaveBeenCalled();
+    }
+  );
 
   describe("touch", () => {
     beforeEach(() => {
@@ -1276,36 +1276,36 @@ describe("ChapterList", () => {
     it.each([
       { clientY: 55, placement: "before" as const },
       { clientY: 85, placement: "after" as const },
-    ])("renders one React Aria divider and imports $placement the hovered row", async ({
-      clientY,
-      placement,
-    }) => {
-      const onImportFiles = vi.fn();
-      renderCL({ onImportFiles });
-      const { grid } = mockGridLayout();
-      const dataTransfer = createFileDataTransfer(
-        new File(["# Imported"], "imported.md", { type: "text/markdown" })
-      );
-
-      dispatchDragEvent(grid, "dragenter", dataTransfer, clientY);
-      dispatchDragEvent(grid, "dragover", dataTransfer, clientY);
-
-      await waitFor(() => {
-        const indicators = document.querySelectorAll("[data-drop-target]");
-        expect(indicators).toHaveLength(1);
-        expect(indicators[0]).toHaveClass("h-0.5", "bg-primary");
-      });
-      expect(screen.queryByTestId("chapter-file-drop-line")).not.toBeInTheDocument();
-
-      dispatchDragEvent(grid, "drop", dataTransfer, clientY);
-
-      await waitFor(() => {
-        expect(onImportFiles).toHaveBeenCalledWith(
-          [expect.objectContaining({ text: "# Imported", stem: "imported" })],
-          { id: "ch-2", placement }
+    ])(
+      "renders one React Aria divider and imports $placement the hovered row",
+      async ({ clientY, placement }) => {
+        const onImportFiles = vi.fn();
+        renderCL({ onImportFiles });
+        const { grid } = mockGridLayout();
+        const dataTransfer = createFileDataTransfer(
+          new File(["# Imported"], "imported.md", { type: "text/markdown" })
         );
-      });
-    });
+
+        dispatchDragEvent(grid, "dragenter", dataTransfer, clientY);
+        dispatchDragEvent(grid, "dragover", dataTransfer, clientY);
+
+        await waitFor(() => {
+          const indicators = document.querySelectorAll("[data-drop-target]");
+          expect(indicators).toHaveLength(1);
+          expect(indicators[0]).toHaveClass("h-0.5", "bg-primary");
+        });
+        expect(screen.queryByTestId("chapter-file-drop-line")).not.toBeInTheDocument();
+
+        dispatchDragEvent(grid, "drop", dataTransfer, clientY);
+
+        await waitFor(() => {
+          expect(onImportFiles).toHaveBeenCalledWith(
+            [expect.objectContaining({ text: "# Imported", stem: "imported" })],
+            { id: "ch-2", placement }
+          );
+        });
+      }
+    );
 
     it("shows import status until a React Aria file import finishes persisting", async () => {
       let finishImport: (() => void) | undefined;
@@ -1544,37 +1544,37 @@ describe("nested row controls by keyboard", () => {
     expect(target).toHaveFocus();
   }
 
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a chapter row's Edit button edits, never selects the chapter", async (key) => {
-    const user = userEvent.setup();
-    const onSelect = vi.fn();
-    const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
-    renderCL({ chapters, currentChapterId: chapters[0].id, onSelectChapter: onSelect });
-    const row = screen.getAllByRole("row")[0];
-    const edit = screen.getByRole("button", { name: "chapters.editChapter" });
-    await arrowToButton(user, row, edit);
-    await user.keyboard(key);
-    await screen.findByDisplayValue("First");
-    expect(onSelect).not.toHaveBeenCalled();
-  });
+  it.each(["{Enter}", " "])(
+    "%s on a chapter row's Edit button edits, never selects the chapter",
+    async (key) => {
+      const user = userEvent.setup();
+      const onSelect = vi.fn();
+      const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
+      renderCL({ chapters, currentChapterId: chapters[0].id, onSelectChapter: onSelect });
+      const row = screen.getAllByRole("row")[0];
+      const edit = screen.getByRole("button", { name: "chapters.editChapter" });
+      await arrowToButton(user, row, edit);
+      await user.keyboard(key);
+      await screen.findByDisplayValue("First");
+      expect(onSelect).not.toHaveBeenCalled();
+    }
+  );
 
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a chapter row's Delete button asks to delete, never selects the chapter", async (key) => {
-    const user = userEvent.setup();
-    const onSelect = vi.fn();
-    const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
-    renderCL({ chapters, currentChapterId: chapters[0].id, onSelectChapter: onSelect });
-    const row = screen.getAllByRole("row")[0];
-    const del = screen.getByRole("button", { name: "chapters.deleteChapter" });
-    await arrowToButton(user, row, del);
-    await user.keyboard(key);
-    await screen.findByText("common.deleteConfirm");
-    expect(onSelect).not.toHaveBeenCalled();
-  });
+  it.each(["{Enter}", " "])(
+    "%s on a chapter row's Delete button asks to delete, never selects the chapter",
+    async (key) => {
+      const user = userEvent.setup();
+      const onSelect = vi.fn();
+      const chapters = [buildChapter({ id: "ch-1", title: "First", order: 1 })];
+      renderCL({ chapters, currentChapterId: chapters[0].id, onSelectChapter: onSelect });
+      const row = screen.getAllByRole("row")[0];
+      const del = screen.getByRole("button", { name: "chapters.deleteChapter" });
+      await arrowToButton(user, row, del);
+      await user.keyboard(key);
+      await screen.findByText("common.deleteConfirm");
+      expect(onSelect).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe("virtualized Chapter list (#550)", () => {

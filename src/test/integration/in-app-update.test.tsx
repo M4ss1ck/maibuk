@@ -164,14 +164,15 @@ describe("Update flow", () => {
     await act(async () => finish());
   });
 
-  it.each([
-    "unknown",
-  ] as const)("offers only the Download Page for a %s install", async (bundle) => {
-    const { user, dialog } = await renderOpen({ bundle });
-    expect(within(dialog).queryByRole("button", { name: /^Update to/ })).toBeNull();
-    await user.click(within(dialog).getByRole("button", { name: "Download page" }));
-    expect(mockOpenExternal).toHaveBeenCalledWith(NEWER.url);
-  });
+  it.each(["unknown"] as const)(
+    "offers only the Download Page for a %s install",
+    async (bundle) => {
+      const { user, dialog } = await renderOpen({ bundle });
+      expect(within(dialog).queryByRole("button", { name: /^Update to/ })).toBeNull();
+      await user.click(within(dialog).getByRole("button", { name: "Download page" }));
+      expect(mockOpenExternal).toHaveBeenCalledWith(NEWER.url);
+    }
+  );
 
   it.each([
     ["offline", /Check your connection/],
@@ -204,16 +205,16 @@ describe("Update flow", () => {
     expect(calls.download).toBe(0);
   });
 
-  it.each([
-    "no-asset",
-    "not-writable",
-  ] as const)("a %s failure offers no Retry, only the Download page", async (failure) => {
-    const { user, dialog } = await renderOpen({ failure });
-    await user.click(within(dialog).getByRole("button", { name: "Update to 99.0.0" }));
-    await within(dialog).findByRole("alert");
-    expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
-    expect(within(dialog).getByRole("button", { name: "Download page" })).toBeVisible();
-  });
+  it.each(["no-asset", "not-writable"] as const)(
+    "a %s failure offers no Retry, only the Download page",
+    async (failure) => {
+      const { user, dialog } = await renderOpen({ failure });
+      await user.click(within(dialog).getByRole("button", { name: "Update to 99.0.0" }));
+      await within(dialog).findByRole("alert");
+      expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
+      expect(within(dialog).getByRole("button", { name: "Download page" })).toBeVisible();
+    }
+  );
 
   it("closes on Escape and returns focus to the badge", async () => {
     const { user } = await renderOpen();
@@ -256,22 +257,25 @@ describe("Update flow", () => {
       "Reiniciar ahora",
       /No se pudo guardar tu última edición, así que Maibuk no se reinició\./,
     ],
-  ] as const)("says why it did not restart when the edit cannot be saved (%s)", async (lng, update, label, message) => {
-    await i18n.changeLanguage(lng);
-    shutdown.mockRejectedValueOnce(new Error("disk full"));
-    const { user, dialog } = await renderOpen();
-    await user.click(within(dialog).getByRole("button", { name: update }));
-    const restart = await within(dialog).findByRole("button", { name: label });
-    while (document.activeElement !== restart) await user.tab();
-    await user.keyboard("{Enter}");
+  ] as const)(
+    "says why it did not restart when the edit cannot be saved (%s)",
+    async (lng, update, label, message) => {
+      await i18n.changeLanguage(lng);
+      shutdown.mockRejectedValueOnce(new Error("disk full"));
+      const { user, dialog } = await renderOpen();
+      await user.click(within(dialog).getByRole("button", { name: update }));
+      const restart = await within(dialog).findByRole("button", { name: label });
+      while (document.activeElement !== restart) await user.tab();
+      await user.keyboard("{Enter}");
 
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
-    const again = within(dialog).getByRole("button", { name: label });
-    while (document.activeElement !== again) await user.tab();
-    await user.keyboard("{Enter}");
-    await waitFor(() => expect(shutdown).toHaveBeenCalledTimes(2));
-    expect(within(dialog).queryByRole("alert")).toBeNull();
-  });
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+      const again = within(dialog).getByRole("button", { name: label });
+      while (document.activeElement !== again) await user.tab();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(shutdown).toHaveBeenCalledTimes(2));
+      expect(within(dialog).queryByRole("alert")).toBeNull();
+    }
+  );
 
   it("is keyboard-operable from Update to Restart now", async () => {
     const { user, dialog } = await renderOpen();

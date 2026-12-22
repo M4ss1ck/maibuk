@@ -40,14 +40,12 @@ describe("checkPrTitle", () => {
     expect(checkPrTitle(title, PLUGINS)).toBeNull();
   });
 
-  it.each([
-    "Reader: Collections (#946)",
-    "FEAT(reader): x",
-    "feat(reader) x",
-    "feat: ",
-  ])("rejects %s as not a Conventional Commit", (title) => {
-    expect(checkPrTitle(title, PLUGINS)).toMatch(/Conventional Commit/);
-  });
+  it.each(["Reader: Collections (#946)", "FEAT(reader): x", "feat(reader) x", "feat: "])(
+    "rejects %s as not a Conventional Commit",
+    (title) => {
+      expect(checkPrTitle(title, PLUGINS)).toMatch(/Conventional Commit/);
+    }
+  );
 
   it("rejects a plugins scope naming a Built-in Plugin by id or manifest name", () => {
     expect(checkPrTitle("feat(plugins): maibuk-mcp Note write", PLUGINS)).toContain('use "mcp"');

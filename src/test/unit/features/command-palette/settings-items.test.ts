@@ -95,17 +95,16 @@ describe("buildSettingsItems()", () => {
     expect(built.filter((id) => !declared.includes(id))).toEqual([]);
   });
 
-  it.each([
-    "web",
-    "desktop",
-    "android",
-  ] as const)("keeps every row that %s actually has", (platform: SettingsPlatform) => {
-    const items = buildSettingsItems({ t, platform });
-    for (const row of allRows()) {
-      const present = items.some((item) => item.id === row.id);
-      expect(present, `${row.id} on ${platform}`).toBe(rowOnPlatform(row, platform));
+  it.each(["web", "desktop", "android"] as const)(
+    "keeps every row that %s actually has",
+    (platform: SettingsPlatform) => {
+      const items = buildSettingsItems({ t, platform });
+      for (const row of allRows()) {
+        const present = items.some((item) => item.id === row.id);
+        expect(present, `${row.id} on ${platform}`).toBe(rowOnPlatform(row, platform));
+      }
     }
-  });
+  );
 
   it("adds one item per Plugin card and keeps the runtime Plugin Settings row items", () => {
     const unregister = registerPluginSettingsRows("echoes", {

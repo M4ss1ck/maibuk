@@ -164,27 +164,27 @@ describe("ImageView", () => {
     expect(props.updateAttributes).toHaveBeenCalledWith({ width: "60%" });
   });
 
-  it.each([
-    "pointerCancel",
-    "lostPointerCapture",
-  ] as const)("cleans an interrupted resize after %s without committing it", (eventName) => {
-    const { props } = renderImage();
-    const handle = southeastHandle();
-    installPointerCapture(handle);
+  it.each(["pointerCancel", "lostPointerCapture"] as const)(
+    "cleans an interrupted resize after %s without committing it",
+    (eventName) => {
+      const { props } = renderImage();
+      const handle = southeastHandle();
+      installPointerCapture(handle);
 
-    fireEvent.pointerDown(handle, { pointerId: 8, pointerType: "touch", clientX: 0 });
-    fireEvent.pointerMove(document, { pointerId: 8, pointerType: "touch", clientX: 50 });
-    fireEvent[eventName](eventName === "pointerCancel" ? document : handle, {
-      pointerId: 8,
-      pointerType: "touch",
-    });
-    fireEvent.pointerUp(document, { pointerId: 8, pointerType: "touch", clientX: 100 });
+      fireEvent.pointerDown(handle, { pointerId: 8, pointerType: "touch", clientX: 0 });
+      fireEvent.pointerMove(document, { pointerId: 8, pointerType: "touch", clientX: 50 });
+      fireEvent[eventName](eventName === "pointerCancel" ? document : handle, {
+        pointerId: 8,
+        pointerType: "touch",
+      });
+      fireEvent.pointerUp(document, { pointerId: 8, pointerType: "touch", clientX: 100 });
 
-    expect(props.updateAttributes).not.toHaveBeenCalled();
-    expect(document.body.style.cursor).toBe("");
-    expect(document.body.style.userSelect).toBe("");
-    expect(document.querySelector("figure")).toHaveStyle({ width: "50%" });
-  });
+      expect(props.updateAttributes).not.toHaveBeenCalled();
+      expect(document.body.style.cursor).toBe("");
+      expect(document.body.style.userSelect).toBe("");
+      expect(document.querySelector("figure")).toHaveStyle({ width: "50%" });
+    }
+  );
 
   it("cleans an active resize when unmounted", () => {
     document.body.style.cursor = "crosshair";
@@ -378,18 +378,16 @@ describe("ImageView", () => {
       } as unknown as NodeViewProps["node"],
     });
 
-  it.each([
-    null,
-    "auto",
-    "malformed",
-    42,
-  ])("draws a %s width at the picture's own size", (width) => {
-    renderImage(unsized(width));
+  it.each([null, "auto", "malformed", 42])(
+    "draws a %s width at the picture's own size",
+    (width) => {
+      renderImage(unsized(width));
 
-    const figure = document.querySelector("figure");
-    expect(figure).toHaveClass("natural-width");
-    expect(figure?.style.width).toBe("");
-  });
+      const figure = document.querySelector("figure");
+      expect(figure).toHaveClass("natural-width");
+      expect(figure?.style.width).toBe("");
+    }
+  );
 
   it("gives a resized picture its stored width", () => {
     renderImage();
@@ -428,26 +426,24 @@ describe("ImageView", () => {
     });
   }
 
-  it.each([
-    null,
-    "auto",
-    "malformed",
-    42,
-  ])("steps a %s width from the size the picture is drawn at", async (width) => {
-    const user = userEvent.setup();
-    const props = unsized(width);
-    renderImage(props);
-    loadPicture();
+  it.each([null, "auto", "malformed", 42])(
+    "steps a %s width from the size the picture is drawn at",
+    async (width) => {
+      const user = userEvent.setup();
+      const props = unsized(width);
+      renderImage(props);
+      loadPicture();
 
-    const decrease = screen.getByRole("button", { name: "editor.decreaseImageWidth" });
-    const increase = screen.getByRole("button", { name: "editor.increaseImageWidth" });
-    expect(decrease).toBeEnabled();
-    expect(increase).toBeEnabled();
-    decrease.focus();
-    await user.keyboard("{Enter}");
+      const decrease = screen.getByRole("button", { name: "editor.decreaseImageWidth" });
+      const increase = screen.getByRole("button", { name: "editor.increaseImageWidth" });
+      expect(decrease).toBeEnabled();
+      expect(increase).toBeEnabled();
+      decrease.focus();
+      await user.keyboard("{Enter}");
 
-    expect(props.updateAttributes).toHaveBeenCalledWith({ width: "40%" });
-  });
+      expect(props.updateAttributes).toHaveBeenCalledWith({ width: "40%" });
+    }
+  );
 
   it("does not grow an unsized picture already as wide as the page", () => {
     drawFigureAt(1000);
@@ -483,15 +479,18 @@ describe("ImageView", () => {
     ["left", "se", 50, "55%"],
     ["right", "sw", -50, "55%"],
     ["center", "se", 50, "60%"],
-  ])("follows the pointer when resizing a %s-aligned picture", (alignment, corner, dx, expected) => {
-    const { props } = renderImage(unsized("50%", alignment));
-    const handle = document.querySelector(`.image-resize-handle.${corner}`) as HTMLElement;
-    installPointerCapture(handle);
+  ])(
+    "follows the pointer when resizing a %s-aligned picture",
+    (alignment, corner, dx, expected) => {
+      const { props } = renderImage(unsized("50%", alignment));
+      const handle = document.querySelector(`.image-resize-handle.${corner}`) as HTMLElement;
+      installPointerCapture(handle);
 
-    fireEvent.pointerDown(handle, { pointerId: 11, pointerType: "touch", clientX: 0 });
-    fireEvent.pointerMove(document, { pointerId: 11, pointerType: "touch", clientX: dx });
-    fireEvent.pointerUp(document, { pointerId: 11, pointerType: "touch", clientX: dx });
+      fireEvent.pointerDown(handle, { pointerId: 11, pointerType: "touch", clientX: 0 });
+      fireEvent.pointerMove(document, { pointerId: 11, pointerType: "touch", clientX: dx });
+      fireEvent.pointerUp(document, { pointerId: 11, pointerType: "touch", clientX: dx });
 
-    expect(props.updateAttributes).toHaveBeenCalledWith({ width: expected });
-  });
+      expect(props.updateAttributes).toHaveBeenCalledWith({ width: expected });
+    }
+  );
 });

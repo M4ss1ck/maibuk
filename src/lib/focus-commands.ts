@@ -5,15 +5,7 @@ import { registerCommandSource, type RunnableBinding } from "@/lib/command-runne
 import { isOutsideLayer, topmostLayer } from "@/lib/top-layer";
 
 export type FocusPressKey =
-  | "ArrowUp"
-  | "ArrowDown"
-  | "ArrowLeft"
-  | "ArrowRight"
-  | "Home"
-  | "End"
-  | "Enter"
-  | " "
-  | "Escape";
+  "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "Enter" | " " | "Escape";
 
 function codeFor(key: FocusPressKey): string {
   return key === " " ? "Space" : key;

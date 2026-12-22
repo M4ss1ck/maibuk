@@ -280,14 +280,13 @@ describe("a Text Box's shared editor surface", () => {
     expect(useSearchSwitchesStore.getState().matchCase).toBe(true);
   });
 
-  it.each([
-    "editor.exportPdf",
-    "editor.viewHtml",
-    "editor.toolbarSettings",
-  ] as const)("reports %s as unavailable in a Text Box", async (id) => {
-    const { container } = renderNode();
-    await findEditor(container);
+  it.each(["editor.exportPdf", "editor.viewHtml", "editor.toolbarSettings"] as const)(
+    "reports %s as unavailable in a Text Box",
+    async (id) => {
+      const { container } = renderNode();
+      await findEditor(container);
 
-    expect(await runCommand(id, { source: "palette" })).toBe("unavailable");
-  });
+      expect(await runCommand(id, { source: "palette" })).toBe("unavailable");
+    }
+  );
 });

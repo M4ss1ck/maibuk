@@ -174,16 +174,19 @@ describe("image blocks (PDF)", () => {
   it.each([
     ["PNG", "data:image/png;base64,AA"],
     ["JPEG", "data:image/jpeg;base64,BB"],
-  ])("renders a data-URI %s figure in Chapter HTML as an Image, the figure[data-image] shape the editor stores a planted Map as (#753)", (_kind, src) => {
-    const tree = renderHtmlContent(
-      `<p>Before</p><figure data-image=""><img src="${src}" alt="Map"><figcaption></figcaption></figure><p>After</p>`,
-      styles
-    );
-    const images = collectImages(tree);
+  ])(
+    "renders a data-URI %s figure in Chapter HTML as an Image, the figure[data-image] shape the editor stores a planted Map as (#753)",
+    (_kind, src) => {
+      const tree = renderHtmlContent(
+        `<p>Before</p><figure data-image=""><img src="${src}" alt="Map"><figcaption></figcaption></figure><p>After</p>`,
+        styles
+      );
+      const images = collectImages(tree);
 
-    expect(images).toHaveLength(1);
-    expect(images[0]?.props?.src).toBe(src);
-  });
+      expect(images).toHaveLength(1);
+      expect(images[0]?.props?.src).toBe(src);
+    }
+  );
 
   it.each([
     ["left", "flex-start"],

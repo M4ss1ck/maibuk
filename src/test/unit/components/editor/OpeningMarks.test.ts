@@ -75,14 +75,12 @@ describe("openingMarkOffset()", () => {
     expect(openingMarkOffset(before)).toBeNull();
   });
 
-  it.each([
-    "¿Vienes",
-    "Si vienes ¿me avisas",
-    "¡Qué dices",
-    "Hola. ¿Vienes",
-  ])("leaves %j alone: it already has an opening mark", (before) => {
-    expect(openingMarkOffset(before)).toBeNull();
-  });
+  it.each(["¿Vienes", "Si vienes ¿me avisas", "¡Qué dices", "Hola. ¿Vienes"])(
+    "leaves %j alone: it already has an opening mark",
+    (before) => {
+      expect(openingMarkOffset(before)).toBeNull();
+    }
+  );
 
   describe("runs of closing marks", () => {
     it.each([

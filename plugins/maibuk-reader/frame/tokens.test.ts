@@ -65,24 +65,23 @@ describe("chrome tokens", () => {
     expect(token(":root", "--chrome-border")).toBe("var(--maibuk-color-border)");
   });
 
-  it.each([
-    ".reading-status",
-    ".selection-menu",
-    ".look-up",
-  ])("lets a Reading Theme color %s, a surface drawn on the page", (selector) => {
-    expect(token(selector, "--chrome-bg")).toBe(
-      "var(--reading-page, var(--maibuk-color-background))"
-    );
-    expect(token(selector, "--chrome-fg")).toBe(
-      "var(--reading-ink, var(--maibuk-color-foreground))"
-    );
-    expect(token(selector, "--chrome-meta")).toBe(
-      "var(--reading-meta, var(--maibuk-color-muted-foreground))"
-    );
-    expect(token(selector, "--chrome-border")).toBe(
-      "var(--reading-border, var(--maibuk-color-border))"
-    );
-  });
+  it.each([".reading-status", ".selection-menu", ".look-up"])(
+    "lets a Reading Theme color %s, a surface drawn on the page",
+    (selector) => {
+      expect(token(selector, "--chrome-bg")).toBe(
+        "var(--reading-page, var(--maibuk-color-background))"
+      );
+      expect(token(selector, "--chrome-fg")).toBe(
+        "var(--reading-ink, var(--maibuk-color-foreground))"
+      );
+      expect(token(selector, "--chrome-meta")).toBe(
+        "var(--reading-meta, var(--maibuk-color-muted-foreground))"
+      );
+      expect(token(selector, "--chrome-border")).toBe(
+        "var(--reading-border, var(--maibuk-color-border))"
+      );
+    }
+  );
 
   it("gives the PDF page its own surface and ink tokens", () => {
     expect(token(":root", "--pdf-page")).toBe("#ffffff");

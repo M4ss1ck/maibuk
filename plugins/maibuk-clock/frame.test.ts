@@ -663,24 +663,27 @@ describe("Clock Frame", () => {
     ["alarm-hour", "7.5", "Between 0 and 23"],
     ["alarm-minute", "60", "Between 0 and 59"],
     ["alarm-minute", "", "Between 0 and 59"],
-  ] as const)("refuses %s = %j at Save, names the range, and keeps the editor open", async (id, value, message) => {
-    const port = renderFrame({ hourCycle: 24 });
-    const user = keyboardUser();
+  ] as const)(
+    "refuses %s = %j at Save, names the range, and keeps the editor open",
+    async (id, value, message) => {
+      const port = renderFrame({ hourCycle: 24 });
+      const user = keyboardUser();
 
-    await user.tab();
-    await user.keyboard("{End}");
-    await tabTo(user, el("add-alarm"));
-    await user.keyboard("{Enter}");
-    await user.clear(el(id));
-    if (value !== "") await user.type(el(id), value);
-    await tabTo(user, el("alarm-save"));
-    await user.keyboard("{Enter}");
+      await user.tab();
+      await user.keyboard("{End}");
+      await tabTo(user, el("add-alarm"));
+      await user.keyboard("{Enter}");
+      await user.clear(el(id));
+      if (value !== "") await user.type(el(id), value);
+      await tabTo(user, el("alarm-save"));
+      await user.keyboard("{Enter}");
 
-    expect(el("alarm-editor").hidden).toBe(false);
-    expect(el(id)).toHaveAccessibleDescription(message);
-    expect(document.activeElement).toBe(el(id));
-    expect(posted(port, "alarm.add")).toEqual([]);
-  });
+      expect(el("alarm-editor").hidden).toBe(false);
+      expect(el(id)).toHaveAccessibleDescription(message);
+      expect(document.activeElement).toBe(el(id));
+      expect(posted(port, "alarm.add")).toEqual([]);
+    }
+  );
 
   it("shows both time errors on Save, focuses the hour, and saves once both are fixed", async () => {
     const port = renderFrame({
@@ -891,40 +894,41 @@ describe("Clock Frame", () => {
     expect(port.messages).toEqual([{ kind: "tab.select", tab: "alarms" }]);
   });
 
-  it.each([
-    12, 24,
-  ] as const)("keeps Tab and Shift+Tab inside the alarm editor on a %i-hour clock", async (cycle) => {
-    renderFrame({ hourCycle: cycle });
-    const user = keyboardUser();
+  it.each([12, 24] as const)(
+    "keeps Tab and Shift+Tab inside the alarm editor on a %i-hour clock",
+    async (cycle) => {
+      renderFrame({ hourCycle: cycle });
+      const user = keyboardUser();
 
-    await user.tab();
-    await user.keyboard("{End}");
-    await tabTo(user, el("add-alarm"));
-    await user.keyboard("{Enter}");
-    expect(document.activeElement).toBe(el("alarm-label"));
-
-    await tabTo(user, el("alarm-hour"));
-    expect(document.activeElement).toBe(el("alarm-hour"));
-    await user.tab();
-    expect(document.activeElement).toBe(el("alarm-minute"));
-    await user.tab();
-    if (cycle === 12) {
-      expect(el("alarm-meridiem").contains(document.activeElement)).toBe(true);
       await user.tab();
+      await user.keyboard("{End}");
+      await tabTo(user, el("add-alarm"));
+      await user.keyboard("{Enter}");
+      expect(document.activeElement).toBe(el("alarm-label"));
+
+      await tabTo(user, el("alarm-hour"));
+      expect(document.activeElement).toBe(el("alarm-hour"));
+      await user.tab();
+      expect(document.activeElement).toBe(el("alarm-minute"));
+      await user.tab();
+      if (cycle === 12) {
+        expect(el("alarm-meridiem").contains(document.activeElement)).toBe(true);
+        await user.tab();
+      }
+      expect(document.activeElement).toBe(el("alarm-hour-cycle"));
+      await user.tab();
+      expect(document.activeElement).toBe(el("alarm-label"));
+
+      await tabTo(user, el("alarm-save"));
+      expect(document.activeElement).toBe(el("alarm-save"));
+      await user.tab();
+      expect(document.activeElement).toBe(el("alarm-editor-close"));
+
+      await user.keyboard("{Shift>}{Tab}{/Shift}");
+      expect(document.activeElement).toBe(el("alarm-save"));
+      expect(el("alarm-editor").hidden).toBe(false);
     }
-    expect(document.activeElement).toBe(el("alarm-hour-cycle"));
-    await user.tab();
-    expect(document.activeElement).toBe(el("alarm-label"));
-
-    await tabTo(user, el("alarm-save"));
-    expect(document.activeElement).toBe(el("alarm-save"));
-    await user.tab();
-    expect(document.activeElement).toBe(el("alarm-editor-close"));
-
-    await user.keyboard("{Shift>}{Tab}{/Shift}");
-    expect(document.activeElement).toBe(el("alarm-save"));
-    expect(el("alarm-editor").hidden).toBe(false);
-  });
+  );
 
   it("brings Tab back into the open editor from the body and still closes with Escape", async () => {
     renderFrame();
@@ -1148,16 +1152,19 @@ describe("Clock Frame 24-Hour Clock switch", () => {
   it.each([
     [24, "true"],
     [12, "false"],
-  ] as const)("names the switch and reads an hour cycle of %i at aria-checked %s", async (cycle, checked) => {
-    renderFrame({ hourCycle: cycle });
-    const user = keyboardUser();
-    await openAlarms(user);
+  ] as const)(
+    "names the switch and reads an hour cycle of %i at aria-checked %s",
+    async (cycle, checked) => {
+      renderFrame({ hourCycle: cycle });
+      const user = keyboardUser();
+      await openAlarms(user);
 
-    expect(el("no-alarms").hidden).toBe(false);
-    expect(el("alarms-hour-cycle-label").textContent).toBe("24-hour clock");
-    expect(el("alarms-hour-cycle")).toHaveAccessibleName("24-hour clock");
-    expect(el("alarms-hour-cycle").getAttribute("aria-checked")).toBe(checked);
-  });
+      expect(el("no-alarms").hidden).toBe(false);
+      expect(el("alarms-hour-cycle-label").textContent).toBe("24-hour clock");
+      expect(el("alarms-hour-cycle")).toHaveAccessibleName("24-hour clock");
+      expect(el("alarms-hour-cycle").getAttribute("aria-checked")).toBe(checked);
+    }
+  );
 
   it("keeps the switch when no Alarm is on", () => {
     renderFrame({

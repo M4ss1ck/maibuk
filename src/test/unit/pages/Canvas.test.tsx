@@ -868,17 +868,17 @@ describe("Canvas page", () => {
       expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
     });
 
-    it.each([
-      "pen",
-      "eraser",
-    ] as const)("ignores a pane double click while %s is active", (mode) => {
-      Object.assign(mocks.state, { toolMode: mode });
-      renderCanvas();
+    it.each(["pen", "eraser"] as const)(
+      "ignores a pane double click while %s is active",
+      (mode) => {
+        Object.assign(mocks.state, { toolMode: mode });
+        renderCanvas();
 
-      doubleClickSurface(paneElement());
+        doubleClickSurface(paneElement());
 
-      expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
-    });
+        expect(mocks.actions.placeTextBox).not.toHaveBeenCalled();
+      }
+    );
 
     it("ignores a pane double click while the canvas is locked", () => {
       Object.assign(mocks.state, { interactivityLocked: true });
@@ -988,33 +988,34 @@ describe("Canvas page", () => {
       return `canvas.widgetTemplate${id.charAt(0).toUpperCase()}${id.slice(1)}`;
     }
 
-    it.each(
-      WIDGET_TEMPLATES
-    )("places the $id Widget template at the stored position and opens the risk notice", async (template) => {
-      const user = userEvent.setup();
-      armTool("widget");
-      renderCanvas();
+    it.each(WIDGET_TEMPLATES)(
+      "places the $id Widget template at the stored position and opens the risk notice",
+      async (template) => {
+        const user = userEvent.setup();
+        armTool("widget");
+        renderCanvas();
 
-      await user.keyboard("{Enter}");
-      await pickTemplate(user, templateLabelKey(template.id));
+        await user.keyboard("{Enter}");
+        await pickTemplate(user, templateLabelKey(template.id));
 
-      expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
-      expect(mocks.actions.addNode).toHaveBeenCalledWith({
-        id: expect.any(String),
-        kind: "widget",
-        position: { x: 24, y: 24 },
-        html: template.html,
-        width: template.width,
-        height: template.height,
-        live: template.live,
-        permissions: { ...WIDGET_NO_PERMISSIONS },
-        storage: {},
-      });
-      const placed = mocks.actions.addNode.mock.calls[0][0];
-      expect(mocks.actions.selectNode).toHaveBeenCalledWith(placed.id);
-      expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
-      await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
-    });
+        expect(mocks.actions.addNode).toHaveBeenCalledTimes(1);
+        expect(mocks.actions.addNode).toHaveBeenCalledWith({
+          id: expect.any(String),
+          kind: "widget",
+          position: { x: 24, y: 24 },
+          html: template.html,
+          width: template.width,
+          height: template.height,
+          live: template.live,
+          permissions: { ...WIDGET_NO_PERMISSIONS },
+          storage: {},
+        });
+        const placed = mocks.actions.addNode.mock.calls[0][0];
+        expect(mocks.actions.selectNode).toHaveBeenCalledWith(placed.id);
+        expect(mocks.actions.setToolMode).toHaveBeenCalledWith("select");
+        await screen.findByRole("dialog", { name: "canvas.widgetRiskTitle" });
+      }
+    );
 
     it("opens no risk notice after a widget insert once it was dismissed", async () => {
       const user = userEvent.setup();
@@ -1810,30 +1811,30 @@ describe("Canvas page", () => {
       mockExportCanvasFile.mockResolvedValue("saved");
     });
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the header button exports the title and document on screen", async (key) => {
-      const user = userEvent.setup();
-      const success = vi.spyOn(toast, "success");
-      renderCanvas();
-      const title = screen.getByRole("textbox", { name: "canvas.renameCanvas" });
-      await user.clear(title);
-      await user.type(title, "New name");
-      for (
-        let step = 0;
-        step < 12 && document.activeElement?.getAttribute("aria-label") !== "canvas.exportCanvas";
-        step++
-      ) {
-        await user.tab();
+    it.each(["{Enter}", " "])(
+      "%s on the header button exports the title and document on screen",
+      async (key) => {
+        const user = userEvent.setup();
+        const success = vi.spyOn(toast, "success");
+        renderCanvas();
+        const title = screen.getByRole("textbox", { name: "canvas.renameCanvas" });
+        await user.clear(title);
+        await user.type(title, "New name");
+        for (
+          let step = 0;
+          step < 12 && document.activeElement?.getAttribute("aria-label") !== "canvas.exportCanvas";
+          step++
+        ) {
+          await user.tab();
+        }
+
+        await user.keyboard(key);
+
+        expect(mockExportCanvasFile).toHaveBeenCalledTimes(1);
+        expect(mockExportCanvasFile).toHaveBeenCalledWith("New name", mocks.state.doc);
+        await waitFor(() => expect(success).toHaveBeenCalledWith("canvas.exportSuccess"));
       }
-
-      await user.keyboard(key);
-
-      expect(mockExportCanvasFile).toHaveBeenCalledTimes(1);
-      expect(mockExportCanvasFile).toHaveBeenCalledWith("New name", mocks.state.doc);
-      await waitFor(() => expect(success).toHaveBeenCalledWith("canvas.exportSuccess"));
-    });
+    );
 
     it("reports a failed Export and stays silent about a cancelled one", async () => {
       const user = userEvent.setup();

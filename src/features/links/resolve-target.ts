@@ -4,9 +4,7 @@ import { getDatabase } from "@/lib/db";
 import { assignHeadingIds } from "@/features/links/heading-ids";
 
 export type LinkToastKey =
-  | "deepLink.resourceGone"
-  | "deepLink.headingGone"
-  | "deepLink.genericError";
+  "deepLink.resourceGone" | "deepLink.headingGone" | "deepLink.genericError";
 
 export type LinkTarget = {
   to: string;

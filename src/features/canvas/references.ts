@@ -46,8 +46,7 @@ export interface CanvasReferenceRow {
 }
 
 export type CanvasReferenceResolution =
-  | { status: "present"; title: string; value: unknown }
-  | { status: "missing" };
+  { status: "present"; title: string; value: unknown } | { status: "missing" };
 
 export type CanvasReferenceOpenResult = "opened" | "missing";
 

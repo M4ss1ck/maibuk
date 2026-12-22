@@ -40,13 +40,7 @@ export interface PluginUiPropRelation {
 }
 
 export type PluginUiCategory =
-  | "structure"
-  | "forms"
-  | "actions"
-  | "organization"
-  | "overlays"
-  | "feedback"
-  | "appearance";
+  "structure" | "forms" | "actions" | "organization" | "overlays" | "feedback" | "appearance";
 
 export interface PluginUiElement {
   tag: string;

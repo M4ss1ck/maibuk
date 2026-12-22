@@ -144,30 +144,29 @@ describe("Cycle Dictation language", () => {
       .setCommandShortcuts("dictation.cycleLanguage", [["Mod+Shift+l"]]);
   }
 
-  it.each([
-    "/book/b1",
-    "/notes/n1",
-    "/canvas/c1",
-  ])("cycles and announces from typing on %s", async (path) => {
-    bindCycle();
-    const user = userEvent.setup();
-    renderEditor(path);
-    await user.tab();
-    expect(screen.getByRole("textbox", { name: "writing" })).toHaveFocus();
-    for (const [code, name] of [
-      ["en", "English"],
-      ["es", "Spanish"],
-      ["auto", "Auto"],
-    ]) {
-      await user.keyboard("{Control>}{Shift>}l{/Shift}{/Control}");
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(`Dictation language: ${name}`)
-      );
-      expect(screen.getByRole("button", { name: /Dictation language/ })).toHaveTextContent(code);
-      expect(setLanguage).toHaveBeenLastCalledWith(code === "auto" ? null : code);
+  it.each(["/book/b1", "/notes/n1", "/canvas/c1"])(
+    "cycles and announces from typing on %s",
+    async (path) => {
+      bindCycle();
+      const user = userEvent.setup();
+      renderEditor(path);
+      await user.tab();
       expect(screen.getByRole("textbox", { name: "writing" })).toHaveFocus();
+      for (const [code, name] of [
+        ["en", "English"],
+        ["es", "Spanish"],
+        ["auto", "Auto"],
+      ]) {
+        await user.keyboard("{Control>}{Shift>}l{/Shift}{/Control}");
+        await waitFor(() =>
+          expect(screen.getByRole("status")).toHaveTextContent(`Dictation language: ${name}`)
+        );
+        expect(screen.getByRole("button", { name: /Dictation language/ })).toHaveTextContent(code);
+        expect(setLanguage).toHaveBeenLastCalledWith(code === "auto" ? null : code);
+        expect(screen.getByRole("textbox", { name: "writing" })).toHaveFocus();
+      }
     }
-  });
+  );
 
   it("cycles only downloaded languages and returns to Auto after model removal", async () => {
     bindCycle();
@@ -250,26 +249,28 @@ describe("Cycle Dictation language", () => {
     }
   });
 
-  it.each([
-    "off",
-    "unsupported",
-  ])("unbounds both Commands when %s and keys do nothing", async (mode) => {
-    bindCycle();
-    const user = userEvent.setup();
-    renderEditor();
-    await user.tab();
-    act(() =>
-      useDictationStore.setState(
-        mode === "off" ? { enabled: false } : { support: { supported: false, reason: "platform" } }
-      )
-    );
-    for (const id of ["dictation.toggle", "dictation.cycleLanguage"] as const) {
-      expect(useBoundShortcutStore.getState().counts[id] ?? 0).toBe(0);
+  it.each(["off", "unsupported"])(
+    "unbounds both Commands when %s and keys do nothing",
+    async (mode) => {
+      bindCycle();
+      const user = userEvent.setup();
+      renderEditor();
+      await user.tab();
+      act(() =>
+        useDictationStore.setState(
+          mode === "off"
+            ? { enabled: false }
+            : { support: { supported: false, reason: "platform" } }
+        )
+      );
+      for (const id of ["dictation.toggle", "dictation.cycleLanguage"] as const) {
+        expect(useBoundShortcutStore.getState().counts[id] ?? 0).toBe(0);
+      }
+      await user.keyboard("{Control>}{Shift>}l {/Shift}{/Control}");
+      expect(toggle).not.toHaveBeenCalled();
+      expect(setLanguage).not.toHaveBeenCalled();
     }
-    await user.keyboard("{Control>}{Shift>}l {/Shift}{/Control}");
-    expect(toggle).not.toHaveBeenCalled();
-    expect(setLanguage).not.toHaveBeenCalled();
-  });
+  );
 });
 
 describe("Collapse or expand the dictation bar", () => {

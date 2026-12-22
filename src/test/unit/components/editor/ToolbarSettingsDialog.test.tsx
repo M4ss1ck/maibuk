@@ -1006,23 +1006,23 @@ describe("column headers and tooltips", () => {
 });
 
 describe("nested row controls by keyboard", () => {
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a divider row's Remove button removes only that divider", async (key) => {
-    const user = userEvent.setup();
-    renderDialog();
-    const dividerRow = findRowByName(/toolbar\.settings\.dividerLabel/);
-    const removeBtn = within(dividerRow).getByRole("button", {
-      name: "toolbar.settings.remove",
-    });
-    await arrowToControl(user, dividerRow, removeBtn);
-    await user.keyboard(key);
-    const start = useSettingsStore.getState().toolbarConfig.start;
-    expect(start).toHaveLength(2);
-    expect(start.every((e) => e.kind !== "divider")).toBe(true);
-    expect(start.map((e) => e.id)).toEqual(["history", "basic-marks"]);
-  });
+  it.each(["{Enter}", " "])(
+    "%s on a divider row's Remove button removes only that divider",
+    async (key) => {
+      const user = userEvent.setup();
+      renderDialog();
+      const dividerRow = findRowByName(/toolbar\.settings\.dividerLabel/);
+      const removeBtn = within(dividerRow).getByRole("button", {
+        name: "toolbar.settings.remove",
+      });
+      await arrowToControl(user, dividerRow, removeBtn);
+      await user.keyboard(key);
+      const start = useSettingsStore.getState().toolbarConfig.start;
+      expect(start).toHaveLength(2);
+      expect(start.every((e) => e.kind !== "divider")).toBe(true);
+      expect(start.map((e) => e.id)).toEqual(["history", "basic-marks"]);
+    }
+  );
 });
 
 describe("runtime Plugin buttons", () => {
