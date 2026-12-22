@@ -1410,6 +1410,16 @@ export const COMMANDS = {
     defaults: [],
     navigates: true,
   },
+  "canvas.importCanvas": {
+    labelKey: "canvas.importCanvas",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.exportCanvas": {
+    labelKey: "canvas.exportCanvas",
+    contexts: ["canvas"],
+    defaults: [],
+  },
 
   "ephemeral.clear": {
     labelKey: "ephemeral.clear",

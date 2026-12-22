@@ -30,6 +30,7 @@ function renderCard() {
       onRename={vi.fn()}
       onDelete={vi.fn()}
       onTogglePinned={vi.fn()}
+      onExport={vi.fn()}
     />
   );
 }
@@ -60,6 +61,7 @@ describe("CanvasCard", () => {
         onRename={onRename}
         onDelete={vi.fn()}
         onTogglePinned={vi.fn()}
+        onExport={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole("button", { name: "canvas.renameCanvas" }));
@@ -74,6 +76,49 @@ describe("CanvasCard", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     expect(onRename).toHaveBeenCalledWith("Atlas");
     expect(screen.queryByDisplayValue("Atlas")).toBeNull();
+  });
+});
+
+describe("CanvasCard export", () => {
+  it("calls onExport from the Export button", () => {
+    const onExport = vi.fn();
+    render(
+      <CanvasCard
+        canvas={makeCanvas("Map")}
+        onOpen={vi.fn()}
+        onRename={vi.fn()}
+        onDelete={vi.fn()}
+        onTogglePinned={vi.fn()}
+        onExport={onExport}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "canvas.exportCanvas" }));
+    expect(onExport).toHaveBeenCalledTimes(1);
+  });
+
+  it("places Export before Pin, alone on the left of the footer", () => {
+    renderCard();
+    const exportButton = screen.getByRole("button", { name: "canvas.exportCanvas" });
+    const pin = screen.getByRole("button", { name: "canvas.pinCanvas" });
+    expect(
+      exportButton.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(exportButton.parentElement).toHaveClass("justify-between");
+    expect(exportButton.nextElementSibling).toBe(pin.parentElement);
+    expect(exportButton.parentElement?.children).toHaveLength(2);
+    expect(pin.parentElement).toBe(
+      screen.getByRole("button", { name: "canvas.renameCanvas" }).parentElement
+    );
+    expect(pin.parentElement).toHaveClass("flex", "gap-1");
+    expect(pin.parentElement).not.toContainElement(exportButton);
+  });
+
+  it("hides Export while the delete confirmation shows", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "canvas.deleteCanvas" }));
+    expect(screen.queryByRole("button", { name: "canvas.exportCanvas" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "common.cancel" }));
+    expect(screen.getByRole("button", { name: "canvas.exportCanvas" })).toBeInTheDocument();
   });
 });
 
@@ -106,6 +151,7 @@ describe("CanvasCard size", () => {
         onRename={vi.fn()}
         onDelete={vi.fn()}
         onTogglePinned={vi.fn()}
+        onExport={vi.fn()}
       />
     );
     expect(screen.getByText("1.2 MB")).toBeInTheDocument();

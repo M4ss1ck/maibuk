@@ -1,8 +1,12 @@
 export { errorFields } from "@/features/diagnostics/types";
+export { CANVAS_FILE_FAILURES, CANVAS_FILE_OPERATIONS } from "@/features/diagnostics/types";
 export type {
   BackupFailureDiagnosticEvent,
+  CanvasFileDiagnosticEvent,
   DatabaseErrorDiagnosticEvent,
   DiagnosticBackupFailureTrigger,
+  DiagnosticCanvasFileFailure,
+  DiagnosticCanvasFileOperation,
   DiagnosticDatabaseErrorPhase,
   DiagnosticEvent,
   DiagnosticEventKind,

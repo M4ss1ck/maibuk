@@ -186,6 +186,21 @@ export type CanvasDoc = {
   viewport: CanvasViewport;
 };
 
+export const CANVAS_FILE_ITEM_KINDS = [
+  "text",
+  "label",
+  "reference",
+  "image",
+  "widget",
+  "connection",
+  "drawing",
+  "unknown",
+] as const;
+
+export type CanvasFileItemKind = (typeof CANVAS_FILE_ITEM_KINDS)[number];
+
+export type CanvasFileItemCounts = Partial<Record<CanvasFileItemKind, number>>;
+
 export type Canvas = {
   id: string;
   title: string;
@@ -227,6 +242,7 @@ export type UpdateEdgePatch = Partial<
 
 export type CreateCanvasInput = {
   title?: string;
+  doc?: CanvasDoc;
 };
 
 export type UpdateCanvasInput = {

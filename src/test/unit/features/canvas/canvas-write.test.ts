@@ -16,6 +16,7 @@ vi.mock("../../../../lib/db", () => ({ getDatabase: mockGetDatabase }));
 
 const {
   createCanvasRow,
+  readStoredCanvasForExport,
   updateCanvasDocRow,
   updateCanvasRow,
   reorderCanvasRows,
@@ -56,6 +57,38 @@ describe("canvas write path", () => {
     expect(changes).toEqual([
       { entity: "canvas", id: canvas.id, origin: "local", kind: "content" },
     ]);
+  });
+
+  it("create with a doc stores it whole and makes its text searchable", async () => {
+    const doc: CanvasDoc = {
+      ...createDefaultCanvasDoc(),
+      nodes: [{ id: "a", kind: "text", position: { x: 1, y: 2 }, html: "<p>lighthouse</p>" }],
+      viewport: { x: 5, y: 5, zoom: 2 },
+    };
+    const canvas = await createCanvasRow({ title: "Map", doc }, "local");
+
+    expect(canvas.doc.nodes).toEqual(doc.nodes);
+    expect(canvas.doc.viewport).toEqual(createDefaultCanvasDoc().viewport);
+    expect(changes).toEqual([
+      { entity: "canvas", id: canvas.id, origin: "local", kind: "content" },
+    ]);
+    const { searchLibrary } = await import("@/features/search/search");
+    const found = await searchLibrary(testDb, { query: "lighthouse" });
+    expect(JSON.stringify(found)).toContain(canvas.id);
+  });
+
+  it("reads the stored doc untouched for Export, and fails on corrupt JSON", async () => {
+    const canvas = await createCanvasRow({ title: "Map" }, "local");
+    const newer = { schemaVersion: 99, nodes: [{ future: true }], extra: 1 };
+    await testDb.execute("UPDATE canvases SET doc = ? WHERE id = ?", [
+      JSON.stringify(newer),
+      canvas.id,
+    ]);
+    expect(await readStoredCanvasForExport(canvas.id)).toEqual({ title: "Map", doc: newer });
+
+    await testDb.execute("UPDATE canvases SET doc = ? WHERE id = ?", ["{broken", canvas.id]);
+    await expect(readStoredCanvasForExport(canvas.id)).rejects.toThrow();
+    expect(await readStoredCanvasForExport("missing")).toBeNull();
   });
 
   it("doc save emits one local content Change and moves Last Edited", async () => {

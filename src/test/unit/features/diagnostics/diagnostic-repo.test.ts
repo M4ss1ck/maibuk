@@ -222,6 +222,70 @@ describe("Diagnostic Log repository", () => {
     ]);
   });
 
+  it("keeps a canvas-file event's operation, reason, versions, size, and unreadable counts", async () => {
+    const event = {
+      kind: "canvas-file",
+      operation: "import",
+      reason: "newer-version",
+      schemaVersion: 7,
+      sizeBytes: 4096,
+      unreadable: { text: 2, widget: 1 },
+      errorClass: "SyntaxError",
+      errorCode: "PARSE_FAILED",
+    } as DiagnosticEvent;
+
+    await recordDiagnostic(event);
+
+    expect(await listDiagnosticEvents()).toEqual([{ ...event, ts: expect.any(Number) }]);
+  });
+
+  it("strips every canvas-file field that is not on the allowlist", async () => {
+    const event = {
+      kind: "canvas-file",
+      operation: "export",
+      reason: "failed",
+      title: "My Secret Novel",
+      fileName: "my-secret-novel.maibuk-canvas",
+      message: "Cannot write My Secret Novel",
+      schemaVersion: 1.5,
+      sizeBytes: -4,
+      unreadable: { text: 3, label: "2", widget: -1, unknown: 2.5, secret: 4, drawing: 0 },
+      errorClass: "Error",
+      errorCode: "bad code",
+    } as unknown as DiagnosticEvent;
+
+    await recordDiagnostic(event);
+
+    const rows = await testDb.select<{ data: string }[]>("SELECT data FROM diagnostic_log");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].data).not.toContain("Secret");
+    expect(JSON.parse(rows[0].data)).toEqual({
+      operation: "export",
+      reason: "failed",
+      unreadable: { text: 3 },
+      errorClass: "Error",
+    });
+  });
+
+  it("drops a canvas-file event whose operation or reason is not allowlisted", async () => {
+    await recordDiagnostic({
+      kind: "canvas-file",
+      operation: "save",
+      reason: "failed",
+    } as unknown as DiagnosticEvent);
+    await recordDiagnostic({
+      kind: "canvas-file",
+      operation: "import",
+      reason: "exploded",
+    } as unknown as DiagnosticEvent);
+    await recordDiagnostic({
+      kind: "canvas-file",
+      operation: "import",
+    } as unknown as DiagnosticEvent);
+
+    expect(await listDiagnosticEvents()).toEqual([]);
+  });
+
   it("keeps the newest 2000 rows on write", async () => {
     const base = Date.now() - 1_000_000;
     const statements = Array.from({ length: DIAGNOSTIC_LOG_MAX_ROWS }, (_, index) => ({

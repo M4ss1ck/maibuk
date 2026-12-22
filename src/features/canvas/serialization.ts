@@ -295,7 +295,7 @@ function normalizeNode(node: CanvasNode): CanvasNode {
   };
 }
 
-function migrateToCurrent(
+export function migrateToCurrent(
   value: Record<string, unknown>,
   fromVersion: number
 ): {

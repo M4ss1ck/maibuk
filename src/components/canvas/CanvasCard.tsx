@@ -7,7 +7,7 @@ import {
 import { keepRowFromActing } from "@/lib/arrow-navigation";
 import { formatBytes } from "@/lib/format-bytes";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
-import { Network, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { FileDown, Network, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Canvas } from "@/features/canvas/types";
 import { Button } from "@/components/ui/Button";
@@ -18,6 +18,7 @@ interface CanvasCardProps {
   onRename: (title: string) => void;
   onDelete: () => void;
   onTogglePinned: () => void;
+  onExport: () => void;
   tutorialAnchor?: string;
 }
 
@@ -65,6 +66,7 @@ export function CanvasCard({
   onRename,
   onDelete,
   onTogglePinned,
+  onExport,
   tutorialAnchor,
 }: CanvasCardProps) {
   const { t } = useTranslation();
@@ -116,7 +118,7 @@ export function CanvasCard({
         </button>
       )}
       {confirmingDelete ? (
-        <div className="mt-2 border-t border-border pt-2">
+        <div key="confirm-delete" className="mt-2 border-t border-border pt-2">
           <p className="mb-2 text-xs text-muted-foreground">{t("canvas.deleteCanvasConfirm")}</p>
           <div className="flex justify-end gap-2">
             <Button
@@ -147,43 +149,57 @@ export function CanvasCard({
           </div>
         </div>
       ) : (
-        <div className="mt-2 flex justify-end gap-1 border-t border-border pt-2">
+        <div key="actions" className="mt-2 flex justify-between gap-1 border-t border-border pt-2">
           <Button
             variant="ghost"
             size="sm"
-            aria-label={canvas.pinned ? t("canvas.unpinCanvas") : t("canvas.pinCanvas")}
+            aria-label={t("canvas.exportCanvas")}
             onKeyDown={keepRowFromActing}
             onClick={(event) => {
               stopRowActionClick(event);
-              onTogglePinned();
+              onExport();
             }}
           >
-            {canvas.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+            <FileDown className="size-4" aria-hidden="true" />
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("canvas.renameCanvas")}
-            onKeyDown={keepRowFromActing}
-            onClick={(event) => {
-              stopRowActionClick(event);
-              setRenaming(true);
-            }}
-          >
-            <Pencil className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t("canvas.deleteCanvas")}
-            onKeyDown={keepRowFromActing}
-            onClick={(event) => {
-              stopRowActionClick(event);
-              setConfirmingDelete(true);
-            }}
-          >
-            <Trash2 className="size-4" />
-          </Button>
+          <div className="flex gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={canvas.pinned ? t("canvas.unpinCanvas") : t("canvas.pinCanvas")}
+              onKeyDown={keepRowFromActing}
+              onClick={(event) => {
+                stopRowActionClick(event);
+                onTogglePinned();
+              }}
+            >
+              {canvas.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("canvas.renameCanvas")}
+              onKeyDown={keepRowFromActing}
+              onClick={(event) => {
+                stopRowActionClick(event);
+                setRenaming(true);
+              }}
+            >
+              <Pencil className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("canvas.deleteCanvas")}
+              onKeyDown={keepRowFromActing}
+              onClick={(event) => {
+                stopRowActionClick(event);
+                setConfirmingDelete(true);
+              }}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
         </div>
       )}
     </article>

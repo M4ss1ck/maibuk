@@ -122,6 +122,44 @@ describe("buildProblemReport()", () => {
     expect(buildProblemReport(input).events).toEqual([]);
   });
 
+  it("keeps canvas-file events with the same stripping and drops a bad reason", () => {
+    const input = {
+      ...baseInput(),
+      events: [
+        {
+          ts: 1000,
+          kind: "canvas-file",
+          operation: "import",
+          reason: "damaged",
+          schemaVersion: 2,
+          sizeBytes: 512,
+          unreadable: { image: 1, title: 4 },
+          errorClass: "SyntaxError",
+          title: "My Secret Novel",
+          fileName: "my-secret-novel.maibuk-canvas",
+          message: "My Secret Novel",
+        },
+        { ts: 1001, kind: "canvas-file", operation: "export", reason: "exploded" },
+      ],
+    } as unknown as ProblemReportInput;
+
+    const report = buildProblemReport(input);
+
+    expect(report.events).toEqual([
+      {
+        ts: 1000,
+        kind: "canvas-file",
+        operation: "import",
+        reason: "damaged",
+        schemaVersion: 2,
+        sizeBytes: 512,
+        unreadable: { image: 1 },
+        errorClass: "SyntaxError",
+      },
+    ]);
+    expect(serializeProblemReport(report)).not.toContain("My Secret Novel");
+  });
+
   it("serializes as pretty JSON", () => {
     const report: ProblemReport = buildProblemReport(baseInput());
 

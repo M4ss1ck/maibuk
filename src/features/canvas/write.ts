@@ -83,6 +83,18 @@ export async function fetchStoredCanvas(id: string): Promise<Canvas | null> {
   return toCanvas(row, parseStoredDoc(row.doc));
 }
 
+export async function readStoredCanvasForExport(
+  id: string
+): Promise<{ title: string; doc: unknown } | null> {
+  const row = await readCanvasRow(id);
+  if (!row) return null;
+  const raw = row.doc as string;
+  return {
+    title: row.title as string,
+    doc: raw.trim().length === 0 ? createDefaultCanvasDoc() : (JSON.parse(raw) as unknown),
+  };
+}
+
 function parseStoredDoc(raw: unknown): CanvasDoc {
   if (typeof raw !== "string" || raw.trim().length === 0) return createDefaultCanvasDoc();
   try {
@@ -105,17 +117,20 @@ export async function createCanvasRow(
   const db = await getDatabase();
   const id = generateId();
   const now = nowSeconds();
-  const doc = createDefaultCanvasDoc();
+  const doc = input.doc ?? createDefaultCanvasDoc();
 
   const orderResult = await db.select<{ max_order: number | null }[]>(
     'SELECT MAX("order") as max_order FROM canvases'
   );
   const order = (orderResult[0]?.max_order ?? -1) + 1;
 
-  await db.execute(
-    'INSERT INTO canvases (id, title, doc, pinned, "order", created_at, updated_at, content_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, input.title ?? "", stripViewportForStorage(doc), 0, order, now, now, now]
-  );
+  await db.executeAtomic([
+    {
+      sql: 'INSERT INTO canvases (id, title, doc, pinned, "order", created_at, updated_at, content_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      params: [id, input.title ?? "", stripViewportForStorage(doc), 0, order, now, now, now],
+    },
+    ...(input.doc ? canvasSearchStatements({ id, doc }, now) : []),
+  ]);
 
   const stored = await fetchStoredCanvas(id);
   await emitChange({ entity: "canvas", id, origin, kind: "content" }, viewMeta);

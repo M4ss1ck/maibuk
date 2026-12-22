@@ -1732,6 +1732,23 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "canvas-file",
+    area: "canvas",
+    workflow:
+      "Export a Canvas from its card and from its header, then Import the file back by keyboard; asserts: the new Canvas opens with the same title and items; persists: yes: a new Canvas, the first one untouched",
+    edges: [
+      "a refused file creates nothing and says why",
+      "a file with Widgets shows the Widget notice first",
+      "phone width keeps named icon-only buttons",
+    ],
+    terms: ["Canvas File", "Canvas", "Import", "Export"],
+    shortcuts: ["canvas.importCanvas", "canvas.exportCanvas"],
+    routes: ["/canvas", "/canvas/:canvasId"],
+    fixture: "canvasWithNodes",
+    tags: ["filechooser"],
+    status: "accepted",
+  },
+  {
     id: "canvas-gallery",
     area: "canvas",
     workflow:

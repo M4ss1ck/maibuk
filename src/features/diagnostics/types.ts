@@ -1,3 +1,4 @@
+import { CANVAS_FILE_ITEM_KINDS, type CanvasFileItemCounts } from "@/features/canvas/types";
 import type { PluginLifecycleStopReason } from "@/features/plugins/types";
 import type {
   ConflictResolver,
@@ -89,6 +90,18 @@ export type DiagnosticBackupFailureTrigger = (typeof BACKUP_FAILURE_TRIGGERS)[nu
 export const UNHANDLED_ERROR_SOURCES = ["error", "rejection"] as const;
 export type DiagnosticUnhandledErrorSource = (typeof UNHANDLED_ERROR_SOURCES)[number];
 
+export const CANVAS_FILE_OPERATIONS = ["import", "export"] as const;
+export type DiagnosticCanvasFileOperation = (typeof CANVAS_FILE_OPERATIONS)[number];
+
+export const CANVAS_FILE_FAILURES = [
+  "not-json",
+  "not-canvas-file",
+  "newer-version",
+  "damaged",
+  "failed",
+] as const;
+export type DiagnosticCanvasFileFailure = (typeof CANVAS_FILE_FAILURES)[number];
+
 const BUILT_IN_ERROR_CLASSES: ReadonlySet<string> = new Set([
   "Error",
   "EvalError",
@@ -135,6 +148,21 @@ export const DIAGNOSTIC_ERROR_CODE_PATTERN = /^[A-Z0-9_]{1,40}$/;
 
 export function isDiagnosticErrorClass(value: unknown): value is string {
   return typeof value === "string" && BUILT_IN_ERROR_CLASSES.has(value);
+}
+
+export function pickNonNegativeInteger(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
+}
+
+export function pickCanvasFileUnreadable(value: unknown): CanvasFileItemCounts | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const raw = value as Record<string, unknown>;
+  const counts: CanvasFileItemCounts = {};
+  for (const kind of CANVAS_FILE_ITEM_KINDS) {
+    const count = raw[kind];
+    if (typeof count === "number" && Number.isInteger(count) && count > 0) counts[kind] = count;
+  }
+  return Object.keys(counts).length === 0 ? undefined : counts;
 }
 
 export function errorFields(err: unknown): { errorClass: string; errorCode?: string } {
@@ -212,6 +240,18 @@ export interface BackupFailureDiagnosticEvent {
   errorCode?: string;
 }
 
+export interface CanvasFileDiagnosticEvent {
+  ts?: number;
+  kind: "canvas-file";
+  operation: DiagnosticCanvasFileOperation;
+  reason: DiagnosticCanvasFileFailure;
+  schemaVersion?: number;
+  sizeBytes?: number;
+  unreadable?: CanvasFileItemCounts;
+  errorClass?: string;
+  errorCode?: string;
+}
+
 export interface UnhandledErrorDiagnosticEvent {
   ts?: number;
   kind: "unhandled-error";
@@ -226,6 +266,7 @@ export type DiagnosticEvent =
   | PluginStoppedDiagnosticEvent
   | DatabaseErrorDiagnosticEvent
   | BackupFailureDiagnosticEvent
+  | CanvasFileDiagnosticEvent
   | UnhandledErrorDiagnosticEvent;
 
 export type DiagnosticEventKind = DiagnosticEvent["kind"];

@@ -24,7 +24,7 @@ import {
   type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { ArrowLeft, Network, Redo2, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, FileDown, Network, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { maibukArt } from "@/assets/ascii/maibuk";
@@ -35,6 +35,7 @@ import { SyncStatusButton } from "@/components/sync/SyncStatusButton";
 import { DictationBar } from "@/components/dictation";
 import { useNoteStore } from "@/features/notes";
 import { useBookStore } from "@/features/books/store";
+import { exportCanvasFile } from "@/features/canvas/canvasFileTransfer";
 import { CanvasToolPanel } from "@/features/canvas/CanvasToolPanel";
 import { CanvasImageDialog } from "@/features/canvas/CanvasImageDialog";
 import { CanvasSnapGuides } from "@/features/canvas/CanvasSnapGuides";
@@ -115,6 +116,11 @@ function enterCanPlaceFrom(target: EventTarget | null | undefined): boolean {
     target.closest("button,a,[role='button']") === null
   );
 }
+
+function commitTextEditByMovingFocusToItsNode(): void {
+  document.activeElement?.closest<HTMLElement>(".react-flow__node")?.focus();
+}
+
 const TILE_INSET = 0.1;
 const CANVAS_BACKGROUND_TILE_ID = "maibuk-canvas-tile";
 
@@ -867,6 +873,13 @@ function CanvasEditor() {
     [clearSelection, selectEdge]
   );
 
+  const handleExport = async () => {
+    commitTextEditByMovingFocusToItsNode();
+    const outcome = await exportCanvasFile(titleDraft, useCanvasStore.getState().doc);
+    if (outcome === "saved") toast.success(t("canvas.exportSuccess"));
+    if (outcome === "failed") toast.error(t("canvas.exportFailed"));
+  };
+
   useShortcuts(
     [
       { id: "common.undo", onTrigger: undo },
@@ -917,6 +930,7 @@ function CanvasEditor() {
       { id: "common.zoomOut", onTrigger: () => reactFlow.zoomOut() },
       { id: "canvas.fitView", onTrigger: () => reactFlow.fitView() },
       { id: "canvas.lock", onTrigger: toggleInteractivityLocked },
+      { id: "canvas.exportCanvas", onTrigger: () => void handleExport() },
     ],
     { enabled: loadState === "ready" && !editorReadOnly && !fullscreenOpen }
   );
@@ -1048,6 +1062,15 @@ function CanvasEditor() {
             <Redo2 className="size-4" aria-hidden="true" />
           </Button>
           <SyncStatusButton defaultScope="canvases" />
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={loadState !== "ready"}
+            onClick={() => void handleExport()}
+            aria-label={t("canvas.exportCanvas")}
+          >
+            <FileDown className="size-4" aria-hidden="true" />
+          </Button>
           <Button
             variant="ghost"
             size="sm"
