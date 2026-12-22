@@ -30,8 +30,7 @@
       "preset": "recommended",
       "a11y": {
         "noAutofocus": "off",
-        "noStaticElementInteractions": "off",
-        "noSvgWithoutTitle": "off"
+        "noStaticElementInteractions": "off"
       },
       "style": {
         "noNonNullAssertion": "off",
