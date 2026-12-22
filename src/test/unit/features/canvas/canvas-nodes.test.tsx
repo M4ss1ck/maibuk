@@ -156,6 +156,7 @@ function canvasRow(overrides: Partial<Canvas> = {}): Canvas {
     createdAt: 1,
     updatedAt: 1,
     contentUpdatedAt: 1,
+    sizeBytes: 0,
     ...overrides,
   };
 }

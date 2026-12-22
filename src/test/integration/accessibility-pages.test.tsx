@@ -348,6 +348,7 @@ function makeCanvas(overrides: Partial<CanvasType> = {}): CanvasType {
     createdAt: TS,
     updatedAt: TS,
     contentUpdatedAt: TS,
+    sizeBytes: 0,
     ...overrides,
   };
 }

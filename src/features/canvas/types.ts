@@ -195,6 +195,7 @@ export type Canvas = {
   createdAt: number;
   updatedAt: number;
   contentUpdatedAt: number;
+  sizeBytes: number;
 };
 
 export type UpdateTextBoxPatch = Partial<
