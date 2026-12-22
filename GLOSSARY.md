@@ -632,7 +632,7 @@ _Avoid_: region, area, section
 ## Import and export
 
 **Import**:
-Bringing outside files (EPUB, Markdown, plain text) into the Library as Books, Chapters, or Notes.
+Bringing files (EPUB, Markdown, plain text, a Canvas File) into the Library as new Books, Chapters, Notes, or Canvases.
 _Avoid_: "import" for bringing back a Backup (that is Restore)
 
 **Compatibility Report**:
@@ -640,8 +640,12 @@ What an EPUB Import will convert, lose, or be blocked by, shown before importing
 _UI_: en "Compatibility report" / es "Reporte de compatibilidad"
 
 **Export**:
-Producing files from a Book, Chapter, Note, or Cover for use outside Maibuk (EPUB, PDF, Markdown, image).
+Producing files from a Book, Chapter, Note, Cover, or Canvas for use outside the Library (EPUB, PDF, Markdown, image, Canvas File).
 _Avoid_: "export" for saving a Backup
+
+**Canvas File**:
+One Canvas saved whole to a file, title included, that Import turns into a new Canvas. It holds none of the content its Canvas References point to, so they become Missing Canvas References in a Library without those targets.
+_Avoid_: Canvas backup, Canvas snapshot, template
 
 ## Metrics
 

@@ -170,7 +170,7 @@ test.describe("Tutorial full run @wf:tutorial-full-run", () => {
     await expect(card(page).getByRole("button", { name: "Next" })).toBeFocused();
 
     const rest = await walkTutorial(page);
-    expect(rest + 1).toBe(58);
+    expect(rest + 1).toBe(59);
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeFocused();
@@ -248,7 +248,7 @@ test.describe("Tutorial from Settings @wf:tutorial-settings-start-all", () => {
 
     await expect(page).toHaveURL(/\/settings$/);
     await expect(startAll).toBeFocused();
-    expect(steps).toBe(58);
+    expect(steps).toBe(59);
     expect(await readLibraryBytes(page)).toBe(before);
 
     await page.reload();

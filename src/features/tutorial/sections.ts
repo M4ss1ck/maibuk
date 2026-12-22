@@ -119,6 +119,7 @@ export const TUTORIAL_SECTIONS: readonly TutorialSection[] = [
     steps: [
       step("canvas-gallery.canvas", ["Canvas", "Pinned"]),
       step("canvas-gallery.new", ["Canvas"]),
+      step("canvas-gallery.import", ["Canvas File"]),
     ],
   },
   {
