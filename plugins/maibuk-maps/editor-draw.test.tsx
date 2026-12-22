@@ -64,7 +64,7 @@ describe("Map editor page", () => {
       expect(screen.getByRole("button", { name: en["map.backToMaps"] })).toBeInTheDocument();
       expect(screen.queryByRole("list")).toBeNull();
       await openLayers(user);
-      expect(elementsList()).toBeInTheDocument();
+      await screen.findByRole("list");
       await editorPage.unmount();
     } finally {
       await host.stop();
@@ -275,7 +275,7 @@ describe("Map editor page", () => {
       await selectRow(user, "Line one");
       await chooseRowMenu(user, "Rename");
       const dialog = await screen.findByRole("dialog", { name: en["properties.renameTitle"] });
-      const field = within(dialog).getByRole("textbox", { name: en["properties.name"] });
+      const field = await within(dialog).findByRole("textbox", { name: en["properties.name"] });
       expect(field).toHaveFocus();
       await user.keyboard("{Control>}a{/Control}Coastline");
       await tabTo(
@@ -873,7 +873,7 @@ describe("Map editor page", () => {
         await tabTo(user, trigger, 120);
         await user.keyboard("{Enter}");
         const dialog = await screen.findByRole("dialog", { name: en["properties.fillColor"] });
-        const field = within(dialog).getByRole("textbox");
+        const field = await within(dialog).findByRole("textbox");
         await user.clear(field);
         await user.type(field, hex);
         await user.keyboard("{Enter}");
@@ -900,7 +900,7 @@ describe("Map editor page", () => {
       await tabTo(user, trigger, 120);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["properties.fillColor"] });
-      expect(within(dialog).getByRole("textbox")).toHaveValue("#112233");
+      expect(await within(dialog).findByRole("textbox")).toHaveValue("#112233");
       await user.clear(within(dialog).getByRole("textbox"));
       await user.type(within(dialog).getByRole("textbox"), "#445566");
       await user.keyboard("{Enter}");

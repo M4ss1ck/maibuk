@@ -75,7 +75,7 @@ describe("Map editor page", () => {
         await tabTo(user, trigger, 120);
         await user.keyboard("{Enter}");
         const dialog = await screen.findByRole("dialog", { name: en["properties.mapLine.color"] });
-        const field = within(dialog).getByRole("textbox");
+        const field = await within(dialog).findByRole("textbox");
         await user.clear(field);
         await user.type(field, hex);
         await user.keyboard("{Enter}");
@@ -126,7 +126,7 @@ describe("Map editor page", () => {
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["properties.fillColor"] });
 
-      expect(within(dialog).getByRole("textbox")).toHaveValue("#000000");
+      expect(await within(dialog).findByRole("textbox")).toHaveValue("#000000");
 
       await page.unmount();
     } finally {

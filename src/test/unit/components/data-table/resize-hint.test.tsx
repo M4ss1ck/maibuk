@@ -225,9 +225,9 @@ describe("DataTable column resize handle", () => {
 
     const draggedHandle = headerCells(grid)[0]?.querySelector<HTMLElement>("[data-resize-handle]");
     if (!draggedHandle) throw new Error("Missing resize handle after drag");
-    fireEvent.pointerDown(draggedHandle, { pointerId: 2, clientX: 200 });
-    fireEvent.pointerMove(draggedHandle, { pointerId: 2, clientX: -2000 });
-    fireEvent.pointerUp(draggedHandle, { pointerId: 2, clientX: -2000 });
+    fireEvent.pointerDown(draggedHandle, { pointerId: 1, clientX: 200 });
+    fireEvent.pointerMove(draggedHandle, { pointerId: 1, clientX: -2000 });
+    fireEvent.pointerUp(draggedHandle, { pointerId: 1, clientX: -2000 });
 
     expect(headerWidth(grid, 0)).toBe(48);
     expect(useDataTableViewStore.getState().views[TABLE_ID]?.columnWidths).toEqual({ name: 48 });
