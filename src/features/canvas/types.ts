@@ -242,6 +242,7 @@ export type UpdateEdgePatch = Partial<
 
 export type CreateCanvasInput = {
   title?: string;
+  doc?: CanvasDoc;
 };
 
 export type UpdateCanvasInput = {
