@@ -1,7 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-const { default: dynamicIconImports } = await import("lucide-react/dist/esm/dynamicIconImports.js");
+import { dynamicIconImports } from "lucide-react/dynamic";
 
 const out = join(import.meta.dirname, "../src/features/plugins/lucide-icon-names.json");
 const names = Object.keys(dynamicIconImports).sort();

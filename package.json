@@ -151,7 +151,7 @@
     "hunspell-asm": "^4.0.2",
     "i18next": "^25.7.4",
     "lowlight": "^3.3.0",
-    "lucide-react": "^0.562.0",
+    "lucide-react": "^1.94.0",
     "marked": "^18.4.2",
     "node-htmldiff": "^0.9.4",
     "pdf-lib": "^1.17.1",

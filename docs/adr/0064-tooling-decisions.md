@@ -538,7 +538,7 @@ Governs: `scripts/gen-dictation-catalog.mjs`
 
 ### Runs as plain Node instead of through tsx
 
-scripts/generate-lucide-icon-names.mjs imports lucide-react/dist/esm/dynamicIconImports.js directly under plain Node. The Lucide package exposes its dynamic-import map only as that ESM file, which tsx CJS interop misreads. Moving the script to tsx like the other generators breaks icon name generation or reads the wrong map.
+scripts/generate-lucide-icon-names.mjs imports dynamicIconImports from lucide-react/dynamic under plain Node. The Lucide package ships that map only as ESM, which tsx CJS interop misreads. Moving the script to tsx like the other generators breaks icon name generation or reads the wrong map.
 
 Governs: `scripts/generate-lucide-icon-names.mjs`
 
