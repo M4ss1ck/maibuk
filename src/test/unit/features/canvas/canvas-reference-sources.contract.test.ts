@@ -76,6 +76,7 @@ function canvasRow(id: string, title: string): Canvas {
     createdAt: 1,
     updatedAt: 1,
     contentUpdatedAt: 1,
+    sizeBytes: 0,
   };
 }
 

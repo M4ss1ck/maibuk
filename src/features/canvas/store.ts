@@ -5,6 +5,7 @@ import { useReadingPositionStore } from "@/features/reading-position/store";
 import {
   createCanvasRow,
   deleteCanvasRow,
+  CANVAS_COLUMNS,
   reorderCanvasRows,
   updateCanvasDocRow,
   updateCanvasRow,
@@ -142,7 +143,7 @@ let appliedReadTicket = 0;
 let writeEpoch = 0;
 let openTicket = 0;
 
-const CANVASES_SELECT = 'SELECT * FROM canvases ORDER BY pinned DESC, "order" ASC, updated_at DESC';
+const CANVASES_SELECT = `SELECT ${CANVAS_COLUMNS} FROM canvases ORDER BY pinned DESC, "order" ASC, updated_at DESC`;
 
 async function readCanvases(): Promise<Canvas[]> {
   const db = await getDatabase();
@@ -197,6 +198,7 @@ function toModel(row: Record<string, unknown>, doc: CanvasDoc): Canvas {
     createdAt: row.created_at as number,
     updatedAt: row.updated_at as number,
     contentUpdatedAt: (row.content_updated_at as number | null) ?? (row.updated_at as number),
+    sizeBytes: row.size_bytes as number,
   };
 }
 
@@ -539,9 +541,10 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     const state = get();
     if (!state.current) return;
     const db = await getDatabase();
-    const rows = await db.select<Record<string, unknown>[]>("SELECT * FROM canvases WHERE id = ?", [
-      state.current.id,
-    ]);
+    const rows = await db.select<Record<string, unknown>[]>(
+      `SELECT ${CANVAS_COLUMNS} FROM canvases WHERE id = ?`,
+      [state.current.id]
+    );
     if (!rows[0]) return;
     const parsed = parseCanvasDoc(rows[0].doc as string);
     const stored = toModel(rows[0], parsed.ok ? parsed.doc : createDefaultCanvasDoc());
@@ -634,7 +637,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
     try {
       const db = await getDatabase();
       const rows = await db.select<Record<string, unknown>[]>(
-        "SELECT * FROM canvases WHERE id = ?",
+        `SELECT ${CANVAS_COLUMNS} FROM canvases WHERE id = ?`,
         [id]
       );
       if (ticket !== openTicket) return;
@@ -1514,6 +1517,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
           ? {
               ...canvas,
               updatedAt: stored.updatedAt,
+              sizeBytes: stored.sizeBytes,
               contentUpdatedAt: stored.contentUpdatedAt,
             }
           : canvas
@@ -1523,6 +1527,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
           ? {
               ...currentState.current,
               updatedAt: stored.updatedAt,
+              sizeBytes: stored.sizeBytes,
               contentUpdatedAt: stored.contentUpdatedAt,
             }
           : currentState.current,
@@ -1554,6 +1559,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
             ? {
                 ...canvas,
                 updatedAt: stored.updatedAt,
+                sizeBytes: stored.sizeBytes,
                 contentUpdatedAt: stored.contentUpdatedAt,
               }
             : canvas
@@ -1563,6 +1569,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
             ? {
                 ...currentState.current,
                 updatedAt: stored.updatedAt,
+                sizeBytes: stored.sizeBytes,
                 contentUpdatedAt: stored.contentUpdatedAt,
               }
             : currentState.current,
@@ -1602,6 +1609,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
             ? {
                 ...canvas,
                 updatedAt: stored.updatedAt,
+                sizeBytes: stored.sizeBytes,
                 contentUpdatedAt: stored.contentUpdatedAt,
               }
             : canvas
@@ -1611,6 +1619,7 @@ export const useCanvasStore = create<CanvasStoreState>((set, get) => ({
             ? {
                 ...currentState.current,
                 updatedAt: stored.updatedAt,
+                sizeBytes: stored.sizeBytes,
                 contentUpdatedAt: stored.contentUpdatedAt,
               }
             : currentState.current,

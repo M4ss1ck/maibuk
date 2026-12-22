@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
@@ -35,6 +36,23 @@ test.describe("opening a Canvas @wf:canvas-gallery", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/canvas\/[\w-]+$/);
     await expect(page.getByRole("textbox", { name: "Rename canvas" })).toHaveValue("Map");
+  });
+
+  test("each card shows its size on the date line", async ({ page }) => {
+    await page.goto("/canvas");
+    await expect(rows(page).first()).toBeVisible();
+    await capture(page, "canvas-card-size", { around: [rows(page).first()] });
+
+    await expect(rows(page).first()).toContainText(/\d (byte|kB|MB)/);
+    const size = rows(page)
+      .first()
+      .getByText(/^\d+(\.\d)? (byte|kB|MB)$/);
+    const rowBox = await rows(page).first().boundingBox();
+    const sizeBox = await size.boundingBox();
+    if (!rowBox || !sizeBox) throw new Error("card or size has no bounding box");
+    const rowRight = rowBox.x + rowBox.width;
+    const sizeRight = sizeBox.x + sizeBox.width;
+    expect(Math.abs(rowRight - sizeRight)).toBeLessThanOrEqual(24);
   });
 });
 

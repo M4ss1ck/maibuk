@@ -1735,7 +1735,7 @@ export const ROWS: MatrixRow[] = [
     id: "canvas-gallery",
     area: "canvas",
     workflow:
-      "Create, rename, pin/unpin, delete (confirm) Canvas; search; arrow + Enter open; asserts: Card focus; persists: yes",
+      "Create, rename, pin/unpin, delete (confirm) Canvas; search; arrow + Enter open; asserts: Card focus, size on the date line; persists: yes",
     edges: ["Empty", "no matches", "delete cancel"],
     terms: ["Canvas", "Pinned"],
     shortcuts: [],

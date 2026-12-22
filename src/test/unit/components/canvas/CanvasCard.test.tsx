@@ -18,6 +18,7 @@ function makeCanvas(title: string): Canvas {
     createdAt: 1,
     updatedAt: 1,
     contentUpdatedAt: 1,
+    sizeBytes: 0,
   };
 }
 
@@ -84,5 +85,31 @@ describe("CanvasCardFace", () => {
     expect(screen.getByText("canvas.nodeCount")).toBeInTheDocument();
     expect(screen.getByText("canvas.edgeCount")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("CanvasCard size", () => {
+  it("shows the stored size on the same line as the date", () => {
+    const canvas = { ...makeCanvas("Map"), sizeBytes: 1258291 };
+    render(<CanvasCardFace canvas={canvas} />);
+    const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+      new Date(canvas.updatedAt * 1000)
+    );
+    expect(screen.getByText("1.2 MB").parentElement).toBe(screen.getByText(date).parentElement);
+  });
+
+  it("drops the size with the other metadata in the delete prompt", () => {
+    render(
+      <CanvasCard
+        canvas={{ ...makeCanvas("Map"), sizeBytes: 1258291 }}
+        onOpen={vi.fn()}
+        onRename={vi.fn()}
+        onDelete={vi.fn()}
+        onTogglePinned={vi.fn()}
+      />
+    );
+    expect(screen.getByText("1.2 MB")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "canvas.deleteCanvas" }));
+    expect(screen.queryByText("1.2 MB")).toBeNull();
   });
 });

@@ -52,6 +52,8 @@ export function isReadOnlySchemaVersion(doc: unknown): boolean {
   return version !== null && version > CURRENT_CANVAS_SCHEMA_VERSION;
 }
 
+export const CANVAS_COLUMNS = "*, LENGTH(CAST(doc AS BLOB)) AS size_bytes";
+
 function toCanvas(row: Record<string, unknown>, doc: CanvasDoc): Canvas {
   return {
     id: row.id as string,
@@ -62,14 +64,16 @@ function toCanvas(row: Record<string, unknown>, doc: CanvasDoc): Canvas {
     createdAt: row.created_at as number,
     updatedAt: row.updated_at as number,
     contentUpdatedAt: (row.content_updated_at as number | null) ?? (row.updated_at as number),
+    sizeBytes: row.size_bytes as number,
   };
 }
 
 async function readCanvasRow(id: string): Promise<Record<string, unknown> | null> {
   const db = await getDatabase();
-  const rows = await db.select<Record<string, unknown>[]>("SELECT * FROM canvases WHERE id = ?", [
-    id,
-  ]);
+  const rows = await db.select<Record<string, unknown>[]>(
+    `SELECT ${CANVAS_COLUMNS} FROM canvases WHERE id = ?`,
+    [id]
+  );
   return rows.length > 0 ? rows[0] : null;
 }
 
@@ -125,6 +129,7 @@ export async function createCanvasRow(
       createdAt: now,
       updatedAt: now,
       contentUpdatedAt: now,
+      sizeBytes: new TextEncoder().encode(stripViewportForStorage(doc)).length,
     }
   );
 }
@@ -315,6 +320,7 @@ export async function applyCanvasSnapshotData(
       createdAt: canvas.createdAt,
       updatedAt,
       contentUpdatedAt,
+      sizeBytes: new TextEncoder().encode(JSON.stringify(canvas.doc)).length,
     }
   );
 }

@@ -132,6 +132,17 @@ describe("useCanvasStore", () => {
     ]);
   });
 
+  it("loads each canvas with its stored size in UTF-8 bytes", async () => {
+    const doc = JSON.stringify({
+      ...createDefaultCanvasDoc(),
+      nodes: [{ id: "n1", html: "canción 日本" }],
+    });
+    await insertCanvas("sized", doc);
+    await useCanvasStore.getState().loadCanvases();
+    const sized = useCanvasStore.getState().canvases.find((canvas) => canvas.id === "sized");
+    expect(sized?.sizeBytes).toBe(new TextEncoder().encode(doc).length);
+  });
+
   it("loads parsed JSON and resets stale editor state", async () => {
     const doc = { ...createDefaultCanvasDoc(), nodes: [textBox("fresh")] };
     await insertCanvas("canvas", JSON.stringify(doc));
@@ -739,6 +750,21 @@ describe("useCanvasStore", () => {
       canvas.id,
     ]);
     expect(JSON.parse(rows[0].doc).nodes).toHaveLength(1);
+  });
+
+  it("a saved edit updates the stored size in canvases", async () => {
+    const canvas = await useCanvasStore.getState().createCanvas();
+    await useCanvasStore.getState().loadCanvases();
+    await useCanvasStore.getState().loadCanvas(canvas.id);
+    const before = useCanvasStore.getState().canvases.find((item) => item.id === canvas.id);
+    useCanvasStore.getState().addNode(textBox("a"));
+    await useCanvasStore.getState().persistCurrent();
+    const rows = await testDb.select<{ doc: string }[]>("SELECT doc FROM canvases WHERE id = ?", [
+      canvas.id,
+    ]);
+    const after = useCanvasStore.getState().canvases.find((item) => item.id === canvas.id);
+    expect(after?.sizeBytes).toBe(new TextEncoder().encode(rows[0].doc).length);
+    expect(after?.sizeBytes).not.toBe(before?.sizeBytes);
   });
 
   it("cannot save a delayed snapshot for canvas A into canvas B", async () => {

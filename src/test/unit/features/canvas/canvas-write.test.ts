@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
-import { createDefaultCanvasDoc, CURRENT_CANVAS_SCHEMA_VERSION } from "@/features/canvas/types";
+import {
+  type CanvasDoc,
+  createDefaultCanvasDoc,
+  CURRENT_CANVAS_SCHEMA_VERSION,
+} from "@/features/canvas/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import type { Change } from "@/features/sync/change-feed";
 
@@ -261,5 +265,36 @@ describe("canvas write path", () => {
     expect(changes).toEqual([
       { entity: "canvas", id: canvas.id, origin: "remote", kind: "content" },
     ]);
+  });
+});
+
+describe("canvas stored size", () => {
+  async function storedDocText(id: string): Promise<string> {
+    const rows = await testDb.select<{ doc: string }[]>("SELECT doc FROM canvases WHERE id = ?", [
+      id,
+    ]);
+    return rows[0].doc;
+  }
+
+  it("a created Canvas reports the UTF-8 byte length of its stored doc", async () => {
+    const canvas = await createCanvasRow({ title: "Map" }, "local");
+
+    const text = await storedDocText(canvas.id);
+    expect(canvas.sizeBytes).toBe(new TextEncoder().encode(text).length);
+  });
+
+  it("a doc save reports the new UTF-8 byte length, above the character count", async () => {
+    const canvas = await createCanvasRow({ title: "Map" }, "local");
+    const doc = {
+      ...createDefaultCanvasDoc(),
+      nodes: [{ id: "n1", html: "canción 日本" }],
+    } as unknown as CanvasDoc;
+
+    const stored = await updateCanvasDocRow(canvas.id, doc, "local");
+
+    const text = await storedDocText(canvas.id);
+    const sizeBytes = stored?.sizeBytes;
+    expect(sizeBytes).toBe(new TextEncoder().encode(text).length);
+    expect(sizeBytes).toBeGreaterThan(text.length);
   });
 });
