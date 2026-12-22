@@ -54,11 +54,11 @@ importers:
         specifier: ^4.9.2
         version: 4.9.2(react@19.3.1)
       '@remote-dom/core':
-        specifier: 1.12.0
-        version: 1.12.0(@preact/signals-core@1.14.4)(preact@11.2.0)
+        specifier: 1.12.1
+        version: 1.12.1(@preact/signals-core@1.14.4)(preact@11.3.0)
       '@remote-dom/react':
-        specifier: 1.2.2
-        version: 1.2.2(@preact/signals-core@1.14.4)(preact@11.2.0)(react@19.3.1)
+        specifier: 1.2.3
+        version: 1.2.3(@preact/signals-core@1.14.4)(preact@11.3.0)(react@19.3.1)
       '@sqlite.org/sqlite-wasm':
         specifier: 3.55.0-build1
         version: 3.55.0-build1
@@ -220,7 +220,7 @@ importers:
         version: 3.5.2
       drizzle-orm:
         specifier: ^0.45.4
-        version: 0.45.4(@types/sql.js@1.4.9)(sql.js@1.13.0)
+        version: 0.45.4(@opentelemetry/api@1.9.1)(@types/sql.js@1.4.9)(sql.js@1.13.0)
       epub-gen-memory:
         specifier: ^1.1.2
         version: 1.1.2
@@ -322,8 +322,8 @@ importers:
         specifier: 2.6.11
         version: 2.6.11
       '@modelcontextprotocol/server':
-        specifier: 2.3.1
-        version: 2.3.1
+        specifier: 2.6.0
+        version: 2.6.0
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
@@ -409,8 +409,8 @@ importers:
         specifier: 0.1.0
         version: 0.1.0(patch_hash=f5d142d23cedf6b1390d1968b1d53e88af62779dd54bdbf923ab56c35f9b3ef3)
       preact:
-        specifier: ^11.2.0
-        version: 11.2.0
+        specifier: ^11.3.0
+        version: 11.3.0
       source-map-js:
         specifier: ^1.2.1
         version: 1.2.1
@@ -431,7 +431,7 @@ importers:
         version: 7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
       vitest-axe:
         specifier: ^0.1.0
         version: 0.1.0(vitest@5.1.2)
@@ -1401,12 +1401,12 @@ packages:
   '@mixmark-io/domino@2.2.0':
     resolution: {integrity: sha512-Y28PR25bHXUg88kCV7nivXrP2Nj2RueZ3/l/jdx6J9f8J4nsEGcgX0Qe6lt7Pa+J79+kPiJU3LguR6O/6zrLOw==}
 
-  '@modelcontextprotocol/core@2.3.1':
-    resolution: {integrity: sha512-laVmIhPGpWi7rG9q+0UigblRN0Hws/Yjlb6qLFtVqryXVLkc4h+yN8z731POD2LnAGQlFe7/tXhUm7Bi0YB91g==}
+  '@modelcontextprotocol/core@2.6.0':
+    resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/server@2.3.1':
-    resolution: {integrity: sha512-e59MfWuSssj6DoQ96JCTqdW1AXT5/XtnTl0WWd6MU1Ka434fFUGGosCLJbGNySDhHGvxQWoRWK137FXYFkYNWw==}
+  '@modelcontextprotocol/server@2.6.0':
+    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
     engines: {node: '>=20'}
 
   '@noble/ciphers@2.5.0':
@@ -1416,6 +1416,10 @@ packages:
   '@noble/hashes@2.5.0':
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
+
+  '@opentelemetry/api@1.9.1':
+    resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
+    engines: {node: '>=8.0.0'}
 
   '@pdf-lib/standard-fonts@1.0.0':
     resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
@@ -1513,8 +1517,8 @@ packages:
       react-redux:
         optional: true
 
-  '@remote-dom/core@1.12.0':
-    resolution: {integrity: sha512-mK+vo7aHLklGWLtFP0zCP8Itb4cNWcvRvErGLJvg/oGBF4ChuLEexdDtbZPQ5plJoRNhkwSDOwZcFmA/A9O/yA==}
+  '@remote-dom/core@1.12.1':
+    resolution: {integrity: sha512-gCQoxwVMFNIZfcm3RixYqmlSY08Yxn06zL3n+ZnrV139REswNmmNe/7VEjvT4ETZKw219YWZrO/1amI7dzgzNw==}
     engines: {node: '>=14.0.0'}
     peerDependencies:
       '@preact/signals-core': ^1.3.0
@@ -1525,12 +1529,12 @@ packages:
       preact:
         optional: true
 
-  '@remote-dom/polyfill@1.6.0':
-    resolution: {integrity: sha512-o2kb/cgJfqomrVOJLegsiHCIIRGwxlRp3G11gWmlUReDh51uRsI1eJVsyVDyHH3h8j7SxwaLSBZAr191akSGng==}
+  '@remote-dom/polyfill@1.7.0':
+    resolution: {integrity: sha512-Ei18AW6IFLp+eOIshrOBO+ZO6ttnOHnG7U0gghz4MdOqoSFu1kDc3iVMFUK2+vfkrgUiBxK7WED+q4C728zQxw==}
     engines: {node: '>=14.0.0'}
 
-  '@remote-dom/react@1.2.2':
-    resolution: {integrity: sha512-PkvioODONTr1M0StGDYsR4Ssf5M0Rd4+IlWVvVoK3Zrw8nr7+5mJkgNofaj/z7i8Aep78L28PCW8/WduUt4unA==}
+  '@remote-dom/react@1.2.3':
+    resolution: {integrity: sha512-ChBEgn4uB0PgNWjUdpqhrr0WfmHJB5C82HTPiAeUfbxDaztsykfC5xQTGvdAlVvfsWUtTE+XskkxV442jincaA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       react: ^17.0.0 || ^18.0.0
@@ -3651,8 +3655,8 @@ packages:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
 
-  preact@11.2.0:
-    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+  preact@11.3.0:
+    resolution: {integrity: sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==}
     peerDependencies:
       preact-render-to-string: '>=6.7.0'
     peerDependenciesMeta:
@@ -4995,18 +4999,21 @@ snapshots:
 
   '@mixmark-io/domino@2.2.0': {}
 
-  '@modelcontextprotocol/core@2.3.1':
+  '@modelcontextprotocol/core@2.6.0':
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/server@2.3.1':
+  '@modelcontextprotocol/server@2.6.0':
     dependencies:
-      '@modelcontextprotocol/core': 2.3.1
+      '@modelcontextprotocol/core': 2.6.0
+      '@opentelemetry/api': 1.9.1
       zod: 4.6.7
 
   '@noble/ciphers@2.5.0': {}
 
   '@noble/hashes@2.5.0': {}
+
+  '@opentelemetry/api@1.9.1': {}
 
   '@pdf-lib/standard-fonts@1.0.0':
     dependencies:
@@ -5153,19 +5160,19 @@ snapshots:
       react: 19.3.1
       react-redux: 9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1)
 
-  '@remote-dom/core@1.12.0(@preact/signals-core@1.14.4)(preact@11.2.0)':
+  '@remote-dom/core@1.12.1(@preact/signals-core@1.14.4)(preact@11.3.0)':
     dependencies:
-      '@remote-dom/polyfill': 1.6.0
+      '@remote-dom/polyfill': 1.7.0
       htm: 3.1.1
     optionalDependencies:
       '@preact/signals-core': 1.14.4
-      preact: 11.2.0
+      preact: 11.3.0
 
-  '@remote-dom/polyfill@1.6.0': {}
+  '@remote-dom/polyfill@1.7.0': {}
 
-  '@remote-dom/react@1.2.2(@preact/signals-core@1.14.4)(preact@11.2.0)(react@19.3.1)':
+  '@remote-dom/react@1.2.3(@preact/signals-core@1.14.4)(preact@11.3.0)(react@19.3.1)':
     dependencies:
-      '@remote-dom/core': 1.12.0(@preact/signals-core@1.14.4)(preact@11.2.0)
+      '@remote-dom/core': 1.12.1(@preact/signals-core@1.14.4)(preact@11.3.0)
       '@types/react': 18.3.33
       htm: 3.1.1
     optionalDependencies:
@@ -6057,7 +6064,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 5.1.2(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
 
   '@vitest/istanbul-lib-coverage@2.1.1': {}
 
@@ -6382,8 +6389,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.1
 
-  drizzle-orm@0.45.4(@types/sql.js@1.4.9)(sql.js@1.13.0):
+  drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(@types/sql.js@1.4.9)(sql.js@1.13.0):
     optionalDependencies:
+      '@opentelemetry/api': 1.9.1
       '@types/sql.js': 1.4.9
       sql.js: 1.13.0
 
@@ -6988,7 +6996,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  preact@11.2.0: {}
+  preact@11.3.0: {}
 
   prettier@3.10.3: {}
 
@@ -7522,9 +7530,9 @@ snapshots:
       dom-accessibility-api: 0.5.16
       lodash-es: 4.18.1
       redent: 3.0.0
-      vitest: 5.1.2(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
+      vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
 
-  vitest@5.1.2(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1)):
+  vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@22.20.4)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1))
@@ -7541,6 +7549,7 @@ snapshots:
       vite: 7.3.0(@types/node@22.20.4)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      '@opentelemetry/api': 1.9.1
       '@types/node': 22.20.4
       '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
       jsdom: 31.0.1(@noble/hashes@2.5.0)
