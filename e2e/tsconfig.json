@@ -12,6 +12,6 @@
     "jsx": "react-jsx",
     "paths": { "@/*": ["../src/*"] }
   },
-  "include": ["**/*.ts", "../src/types/**/*.d.ts"],
+  "include": ["**/*.ts", "../src/i18next.d.ts", "../src/types/**/*.d.ts"],
   "exclude": [".output"]
 }
