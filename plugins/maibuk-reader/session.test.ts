@@ -1914,7 +1914,7 @@ describe("return target", () => {
       harness.host.setReturnTarget("Plot");
       await vi.waitFor(() => {
         const [last] = harness.messages.filter((message) => message.kind === "language").slice(-1);
-        expect((last?.labels as Record<string, string>).back).toBe("Back to Plot");
+        expect((last?.labels as Record<string, string>)?.back).toBe("Back to Plot");
       });
 
       harness.send({ kind: "back" });

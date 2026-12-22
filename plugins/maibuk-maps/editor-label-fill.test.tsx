@@ -67,7 +67,7 @@ describe("Map editor page", () => {
       await focusPanelButton(user);
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).x).toBe(77.2)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement)?.x).toBe(77.2)
       );
 
       const text = await screen.findByRole("textbox", { name: en["properties.mapLabel.text"] });
@@ -76,7 +76,7 @@ describe("Map editor page", () => {
       await tabTo(user, text, 120);
       await user.keyboard("Northern Reach{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).text).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement)?.text).toBe(
           "Northern Reach"
         )
       );
@@ -85,7 +85,7 @@ describe("Map editor page", () => {
 
       await user.keyboard("{Control>}a{/Control}{Backspace}{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).text).toBe("")
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement)?.text).toBe("")
       );
       expect(text).toHaveValue("");
       expect(text).toHaveAttribute("placeholder", en["element.labelPlaceholder"]);
@@ -94,14 +94,14 @@ describe("Map editor page", () => {
 
       await user.keyboard("Northern Reach{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).text).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement)?.text).toBe(
           "Northern Reach"
         )
       );
 
       await pickOption(user, en["properties.mapLabel.font"], "Cinzel");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).font).toBe("cinzel")
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement)?.font).toBe("cinzel")
       );
       await runtime.editor?.flush();
       expect(storedMap(storage).elements[0]).toMatchObject({ font: "cinzel" });
@@ -110,7 +110,7 @@ describe("Map editor page", () => {
       await tabTo(user, bend, 120);
       await user.keyboard("{Control>}a{/Control}5{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement).bend).toBe(5)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLabelElement)?.bend).toBe(5)
       );
       await runtime.editor?.flush();
       expect(storedMap(storage).elements[0]).toMatchObject({ bend: 5 });

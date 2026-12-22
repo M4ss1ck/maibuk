@@ -56,7 +56,7 @@ describe("Map editor uploads (#756)", () => {
       await tabTo(user, size, 120);
       await user.keyboard("{Control>}a{/Control}30{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapImageElement).transform.size).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapImageElement)?.transform.size).toBe(
           30
         )
       );
@@ -65,7 +65,7 @@ describe("Map editor uploads (#756)", () => {
       await tabTo(user, opacity, 120);
       await user.keyboard("{ArrowLeft}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapImageElement).opacity).toBeCloseTo(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapImageElement)?.opacity).toBeCloseTo(
           0.99
         )
       );
@@ -76,7 +76,7 @@ describe("Map editor uploads (#756)", () => {
       await tabTo(user, include, 120);
       await user.keyboard(" ");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapImageElement).exportable).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapImageElement)?.exportable).toBe(
           false
         )
       );

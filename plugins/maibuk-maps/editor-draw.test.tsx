@@ -110,28 +110,28 @@ describe("Map editor page", () => {
 
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points[0][0]).toBe(11)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points[0][0]).toBe(11)
       );
       await runtime.editor?.flush();
       expect(linePoints(storage)[0][0]).toBe(11);
 
       await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points[0][1]).toBe(20)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points[0][1]).toBe(20)
       );
       await runtime.editor?.flush();
       expect(linePoints(storage)[0][1]).toBe(20);
 
       await user.keyboard("{Control>}z{/Control}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points[0][1]).toBe(10)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points[0][1]).toBe(10)
       );
       await runtime.editor?.flush();
       expect(linePoints(storage)[0]).toEqual([11, 10]);
 
       await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points[0][1]).toBe(20)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points[0][1]).toBe(20)
       );
       await runtime.editor?.flush();
       expect(linePoints(storage)[0]).toEqual([11, 20]);
@@ -163,7 +163,7 @@ describe("Map editor page", () => {
       await selectRow(user, "City");
       await focusPanelButton(user);
       const transform = () =>
-        (runtime.editor?.getSnapshot().elements[0] as MapStampElement).transform;
+        (runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.transform;
 
       await user.keyboard("]");
       await waitFor(() => expect(transform().size).toBeCloseTo(13.2));
@@ -234,7 +234,7 @@ describe("Map editor page", () => {
 
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[1] as MapLineElement).points[0][0]).toBe(31)
+        expect((runtime.editor?.getSnapshot().elements[1] as MapLineElement)?.points[0][0]).toBe(31)
       );
       await runtime.editor?.flush();
       expect(linePoints(storage, 1)[0][0]).toBe(31);
@@ -529,7 +529,7 @@ describe("Map editor page", () => {
       expect(runtime.editor?.getSnapshot().selectedLineStyle).toBeNull();
       runtime.editor?.setLineStyle("road");
       expect(runtime.editor?.getSnapshot().currentLineStyle).toBe("road");
-      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).style).toBe("river");
+      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.style).toBe("river");
 
       await page.unmount();
     } finally {
@@ -553,11 +553,11 @@ describe("Map editor page", () => {
     const page = await host.renderPage(MAP_PAGE_ID);
     try {
       runtime.editor?.setEnclosesFills("e1", false);
-      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).enclosesFills).toBe(
+      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.enclosesFills).toBe(
         false
       );
       runtime.editor?.undo();
-      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).enclosesFills).toBe(
+      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.enclosesFills).toBe(
         true
       );
       await page.unmount();
@@ -672,7 +672,7 @@ describe("Map editor page", () => {
       await tabTo(user, roughenButton, 120);
       await user.keyboard("{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).roughened).toBe(true)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.roughened).toBe(true)
       );
       await runtime.editor?.flush();
 
@@ -723,7 +723,7 @@ describe("Map editor page", () => {
 
       await user.keyboard("{Control>}{Shift>}r{/Shift}{/Control}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).roughened).toBe(true)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.roughened).toBe(true)
       );
       const roughened = runtime.editor?.getSnapshot().elements[0] as MapLineElement;
       expect(roughened.points.length).toBeGreaterThan(outline.length);
@@ -733,9 +733,11 @@ describe("Map editor page", () => {
 
       await user.keyboard("{Control>}z{/Control}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).roughened).toBe(false)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.roughened).toBe(false)
       );
-      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points).toEqual(outline);
+      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points).toEqual(
+        outline
+      );
       await runtime.editor?.flush();
       expect(linePoints(storage)).toEqual(outline);
 
@@ -790,7 +792,7 @@ describe("Map editor page", () => {
 
       await user.keyboard("{Control>}{Shift>}r{/Shift}{/Control}");
       const roughenedNow = () =>
-        (runtime.editor?.getSnapshot().elements[0] as MapFillElement).outline?.roughened;
+        (runtime.editor?.getSnapshot().elements[0] as MapFillElement)?.outline?.roughened;
       await waitFor(() => expect(roughenedNow()).toBe(true));
       const roughened = runtime.editor?.getSnapshot().elements[0] as MapFillElement;
       expect(roughened.outline?.points.length).toBeGreaterThan(drawn.outline?.points.length ?? 0);
@@ -932,7 +934,7 @@ describe("Map editor page", () => {
       await user.keyboard("{Control>}a{/Control}60{Tab}");
 
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).shape).toMatchObject({
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.shape).toMatchObject({
           kind: "ellipse",
           width: 60,
           height: 60,

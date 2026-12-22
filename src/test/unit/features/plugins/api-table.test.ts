@@ -405,7 +405,7 @@ describe("projectMcpTools()", () => {
   it("wraps a non-object output as { result } and keeps object outputs as they are", () => {
     const list = tools.find((t) => t.name === "library.books.list");
     expect(list?.outputSchema.required).toEqual(["result"]);
-    expect((list?.outputSchema.properties as any).result.type).toBe("array");
+    expect((list?.outputSchema.properties as any)?.result.type).toBe("array");
     const create = tools.find((t) => t.name === "library.notes.create");
     expect(create?.outputSchema.properties).toHaveProperty("noteId");
   });

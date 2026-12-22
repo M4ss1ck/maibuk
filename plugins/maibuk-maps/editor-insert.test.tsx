@@ -145,7 +145,7 @@ describe("Map editor page", () => {
       await focusPanelButton(user);
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement).transform.x).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.transform.x).toBe(
           77.2
         )
       );
@@ -156,7 +156,7 @@ describe("Map editor page", () => {
       await tabTo(user, size, 120);
       await user.keyboard("{Control>}a{/Control}20{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement).transform.size).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.transform.size).toBe(
           20
         )
       );
@@ -165,7 +165,7 @@ describe("Map editor page", () => {
       await user.keyboard("{Control>}a{/Control}30{Enter}");
       await waitFor(() =>
         expect(
-          (runtime.editor?.getSnapshot().elements[0] as MapStampElement).transform.rotation
+          (runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.transform.rotation
         ).toBe(30)
       );
       await runtime.editor?.flush();
@@ -221,7 +221,7 @@ describe("Map editor page", () => {
       for (let i = 0; i < 60 && !unit.contains(document.activeElement); i++) await user.tab();
       await user.keyboard("{ArrowRight}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement).scale?.unit).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.scale?.unit).toBe(
           "mi"
         )
       );
@@ -230,7 +230,7 @@ describe("Map editor page", () => {
       await tabTo(user, span, 120);
       await user.keyboard("{Control>}a{/Control}500{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement).scale).toEqual({
+        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.scale).toEqual({
           unit: "mi",
           span: 500,
         })
@@ -244,7 +244,7 @@ describe("Map editor page", () => {
       await tabTo(user, span, 120);
       await user.keyboard("{Control>}a{/Control}0{Enter}");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement).scale?.span).toBe(1)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapStampElement)?.scale?.span).toBe(1)
       );
       await waitFor(() => expect(span).toHaveValue("1"));
 

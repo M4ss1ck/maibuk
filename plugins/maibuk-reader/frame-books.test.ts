@@ -2704,7 +2704,7 @@ describe("Highlights and the selection menu (#959)", () => {
   let pick: Range | null = null;
   const hooks = { selectionRange: () => pick?.cloneRange() ?? null };
   const shadow = () =>
-    (document.getElementById("stage")?.firstElementChild as HTMLElement).shadowRoot as ShadowRoot;
+    (document.getElementById("stage")?.firstElementChild as HTMLElement)?.shadowRoot as ShadowRoot;
   const stored = () => (posted("highlights").at(-1)?.highlights ?? null) as Stored[] | null;
   const marks = () => Array.from(shadow().querySelectorAll<HTMLElement>(".reader-hl"));
   const marked = () =>

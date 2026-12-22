@@ -376,7 +376,7 @@ describe("Canvas page", () => {
     expect(view.container.firstChild).toHaveClass("fixed", "inset-0", "z-50");
     expect(screen.queryByRole("button", { name: "canvas.backToCanvasGallery" })).toBeNull();
     expect(mocks.flowProps.current?.edges).toEqual([]);
-    expect((mocks.flowProps.current?.nodes as Array<{ style?: unknown }>)[0].style).toEqual({
+    expect((mocks.flowProps.current?.nodes as Array<{ style?: unknown }>)?.[0].style).toEqual({
       width: "100vw",
       height: "100dvh",
       visibility: "visible",
@@ -584,10 +584,10 @@ describe("Canvas page", () => {
     const surface = () => container.querySelector("[data-canvas-moving]");
     expect(surface()).toBeNull();
 
-    act(() => (mocks.flowProps.current?.onNodeDragStart as () => void)());
+    act(() => (mocks.flowProps.current?.onNodeDragStart as () => void)?.());
     expect(surface()).not.toBeNull();
 
-    act(() => (mocks.flowProps.current?.onNodeDragStop as () => void)());
+    act(() => (mocks.flowProps.current?.onNodeDragStop as () => void)?.());
     expect(surface()).toBeNull();
   });
 

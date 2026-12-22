@@ -477,7 +477,7 @@ describe("Clock Pomodoro core", () => {
     expect(pomodoro.snapshot().state).toEqual({ phase: "pomodoro", pomodoro: 1, status: "idle" });
     expect(pomodoro.snapshot().today.count).toBe(2);
     await vi.waitFor(() =>
-      expect((storedSnapshot(storage)?.today as { count: number }).count).toBe(2)
+      expect((storedSnapshot(storage)?.today as { count: number })?.count).toBe(2)
     );
   });
 

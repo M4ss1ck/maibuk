@@ -637,7 +637,7 @@ describe("Map Fills", () => {
     const stored = fill("land", { content: { color: DEFAULT_FILL_COLOR } });
 
     const loaded = await loadMap([stored]);
-    expect((loaded?.elements[0] as MapFillElement).content.color).toBe("land");
+    expect((loaded?.elements[0] as MapFillElement)?.content.color).toBe("land");
   });
 
   it("rejects a Fill whose anchor or colour is malformed", async () => {
