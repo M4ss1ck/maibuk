@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { CanvasCard } from "@/components/canvas/CanvasCard";
 import { Button } from "@/components/ui/Button";
+import { toast } from "@/components/ui/Toast";
+import { exportStoredCanvasFile } from "@/features/canvas/canvasFileTransfer";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -31,6 +33,12 @@ export function CanvasGallery() {
       ? canvases.filter((canvas) => canvas.title.toLocaleLowerCase().includes(query))
       : canvases;
   }, [canvases, search]);
+
+  const handleExport = async (id: string) => {
+    const outcome = await exportStoredCanvasFile(id);
+    if (outcome === "saved") toast.success(t("canvas.exportSuccess"));
+    if (outcome === "failed") toast.error(t("canvas.exportFailed"));
+  };
 
   const handleCreate = async () => {
     const canvas = await createCanvas({ title: "" });
@@ -112,6 +120,7 @@ export function CanvasGallery() {
                 onRename={(title) => void renameCanvas(canvas.id, title)}
                 onTogglePinned={() => void updateCanvas(canvas.id, { pinned: !canvas.pinned })}
                 onDelete={() => void deleteCanvas(canvas.id)}
+                onExport={() => void handleExport(canvas.id)}
               />
             </GridListItem>
           )}
