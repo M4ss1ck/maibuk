@@ -1994,7 +1994,7 @@ describe("files.save (ADR 0040)", () => {
   it("answers a call whose bytes cannot become a Blob with invalid-params", async () => {
     const { saver, port } = saveSetup();
     const DETACHED = 0xde;
-    type NodeBlobPart = ConstructorParameters<typeof NodeBlob>[0][number];
+    type NodeBlobPart = NonNullable<ConstructorParameters<typeof NodeBlob>[0]>[number];
     function isUnreadable(part: NodeBlobPart): boolean {
       return (
         Object.prototype.toString.call(part) === "[object Uint8Array]" &&

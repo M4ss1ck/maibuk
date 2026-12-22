@@ -187,7 +187,7 @@
     "@testing-library/user-event": "^14.6.15",
     "@types/geojson": "^7946.0.16",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^22.20.4",
+    "@types/node": "^26.6.12",
     "@types/poisson-disk-sampling": "^2.2.4",
     "@types/polylabel": "^2.0.0",
     "@types/react": "^19.3.4",
