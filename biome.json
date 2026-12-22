@@ -31,8 +31,6 @@
       "a11y": {
         "noAutofocus": "off",
         "noStaticElementInteractions": "off",
-        "noNoninteractiveElementToInteractiveRole": "off",
-        "useValidAriaValues": "off",
         "useHeadingContent": "off",
         "noSvgWithoutTitle": "off"
       },
