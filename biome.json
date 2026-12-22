@@ -31,7 +31,6 @@
       "a11y": {
         "noAutofocus": "off",
         "noStaticElementInteractions": "off",
-        "useHeadingContent": "off",
         "noSvgWithoutTitle": "off"
       },
       "style": {
