@@ -60,8 +60,8 @@ that folder's README:
 
 - htm@3.1.1, bundled with Preact, in htm-preact-standalone.umd.js: Apache-2.0
   (LICENSE-htm) and MIT (LICENSE-preact).
-- dompurify@3.4.3, in purify.min.js: dual-licensed Apache-2.0 OR MPL-2.0, whose
-  text is LICENSE-dompurify. The Frame runs it over an uploaded SVG before the
+- dompurify@3.5.2, in purify.min.js: dual-licensed Apache-2.0
+  (LICENSE-dompurify) OR MPL-2.0 (LICENSE-dompurify-MPL). The Frame runs it over an uploaded SVG before the
   picture is stored (#756).
 
 Maps Label fonts

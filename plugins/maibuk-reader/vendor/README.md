@@ -72,8 +72,13 @@ update that starts calling another listed API cannot land without its polyfill.
 An API missing from the table is not caught: on a pdf.js update, read its
 release notes against the table.
 
-fflate and DOMPurify, which the reading surface also uses, are ordinary Maibuk
-dependencies and are imported normally, not vendored here.
+`dompurify/` holds `purify.es.mjs`, `LICENSE`, and `LICENSE-MPL` from
+`dompurify@3.5.2`, unmodified. `purifySource` in `../loaders.ts` sends the file's
+text to the Frame, which cannot import Maibuk's copy. When Maibuk's own
+DOMPurify is upgraded, copy the three files from `node_modules/dompurify` again.
+
+fflate, which the reading surface also uses, is an ordinary Maibuk dependency
+and is imported normally, not vendored here.
 
 ## Threading spike
 
