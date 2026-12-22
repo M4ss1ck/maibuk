@@ -66,6 +66,17 @@ describe("planPluginModules()", () => {
     expect(entry.imports[1].kind).toBe("dynamic");
   });
 
+  it("finds a dynamic import whose specifier is a template literal without substitutions", async () => {
+    const result = await ordered(
+      folder({ "index.js": "import(`./a.js`);", "a.js": "export const a = 1;" })
+    );
+    const { source, imports } = result.modules[1];
+    expect(imports).toMatchObject([{ kind: "dynamic", target: "a.js" }]);
+    expect(rewritePluginImports(source, imports, () => "blob:null/aaa")).toBe(
+      'import("blob:null/aaa");'
+    );
+  });
+
   it("ignores import-shaped text in strings and comments", async () => {
     const result = await ordered(
       folder({
@@ -117,6 +128,15 @@ describe("planPluginModules()", () => {
     expect(await codes(folder({ "index.js": "const name = 'x';\nimport(name);" }))).toEqual([
       "dynamic-import",
     ]);
+  });
+
+  it("refuses a dynamic import whose template literal has a substitution", async () => {
+    const files = folder({
+      "index.js": `const name = 'a';\nimport(\`./\${name}.js\`);`,
+      "*.js": "export {};",
+      "a.js": "export {};",
+    });
+    expect(await codes(files)).toEqual(["dynamic-import"]);
   });
 
   it("refuses an import cycle", async () => {

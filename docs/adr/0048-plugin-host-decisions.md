@@ -764,7 +764,7 @@ Governs: `src/features/plugins/manifest-validate.ts`
 
 ### Plugin module planning refuses import cycles and runs es-module-lexer only in a one-shot Worker
 
-`computePluginModulePlan` in src/features/plugins/module-plan.ts refuses an import cycle rather than reordering it: each module becomes a `blob:` URL whose final source names its targets' URLs, so a cycle has no order in which every URL can be created. es-module-lexer keeps its WebAssembly memory while its module is loaded, so the planner runs in the one-shot Worker in src/features/plugins/modules.worker.ts, terminated after one reply; the only other importer is the dynamic import fallback in modules.ts when no Worker API exists. Importing module-plan.ts statically anywhere else pins the lexer's memory in the app for its lifetime.
+`computePluginModulePlan` in src/features/plugins/module-plan.ts refuses an import cycle rather than reordering it: each module becomes a `blob:` URL whose final source names its targets' URLs, so a cycle has no order in which every URL can be created. es-module-lexer keeps its WebAssembly memory while its module is loaded, so the planner runs in the one-shot Worker in src/features/plugins/modules.worker.ts, terminated after one reply; the only other importer is the dynamic import fallback in modules.ts when no Worker API exists. Importing module-plan.ts statically anywhere else pins the lexer's memory in the app for its lifetime. It imports `es-module-lexer/minimal`: the full build also accepts TypeScript and reports a templated dynamic import as a glob.
 
 Governs: `src/features/plugins/module-plan.ts`
 

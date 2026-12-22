@@ -144,7 +144,7 @@
     "dompurify": "^3.5.2",
     "drizzle-orm": "^0.45.4",
     "epub-gen-memory": "^1.1.2",
-    "es-module-lexer": "1.7.0",
+    "es-module-lexer": "3.0.6",
     "fflate": "^0.8.4",
     "fuzzysort": "^4.1.0",
     "html-to-image": "^1.11.13",
