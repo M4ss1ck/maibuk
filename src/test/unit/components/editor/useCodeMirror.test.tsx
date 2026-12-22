@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { render, waitFor } from "@testing-library/react";

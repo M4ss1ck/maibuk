@@ -42,8 +42,7 @@
         "noControlCharactersInRegex": "off"
       },
       "correctness": {
-        "useExhaustiveDependencies": "off",
-        "noComponentHookFactories": "off"
+        "useExhaustiveDependencies": "off"
       },
       "complexity": {
         "useOptionalChain": "off"

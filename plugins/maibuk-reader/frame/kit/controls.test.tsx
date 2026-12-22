@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 /** @jsxImportSource preact */
 
 import { screen, within } from "@testing-library/react";

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 
 import { readFileSync } from "node:fs";
 import { Blob as NodeBlob } from "node:buffer";

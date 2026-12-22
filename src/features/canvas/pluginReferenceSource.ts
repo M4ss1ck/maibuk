@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: the factory builds each component once, never during a render.
 import { createElement } from "react";
 import { PluginIcon } from "@/components/plugins/PluginIcon";
 import {
