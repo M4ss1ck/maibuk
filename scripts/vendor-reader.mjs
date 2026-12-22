@@ -198,7 +198,7 @@ async function bundle(entry, format, fileName) {
     publicDir: false,
     build: {
       write: false,
-      minify: "esbuild",
+      minify: "oxc",
       emptyOutDir: false,
       lib: {
         entry,
@@ -206,7 +206,7 @@ async function bundle(entry, format, fileName) {
         name: "maibukReaderPolyfills",
         fileName: () => fileName,
       },
-      rollupOptions: { external: [] },
+      rolldownOptions: { external: [], output: { minify: true } },
     },
   });
   const outputs = Array.isArray(result) ? result : [result];

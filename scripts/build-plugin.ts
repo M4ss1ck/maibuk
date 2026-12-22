@@ -57,7 +57,7 @@ async function buildFrameEntry(options: {
     resolve: {
       alias: [{ find: "@", replacement: join(REPO_ROOT, "src") }, ...(alias ?? [])],
     },
-    esbuild: { jsx: "automatic", jsxImportSource: "preact", jsxDev: false },
+    oxc: { jsx: { runtime: "automatic", importSource: "preact", development: false } },
     build: {
       outDir,
       emptyOutDir: false,
@@ -68,9 +68,9 @@ async function buildFrameEntry(options: {
         name: "MaibukFrame",
         fileName: () => frameEntry.bundle,
       },
-      rollupOptions: {
+      rolldownOptions: {
         external: [],
-        output: { inlineDynamicImports: true },
+        output: { codeSplitting: false },
       },
     },
   });
@@ -99,7 +99,7 @@ export async function buildPlugin(options: BuildPluginOptions): Promise<void> {
     resolve: {
       alias: [{ find: "@", replacement: join(REPO_ROOT, "src") }, ...(alias ?? [])],
     },
-    esbuild: { jsx: "automatic", jsxDev: false },
+    oxc: { jsx: { runtime: "automatic", development: false } },
     build: {
       outDir,
       emptyOutDir: true,
@@ -109,9 +109,9 @@ export async function buildPlugin(options: BuildPluginOptions): Promise<void> {
         formats: ["es"],
         fileName: () => manifest.entry,
       },
-      rollupOptions: {
+      rolldownOptions: {
         external: [],
-        output: { inlineDynamicImports: true },
+        output: { codeSplitting: false },
       },
     },
   });
