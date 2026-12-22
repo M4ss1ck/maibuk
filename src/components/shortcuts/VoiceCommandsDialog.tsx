@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type SubmitEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button as AriaButton, GridList, GridListItem } from "react-aria-components";
 import { PencilLine, RotateCcw, X } from "lucide-react";
@@ -108,7 +108,7 @@ function VoiceCommandsDialogContent({
     focusField();
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const phrase = draft.trim();
     if (phrase === "") return;

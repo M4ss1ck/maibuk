@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type SubmitEvent, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Pencil, X } from "lucide-react";
@@ -73,7 +73,7 @@ export function DictationVocabularySection({ language }: DictationVocabularySect
   const languageName = t(`dictation.languageNames.${language}`);
   const listLabel = t("dictation.vocabulary.listLabel", { language: languageName });
 
-  const submitAdd = (event: FormEvent) => {
+  const submitAdd = (event: SubmitEvent) => {
     event.preventDefault();
     const refusal = findVocabularyRefusal({ heard, written, entries });
     if (refusal) {
@@ -88,7 +88,7 @@ export function DictationVocabularySection({ language }: DictationVocabularySect
     heardRef.current?.focus();
   };
 
-  const submitEdit = (event: FormEvent) => {
+  const submitEdit = (event: SubmitEvent) => {
     event.preventDefault();
     if (editingIndex === null) return;
     const refusal = findVocabularyRefusal({
