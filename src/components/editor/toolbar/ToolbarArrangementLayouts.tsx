@@ -250,7 +250,7 @@ function useMoveMode<Slot>(
     const slots = adapter.slots(current.id);
     const here = current.at;
     const index = slots.findIndex((slot) => adapter.sameSlot(slot, here));
-    const next = slots[(index < 0 ? 0 : index) + step];
+    const next = slots[Math.max(index, 0) + step];
     if (next !== undefined) moveTo(current, next);
   };
 

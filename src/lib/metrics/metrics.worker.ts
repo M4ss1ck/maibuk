@@ -69,5 +69,10 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
 };
 
 function getHighWatermark(rows: MetricEvent[]): string {
-  return rows.reduce((max, row) => (row.timestamp > max ? row.timestamp : max), "");
+  return (
+    rows
+      .map((row) => row.timestamp)
+      .sort()
+      .at(-1) ?? ""
+  );
 }

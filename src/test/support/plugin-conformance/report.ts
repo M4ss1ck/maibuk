@@ -190,10 +190,10 @@ function counts(checks: ConformanceCheck[]): { pass: number; fail: number; unmea
 
 export function laneExitCode(summaries: PlatformSummary[]): ExitCode {
   if (summaries.length === 0) return 2;
-  return summaries.reduce<ExitCode>(
-    (worst, summary) => (summary.outcome.exitCode > worst ? summary.outcome.exitCode : worst),
-    0
-  );
+  return summaries.reduce<ExitCode>((worst, summary) => {
+    const { exitCode } = summary.outcome;
+    return exitCode > worst ? exitCode : worst;
+  }, 0);
 }
 
 export function formatConformanceTable(summaries: PlatformSummary[]): string {

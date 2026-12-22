@@ -320,7 +320,7 @@ function ringKey(ring: readonly MapPoint[]): string {
   const backward = [forward[0], ...forward.slice(1).reverse()];
   const one = forward.join("|");
   const two = backward.join("|");
-  return one < two ? one : two;
+  return [one, two].sort()[0];
 }
 
 function facesFromRings(rings: readonly MapPoint[][]): Face[] {

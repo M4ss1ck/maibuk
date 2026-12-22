@@ -151,7 +151,7 @@ function writeWatermark(key: string, value: string): void {
 }
 
 function maxIso(values: string[]): string {
-  return values.reduce((max, value) => (value > max ? value : max), "");
+  return [...values].sort().at(-1) ?? "";
 }
 
 export interface MetricsPushProgress {
