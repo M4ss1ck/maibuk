@@ -21,7 +21,7 @@ const flowState: FlowState = { transform: [0, 0, 1], width: 1000, height: 800 };
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
-  useStore: (selector: (state: FlowState) => unknown) => selector(flowState),
+  useViewportStore: (selector: (state: FlowState) => unknown) => selector(flowState),
 }));
 
 vi.mock("react-i18next", () => ({

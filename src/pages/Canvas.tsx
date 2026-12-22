@@ -13,8 +13,8 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
-  useStore,
-  useStoreApi,
+  useReactFlowStoreApi,
+  useViewportStore,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -70,7 +70,6 @@ import { canvasWriteQueue, useCanvasStore } from "@/features/canvas/store";
 import type { CanvasDoc } from "@/features/canvas/types";
 import { useEditSession } from "@/features/edit-session";
 import { useSettingsStore } from "@/features/settings/store";
-import { useThemeStore } from "@/features/theme";
 import { CANVAS_TEXT_NODE_DEFAULT_WIDTH } from "@/constants";
 import { isPlacementTool, type CanvasPosition } from "@/features/canvas/types";
 import { claimPastedImage } from "@/lib/pasted-image";
@@ -163,16 +162,16 @@ export function canvasBackgroundOffset(translate: number, tile: number): number 
 }
 
 export function CanvasBackground() {
-  const zoom = useStore((state) => state.transform[2]);
-  const paneWidth = useStore((state) => state.width);
-  const paneHeight = useStore((state) => state.height);
+  const zoom = useViewportStore((state) => state.transform[2]);
+  const paneWidth = useViewportStore((state) => state.width);
+  const paneHeight = useViewportStore((state) => state.height);
   const { tileWidth, tileHeight, pad, fontSize } = useMemo(() => canvasTileGeometry(zoom), [zoom]);
   const tiles = useMemo(
     () => canvasTileGrid(paneWidth, paneHeight, tileWidth, tileHeight),
     [paneHeight, paneWidth, tileHeight, tileWidth]
   );
   const layerRef = useRef<HTMLDivElement>(null);
-  const storeApi = useStoreApi();
+  const { viewportStore } = useReactFlowStoreApi();
 
   useLayoutEffect(() => {
     const layer = layerRef.current;
@@ -183,12 +182,12 @@ export function CanvasBackground() {
         tileWidth
       )}px, ${canvasBackgroundOffset(transform[1], tileHeight)}px, 0)`;
     };
-    apply(storeApi.getState().transform);
-    return storeApi.subscribe((state, previous) => {
+    apply(viewportStore.getState().transform);
+    return viewportStore.subscribe((state, previous) => {
       if (state.transform === previous.transform) return;
       apply(state.transform);
     });
-  }, [storeApi, tileHeight, tileWidth]);
+  }, [viewportStore, tileHeight, tileWidth]);
 
   return (
     <div
@@ -299,7 +298,6 @@ function CanvasEditor() {
   const renameCanvas = useCanvasStore((state) => state.renameCanvas);
   const loadNotes = useNoteStore((state) => state.loadNotes);
   const loadBooks = useBookStore((state) => state.loadBooks);
-  const theme = useThemeStore((state) => state.theme);
   const widgetRiskNoticeDismissed = useSettingsStore((state) => state.widgetRiskNoticeDismissed);
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
   const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
@@ -785,7 +783,7 @@ function CanvasEditor() {
   const handleConnectEnd = useCallback(() => setConnecting(false), []);
 
   const handleNodeChanges = useCallback(
-    (changes: NodeChange[]) => {
+    (changes: Iterable<NodeChange>) => {
       for (const change of changes) {
         if (change.type === "select") {
           if (change.selected) selectNode(change.id);
@@ -862,7 +860,7 @@ function CanvasEditor() {
   );
 
   const handleEdgeChanges = useCallback(
-    (changes: EdgeChange[]) => {
+    (changes: Iterable<EdgeChange>) => {
       for (const change of changes) {
         if (change.type === "select") {
           if (change.selected) selectEdge(change.id);
@@ -1098,7 +1096,6 @@ function CanvasEditor() {
         >
           <ReactFlow
             data-owns-arrows=""
-            colorMode={theme}
             defaultMarkerColor={THEME_MARKER_COLOR}
             className={
               [

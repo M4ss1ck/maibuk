@@ -25,7 +25,7 @@ vi.mock("@tiptap/react", () => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
-  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+  useViewportStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
     selector({ transform: mocks.transform }),
 }));
 

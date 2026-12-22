@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { useStore } from "@xyflow/react";
+import { useViewportStore } from "@xyflow/react";
 import { useSnapGuides } from "./canvasSnap";
 
 export function CanvasSnapGuides() {
   const guideX = useSnapGuides((state) => state.guideX);
   const guideY = useSnapGuides((state) => state.guideY);
-  const [tx, ty, zoom] = useStore((state) => state.transform);
+  const [tx, ty, zoom] = useViewportStore((state) => state.transform);
 
   useEffect(() => {
     const setAlt = (altHeld: boolean) => {

@@ -1,6 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ReactFlow, ReactFlowProvider, type NodeChange } from "@xyflow/react";
+import {
+  NodeChangeset,
+  ReactFlow,
+  ReactFlowProvider,
+  type Node,
+  type NodeChange,
+  type OnNodesChange,
+} from "@xyflow/react";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
@@ -64,6 +72,28 @@ beforeEach(() => {
   });
 });
 
+function ControlledFlow({
+  initialNodes,
+  onNodesChange,
+}: {
+  initialNodes: Node[];
+  onNodesChange: OnNodesChange;
+}) {
+  const [nodes, setNodes] = useState(initialNodes);
+  return (
+    <ReactFlow
+      nodes={nodes}
+      nodeTypes={nodeTypes}
+      onNodesChange={(changes) => {
+        onNodesChange(changes);
+        const selections = changes.getByType("select");
+        if (selections.length === 0) return;
+        setNodes((current) => new NodeChangeset(selections).applyTo(current));
+      }}
+    />
+  );
+}
+
 async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
   const onNodesChange = vi.fn();
   const flowNodes = toFlowNodes([node], {
@@ -77,7 +107,7 @@ async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
   render(
     <ReactFlowProvider>
       <div style={{ width: 800, height: 600 }}>
-        <ReactFlow nodes={flowNodes} nodeTypes={nodeTypes} onNodesChange={onNodesChange} />
+        <ControlledFlow initialNodes={flowNodes as Node[]} onNodesChange={onNodesChange} />
       </div>
     </ReactFlowProvider>
   );
@@ -173,7 +203,7 @@ describe("a Canvas Widget in a real React Flow", () => {
     await waitFor(() =>
       expect(
         onNodesChange.mock.calls.some(([changes]) =>
-          (changes as NodeChange[]).some(
+          [...(changes as Iterable<NodeChange>)].some(
             (change) => change.type === "position" && change.id === widget.id
           )
         )

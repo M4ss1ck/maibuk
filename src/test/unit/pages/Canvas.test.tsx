@@ -169,8 +169,12 @@ vi.mock("@xyflow/react", () => ({
   }),
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
   useUpdateNodeInternals: () => () => {},
-  useStoreApi: () => ({ getState: () => mocks.flowState }),
-  useStore: (selector: (state: typeof mocks.flowState) => unknown) => selector(mocks.flowState),
+  useReactFlowStoreApi: () => {
+    const store = { getState: () => mocks.flowState };
+    return { viewportStore: store, nodesStore: store };
+  },
+  useViewportStore: (selector: (state: typeof mocks.flowState) => unknown) =>
+    selector(mocks.flowState),
 }));
 
 const { mockT } = vi.hoisted(() => ({ mockT: vi.fn((key: string) => key) }));
@@ -1513,20 +1517,22 @@ describe("Canvas page", () => {
     });
   });
 
-  it("turns a React Flow keyboard node selection into a store selection", () => {
+  it("turns a React Flow keyboard node selection into a store selection", async () => {
+    const { NodeChangeset } =
+      await vi.importActual<typeof import("@xyflow/react")>("@xyflow/react");
     renderCanvas();
     const onNodesChange = mocks.flowProps.current?.onNodesChange as (
-      changes: Record<string, unknown>[]
+      changes: InstanceType<typeof NodeChangeset>
     ) => void;
 
     act(() => {
-      onNodesChange([{ type: "select", id: "node", selected: true }]);
+      onNodesChange(new NodeChangeset([{ type: "select", id: "node", selected: true }]));
     });
     expect(mocks.actions.selectNode).toHaveBeenCalledWith("node");
 
     mocks.state.selectedNodeId = "node";
     act(() => {
-      onNodesChange([{ type: "select", id: "node", selected: false }]);
+      onNodesChange(new NodeChangeset([{ type: "select", id: "node", selected: false }]));
     });
     expect(mocks.actions.clearSelection).toHaveBeenCalled();
   });

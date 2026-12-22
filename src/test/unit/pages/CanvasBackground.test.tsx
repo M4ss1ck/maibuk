@@ -43,15 +43,18 @@ vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
   return {
     ...actual,
-    useStore: (selector: (state: ReturnType<typeof fakeStore.getState>) => unknown) =>
+    useViewportStore: (selector: (state: ReturnType<typeof fakeStore.getState>) => unknown) =>
       useSyncExternalStore(
         (onChange) => fakeStore.subscribe(() => onChange()),
         () => selector(fakeStore.getState())
       ),
-    useStoreApi: () => ({
-      getState: fakeStore.getState,
-      subscribe: fakeStore.subscribe,
-    }),
+    useReactFlowStoreApi: () => {
+      const store = {
+        getState: fakeStore.getState,
+        subscribe: fakeStore.subscribe,
+      };
+      return { viewportStore: store, nodesStore: store };
+    },
   };
 });
 

@@ -321,7 +321,12 @@ option {
 }
 
 .react-flow {
+  color-scheme: light;
   --xy-edge-stroke-selected: var(--xy-edge-stroke-default);
+}
+
+.dark .react-flow {
+  color-scheme: dark;
 }
 
 .canvas-widget-fullscreen .react-flow__renderer {
@@ -1900,6 +1905,14 @@ li.footnote-item,
   --color-primary-foreground: #000 !important;
   /* biome-ignore lint/complexity/noImportantStyles: the stored accent color is applied as an inline style on <html>, and only !important outranks it. */
   --color-primary-hover-foreground: #000 !important;
+}
+
+.eink .react-flow {
+  color-scheme: light;
+}
+
+.eink.dark .react-flow {
+  color-scheme: dark;
 }
 
 .eink [data-resource-segment="data"] {

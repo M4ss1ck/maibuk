@@ -36,8 +36,11 @@ const { flowState } = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
-  useStoreApi: () => ({ getState: () => flowState }),
-  useStore: (selector: (state: typeof flowState) => unknown) => selector(flowState),
+  useReactFlowStoreApi: () => {
+    const store = { getState: () => flowState };
+    return { viewportStore: store, nodesStore: store };
+  },
+  useViewportStore: (selector: (state: typeof flowState) => unknown) => selector(flowState),
 }));
 
 const MOVE_TO: CanvasPosition = { x: 97, y: 300 };
