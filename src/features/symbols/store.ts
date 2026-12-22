@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { withoutRedundantEmojiSelector } from "./names";
 
 export const MAX_RECENT_SYMBOLS = 20;
 
@@ -20,6 +21,13 @@ export const useSymbolsStore = create<SymbolsState>()(
           ),
         })),
     }),
-    { name: "maibuk-symbols" }
+    {
+      name: "maibuk-symbols",
+      version: 1,
+      migrate: (persisted) => {
+        const { recentGlyphs } = persisted as Pick<SymbolsState, "recentGlyphs">;
+        return { recentGlyphs: [...new Set(recentGlyphs.map(withoutRedundantEmojiSelector))] };
+      },
+    }
   )
 );

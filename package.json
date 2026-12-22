@@ -201,7 +201,7 @@
     "core-js-compat": "3.52.0",
     "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.11",
-    "emojibase-data": "^17.0.0",
+    "emojibase-data": "^18.0.0",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^5.0.1",
     "jsdom": "31.2.0",

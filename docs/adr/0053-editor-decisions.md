@@ -478,6 +478,12 @@ src/features/symbols/names.ts CHOSEONG, JUNGSEONG, and JONGSEONG encode the Unic
 
 Governs: `src/features/symbols/names.ts`
 
+### Emoji glyphs carry no redundant variation selector
+
+emojibase-data 18 writes emoji that default to emoji presentation, like U+1F44D, without a trailing U+FE0F; version 17 kept it on 152 of them. withoutRedundantEmojiSelector in src/features/symbols/names.ts drops it from recent symbols saved by older versions (the store's version 1 migration) and from a pasted search query, because both are compared with the generated glyphs by string. Without it an old recent symbol still shows but does nothing when chosen. Text-default emoji such as U+2763 keep their selector.
+
+Governs: `src/features/symbols/names.ts`
+
 ### SymbolEntry label, code, and search fields carry contracts the type alone does not state
 
 In src/features/symbols/types.ts, SymbolEntry.label is localized for emoji entries and the English Unicode name for character entries, SymbolEntry.code is the U+2014 form for single code points and null for multi-codepoint emoji sequences, and SymbolEntry.search is a pre-lowercased haystack of label plus keywords built in src/features/symbols/load.ts. Search in src/features/symbols/search.ts lowercases the query once and matches it against the stored haystack, so a producer that stores display casing or unsanitized label text silently breaks picker search and the label language rule.
