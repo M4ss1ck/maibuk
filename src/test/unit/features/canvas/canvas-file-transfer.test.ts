@@ -5,6 +5,7 @@ import {
   importCanvasFile,
   pickCanvasFile,
 } from "@/features/canvas/canvasFileTransfer";
+import { canvasWriteQueue } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type CanvasDoc } from "@/features/canvas/types";
 import { WIDGET_NO_PERMISSIONS } from "@/features/canvas/widget";
 import type { DiagnosticEvent } from "@/features/diagnostics/types";
@@ -47,7 +48,8 @@ const stored = vi.hoisted(() => ({
   read: vi.fn<(id: string) => Promise<{ title: string; doc: unknown } | null>>(),
 }));
 
-vi.mock("@/features/canvas/write", () => ({
+vi.mock("@/features/canvas/write", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/canvas/write")>()),
   readStoredCanvasForExport: stored.read,
 }));
 
@@ -200,6 +202,28 @@ describe("exportStoredCanvasFile", () => {
 
     expect(stored.read).toHaveBeenCalledWith("canvas-1");
     expect(platform.fs.downloadFile.mock.calls[0][0]).toBe(FILE_NAME);
+  });
+
+  it("waits for a save that is still being written, so the file holds the last edit", async () => {
+    let finishSave!: () => void;
+    const save = canvasWriteQueue.enqueue(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = () => {
+            stored.read.mockResolvedValue({ title: TITLE, doc: sampleDoc() });
+            resolve();
+          };
+        })
+    );
+
+    const exported = exportStoredCanvasFile("canvas-1");
+    await Promise.resolve();
+    expect(stored.read).not.toHaveBeenCalled();
+
+    finishSave();
+    await save;
+    await expect(exported).resolves.toBe("saved");
+    expect(new TextDecoder().decode(lastSavedBytes())).toContain("<p>Idea</p>");
   });
 
   it("records once and reports failed when the Canvas row is missing", async () => {

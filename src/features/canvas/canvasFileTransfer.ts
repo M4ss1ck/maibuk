@@ -3,6 +3,7 @@ import {
   serializeCanvasFile,
   type CanvasFileRefusal,
 } from "@/features/canvas/canvasFile";
+import { canvasWriteQueue } from "@/features/canvas/store";
 import type { CanvasDoc, CreateCanvasInput } from "@/features/canvas/types";
 import { readStoredCanvasForExport } from "@/features/canvas/write";
 import { errorFields, recordDiagnostic } from "@/features/diagnostics";
@@ -53,7 +54,7 @@ export async function exportCanvasFile(
 export async function exportStoredCanvasFile(id: string): Promise<CanvasFileExportOutcome> {
   let stored: Awaited<ReturnType<typeof readStoredCanvasForExport>>;
   try {
-    stored = await readStoredCanvasForExport(id);
+    stored = await canvasWriteQueue.enqueue(() => readStoredCanvasForExport(id));
   } catch (error) {
     recordCanvasFile({ operation: "export", reason: "failed", ...errorFields(error) });
     return "failed";
