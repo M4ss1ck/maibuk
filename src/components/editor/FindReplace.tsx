@@ -235,7 +235,7 @@ export function FindReplace({
   }, [isOpen, recompute, scrollToMatch]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || editor.isDestroyed) return;
     const handler = () => recompute(true);
     editor.on("update", handler);
     return () => {
@@ -244,7 +244,7 @@ export function FindReplace({
   }, [isOpen, editor, recompute]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || editor.isDestroyed) return;
     if (matches.length === 0) {
       editor.commands.clearSearchHighlights();
       return;
@@ -253,7 +253,7 @@ export function FindReplace({
   }, [isOpen, editor, matches, activeIndex]);
 
   useEffect(() => {
-    if (isOpen) return;
+    if (isOpen || editor.isDestroyed) return;
     handedOffRef.current = false;
     editor.commands.clearSearchHighlights();
     setMatches([]);

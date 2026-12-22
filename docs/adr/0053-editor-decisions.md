@@ -34,7 +34,9 @@ Governs: `src/components/editor/Editor.tsx`
 
 ### Editor children that read the TipTap view mount only after a layout effect has flushed useEditor's effect
 
-TipTap's useEditor destroys a new editor on a 1 ms timer unless its own effect has run, and a time-sliced render (a lazy route's Suspense retry) can let that timer fire first; child effects also run before useEditor's. src/components/editor/Editor.tsx therefore gates the toolbar, OutlineRail, FootnoteList, and the floating menus on isEditorEffectFlushed, set in a useLayoutEffect, while EditorContent stays in the first commit because a parent's effect may focus the text on open. Rendering those children in the first commit lets one read view on a destroyed editor and take the app down.
+TipTap's useEditor destroys a new editor on a 1 ms timer unless its own effect has run, and a time-sliced render (a lazy route's Suspense retry) can let it fire first; child effects also run before useEditor's. Editor.tsx therefore gates the toolbar, OutlineRail, FootnoteList, and the floating menus on isEditorEffectFlushed, set in a useLayoutEffect, while EditorContent stays in the first commit because a parent's effect may focus the text on open. Rendered earlier, they can read a destroyed editor's view and crash the app.
+
+It can also fire between commit and effects, so effects using the editor return early when editor.isDestroyed and rerun with the replacement: since TipTap 3.35 a destroyed editor has no commands or storage.
 
 Governs: `src/components/editor/Editor.tsx`
 

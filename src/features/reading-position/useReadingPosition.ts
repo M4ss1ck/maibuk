@@ -72,7 +72,7 @@ export function useReadingPosition({
   suppressRestore = false,
 }: UseReadingPositionOptions): void {
   useLayoutEffect(() => {
-    if (!editor || !scrollEl || !storageKey) return;
+    if (!editor || editor.isDestroyed || !scrollEl || !storageKey) return;
 
     let releaseHold = () => {};
     if (!suppressRestore) {

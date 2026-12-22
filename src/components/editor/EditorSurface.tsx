@@ -112,7 +112,7 @@ export function useEditorSurface(
   }, [editor, handleLookupWord]);
 
   useEffect(() => {
-    if (!editor?.view?.dom) return;
+    if (!editor || editor.isDestroyed || !editor.view?.dom) return;
     const dom = editor.view.dom;
 
     const handleEditorKeyDown = (event: KeyboardEvent) => {
