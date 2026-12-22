@@ -118,7 +118,7 @@ export function CanvasCard({
         </button>
       )}
       {confirmingDelete ? (
-        <div className="mt-2 border-t border-border pt-2">
+        <div key="confirm-delete" className="mt-2 border-t border-border pt-2">
           <p className="mb-2 text-xs text-muted-foreground">{t("canvas.deleteCanvasConfirm")}</p>
           <div className="flex justify-end gap-2">
             <Button
@@ -149,7 +149,7 @@ export function CanvasCard({
           </div>
         </div>
       ) : (
-        <div className="mt-2 flex justify-between gap-1 border-t border-border pt-2">
+        <div key="actions" className="mt-2 flex justify-between gap-1 border-t border-border pt-2">
           <Button
             variant="ghost"
             size="sm"
