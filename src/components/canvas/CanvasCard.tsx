@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import { keepRowFromActing } from "@/lib/arrow-navigation";
+import { formatBytes } from "@/lib/format-bytes";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 import { Network, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -42,11 +43,16 @@ export function CanvasCardFace({ canvas, title, showMetadata = true }: CanvasCar
             <span>{t("canvas.nodeCount", { count: canvas.doc.nodes.length })}</span>
             <span>{t("canvas.edgeCount", { count: canvas.doc.edges.length })}</span>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
-              new Date(canvas.updatedAt * 1000)
-            )}
-          </p>
+          <div className="mt-3 flex justify-between gap-3 text-xs text-muted-foreground">
+            <span className="truncate">
+              {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+                new Date(canvas.updatedAt * 1000)
+              )}
+            </span>
+            <span className="shrink-0 tabular-nums">
+              {formatBytes(canvas.sizeBytes, i18n.language)}
+            </span>
+          </div>
         </>
       )}
     </>
