@@ -210,7 +210,8 @@ function DeleteHarness({
 
 async function openChapterMenu(user: ReturnType<typeof userEvent.setup>, index = 0) {
   const trigger = screen.getAllByRole("button", { name: "common.moreActionsFor" })[index];
-  await user.click(trigger);
+  act(() => trigger.focus());
+  await user.keyboard("{Enter}");
   await screen.findByRole("menu");
   await waitFor(() => expect(screen.getAllByRole("menuitem")[0]).toHaveFocus());
   return trigger;
@@ -786,7 +787,7 @@ describe("ChapterList", () => {
       const dragFrom = (origin: Element, pointerType: string) => {
         reachedRow.mockClear();
         fireEvent.pointerDown(origin, { pointerType });
-        fireEvent.dragStart(row);
+        fireEvent.dragStart(row, { dataTransfer: createDataTransfer() });
         return reachedRow.mock.calls.length > 0;
       };
       const grip = screen.getByRole("button", { name: "chapters.reorder" }).querySelector("svg")!;

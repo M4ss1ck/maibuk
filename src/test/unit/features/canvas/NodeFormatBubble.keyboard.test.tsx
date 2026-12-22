@@ -111,10 +111,6 @@ function toolbar() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    callback(0);
-    return 0;
-  });
   useSettingsStore.setState({ toolbarConfig: DEFAULT_TOOLBAR_CONFIG });
   useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
   useTutorialStore.setState({ status: "idle" });
@@ -161,7 +157,7 @@ describe("NodeFormatBubble keyboard operation", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(editor.view.dom.contains(document.activeElement)).toBe(true);
+    await waitFor(() => expect(editor.view.dom.contains(document.activeElement)).toBe(true));
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
     expect(editor.view.dom.querySelector(".selection-kept")).toBeNull();
@@ -266,7 +262,7 @@ describe("NodeFormatBubble with the Font and Line Height fields", () => {
     expect(document.activeElement).toBe(lineHeightField());
 
     await user.keyboard("{Escape}");
-    expect(editor.view.dom.contains(document.activeElement)).toBe(true);
+    await waitFor(() => expect(editor.view.dom.contains(document.activeElement)).toBe(true));
     expect(editor.state.selection.from).toBe(1);
     expect(editor.state.selection.to).toBe(6);
   });
@@ -316,7 +312,7 @@ describe("NodeFormatBubble with the Font and Line Height fields", () => {
     await user.click(sizeField());
     await user.keyboard("{Escape}");
 
-    expect(editor.view.dom.contains(document.activeElement)).toBe(true);
+    await waitFor(() => expect(editor.view.dom.contains(document.activeElement)).toBe(true));
     expect(toolbar()).toBeInTheDocument();
 
     await user.click(sizeField());

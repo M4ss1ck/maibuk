@@ -1241,7 +1241,7 @@ describe("NotesList reorder", () => {
       const touchDragFrom = (origin: Element) => {
         reachedRow.mockClear();
         fireEvent.pointerDown(origin, { pointerType: "touch" });
-        fireEvent.dragStart(row);
+        fireEvent.dragStart(row, { dataTransfer: createDataTransfer() });
         return reachedRow.mock.calls.length > 0;
       };
       const grip = handleOf("a").querySelector("svg")!;

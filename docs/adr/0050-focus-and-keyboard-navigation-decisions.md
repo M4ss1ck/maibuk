@@ -98,9 +98,9 @@ Governs: `src/lib/arrow-navigation/row-form.ts`
 
 Governs: `src/lib/arrow-navigation/row-form.ts`
 
-### Arrow edge rules mirror React Aria 3.50.0 and are pinned by tests on real widgets
+### Arrow edge rules mirror React Aria 3.54.0 and are pinned by tests on real widgets
 
-`arrowOutcome` and its helpers in `src/lib/arrow-navigation/stops.ts` reproduce the arrow handling of React Aria 3.50.0 (`useGridListItem`, `useToolbar`) to decide when an arrow is at a widget's edge, and the arrow-navigation tests render real React Aria widgets. A React Aria upgrade that changes those keys must fail those tests rather than silently misroute arrows.
+`arrowOutcome` and its helpers in `src/lib/arrow-navigation/stops.ts` reproduce the arrow handling of React Aria 3.54.0 (`useGridListItem`, `useToolbar`) to decide when an arrow is at a widget's edge, and the arrow-navigation tests render real React Aria widgets. A React Aria upgrade that changes those keys must fail those tests rather than silently misroute arrows.
 
 Governs: `src/lib/arrow-navigation/stops.ts`
 
@@ -211,6 +211,12 @@ Governs: `src/components/PaneFocusFrame.tsx`
 src/components/PaneFocusFrame.tsx dismisses the Pane ring on any non-navigation key through a capture-phase keydown listener on window. React Aria stops Escape when a list clears its selection, and the editor stops the keys it binds, so a bubble-phase or document listener never sees those keys and the ring stays up after the author starts working.
 
 Governs: `src/components/PaneFocusFrame.tsx`
+
+### The Version panel pages on PageDown and PageUp in the capture phase
+
+src/components/versions/VersionPanel.tsx listens for PageDown and PageUp on document in the capture phase and stops the event when it turns the page. Since React Aria 3.54 a list stops the arrow, Home, End, and page keys it handles, so a bubble-phase listener never sees them. On the first or last page the event goes on to the list, which moves focus by a page.
+
+Governs: `src/components/versions/VersionPanel.tsx`
 
 ### The Pane focus ring is the sliding frame kept over the active Pane, not an outline on the Pane
 

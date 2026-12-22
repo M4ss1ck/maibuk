@@ -128,10 +128,7 @@ function isBound() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    callback(0);
-    return 0;
-  });
+  deferAnimationFrames();
   useSettingsStore.setState({ toolbarConfig: DEFAULT_TOOLBAR_CONFIG });
   useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
   useTutorialStore.setState({ status: "idle" });
