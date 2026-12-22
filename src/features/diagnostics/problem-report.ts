@@ -5,9 +5,13 @@ import { currentSettingsPlatform } from "@/features/settings/rows";
 import { ENTITY_ID_PATTERN, listDiagnosticEvents } from "@/features/diagnostics/repo";
 import {
   BACKUP_FAILURE_TRIGGERS,
+  CANVAS_FILE_FAILURES,
+  CANVAS_FILE_OPERATIONS,
   DATABASE_ERROR_PHASES,
   DIAGNOSTIC_ERROR_CODE_PATTERN,
   isDiagnosticErrorClass,
+  pickCanvasFileUnreadable,
+  pickNonNegativeInteger,
   PLUGIN_STOP_REASONS,
   RENDERER_DEATH_REASONS,
   SYNC_ITEM_CHOICES,
@@ -19,6 +23,7 @@ import {
   SYNC_RUN_TRIGGERS,
   UNHANDLED_ERROR_SOURCES,
   type BackupFailureDiagnosticEvent,
+  type CanvasFileDiagnosticEvent,
   type DatabaseErrorDiagnosticEvent,
   type DiagnosticSyncEntityType,
   type PluginStoppedDiagnosticEvent,
@@ -45,6 +50,7 @@ const EVENT_KINDS = [
   "plugin-stopped",
   "database-error",
   "backup-failure",
+  "canvas-file",
   "unhandled-error",
 ] as const;
 
@@ -249,6 +255,28 @@ function cloneEvent(raw: unknown): StoredDiagnosticEvent | null {
         trigger,
         errorClass,
       };
+      const errorCode = pickPattern(raw.errorCode, DIAGNOSTIC_ERROR_CODE_PATTERN);
+      if (errorCode !== undefined) event.errorCode = errorCode;
+      return event;
+    }
+    case "canvas-file": {
+      const operation = pickUnion(raw.operation, CANVAS_FILE_OPERATIONS);
+      const reason = pickUnion(raw.reason, CANVAS_FILE_FAILURES);
+      if (operation === undefined || reason === undefined) return null;
+      const event: CanvasFileDiagnosticEvent & { ts: number } = {
+        ts,
+        kind: "canvas-file",
+        operation,
+        reason,
+      };
+      const schemaVersion = pickNonNegativeInteger(raw.schemaVersion);
+      if (schemaVersion !== undefined) event.schemaVersion = schemaVersion;
+      const sizeBytes = pickNonNegativeInteger(raw.sizeBytes);
+      if (sizeBytes !== undefined) event.sizeBytes = sizeBytes;
+      const unreadable = pickCanvasFileUnreadable(raw.unreadable);
+      if (unreadable !== undefined) event.unreadable = unreadable;
+      const errorClass = pickErrorClass(raw.errorClass);
+      if (errorClass !== undefined) event.errorClass = errorClass;
       const errorCode = pickPattern(raw.errorCode, DIAGNOSTIC_ERROR_CODE_PATTERN);
       if (errorCode !== undefined) event.errorCode = errorCode;
       return event;

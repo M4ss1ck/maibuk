@@ -6,25 +6,10 @@ import {
   migrateToCurrent,
   normalizeParsedCanvasDoc,
 } from "@/features/canvas/serialization";
-import type { CanvasDoc } from "@/features/canvas/types";
+import type { CanvasDoc, CanvasFileItemCounts, CanvasFileItemKind } from "@/features/canvas/types";
 import { WIDGET_STORAGE_LIMIT_BYTES } from "@/features/canvas/widget";
 
 export const CANVAS_FILE_FORMAT = "maibuk-canvas";
-
-export const CANVAS_FILE_ITEM_KINDS = [
-  "text",
-  "label",
-  "reference",
-  "image",
-  "widget",
-  "connection",
-  "drawing",
-  "unknown",
-] as const;
-
-export type CanvasFileItemKind = (typeof CANVAS_FILE_ITEM_KINDS)[number];
-
-export type CanvasFileItemCounts = Partial<Record<CanvasFileItemKind, number>>;
 
 export type CanvasFileRefusal = {
   ok: false;

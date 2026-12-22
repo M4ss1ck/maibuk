@@ -4,9 +4,13 @@ import { PLUGIN_ID_PATTERN } from "@/features/plugins/ids";
 import { trackAuthorLibraryWork } from "@/features/tutorial/library-switch";
 import {
   BACKUP_FAILURE_TRIGGERS,
+  CANVAS_FILE_FAILURES,
+  CANVAS_FILE_OPERATIONS,
   DATABASE_ERROR_PHASES,
   DIAGNOSTIC_ERROR_CODE_PATTERN,
   isDiagnosticErrorClass,
+  pickCanvasFileUnreadable,
+  pickNonNegativeInteger,
   PLUGIN_STOP_REASONS,
   RENDERER_DEATH_REASONS,
   SYNC_ITEM_CHOICES,
@@ -154,6 +158,24 @@ function sanitizeBackupFailure(raw: Record<string, unknown>): SanitizedData | nu
   return data;
 }
 
+function sanitizeCanvasFile(raw: Record<string, unknown>): SanitizedData | null {
+  const operation = pickUnion(raw.operation, CANVAS_FILE_OPERATIONS);
+  const reason = pickUnion(raw.reason, CANVAS_FILE_FAILURES);
+  if (operation === undefined || reason === undefined) return null;
+  const data: SanitizedData = { operation, reason };
+  const schemaVersion = pickNonNegativeInteger(raw.schemaVersion);
+  if (schemaVersion !== undefined) data.schemaVersion = schemaVersion;
+  const sizeBytes = pickNonNegativeInteger(raw.sizeBytes);
+  if (sizeBytes !== undefined) data.sizeBytes = sizeBytes;
+  const unreadable = pickCanvasFileUnreadable(raw.unreadable);
+  if (unreadable !== undefined) data.unreadable = unreadable;
+  const errorClass = pickErrorClass(raw.errorClass);
+  if (errorClass !== undefined) data.errorClass = errorClass;
+  const errorCode = pickPattern(raw.errorCode, DIAGNOSTIC_ERROR_CODE_PATTERN);
+  if (errorCode !== undefined) data.errorCode = errorCode;
+  return data;
+}
+
 function sanitizeUnhandledError(raw: Record<string, unknown>): SanitizedData | null {
   const source = pickUnion(raw.source, UNHANDLED_ERROR_SOURCES);
   const errorClass = pickErrorClass(raw.errorClass);
@@ -188,6 +210,10 @@ function sanitizeEvent(raw: unknown): SanitizedEvent | null {
     case "backup-failure": {
       const data = sanitizeBackupFailure(record);
       return data === null ? null : { kind: "backup-failure", data };
+    }
+    case "canvas-file": {
+      const data = sanitizeCanvasFile(record);
+      return data === null ? null : { kind: "canvas-file", data };
     }
     case "unhandled-error": {
       const data = sanitizeUnhandledError(record);
