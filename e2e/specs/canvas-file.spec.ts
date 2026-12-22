@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { runPaletteCommand } from "../support/palette";
+import { clickBox } from "../support/pointer";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
@@ -13,7 +14,7 @@ type CanvasFile = {
   title: string;
   doc: {
     schemaVersion: number;
-    nodes: { id: string; kind: string }[];
+    nodes: { id: string; kind: string; html?: string }[];
     edges: unknown[];
     strokes: unknown[];
   };
@@ -175,6 +176,41 @@ test.describe("Canvas File @wf:canvas-file @sc:canvas.importCanvas @sc:canvas.ex
     );
     expect(fromPalette.name).toBe("map.canvas.json");
     expect(fromPalette.json).toEqual(fromHeader.json);
+  });
+
+  test("exporting while typing in a Text Box keeps the words just typed @pointer", async ({
+    page,
+  }) => {
+    await page.goto("/canvas");
+    await focusCard(page, /Map/);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("textbox", { name: "Rename canvas" })).toHaveValue("Map");
+
+    const storm = page.getByTestId("rf__node-text-storm");
+    const editor = page.locator(".react-flow__node-text .ProseMirror");
+    await tabTo(page, storm, { max: 60 });
+    await page.keyboard.press("F2");
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" typed for header");
+
+    const headerExport = await boxOf(button(page, LABELS.en.exportCanvas));
+    const fromHeader = await downloadFrom(page, () => clickBox(page, headerExport));
+    const headerStorm = fromHeader.json.doc.nodes.find((node) => node.id === "text-storm");
+    expect(headerStorm?.html).toContain("typed for header");
+
+    await tabTo(page, storm, { max: 60 });
+    await page.keyboard.press("F2");
+    await expect(editor).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" typed for palette");
+
+    const fromPalette = await downloadFrom(page, () =>
+      runPaletteCommand(page, LABELS.en.exportCanvas)
+    );
+    const paletteStorm = fromPalette.json.doc.nodes.find((node) => node.id === "text-storm");
+    expect(paletteStorm?.html).toContain("typed for header");
+    expect(paletteStorm?.html).toContain("typed for palette");
   });
 
   test("a file that is not JSON, or comes from a newer version, says why and creates nothing", async ({
