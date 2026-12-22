@@ -227,6 +227,7 @@ const SKIP: Partial<Record<CommandId, string>> = {
   "editor.exportMarkdown": "saves a file through the native dialog",
   "editor.exportPdf": "saves a file through the native dialog",
   "editor.exportImage": "saves a file through the native dialog",
+  "canvas.exportCanvas": "saves a file through the native dialog",
   "global.syncNow": "starts a network sync run",
   "global.toggleAlwaysOnTop": "calls the desktop window control",
   "global.startTutorial": "starts a Tutorial run, which would gate every later run",

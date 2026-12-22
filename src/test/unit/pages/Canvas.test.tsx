@@ -195,6 +195,11 @@ vi.mock("@/components/sync/SyncStatusButton", () => ({
   },
 }));
 
+const { mockExportCanvasFile } = vi.hoisted(() => ({ mockExportCanvasFile: vi.fn() }));
+vi.mock("@/features/canvas/canvasFileTransfer", () => ({
+  exportCanvasFile: mockExportCanvasFile,
+}));
+
 const { Canvas } = await import("@/pages/Canvas");
 
 function deferred() {
@@ -1756,13 +1761,128 @@ describe("Canvas page", () => {
     expect(mocks.actions.toggleInteractivityLocked).toHaveBeenCalledTimes(1);
   });
 
-  it("wires the header sync button to the Canvases scope before Delete Selection", () => {
+  it("puts Export between Sync, scoped to Canvases, and Delete Selection", () => {
     renderCanvas();
     const syncButton = screen.getByRole("button", { name: "sync" });
+    const exportButton = screen.getByRole("button", { name: "canvas.exportCanvas" });
     const deleteButton = screen.getByRole("button", { name: "canvas.deleteSelection" });
 
     expect(syncButtonProps.current?.defaultScope).toBe("canvases");
-    expect(syncButton.nextElementSibling).toBe(deleteButton);
+    expect(syncButton.nextElementSibling).toBe(exportButton);
+    expect(exportButton.nextElementSibling).toBe(deleteButton);
+  });
+
+  describe("Export", () => {
+    const label: LabelCanvasNode = {
+      id: "label-1",
+      kind: "label",
+      text: "Old",
+      font: FONT_FAMILIES[0],
+      size: 32,
+      weight: "normal",
+      align: "left",
+      sizing: "auto",
+      width: 100,
+      bend: 0,
+      rotation: 0,
+      position: { x: 0, y: 0 },
+    };
+
+    function editLabelOnCanvas() {
+      const doc = mocks.state.doc as { nodes: unknown[] };
+      Object.assign(mocks.state, { doc: { ...doc, nodes: [label] }, editingNodeId: label.id });
+      mocks.actions.commitLabelText.mockImplementation((id: string, text: string) => {
+        const current = mocks.state.doc as { nodes: LabelCanvasNode[] };
+        const nodes = current.nodes.map((node) => (node.id === id ? { ...node, text } : node));
+        Object.assign(mocks.state, { doc: { ...current, nodes } });
+      });
+      renderCanvas();
+      render(labelFlowNode(label));
+      return screen.getByRole("textbox", { name: "canvas.labelText" });
+    }
+
+    function exportedLabelText() {
+      const doc = mockExportCanvasFile.mock.calls[0][1] as { nodes: LabelCanvasNode[] };
+      return doc.nodes[0].text;
+    }
+
+    beforeEach(() => {
+      mockExportCanvasFile.mockResolvedValue("saved");
+    });
+
+    it.each([
+      "{Enter}",
+      " ",
+    ])("%s on the header button exports the title and document on screen", async (key) => {
+      const user = userEvent.setup();
+      const success = vi.spyOn(toast, "success");
+      renderCanvas();
+      const title = screen.getByRole("textbox", { name: "canvas.renameCanvas" });
+      await user.clear(title);
+      await user.type(title, "New name");
+      for (
+        let step = 0;
+        step < 12 && document.activeElement?.getAttribute("aria-label") !== "canvas.exportCanvas";
+        step++
+      ) {
+        await user.tab();
+      }
+
+      await user.keyboard(key);
+
+      expect(mockExportCanvasFile).toHaveBeenCalledTimes(1);
+      expect(mockExportCanvasFile).toHaveBeenCalledWith("New name", mocks.state.doc);
+      await waitFor(() => expect(success).toHaveBeenCalledWith("canvas.exportSuccess"));
+    });
+
+    it("reports a failed Export and stays silent about a cancelled one", async () => {
+      const user = userEvent.setup();
+      const success = vi.spyOn(toast, "success");
+      const error = vi.spyOn(toast, "error");
+      renderCanvas();
+      const button = screen.getByRole("button", { name: "canvas.exportCanvas" });
+
+      mockExportCanvasFile.mockResolvedValueOnce("cancelled");
+      await user.click(button);
+      expect(error).not.toHaveBeenCalled();
+
+      mockExportCanvasFile.mockResolvedValueOnce("failed");
+      await user.click(button);
+      await waitFor(() => expect(error).toHaveBeenCalledWith("canvas.exportFailed"));
+      expect(success).not.toHaveBeenCalled();
+    });
+
+    it("includes the Label text still being typed when the button is clicked", async () => {
+      const user = userEvent.setup();
+      const textbox = editLabelOnCanvas();
+      await user.clear(textbox);
+      await user.type(textbox, "Typed");
+
+      await user.click(screen.getByRole("button", { name: "canvas.exportCanvas" }));
+
+      expect(exportedLabelText()).toBe("Typed");
+    });
+
+    it("includes the Label text still being typed when the Command runs without moving focus", async () => {
+      const user = userEvent.setup();
+      const textbox = editLabelOnCanvas();
+      await user.clear(textbox);
+      await user.type(textbox, "Typed");
+      expect(textbox).toHaveFocus();
+
+      await act(async () => {
+        expect(await runCommand("canvas.exportCanvas", { source: "voice" })).toBe("ran");
+      });
+
+      expect(exportedLabelText()).toBe("Typed");
+      expect(screen.getByRole("group", { name: "flow node label-1" })).toHaveFocus();
+    });
+
+    it("is off when the Canvas failed to load", () => {
+      Object.assign(mocks.state, { loadState: "error", editorReadOnly: true });
+      renderCanvas();
+      expect(screen.getByRole("button", { name: "canvas.exportCanvas" })).toBeDisabled();
+    });
   });
 
   it("keeps the header sync button enabled with no elements selected", () => {
