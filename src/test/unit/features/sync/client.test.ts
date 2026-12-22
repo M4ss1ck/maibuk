@@ -82,6 +82,7 @@ vi.mock("pocketbase", () => {
       });
       files = { getURL: mockGetURL };
       autoCancellation = vi.fn();
+      autoClearAuthStore = vi.fn();
     },
   };
 });

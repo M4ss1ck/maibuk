@@ -42,6 +42,7 @@ export function normalizeServerUrl(url: string): string {
 export function initClient(url: string): void {
   pb = new PocketBase(url);
   pb.autoCancellation(false);
+  pb.autoClearAuthStore(false);
 }
 
 function getClient(): PocketBase {

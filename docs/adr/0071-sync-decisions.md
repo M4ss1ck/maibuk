@@ -452,6 +452,12 @@ ensureAuth in src/features/sync/sync-engine.ts renews or rejects the token throu
 
 Governs: `src/features/sync/sync-engine.ts`
 
+### The PocketBase client keeps its token after a 401
+
+initClient in src/features/sync/client.ts turns off autoClearAuthStore, on by default since PocketBase SDK 0.29, which empties the client's auth store after any 401. pullObjectContent swallows request errors, so a run could go on without a token, and PocketBase answers a guest's owner-scoped list with an empty page instead of an error: the run would read the remote library as empty. The session ends through src/features/sync/store.ts instead.
+
+Governs: `src/features/sync/client.ts`
+
 ### Metrics push progress is logged only above the backlog threshold
 
 METRICS_PROGRESS_LOG_THRESHOLD in src/features/sync/sync-engine.ts limits metrics push progress logs in syncMetrics to runs over 200 rows. The large case is the one-time post-cutover re-upload, while ordinary incremental syncs stay quiet. Logging every incremental push floods the Sync Log with routine rows.
