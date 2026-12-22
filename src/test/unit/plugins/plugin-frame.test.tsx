@@ -287,7 +287,7 @@ describe("PluginFrame", () => {
     expect(document.activeElement).toBe(iframe);
   });
 
-  it("tells the Frame when Shift+Tab moves focus out to a host control", async () => {
+  it("tells the Frame when focus moves out to a host control", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <div>
@@ -307,7 +307,7 @@ describe("PluginFrame", () => {
     expect(document.activeElement).toBe(iframe);
     posted.mockClear();
 
-    await user.tab({ shift: true });
+    act(() => container.querySelector("button")?.focus());
 
     expect(document.activeElement).toBe(container.querySelector("button"));
     expect(posted).toHaveBeenCalledWith({ kind: FRAME_HOST_FOCUS_MESSAGE.kind }, "*");

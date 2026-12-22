@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhraseRecordingResult } from "@/features/dictation/session";
@@ -259,6 +259,11 @@ describe("Plugin binding conflicts on Voice reset", () => {
     await user.keyboard("{Enter}");
   }
 
+  function replaceFocused() {
+    const replace = within(screen.getByRole("alert")).getAllByRole("button")[0];
+    return waitFor(() => expect(replace).toHaveFocus());
+  }
+
   it("prompts before a Reset takes a phrase from an active Plugin binding", async () => {
     registerEchoes("Dark theme");
     useShortcutSettingsStore
@@ -273,6 +278,7 @@ describe("Plugin binding conflicts on Voice reset", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/dark theme/i);
     expect(voice()["global.themeDark"]).toEqual({ en: ["gloomy mode on"] });
 
+    await replaceFocused();
     await user.keyboard("{Enter}");
     expect(voice()["global.themeDark"]).toBeUndefined();
     expect(voice()[pluginId]).toEqual({ en: [] });
@@ -292,6 +298,7 @@ describe("Plugin binding conflicts on Voice reset", () => {
     await pressReset(user);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/make bold/i);
+    await replaceFocused();
 
     const cancel = within(alert).getByRole("button", { name: "Cancel" });
     for (let press = 0; press < 6 && document.activeElement !== cancel; press += 1) {

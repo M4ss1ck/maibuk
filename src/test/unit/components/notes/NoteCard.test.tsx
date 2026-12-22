@@ -176,14 +176,14 @@ describe("NoteCard", () => {
 });
 
 describe("nested row controls by keyboard", () => {
-  async function tabTo(
+  async function arrowTo(
     user: ReturnType<typeof userEvent.setup>,
     row: HTMLElement,
     target: HTMLElement
   ) {
     row.focus();
     for (let step = 0; step < 8 && document.activeElement !== target; step++) {
-      await user.keyboard("{Tab}");
+      await user.keyboard("{ArrowRight}");
     }
     expect(target).toHaveFocus();
   }
@@ -205,7 +205,7 @@ describe("nested row controls by keyboard", () => {
       );
       const row = screen.getByRole("row");
       const menuButton = screen.getByRole("button", { name: "common.moreActionsFor" });
-      await tabTo(user, row, menuButton);
+      await arrowTo(user, row, menuButton);
       await user.keyboard(key);
       await screen.findByRole("menu");
       expect(onClick).not.toHaveBeenCalled();

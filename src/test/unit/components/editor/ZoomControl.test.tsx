@@ -84,7 +84,7 @@ describe("ZoomControl", () => {
 
     const dialog = screen.getByRole("dialog", { name: "editor.zoom" });
     expect(dialog).toBeInTheDocument();
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
   });
 
   it("wraps its fixed-width controls so the popover cannot overflow the viewport", () => {

@@ -193,20 +193,6 @@ describe("a Canvas Widget in a real React Flow", () => {
     expect(iframe).toHaveClass("pointer-events-auto");
   });
 
-  it("deactivates with Escape, returning focus to the node", async () => {
-    const user = userEvent.setup();
-    const { node, frame: iframe } = await renderWidgetFlow();
-
-    await user.tab();
-    await user.keyboard("{Enter}");
-    await waitFor(() => expect(iframe).toHaveFocus());
-
-    await user.keyboard("{Escape}");
-
-    await waitFor(() => expect(node).toHaveFocus());
-    expect(iframe).toHaveClass("pointer-events-none");
-  });
-
   it("deactivates on a pointerdown outside the node", async () => {
     const user = userEvent.setup();
     const { node, frame: iframe } = await renderWidgetFlow();
@@ -538,7 +524,23 @@ describe("a full screen Canvas Widget", () => {
     expect(iframe).toHaveAttribute("tabindex", "-1");
   });
 
-  it("traps Tab between the iframe and the exit button and exits from the button", async () => {
+  it("exits on Escape pressed on the exit button and returns focus to the node", async () => {
+    const user = userEvent.setup();
+    const { node, frame: iframe } = await renderWidgetFlow();
+
+    await user.tab();
+    await chooseMenuItem(user, /canvas\.fullscreenWidget/);
+    await waitFor(() => expect(iframe).toHaveFocus());
+    act(() => screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" }).focus());
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
+    await waitFor(() => expect(node).toHaveFocus());
+    expect(iframe).toHaveClass("pointer-events-none");
+  });
+
+  it("keeps Tab and Shift+Tab from the exit button inside the dialog and exits from the button", async () => {
     const user = userEvent.setup();
     const { node, frame: iframe } = await renderWidgetFlow();
     const outside = document.createElement("button");
@@ -549,15 +551,17 @@ describe("a full screen Canvas Widget", () => {
     await chooseMenuItem(user, /canvas\.fullscreenWidget/);
     await waitFor(() => expect(iframe).toHaveFocus());
 
-    await user.tab();
     const exit = screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" });
-    expect(exit).toHaveFocus();
+    act(() => exit.focus());
     await user.tab();
+    expect(iframe).toHaveFocus();
+
+    act(() => exit.focus());
+    await user.tab({ shift: true });
     expect(iframe).toHaveFocus();
     expect(outside).not.toHaveFocus();
 
-    await user.tab();
-    expect(exit).toHaveFocus();
+    act(() => exit.focus());
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());

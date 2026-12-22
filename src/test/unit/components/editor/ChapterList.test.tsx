@@ -1649,7 +1649,7 @@ describe("virtualized Chapter list (#550)", () => {
     const row = document.querySelector<HTMLElement>(`[role="row"][data-key="${lastKey}"]`);
     const deleteButton = within(row!).getByRole("button", { name: "chapters.deleteChapter" });
     row!.focus();
-    await tabToControl(user, deleteButton);
+    await arrowToControl(user, deleteButton);
     await user.keyboard("{Enter}");
     const noButton = screen.getByRole("button", { name: "common.no" });
     await confirmationFocused(noButton);

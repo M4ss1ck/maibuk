@@ -658,7 +658,7 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await user.tab();
 
-    expect(toolbar().contains(document.activeElement)).toBe(true);
+    expect(toolbar().contains(document.activeElement)).toBe(false);
     expect(editor.getHTML()).toBe(before);
   });
 
@@ -692,7 +692,7 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await user.tab();
 
-    expect(toolbar().contains(document.activeElement)).toBe(true);
+    expect(toolbar().contains(document.activeElement)).toBe(false);
     expect(editor.getHTML()).toBe(before);
   });
 

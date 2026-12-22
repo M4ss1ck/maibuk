@@ -1762,7 +1762,7 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     }
   });
 
-  it("with no Note selected, Tab reaches each book group's toggle and Add-note button", async () => {
+  it("with no Note selected, Tab enters the tree once and arrows reach each book group's toggle and Add-note button", async () => {
     const user = userEvent.setup();
     useSettingsStore.setState({ notesListView: "tree", notesTreeGroupMode: "book" });
     const books = [buildBook({ id: "book-a", title: "Novel" })];
@@ -1781,15 +1781,19 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     dateToggle.focus();
     await user.tab();
     expect(mountedTreeGroupHeaders()[0]).toHaveFocus();
-    await user.tab();
+    await user.keyboard("{ArrowRight}");
     expect(novelToggle).toHaveFocus();
-    await user.tab();
+    await user.keyboard("{ArrowRight}");
     expect(addNote).toHaveFocus();
 
-    await user.tab({ shift: true });
+    await user.keyboard("{ArrowLeft}");
     expect(novelToggle).toHaveFocus();
-    await user.tab({ shift: true });
+    await user.keyboard("{ArrowLeft}");
     expect(mountedTreeGroupHeaders()[0]).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("grid")).not.toContainElement(document.activeElement as HTMLElement);
+
+    mountedTreeGroupHeaders()[0].focus();
     await user.tab({ shift: true });
     expect(dateToggle).toHaveFocus();
 
@@ -1806,12 +1810,15 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     await screen.findByText("Book note");
 
     dateToggle.focus();
-    let reachedUnfiled = false;
-    for (let press = 0; press < 12 && !reachedUnfiled; press += 1) {
-      await user.tab();
-      reachedUnfiled = document.activeElement === screen.getByRole("button", { name: "Unfiled" });
+    await user.tab();
+    const unfiledRow = () =>
+      screen.getByRole("button", { name: "Unfiled" }).closest('[role="row"]');
+    for (let press = 0; press < 12 && document.activeElement !== unfiledRow(); press += 1) {
+      await user.keyboard("{ArrowDown}");
     }
-    expect(reachedUnfiled).toBe(true);
+    expect(unfiledRow()).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Unfiled" })).toHaveFocus();
   });
 
   it("with a current Note, Tab lands on its row and arrows reach the group's toggle and Add note", async () => {

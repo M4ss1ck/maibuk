@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasStore } from "@/features/canvas/store";
 import { createDefaultCanvasDoc, type WidgetCanvasNode } from "@/features/canvas/types";
@@ -8,6 +7,7 @@ import {
   WIDGET_BLUR_MESSAGE,
   WIDGET_CONSOLE_LOG_MESSAGE,
   WIDGET_CONSOLE_MESSAGE,
+  WIDGET_ESCAPE_MESSAGE,
   WIDGET_INIT_MESSAGE,
   WIDGET_STORAGE_MESSAGE,
 } from "@/features/canvas/widgetShim";
@@ -360,7 +360,6 @@ describe("a Canvas Widget's buffered storage", () => {
   });
 
   it("writes the last bag once when Escape leaves interact mode", async () => {
-    const user = userEvent.setup();
     render(<FlowNode node={widgetNode()} />);
     const iframe = screen.getByTitle("A widget") as HTMLIFrameElement;
     const port = captureWidgetPort(iframe);
@@ -375,7 +374,9 @@ describe("a Canvas Widget's buffered storage", () => {
     });
     await waitFor(() => expect(iframe.getAttribute("srcdoc")).toContain('"last":"42"'));
 
-    await user.keyboard("{Escape}");
+    await act(async () => {
+      port?.postMessage({ kind: WIDGET_ESCAPE_MESSAGE });
+    });
 
     await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith("widget", { last: "42" }));
     expect(storedBag()).toEqual({ last: "42" });
