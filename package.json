@@ -176,7 +176,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@babel/parser": "^7.29.0",
+    "@babel/parser": "^8.1.9",
     "@biomejs/biome": "2.6.11",
     "@modelcontextprotocol/server": "2.6.0",
     "@playwright/test": "1.66.1",
