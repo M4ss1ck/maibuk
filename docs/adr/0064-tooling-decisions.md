@@ -190,7 +190,7 @@ Governs: `scripts/build-cuba-template.ts`
 
 ### buildFrameEntry prepends a generated banner after minification because the bundle lives in the source tree during tests
 
-In scripts/build-plugin.ts buildFrameEntry, minification drops a Rollup banner, so the built Frame bundle gets a plain generated banner naming its source after the build. During tests the bundle lives in the Plugin source tree, and a reader there must know not to edit it by hand. Removing the banner would leave a minified generated file that looks hand-written and invites edits the next build overwrites.
+In scripts/build-plugin.ts buildFrameEntry, minification drops a Rolldown banner, so the built Frame bundle gets a plain generated banner naming its source after the build. During tests the bundle lives in the Plugin source tree, and a reader there must know not to edit it by hand. Removing the banner would leave a minified generated file that looks hand-written and invites edits the next build overwrites.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -230,9 +230,9 @@ scripts/build-plugin.ts buildFrameEntry bundles a manifest frameEntry source int
 
 Governs: `scripts/build-plugin.ts`
 
-### Frame entry builds pin esbuild jsxDev off because this Node process never sets NODE_ENV
+### Frame entry builds pin the development JSX transform off because a test run sets NODE_ENV
 
-In scripts/build-plugin.ts buildFrameEntry, a Frame entry is Preact and JSX, so esbuild automatic runtime resolves preact/jsx-runtime with jsxDev pinned false. This Node process never sets NODE_ENV, so the transform would otherwise emit jsxDEV, which Preact production runtime ships as undefined. Leaving jsxDev unset would break every Frame bundle built from a plain Node script invocation.
+In scripts/build-plugin.ts buildFrameEntry, a Frame entry is Preact and JSX, so Vite's Oxc transform uses the automatic runtime from preact/jsx-runtime with oxc.jsx.development pinned false. Vite takes that default from NODE_ENV: a plain Node script leaves it unset and builds for production, but Vitest sets it to test, and an unpinned build there would emit jsxDEV from preact/jsx-dev-runtime. The pin gives tests the same bundle the app ships.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -248,9 +248,9 @@ In scripts/build-plugin.ts buildPlugin, the Vite build sets publicDir false. The
 
 Governs: `scripts/build-plugin.ts`
 
-### Plugin entry builds pin esbuild jsxDev off because this Node entry never sets NODE_ENV
+### Plugin entry builds pin the development JSX transform off because a test run sets NODE_ENV
 
-In scripts/build-plugin.ts buildPlugin, a Plugin bundle is React and JSX, so esbuild automatic runtime resolves react/jsx-runtime with jsxDev pinned false. This Node entry never sets NODE_ENV, so the transform would otherwise emit jsxDEV, which React production runtime ships as undefined. Leaving jsxDev unset would break every Plugin bundle built without NODE_ENV in the environment.
+In scripts/build-plugin.ts buildPlugin, a Plugin bundle is React and JSX, so Vite's Oxc transform uses the automatic runtime from react/jsx-runtime with oxc.jsx.development pinned false. Vite takes that default from NODE_ENV: a plain Node script leaves it unset and builds for production, but Vitest sets it to test, and an unpinned build there would emit jsxDEV. The define makes the bundle use React's production runtime, which ships jsxDEV as undefined, so that bundle would throw on its first element.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -274,7 +274,7 @@ Governs: `scripts/build-plugin.ts`
 
 ### The Frame IIFE global name is filler the format requires
 
-In scripts/build-plugin.ts, the Frame build sets the lib name MaibukFrame with formats ["iife"]. Rollup requires a global name for an IIFE build and the Frame never reads it, so the name is arbitrary filler: removing the field breaks the build, and hunting for a reader of the global finds none.
+In scripts/build-plugin.ts, the Frame build sets the lib name MaibukFrame with formats ["iife"]. Vite requires a global name for an IIFE library build and the Frame never reads it, so the name is arbitrary filler: removing the field breaks the build, and hunting for a reader of the global finds none.
 
 Governs: `scripts/build-plugin.ts`
 

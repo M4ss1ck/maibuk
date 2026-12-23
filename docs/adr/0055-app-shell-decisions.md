@@ -39,7 +39,7 @@ Governs: `src/App.tsx`
 
 ### The conformance route registers only in its flag build.
 
-Rollup statically replaces the inline import.meta.env read in src/App.tsx, so a normal build drops CONFORMANCE_ENABLED, ConformancePage, and the route. A literal route path would enter ROUTE_CONTEXTS and the E2E coverage matrix and would ship the __conformance string, and a flat / route would lose to the Layout index route and never redirect. The route-gate test reads App.tsx for that guarded shape, and the bundle proof is `pnpm build:web` followed by no `__conformance` string in `dist/`.
+Vite statically replaces the inline import.meta.env read in src/App.tsx, so a normal build drops CONFORMANCE_ENABLED, ConformancePage, and the route. A literal route path would enter ROUTE_CONTEXTS and the E2E coverage matrix and would ship the __conformance string, and a flat / route would lose to the Layout index route and never redirect. The route-gate test reads App.tsx for that guarded shape, and the bundle proof is `pnpm build:web` followed by no `__conformance` string in `dist/`.
 
 Governs: `src/App.tsx`, `src/test/unit/features/plugins/conformance/route-gate.test.ts`
 
@@ -147,7 +147,7 @@ Governs: `src/main.tsx`
 
 ### Approved Plugins load after the first render without delaying launch.
 
-loadPlugins runs on requestIdleCallback in src/main.tsx because the Plugin Directory scan must not delay launch under issue #401, and the lifecycle under #436 starts persistent Plugins after the Library, launch Auto Sync, and launch Backup while on-demand Plugins wait for a reachable surface. The inline VITE_PLUGIN_BENCH_DRIVER read lets Rollup drop the bench driver from normal builds, so only the native bench:plugins WebKitGTK build emits it. Loading Plugins synchronously delays first render and ships bench code in every build.
+loadPlugins runs on requestIdleCallback in src/main.tsx because the Plugin Directory scan must not delay launch under issue #401, and the lifecycle under #436 starts persistent Plugins after the Library, launch Auto Sync, and launch Backup while on-demand Plugins wait for a reachable surface. The inline VITE_PLUGIN_BENCH_DRIVER read lets Rolldown drop the bench driver from normal builds, so only the native bench:plugins WebKitGTK build emits it. Loading Plugins synchronously delays first render and ships bench code in every build.
 
 Governs: `src/main.tsx`
 

@@ -16,7 +16,7 @@ Governs: `src/hooks/useTextFileDrop.ts`
 
 ### User Timing marks are gated by a statically replaced build flag
 
-`benchMarksEnabled` in `src/lib/bench-marks.ts` returns `import.meta.env.DEV || import.meta.env.VITE_PLUGIN_BENCH === "1"`, read inline at the call so Rollup replaces both values at build time. In a normal production build the expression folds to `false` and every guarded `performance.*` call is dropped, so shipped builds pay nothing; only dev builds and production builds made with `VITE_PLUGIN_BENCH=1` (the `bench:plugins` and `bench:android-lane` runners) emit marks. Reading the flag through a variable, a config object, or a dynamic key defeats the static replacement and ships the marks in every build.
+`benchMarksEnabled` in `src/lib/bench-marks.ts` returns `import.meta.env.DEV || import.meta.env.VITE_PLUGIN_BENCH === "1"`, read inline at the call so Vite replaces both values at build time. In a normal production build the expression folds to `false` and every guarded `performance.*` call is dropped, so shipped builds pay nothing; only dev builds and production builds made with `VITE_PLUGIN_BENCH=1` (the `bench:plugins` and `bench:android-lane` runners) emit marks. Reading the flag through a variable, a config object, or a dynamic key defeats the static replacement and ships the marks in every build.
 
 Governs: `src/lib/bench-marks.ts`
 
