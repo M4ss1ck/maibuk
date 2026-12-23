@@ -456,6 +456,12 @@ ul.task-list-root:hover > .task-list-menu {
   top: -0.3em;
 }
 
+.editor-content ul[data-type="taskList"] li[data-checked] > label::before {
+  content: "";
+  height: 2px;
+  margin-right: -0.25rem;
+}
+
 .editor-content ul[data-type="taskList"] li[data-checked] > label input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
