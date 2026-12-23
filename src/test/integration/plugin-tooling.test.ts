@@ -315,6 +315,14 @@ describe("checkImportBoundary() for a Built-in", () => {
 });
 
 // time-budget: TIMEOUT_EXCEPTIONS lists this lane's child-process runs.
+describe("the Plugin template's Biome configuration", () => {
+  it("names the Biome version the Maibuk checkout lints it with", () => {
+    const schemaOf = (file: string) =>
+      (JSON.parse(readFileSync(join(REPO_ROOT, file), "utf8")) as { $schema: string }).$schema;
+    expect(schemaOf("templates/plugin/biome.json")).toBe(schemaOf("biome.json"));
+  });
+});
+
 describe.skipIf(!process.env.MAIBUK_PLUGIN_TOOLING)(
   "Plugin tooling (slow lane)",
   { timeout: SLOW_LANE_TIMEOUT_MS },
