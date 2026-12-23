@@ -494,7 +494,7 @@ ul.task-list-root:hover > .task-list-menu {
   transform: rotate(45deg) scale(1);
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked] > label span {
+.editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle {
   order: 1;
   width: 0.85rem;
   height: 0.85rem;
@@ -510,12 +510,7 @@ ul.task-list-root:hover > .task-list-menu {
   line-height: 1;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked] > label span .task-item-drag-icon {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
-.editor-content ul[data-type="taskList"] li[data-checked] > label span::before {
+.editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle::before {
   content: "";
   width: 2px;
   height: 2px;
@@ -529,22 +524,26 @@ ul.task-list-root:hover > .task-list-menu {
     4px 4px 0 currentColor;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked]:hover > label span {
+.editor-content ul[data-type="taskList"] li[data-checked]:hover > label > .task-item-drag-handle {
   opacity: 1;
   pointer-events: auto;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked]:focus-within > label span {
+.editor-content
+  ul[data-type="taskList"]
+  li[data-checked]:focus-within
+  > label
+  > .task-item-drag-handle {
   opacity: 1;
   pointer-events: auto;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked] > label span:active {
+.editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle:active {
   cursor: grabbing;
 }
 
 @media (hover: none) {
-  .editor-content ul[data-type="taskList"] li[data-checked] > label span {
+  .editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle {
     opacity: 1;
     pointer-events: auto;
   }

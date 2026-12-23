@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type AnyExtension, Editor as TiptapEditor } from "@tiptap/core";
+import { StarterKit } from "@tiptap/starter-kit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import type { Note } from "@/features/notes";
 import type { Book } from "@/features/books/types";
@@ -318,5 +322,79 @@ describe("NoteEditor extensions", () => {
         headingId: "h-research",
       },
     ]);
+  });
+});
+
+describe("Task item drag handle", () => {
+  let editor: TiptapEditor;
+  let host: HTMLElement;
+  let style: HTMLStyleElement;
+
+  beforeEach(() => {
+    mockEditor.mockClear();
+    render(<NoteEditor note={buildNote({})} onSave={vi.fn().mockResolvedValue(undefined)} />);
+    const [props] = mockEditor.mock.calls[0] as [{ extraExtensions: AnyExtension[] }];
+    const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+    style = document.createElement("style");
+    style.textContent = [...css.matchAll(/^\.editor-content ul\[data-type="taskList"\][^}]*\}/gm)]
+      .map(([rule]) => rule)
+      .join("\n");
+    document.head.append(style);
+    host = document.createElement("div");
+    host.className = "editor-content";
+    document.body.append(host);
+    editor = new TiptapEditor({
+      element: host,
+      extensions: [
+        StarterKit,
+        ...props.extraExtensions.filter(({ name }) => name === "taskList" || name === "taskItem"),
+      ],
+      content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Trim the wick</p></li></ul>`,
+    });
+  });
+
+  afterEach(() => {
+    editor.destroy();
+    host.remove();
+    style.remove();
+  });
+
+  function handle(): HTMLElement {
+    const found = host.querySelector<HTMLElement>("li > label > .task-item-drag-handle");
+    if (!found) throw new Error("the Task item has no drag handle");
+    return found;
+  }
+
+  function startDrag(from: HTMLElement): Event {
+    from.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    const drag = new Event("dragstart", { bubbles: true, cancelable: true });
+    host.querySelector("li")?.dispatchEvent(drag);
+    return drag;
+  }
+
+  it("takes its own space beside the checkbox", () => {
+    const { position, width, height } = getComputedStyle(handle());
+
+    expect({ position, width, height }).toEqual({
+      position: "static",
+      width: "13.6px",
+      height: "13.6px",
+    });
+  });
+
+  it("stays empty while the checkbox is named after the edited text", () => {
+    editor.commands.insertContentAt(3, "Now ");
+
+    expect(handle().textContent).toBe("");
+    expect(host.querySelector("li")?.textContent).toBe("Now Trim the wick");
+    expect(host.querySelector("input")?.getAttribute("aria-label")).toContain("Now Trim the wick");
+  });
+
+  it("starts a drag from the handle and not from the text", () => {
+    const text = host.querySelector<HTMLElement>("li p");
+    if (!text) throw new Error("the Task item has no text");
+
+    expect(startDrag(text).defaultPrevented).toBe(true);
+    expect(startDrag(handle()).defaultPrevented).toBe(false);
   });
 });

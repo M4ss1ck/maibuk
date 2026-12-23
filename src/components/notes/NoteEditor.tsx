@@ -79,15 +79,10 @@ const NotesTaskItem = TaskItem.extend({
       };
 
       const listItem = nodeView.dom as HTMLLIElement;
-      const dragHandle = listItem.querySelector("label > span");
-
-      if (!(dragHandle instanceof HTMLSpanElement)) {
-        return nodeView;
-      }
-
-      dragHandle.classList.add("task-item-drag-handle");
+      const dragHandle = document.createElement("span");
+      dragHandle.className = "task-item-drag-handle";
       dragHandle.setAttribute("aria-hidden", "true");
-      dragHandle.textContent = "";
+      listItem.querySelector("label > span")?.replaceWith(dragHandle);
 
       let dragFromHandle = false;
 
