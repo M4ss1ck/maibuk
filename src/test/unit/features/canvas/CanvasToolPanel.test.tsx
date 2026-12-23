@@ -75,12 +75,15 @@ describe("CanvasToolPanel", () => {
       ],
     ] as const;
 
-    for (const [label, key, assertOutcome] of actions) {
-      await user.tab();
+    await user.tab();
+    for (const [index, [label, key, assertOutcome]] of actions.entries()) {
+      if (index > 0) await user.keyboard("{ArrowDown}");
       expect(screen.getByRole("button", { name: label })).toHaveFocus();
       await user.keyboard(key);
       assertOutcome();
     }
+    await user.tab();
+    expect(screen.getByRole("toolbar")).not.toContainElement(document.activeElement as HTMLElement);
     expect(handlers.onPlaceAtCenter).not.toHaveBeenCalled();
   });
 

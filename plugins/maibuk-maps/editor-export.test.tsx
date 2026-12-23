@@ -274,9 +274,7 @@ describe("the narrow editor's bar and regions (#779)", () => {
       await user.keyboard("{Enter}");
       const panel = await screen.findByRole("dialog");
 
-      expect(
-        within(panel).getByRole("radiogroup", { name: en["properties.mapStyle"] })
-      ).toBeInTheDocument();
+      await within(panel).findByRole("radiogroup", { name: en["properties.mapStyle"] });
       expect(within(panel).getByRole("button", { name: en["place.label"] })).toBeInTheDocument();
 
       const save = within(panel).getByRole("button", { name: en["export.save"] });

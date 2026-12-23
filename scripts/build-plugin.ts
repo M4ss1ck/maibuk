@@ -5,6 +5,12 @@ import { type Alias, build } from "vite";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
+const PUBLISHED_BUNDLE = {
+  external: [],
+  experimental: { attachDebugInfo: "none" as const },
+  output: { codeSplitting: false },
+};
+
 function resolveEntry(sourceDir: string): string {
   for (const name of ["index.tsx", "index.ts"]) {
     const candidate = join(sourceDir, name);
@@ -57,7 +63,7 @@ async function buildFrameEntry(options: {
     resolve: {
       alias: [{ find: "@", replacement: join(REPO_ROOT, "src") }, ...(alias ?? [])],
     },
-    esbuild: { jsx: "automatic", jsxImportSource: "preact", jsxDev: false },
+    oxc: { jsx: { runtime: "automatic", importSource: "preact", development: false } },
     build: {
       outDir,
       emptyOutDir: false,
@@ -68,10 +74,7 @@ async function buildFrameEntry(options: {
         name: "MaibukFrame",
         fileName: () => frameEntry.bundle,
       },
-      rollupOptions: {
-        external: [],
-        output: { inlineDynamicImports: true },
-      },
+      rolldownOptions: PUBLISHED_BUNDLE,
     },
   });
   const bundlePath = join(outDir, frameEntry.bundle);
@@ -99,7 +102,7 @@ export async function buildPlugin(options: BuildPluginOptions): Promise<void> {
     resolve: {
       alias: [{ find: "@", replacement: join(REPO_ROOT, "src") }, ...(alias ?? [])],
     },
-    esbuild: { jsx: "automatic", jsxDev: false },
+    oxc: { jsx: { runtime: "automatic", development: false } },
     build: {
       outDir,
       emptyOutDir: true,
@@ -109,10 +112,7 @@ export async function buildPlugin(options: BuildPluginOptions): Promise<void> {
         formats: ["es"],
         fileName: () => manifest.entry,
       },
-      rollupOptions: {
-        external: [],
-        output: { inlineDynamicImports: true },
-      },
+      rolldownOptions: PUBLISHED_BUNDLE,
     },
   });
   if (!existsSync(join(outDir, manifest.entry))) {

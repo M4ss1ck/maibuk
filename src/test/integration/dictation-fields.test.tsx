@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -204,30 +205,30 @@ describe("dictation into plain text fields", () => {
     { name: "shared Input", Form: SharedInputForm, label: "Title" },
     { name: "react-aria TextField", Form: AriaInputForm, label: "Title" },
     { name: "textarea", Form: TextareaForm, label: "Body" },
-  ])("dictates into a $name and submits the form with the dictated value", async ({
-    Form,
-    label,
-  }) => {
-    const user = userEvent.setup();
-    const { session, host } = setupFieldSession();
-    const submitted: string[] = [];
-    render(<Form onSubmit={(value) => void submitted.push(value)} />);
-    const el = screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement;
-    await user.click(el);
-    await act(async () => {
-      await session.start();
-    });
-    act(() => {
-      host.emitFinal("My book");
-    });
-    expect(el.value).toBe("My book");
-    if (el instanceof HTMLTextAreaElement) {
-      await user.click(screen.getByRole("button", { name: "Submit" }));
-    } else {
-      await user.keyboard("{Enter}");
+  ])(
+    "dictates into a $name and submits the form with the dictated value",
+    async ({ Form, label }) => {
+      const user = userEvent.setup();
+      const { session, host } = setupFieldSession();
+      const submitted: string[] = [];
+      render(<Form onSubmit={(value) => void submitted.push(value)} />);
+      const el = screen.getByLabelText(label) as HTMLInputElement | HTMLTextAreaElement;
+      await user.click(el);
+      await act(async () => {
+        await session.start();
+      });
+      act(() => {
+        host.emitFinal("My book");
+      });
+      expect(el.value).toBe("My book");
+      if (el instanceof HTMLTextAreaElement) {
+        await user.click(screen.getByRole("button", { name: "Submit" }));
+      } else {
+        await user.keyboard("{Enter}");
+      }
+      expect(submitted).toEqual(["My book"]);
     }
-    expect(submitted).toEqual(["My book"]);
-  });
+  );
 
   it("never dictates into opted-out, read-only, disabled, or number fields", async () => {
     const user = userEvent.setup();

@@ -1858,22 +1858,28 @@ describe("Reading Themes and E-ink reading (#953)", () => {
     ["sepia", "light", LABELS.readingThemeLight],
     ["dark", "black", LABELS.readingThemeBlack],
     ["black", "black", LABELS.readingThemeBlack],
-  ])("in E-ink Mode shows a stored %s as %s and keeps the stored choice", async (stored, shown, label) => {
-    await openWith(stored, true);
-    expect(root().dataset.readingTheme).toBe(shown);
-    const user = userEvent.setup();
-    await showBars(user);
-    expect(
-      within(themes())
-        .getAllByRole("radio")
-        .map((radio) => radio.textContent)
-    ).toEqual([LABELS.readingThemeLight, LABELS.readingThemeBlack]);
-    expect(checked()?.textContent).toBe(label);
-    expect(storedThemes()).toEqual([]);
-    frame?.port.deliver({ kind: "appearance", appearance: { colorScheme: "light", eink: false } });
-    await vi.waitFor(() => expect(root().dataset.readingTheme).toBe(stored));
-    expect(within(themes()).getAllByRole("radio")).toHaveLength(4);
-  });
+  ])(
+    "in E-ink Mode shows a stored %s as %s and keeps the stored choice",
+    async (stored, shown, label) => {
+      await openWith(stored, true);
+      expect(root().dataset.readingTheme).toBe(shown);
+      const user = userEvent.setup();
+      await showBars(user);
+      expect(
+        within(themes())
+          .getAllByRole("radio")
+          .map((radio) => radio.textContent)
+      ).toEqual([LABELS.readingThemeLight, LABELS.readingThemeBlack]);
+      expect(checked()?.textContent).toBe(label);
+      expect(storedThemes()).toEqual([]);
+      frame?.port.deliver({
+        kind: "appearance",
+        appearance: { colorScheme: "light", eink: false },
+      });
+      await vi.waitFor(() => expect(root().dataset.readingTheme).toBe(stored));
+      expect(within(themes()).getAllByRole("radio")).toHaveLength(4);
+    }
+  );
 
   it("chooses Black in E-ink Mode by keyboard", async () => {
     await openWith("sepia", true);

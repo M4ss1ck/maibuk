@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: the factory builds each component once, never during a render.
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import { ui, type PluginClient } from "@/plugin-sdk";
 import { LiveIndicator, LiveSections } from "./connections-panel";

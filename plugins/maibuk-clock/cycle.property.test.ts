@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   INITIAL_CYCLE,
@@ -39,8 +39,8 @@ function autoStarts(phase: Phase, settings: PomodoroSettings): boolean {
 }
 
 describe("cycle properties", () => {
-  it("walks one Cycle through its phases and back to the first Pomodoro", () => {
-    fc.assert(
+  it("walks one Cycle through its phases and back to the first Pomodoro", async () => {
+    await fc.assert(
       fc.property(
         settingsArbitrary,
         fc.integer({ min: -1_000_000, max: 1_000_000 }),
@@ -78,8 +78,8 @@ describe("cycle properties", () => {
     );
   });
 
-  it("pauses and starts again with the remainder exact", () => {
-    fc.assert(
+  it("pauses and starts again with the remainder exact", async () => {
+    await fc.assert(
       fc.property(
         settingsArbitrary,
         fc.integer({ min: -1_000_000, max: 1_000_000 }),

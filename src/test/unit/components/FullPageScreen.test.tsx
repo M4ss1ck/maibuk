@@ -36,11 +36,12 @@ describe("full-page editor roots", () => {
     "src/pages/Ephemeral.tsx",
   ];
 
-  it.each(
-    pages
-  )("%s sizes against its layout wrapper, not the viewport, so its bottom bar stays tappable above the Android navigation bar", (page) => {
-    expect(readFileSync(page, "utf8")).not.toContain("h-dvh");
-  });
+  it.each(pages)(
+    "%s sizes against its layout wrapper, not the viewport, so its bottom bar stays tappable above the Android navigation bar",
+    (page) => {
+      expect(readFileSync(page, "utf8")).not.toContain("h-dvh");
+    }
+  );
 });
 
 describe("Layout main content", () => {

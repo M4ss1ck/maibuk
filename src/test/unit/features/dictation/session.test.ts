@@ -1093,34 +1093,34 @@ describe("Dictation Session navigation hand-off (#320)", () => {
     await vi.waitFor(() => expect(session.getSnapshot().status).toBe("idle"));
   });
 
-  it.each([
-    "unavailable",
-    "refused-dialog-close",
-  ] as const)("keeps its target with no window when a navigating run ends %s", async (outcome) => {
-    const session = handoffSession(routeForHandoff);
-    const target = fakeTarget("a");
-    session.register(target);
-    session.focus("a");
-    await session.start();
-    runCommand.mockResolvedValueOnce(outcome);
-    host.emit({ type: "final", text: "go notes", latencyMs: 5 });
-    await vi.waitFor(() =>
-      expect(notices).toContainEqual(
-        outcome === "unavailable"
-          ? { kind: "voice_command_unavailable", id: "global.gotoNotes" }
-          : { kind: "voice_command_refused", id: "global.gotoNotes", reason: "dialog_refused" }
-      )
-    );
+  it.each(["unavailable", "refused-dialog-close"] as const)(
+    "keeps its target with no window when a navigating run ends %s",
+    async (outcome) => {
+      const session = handoffSession(routeForHandoff);
+      const target = fakeTarget("a");
+      session.register(target);
+      session.focus("a");
+      await session.start();
+      runCommand.mockResolvedValueOnce(outcome);
+      host.emit({ type: "final", text: "go notes", latencyMs: 5 });
+      await vi.waitFor(() =>
+        expect(notices).toContainEqual(
+          outcome === "unavailable"
+            ? { kind: "voice_command_unavailable", id: "global.gotoNotes" }
+            : { kind: "voice_command_refused", id: "global.gotoNotes", reason: "dialog_refused" }
+        )
+      );
 
-    host.emit({ type: "final", text: "still here", latencyMs: 5 });
-    expect(target.commits).toEqual(["still here"]);
-    expect(session.getSnapshot().status).toBe("listening");
-    vi.advanceTimersByTime(HANDOFF_LIMIT_MS + 1000);
-    host.emit({ type: "final", text: "again", latencyMs: 5 });
-    expect(target.commits).toEqual(["still here", "again"]);
-    expect(session.getSnapshot().status).toBe("listening");
-    expect(copied).toEqual([]);
-  });
+      host.emit({ type: "final", text: "still here", latencyMs: 5 });
+      expect(target.commits).toEqual(["still here"]);
+      expect(session.getSnapshot().status).toBe("listening");
+      vi.advanceTimersByTime(HANDOFF_LIMIT_MS + 1000);
+      host.emit({ type: "final", text: "again", latencyMs: 5 });
+      expect(target.commits).toEqual(["still here", "again"]);
+      expect(session.getSnapshot().status).toBe("listening");
+      expect(copied).toEqual([]);
+    }
+  );
 
   it("keeps listening when a dialog hides the target and refuses a navigating run", async () => {
     const session = handoffSession(routeForHandoff);

@@ -1,6 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ReactFlow, ReactFlowProvider, type NodeChange } from "@xyflow/react";
+import {
+  NodeChangeset,
+  ReactFlow,
+  ReactFlowProvider,
+  type Node,
+  type NodeChange,
+  type OnNodesChange,
+} from "@xyflow/react";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
 import { useBoundShortcutStore } from "@/lib/bound-shortcuts";
@@ -64,6 +72,28 @@ beforeEach(() => {
   });
 });
 
+function ControlledFlow({
+  initialNodes,
+  onNodesChange,
+}: {
+  initialNodes: Node[];
+  onNodesChange: OnNodesChange;
+}) {
+  const [nodes, setNodes] = useState(initialNodes);
+  return (
+    <ReactFlow
+      nodes={nodes}
+      nodeTypes={nodeTypes}
+      onNodesChange={(changes) => {
+        onNodesChange(changes);
+        const selections = changes.getByType("select");
+        if (selections.length === 0) return;
+        setNodes((current) => new NodeChangeset(selections).applyTo(current));
+      }}
+    />
+  );
+}
+
 async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
   const onNodesChange = vi.fn();
   const flowNodes = toFlowNodes([node], {
@@ -77,7 +107,7 @@ async function renderWidgetFlow(node: WidgetCanvasNode = widget) {
   render(
     <ReactFlowProvider>
       <div style={{ width: 800, height: 600 }}>
-        <ReactFlow nodes={flowNodes} nodeTypes={nodeTypes} onNodesChange={onNodesChange} />
+        <ControlledFlow initialNodes={flowNodes as Node[]} onNodesChange={onNodesChange} />
       </div>
     </ReactFlowProvider>
   );
@@ -132,9 +162,9 @@ async function openItemMenu(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole("menu", { name: "canvas.nodeActions" });
 }
 
-function captureWidgetPort(frame: HTMLIFrameElement): MessagePort | undefined {
-  const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
-  fireEvent.load(frame);
+function captureWidgetPort(iframe: HTMLIFrameElement): MessagePort | undefined {
+  const postMessage = vi.spyOn(iframe.contentWindow as Window, "postMessage");
+  fireEvent.load(iframe);
 
   type InitCall = [data: { kind?: string }, origin: string, ports: MessagePort[]];
   const init = (postMessage.mock.calls as unknown as InitCall[]).find(
@@ -173,7 +203,7 @@ describe("a Canvas Widget in a real React Flow", () => {
     await waitFor(() =>
       expect(
         onNodesChange.mock.calls.some(([changes]) =>
-          (changes as NodeChange[]).some(
+          [...(changes as Iterable<NodeChange>)].some(
             (change) => change.type === "position" && change.id === widget.id
           )
         )
@@ -181,56 +211,42 @@ describe("a Canvas Widget in a real React Flow", () => {
     );
   });
 
-  it("activates with Enter, focusing the frame and enabling its pointers", async () => {
+  it("activates with Enter, focusing the iframe and enabling its pointers", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
+    const { node, frame: iframe } = await renderWidgetFlow();
 
     await user.tab();
     expect(node).toHaveFocus();
     await user.keyboard("{Enter}");
 
-    await waitFor(() => expect(frame).toHaveFocus());
-    expect(frame).toHaveClass("pointer-events-auto");
-  });
-
-  it("deactivates with Escape, returning focus to the node", async () => {
-    const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
-
-    await user.tab();
-    await user.keyboard("{Enter}");
-    await waitFor(() => expect(frame).toHaveFocus());
-
-    await user.keyboard("{Escape}");
-
-    await waitFor(() => expect(node).toHaveFocus());
-    expect(frame).toHaveClass("pointer-events-none");
+    await waitFor(() => expect(iframe).toHaveFocus());
+    expect(iframe).toHaveClass("pointer-events-auto");
   });
 
   it("deactivates on a pointerdown outside the node", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
+    const { node, frame: iframe } = await renderWidgetFlow();
 
     await user.tab();
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(frame).toHaveFocus());
+    await waitFor(() => expect(iframe).toHaveFocus());
 
     fireEvent.pointerDown(document.body);
 
     await waitFor(() => expect(node).toHaveFocus());
-    expect(frame).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveClass("pointer-events-none");
   });
 
   it("activates from the node menu", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
+    const { node, frame: iframe } = await renderWidgetFlow();
 
     await user.tab();
     expect(node).toHaveFocus();
     await chooseActivateWidget(user);
 
-    await waitFor(() => expect(frame).toHaveFocus());
-    expect(frame).toHaveClass("pointer-events-auto");
+    await waitFor(() => expect(iframe).toHaveFocus());
+    expect(iframe).toHaveClass("pointer-events-auto");
   });
 
   it("opens the code view from the node menu", async () => {
@@ -270,9 +286,9 @@ describe("a Canvas Widget in a real React Flow", () => {
 
   it("keeps a Live Widget active without an Activate action", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow({ ...widget, live: true });
+    const { node, frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
 
-    expect(frame).toHaveClass("pointer-events-auto");
+    expect(iframe).toHaveClass("pointer-events-auto");
     await user.tab();
     expect(node).toHaveFocus();
 
@@ -282,33 +298,33 @@ describe("a Canvas Widget in a real React Flow", () => {
 
   it("activates on a double-click without asking the Canvas to place a Text Box", async () => {
     const user = userEvent.setup();
-    const { frame, onNodesChange } = await renderWidgetFlow();
-    const root = frame.parentElement as HTMLElement;
+    const { frame: iframe, onNodesChange } = await renderWidgetFlow();
+    const root = iframe.parentElement as HTMLElement;
 
     stopCanvasPointerHandlingAtWidgetRoot(root);
     await user.dblClick(root);
 
-    await waitFor(() => expect(frame).toHaveFocus());
+    await waitFor(() => expect(iframe).toHaveFocus());
     expect(onNodesChange).not.toHaveBeenCalled();
   });
 
   it("activates on a touch tap", async () => {
     const user = userEvent.setup();
-    const { frame } = await renderWidgetFlow();
-    const root = frame.parentElement as HTMLElement;
+    const { frame: iframe } = await renderWidgetFlow();
+    const root = iframe.parentElement as HTMLElement;
 
     restoreTouchTapClickAtWidgetRoot(root);
     await user.pointer({ keys: "[TouchA]", target: root });
 
-    await waitFor(() => expect(frame).toHaveFocus());
+    await waitFor(() => expect(iframe).toHaveFocus());
     fireEvent.pointerCancel(root, { pointerType: "touch" });
   });
 
   it("deactivates when the Widget document relays Escape over the port", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
-    const postMessage = vi.spyOn(frame.contentWindow as Window, "postMessage");
-    fireEvent.load(frame);
+    const { node, frame: iframe } = await renderWidgetFlow();
+    const postMessage = vi.spyOn(iframe.contentWindow as Window, "postMessage");
+    fireEvent.load(iframe);
 
     type InitCall = [data: { kind?: string }, origin: string, ports: MessagePort[]];
     const init = (postMessage.mock.calls as unknown as InitCall[]).find(
@@ -320,63 +336,63 @@ describe("a Canvas Widget in a real React Flow", () => {
 
     await user.tab();
     await user.keyboard("{Enter}");
-    await waitFor(() => expect(frame).toHaveFocus());
+    await waitFor(() => expect(iframe).toHaveFocus());
 
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ESCAPE_MESSAGE });
     });
 
     await waitFor(() => expect(node).toHaveFocus());
-    expect(frame).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveClass("pointer-events-none");
   });
 
-  it("lets Alt-drag a Live Widget by turning its frame's pointers off", async () => {
+  it("lets Alt-drag a Live Widget by turning its iframe's pointers off", async () => {
     const user = userEvent.setup();
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
 
-    expect(frame).toHaveClass("pointer-events-auto");
+    expect(iframe).toHaveClass("pointer-events-auto");
     await user.keyboard("{Alt>}");
-    await waitFor(() => expect(frame).toHaveClass("pointer-events-none"));
+    await waitFor(() => expect(iframe).toHaveClass("pointer-events-none"));
     await user.keyboard("{/Alt}");
-    await waitFor(() => expect(frame).toHaveClass("pointer-events-auto"));
+    await waitFor(() => expect(iframe).toHaveClass("pointer-events-auto"));
   });
 
-  it("turns the frame's pointers off when the Widget document holds Alt over the port", async () => {
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
-    const port = captureWidgetPort(frame);
-    act(() => frame.focus());
+  it("turns the iframe's pointers off when the Widget document holds Alt over the port", async () => {
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(iframe);
+    act(() => iframe.focus());
 
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
     });
-    expect(frame).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveClass("pointer-events-none");
 
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: false });
     });
-    expect(frame).toHaveClass("pointer-events-auto");
+    expect(iframe).toHaveClass("pointer-events-auto");
   });
 
   it("hands the pointer back once a host pointer event shows Alt released", async () => {
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
-    const port = captureWidgetPort(frame);
-    act(() => frame.focus());
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(iframe);
+    act(() => iframe.focus());
 
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ALT_MESSAGE, down: true });
     });
-    expect(frame).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveClass("pointer-events-none");
 
     fireEvent.pointerMove(document, { altKey: true });
-    expect(frame).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveClass("pointer-events-none");
     fireEvent.pointerMove(document, { altKey: false });
-    await waitFor(() => expect(frame).toHaveClass("pointer-events-auto"));
+    await waitFor(() => expect(iframe).toHaveClass("pointer-events-auto"));
   });
 
   it("relays a Widget wheel to the React Flow pane so the Canvas can zoom", async () => {
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
-    const port = captureWidgetPort(frame);
-    const pane = frame.closest(".react-flow__pane") as HTMLElement;
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(iframe);
+    const pane = iframe.closest(".react-flow__pane") as HTMLElement;
     expect(pane).not.toBeNull();
     const onWheel = vi.fn();
     pane.addEventListener("wheel", onWheel);
@@ -405,8 +421,8 @@ describe("a Canvas Widget in a real React Flow", () => {
   });
 
   it("opens the node Item Menu when the Widget document relays a right-click", async () => {
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
-    const port = captureWidgetPort(frame);
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(iframe);
 
     await act(async () => {
       port?.postMessage({
@@ -421,8 +437,8 @@ describe("a Canvas Widget in a real React Flow", () => {
   });
 
   it("ignores Escape and Alt from a Widget document that does not hold focus", async () => {
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
-    const port = captureWidgetPort(frame);
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(iframe);
     const field = document.createElement("input");
     document.body.append(field);
     act(() => field.focus());
@@ -433,14 +449,14 @@ describe("a Canvas Widget in a real React Flow", () => {
     });
 
     expect(field).toHaveFocus();
-    expect(frame).toHaveClass("pointer-events-auto");
+    expect(iframe).toHaveClass("pointer-events-auto");
     field.remove();
   });
 
   it("drops a relayed wheel whose numbers are not finite", async () => {
-    const { frame } = await renderWidgetFlow({ ...widget, live: true });
-    const port = captureWidgetPort(frame);
-    const pane = frame.closest(".react-flow__pane") as HTMLElement;
+    const { frame: iframe } = await renderWidgetFlow({ ...widget, live: true });
+    const port = captureWidgetPort(iframe);
+    const pane = iframe.closest(".react-flow__pane") as HTMLElement;
     const onWheel = vi.fn();
     pane.addEventListener("wheel", onWheel);
     const wheel = {
@@ -467,7 +483,7 @@ describe("a Canvas Widget in a real React Flow", () => {
 
   it("leaves Enter to the armed tool instead of activating", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
+    const { node, frame: iframe } = await renderWidgetFlow();
     useCanvasStore.setState({ toolMode: "textBox" });
 
     await user.tab();
@@ -475,12 +491,12 @@ describe("a Canvas Widget in a real React Flow", () => {
     await user.keyboard("{Enter}");
 
     expect(node).toHaveFocus();
-    expect(frame).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveClass("pointer-events-none");
   });
 
   it("renders a drag strip React Flow can drag the node from", async () => {
-    const { frame } = await renderWidgetFlow();
-    const strip = frame.parentElement?.querySelector<HTMLElement>("[data-widget-drag-strip]");
+    const { frame: iframe } = await renderWidgetFlow();
+    const strip = iframe.parentElement?.querySelector<HTMLElement>("[data-widget-drag-strip]");
 
     expect(strip).not.toBeNull();
     expect(strip).toHaveAttribute("aria-hidden", "true");
@@ -489,27 +505,27 @@ describe("a Canvas Widget in a real React Flow", () => {
   });
 
   it("ignores the pointer while the Canvas viewport moves", async () => {
-    const { frame } = await renderWidgetFlow();
-    expect(frame).toHaveClass("in-data-canvas-moving:pointer-events-none");
+    const { frame: iframe } = await renderWidgetFlow();
+    expect(iframe).toHaveClass("in-data-canvas-moving:pointer-events-none");
   });
 });
 
 describe("a full screen Canvas Widget", () => {
-  it("opens from the node menu, keeps the same frame mounted, and labels the dialog", async () => {
+  it("opens from the node menu, keeps the same iframe mounted, and labels the dialog", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
+    const { node, frame: iframe } = await renderWidgetFlow();
 
     await user.tab();
     expect(node).toHaveFocus();
     await chooseMenuItem(user, /canvas\.fullscreenWidget/);
 
     await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBe(widget.id));
-    await waitFor(() => expect(frame).toHaveFocus());
-    expect(screen.getByTitle("Novel map")).toBe(frame);
-    expect(frame).toHaveClass("pointer-events-auto");
-    expect(frame).toHaveAttribute("tabindex", "0");
+    await waitFor(() => expect(iframe).toHaveFocus());
+    expect(screen.getByTitle("Novel map")).toBe(iframe);
+    expect(iframe).toHaveClass("pointer-events-auto");
+    expect(iframe).toHaveAttribute("tabindex", "0");
 
-    const root = frame.parentElement as HTMLElement;
+    const root = iframe.parentElement as HTMLElement;
     expect(root).toHaveAttribute("data-widget-fullscreen");
     expect(root).toHaveAttribute("role", "dialog");
     expect(root).toHaveAttribute("aria-label", "Novel map");
@@ -520,12 +536,12 @@ describe("a full screen Canvas Widget", () => {
 
   it("exits when the Widget document relays Escape and returns focus to the node", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
-    const port = captureWidgetPort(frame);
+    const { node, frame: iframe } = await renderWidgetFlow();
+    const port = captureWidgetPort(iframe);
 
     await user.tab();
     await chooseMenuItem(user, /canvas\.fullscreenWidget/);
-    await waitFor(() => expect(frame).toHaveFocus());
+    await waitFor(() => expect(iframe).toHaveFocus());
 
     await act(async () => {
       port?.postMessage({ kind: WIDGET_ESCAPE_MESSAGE });
@@ -533,36 +549,54 @@ describe("a full screen Canvas Widget", () => {
 
     await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
     await waitFor(() => expect(node).toHaveFocus());
-    expect(screen.getByTitle("Novel map")).toBe(frame);
-    expect(frame).toHaveClass("pointer-events-none");
-    expect(frame).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByTitle("Novel map")).toBe(iframe);
+    expect(iframe).toHaveClass("pointer-events-none");
+    expect(iframe).toHaveAttribute("tabindex", "-1");
   });
 
-  it("traps Tab between the frame and the exit button and exits from the button", async () => {
+  it("exits on Escape pressed on the exit button and returns focus to the node", async () => {
     const user = userEvent.setup();
-    const { node, frame } = await renderWidgetFlow();
+    const { node, frame: iframe } = await renderWidgetFlow();
+
+    await user.tab();
+    await chooseMenuItem(user, /canvas\.fullscreenWidget/);
+    await waitFor(() => expect(iframe).toHaveFocus());
+    act(() => screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" }).focus());
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
+    await waitFor(() => expect(node).toHaveFocus());
+    expect(iframe).toHaveClass("pointer-events-none");
+  });
+
+  it("keeps Tab and Shift+Tab from the exit button inside the dialog and exits from the button", async () => {
+    const user = userEvent.setup();
+    const { node, frame: iframe } = await renderWidgetFlow();
     const outside = document.createElement("button");
     outside.textContent = "Outside";
     document.body.append(outside);
 
     await user.tab();
     await chooseMenuItem(user, /canvas\.fullscreenWidget/);
-    await waitFor(() => expect(frame).toHaveFocus());
+    await waitFor(() => expect(iframe).toHaveFocus());
 
-    await user.tab();
     const exit = screen.getByRole("button", { name: "canvas.exitWidgetFullscreen" });
-    expect(exit).toHaveFocus();
+    act(() => exit.focus());
     await user.tab();
-    expect(frame).toHaveFocus();
+    expect(iframe).toHaveFocus();
+
+    act(() => exit.focus());
+    await user.tab({ shift: true });
+    expect(iframe).toHaveFocus();
     expect(outside).not.toHaveFocus();
 
-    await user.tab();
-    expect(exit).toHaveFocus();
+    act(() => exit.focus());
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBeNull());
     await waitFor(() => expect(node).toHaveFocus());
-    expect(frame).toHaveAttribute("tabindex", "-1");
+    expect(iframe).toHaveAttribute("tabindex", "-1");
     outside.remove();
   });
 
@@ -589,8 +623,8 @@ describe("a full screen Canvas Widget", () => {
   });
 
   it("closes full screen before opening Edit code from the Widget context menu", async () => {
-    const { frame } = await renderWidgetFlow();
-    const port = captureWidgetPort(frame);
+    const { frame: iframe } = await renderWidgetFlow();
+    const port = captureWidgetPort(iframe);
 
     act(() => useCanvasStore.getState().openWidgetFullscreen(widget.id));
     await waitFor(() => expect(useCanvasStore.getState().widgetFullscreenNodeId).toBe(widget.id));

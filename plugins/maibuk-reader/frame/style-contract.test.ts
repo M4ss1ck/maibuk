@@ -83,14 +83,14 @@ describe("Frame shells", () => {
     html: read("assets", "ui", name),
   }));
 
-  it.each(shells)("links the shared Frame stylesheet and keeps $name free of styles", ({
-    name,
-    html,
-  }) => {
-    expect(html, name).toContain('<link rel="stylesheet" href="reader.css" />');
-    expect(html, name).toContain('<link rel="stylesheet" href="shelf.css" />');
-    expect(html, name).not.toContain("<style>");
-  });
+  it.each(shells)(
+    "links the shared Frame stylesheet and keeps $name free of styles",
+    ({ name, html }) => {
+      expect(html, name).toContain('<link rel="stylesheet" href="reader.css" />');
+      expect(html, name).toContain('<link rel="stylesheet" href="shelf.css" />');
+      expect(html, name).not.toContain("<style>");
+    }
+  );
 
   it("ships the Shelf page as the same shell, marked for the view it draws", () => {
     const documentShell = read("assets", "ui", "reader.html");
@@ -104,17 +104,17 @@ describe("Frame shells", () => {
     expect(withoutView(shelfShell)).toBe(withoutView(documentShell));
   });
 
-  it.each(shells)("gives $name a Shelf root inside the body, before the viewer", ({
-    name,
-    html,
-  }) => {
-    const body = html.indexOf('<div id="body">');
-    const shelfRoot = html.indexOf('<div id="shelf-root"></div>');
-    const viewer = html.indexOf('<main id="viewer" tabindex="0">');
-    expect(body, name).toBeGreaterThan(-1);
-    expect(shelfRoot, name).toBeGreaterThan(body);
-    expect(viewer, name).toBeGreaterThan(shelfRoot);
-  });
+  it.each(shells)(
+    "gives $name a Shelf root inside the body, before the viewer",
+    ({ name, html }) => {
+      const body = html.indexOf('<div id="body">');
+      const shelfRoot = html.indexOf('<div id="shelf-root"></div>');
+      const viewer = html.indexOf('<main id="viewer" tabindex="0">');
+      expect(body, name).toBeGreaterThan(-1);
+      expect(shelfRoot, name).toBeGreaterThan(body);
+      expect(viewer, name).toBeGreaterThan(shelfRoot);
+    }
+  );
 });
 
 describe("live chrome", () => {

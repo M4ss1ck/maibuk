@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { expectCaretWithin, pressUntilFocused, tabTo } from "../support/keyboard";
+import { boxCenter, firstLineCenter } from "../support/layout";
 import { runPaletteCommand } from "../support/palette";
 import { expect, test } from "../support/test";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
-const items = (page: Page): Locator => editor(page).getByRole("listitem");
+const items = (page: Page): Locator => editor(page).getByRole("listitem").locator("> div");
 const editorOptions = (page: Page) => page.getByRole("menu", { name: "Editor options" });
 
 async function openEphemeral(page: Page) {
@@ -109,5 +110,17 @@ test.describe("Task List menu @wf:editor-task-list-menu @sc:editor.moveCheckedTo
     await expect(menu).toBeHidden();
     await expect(editor(page)).toBeFocused();
     await expect(items(page)).toHaveText(["c1", "u1"]);
+  });
+
+  test("a Task checkbox lines up with the first line of its item", async ({ page }) => {
+    await openEphemeral(page);
+    await typeList(page);
+
+    for (const name of ["c1", "u1", "u2"]) {
+      const item = editor(page).getByRole("listitem").filter({ hasText: name });
+      const checkbox = await boxCenter(item.getByRole("checkbox"));
+      const text = await firstLineCenter(item.getByRole("paragraph"));
+      expect(Math.abs(checkbox - text), `checkbox of ${name}`).toBeLessThanOrEqual(2);
+    }
   });
 });

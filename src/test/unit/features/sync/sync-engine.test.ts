@@ -1669,60 +1669,60 @@ describe("three-way sync against the last-synced base", () => {
     }
   });
 
-  it.each([
-    "manual",
-    "auto",
-  ] as const)("lands pending edits before a %s sync backs up or reads the Library", async (trigger) => {
-    const { registerPendingEditsFlush } = await import("@/features/sync/pending-edits");
-    bookBase = { local_checksum: "older-local", remote_checksum: "remote-v1" };
-    mockListRemoteBooks.mockResolvedValue([
-      { remoteId: "r1", bookId: "book-1", checksum: "remote-v1", updatedAt: 1 },
-    ]);
-    const flush = vi.fn();
-    const unregister = registerPendingEditsFlush(flush);
+  it.each(["manual", "auto"] as const)(
+    "lands pending edits before a %s sync backs up or reads the Library",
+    async (trigger) => {
+      const { registerPendingEditsFlush } = await import("@/features/sync/pending-edits");
+      bookBase = { local_checksum: "older-local", remote_checksum: "remote-v1" };
+      mockListRemoteBooks.mockResolvedValue([
+        { remoteId: "r1", bookId: "book-1", checksum: "remote-v1", updatedAt: 1 },
+      ]);
+      const flush = vi.fn();
+      const unregister = registerPendingEditsFlush(flush);
 
-    try {
-      await syncAllBooks("pass", vi.fn(), { trigger });
-    } finally {
-      unregister();
+      try {
+        await syncAllBooks("pass", vi.fn(), { trigger });
+      } finally {
+        unregister();
+      }
+
+      expect(flush).toHaveBeenCalled();
+      const firstRead = mockDb.select.mock.invocationCallOrder[0];
+      expect(flush.mock.invocationCallOrder[0]).toBeLessThan(firstRead);
+      if (trigger === "manual") {
+        expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
+          mockBackupServiceCreateBackup.mock.invocationCallOrder[0]
+        );
+      }
     }
+  );
 
-    expect(flush).toHaveBeenCalled();
-    const firstRead = mockDb.select.mock.invocationCallOrder[0];
-    expect(flush.mock.invocationCallOrder[0]).toBeLessThan(firstRead);
-    if (trigger === "manual") {
-      expect(flush.mock.invocationCallOrder[0]).toBeLessThan(
-        mockBackupServiceCreateBackup.mock.invocationCallOrder[0]
+  it.each(["manual", "auto"] as const)(
+    "stops a %s sync when an open editor cannot save",
+    async (trigger) => {
+      const { PendingEditsFlushError, registerPendingEditsFlush } = await import(
+        "@/features/sync/pending-edits"
       );
+      bookBase = { local_checksum: "older-local", remote_checksum: "remote-v2" };
+      mockListRemoteBooks.mockResolvedValue([
+        { remoteId: "r1", bookId: "book-1", checksum: "remote-v2", updatedAt: 1 },
+      ]);
+      const unregister = registerPendingEditsFlush(() => Promise.reject(new Error("disk full")));
+
+      try {
+        await expect(syncAllBooks("pass", vi.fn(), { trigger })).rejects.toBeInstanceOf(
+          PendingEditsFlushError
+        );
+      } finally {
+        unregister();
+      }
+
+      expect(mockBackupServiceCreateBackup).not.toHaveBeenCalled();
+      expect(mockListRemoteBooks).not.toHaveBeenCalled();
+      expect(mockPushBookBlob).not.toHaveBeenCalled();
+      expect(mockApplyBookSnapshot).not.toHaveBeenCalled();
     }
-  });
-
-  it.each([
-    "manual",
-    "auto",
-  ] as const)("stops a %s sync when an open editor cannot save", async (trigger) => {
-    const { PendingEditsFlushError, registerPendingEditsFlush } = await import(
-      "@/features/sync/pending-edits"
-    );
-    bookBase = { local_checksum: "older-local", remote_checksum: "remote-v2" };
-    mockListRemoteBooks.mockResolvedValue([
-      { remoteId: "r1", bookId: "book-1", checksum: "remote-v2", updatedAt: 1 },
-    ]);
-    const unregister = registerPendingEditsFlush(() => Promise.reject(new Error("disk full")));
-
-    try {
-      await expect(syncAllBooks("pass", vi.fn(), { trigger })).rejects.toBeInstanceOf(
-        PendingEditsFlushError
-      );
-    } finally {
-      unregister();
-    }
-
-    expect(mockBackupServiceCreateBackup).not.toHaveBeenCalled();
-    expect(mockListRemoteBooks).not.toHaveBeenCalled();
-    expect(mockPushBookBlob).not.toHaveBeenCalled();
-    expect(mockApplyBookSnapshot).not.toHaveBeenCalled();
-  });
+  );
 
   it("stops before pulling when the pre-pull flush cannot save", async () => {
     const { PendingEditsFlushError, registerPendingEditsFlush } = await import(

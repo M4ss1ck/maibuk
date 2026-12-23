@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: the factory builds each component once, never during a render.
 import {
   Children,
   createContext,

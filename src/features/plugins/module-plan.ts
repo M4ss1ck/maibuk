@@ -1,4 +1,4 @@
-import { ImportType, init, parse } from "es-module-lexer";
+import { type DynamicImportType, type ImportMetaType, init, parse } from "es-module-lexer/minimal";
 import type {
   PluginFolderFile,
   PluginImportSite,
@@ -9,6 +9,8 @@ import type {
 
 const MODULE_PATTERN = /\.(?:js|mjs)$/;
 const SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+const DYNAMIC_IMPORT: DynamicImportType = 2;
+const IMPORT_META: ImportMetaType = 3;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 function resolvePath(fromPath: string, specifier: string): string | null {
@@ -42,7 +44,7 @@ export async function computePluginModulePlan(
   files: readonly PluginFolderFile[],
   entry: string
 ): Promise<PluginModulePlan> {
-  await init;
+  await init();
   const byPath = new Map(files.map((file) => [file.path, file]));
   const problems: PluginModuleProblem[] = [];
 
@@ -105,7 +107,7 @@ export async function computePluginModulePlan(
     const [imports] = parse(source, path);
     const sites: PluginImportSite[] = [];
     for (const specifier of imports) {
-      if (specifier.t === ImportType.ImportMeta) continue;
+      if (specifier.t === IMPORT_META) continue;
       const name = specifier.n;
       if (name === undefined) {
         problems.push({
@@ -138,7 +140,7 @@ export async function computePluginModulePlan(
         sites.push({
           start: specifier.s,
           end: specifier.e,
-          kind: specifier.t === ImportType.Dynamic ? "dynamic" : "static",
+          kind: specifier.t === DYNAMIC_IMPORT ? "dynamic" : "static",
           target,
         });
         visit(target);
@@ -169,5 +171,4 @@ export interface PluginModulePlanRequest {
 }
 
 export type PluginModulePlanResponse =
-  | { type: "result"; plan: PluginModulePlan }
-  | { type: "error"; message: string };
+  { type: "result"; plan: PluginModulePlan } | { type: "error"; message: string };

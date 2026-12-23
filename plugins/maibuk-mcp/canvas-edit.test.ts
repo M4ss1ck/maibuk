@@ -820,30 +820,33 @@ describe("edit_canvas Canvas References", () => {
     ["book", "bookalpha", "bookalpha1"],
     ["chapter", "chaptera", "chapteralpha1"],
     ["canvas", "canvasalp", "canvasalpha1"],
-  ] as const)("adds a Canvas Reference to a known %s target", async (targetKind, target, expectedId) => {
-    const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
-    const result = await editCanvas(stub.client, {
-      canvas: "canvasalpha1",
-      action: "add_node",
-      expectedLastEdited: TOKEN,
-      kind: "reference",
-      targetKind,
-      target,
-      label: "See this",
-    });
+  ] as const)(
+    "adds a Canvas Reference to a known %s target",
+    async (targetKind, target, expectedId) => {
+      const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
+      const result = await editCanvas(stub.client, {
+        canvas: "canvasalpha1",
+        action: "add_node",
+        expectedLastEdited: TOKEN,
+        kind: "reference",
+        targetKind,
+        target,
+        label: "See this",
+      });
 
-    expect(result.isError).toBeUndefined();
-    expect(textOf(result)).toContain("Added Canvas Reference newnode0");
-    expect(stub.nodes.add).toHaveBeenCalledWith({
-      canvasId: "canvasalpha1",
-      expectedUpdatedAt: UPDATED_AT,
-      position: { x: 0, y: 0 },
-      kind: "reference",
-      source: targetKind,
-      targetId: expectedId,
-      label: "See this",
-    });
-  });
+      expect(result.isError).toBeUndefined();
+      expect(textOf(result)).toContain("Added Canvas Reference newnode0");
+      expect(stub.nodes.add).toHaveBeenCalledWith({
+        canvasId: "canvasalpha1",
+        expectedUpdatedAt: UPDATED_AT,
+        position: { x: 0, y: 0 },
+        kind: "reference",
+        source: targetKind,
+        targetId: expectedId,
+        label: "See this",
+      });
+    }
+  );
 
   it("adds a Canvas Reference without a label", async () => {
     const stub = stubCanvas(makeCanvas({ nodes: [], edges: [] }), REFERENCE_LIBRARY);
@@ -1600,23 +1603,23 @@ describe("edit_canvas expectedLastEdited", () => {
     expect(stub.nodes.add).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "not-a-date",
-    "2026-06-04",
-  ])("refuses an unparseable expectedLastEdited %s and writes nothing", async (token) => {
-    const stub = stubCanvas(makeCanvas());
-    const error = await refusalOf(
-      editCanvas(stub.client, {
-        canvas: "canvasalpha1",
-        action: "add_node",
-        expectedLastEdited: token,
-        kind: "text",
-        text: "Bad token",
-      })
-    );
-    expect(error).toContain("call read_canvas");
-    expect(stub.nodes.add).not.toHaveBeenCalled();
-  });
+  it.each(["not-a-date", "2026-06-04"])(
+    "refuses an unparseable expectedLastEdited %s and writes nothing",
+    async (token) => {
+      const stub = stubCanvas(makeCanvas());
+      const error = await refusalOf(
+        editCanvas(stub.client, {
+          canvas: "canvasalpha1",
+          action: "add_node",
+          expectedLastEdited: token,
+          kind: "text",
+          text: "Bad token",
+        })
+      );
+      expect(error).toContain("call read_canvas");
+      expect(stub.nodes.add).not.toHaveBeenCalled();
+    }
+  );
 
   it("refuses a stale expectedLastEdited with changedSinceMessage and writes nothing", async () => {
     const stub = stubCanvas(makeCanvas());
@@ -1673,25 +1676,25 @@ describe("edit_canvas expectedLastEdited", () => {
     },
   ];
 
-  it.each(conflictCases)("refuses a host conflict on $name and writes nothing", async ({
-    args,
-    reject,
-  }) => {
-    const stub = stubCanvas(makeCanvas());
-    reject(stub);
-    const before = JSON.stringify(stub.doc());
-    const error = await refusalOf(
-      editCanvas(stub.client, {
-        canvas: "canvasalpha1",
-        expectedLastEdited: TOKEN,
-        ...args,
-      })
-    );
-    expect(error).toBe(
-      `The Canvas changed since you read it (Last Edited is now ${TOKEN}); call read_canvas again and redo the change.`
-    );
-    expect(JSON.stringify(stub.doc())).toBe(before);
-  });
+  it.each(conflictCases)(
+    "refuses a host conflict on $name and writes nothing",
+    async ({ args, reject }) => {
+      const stub = stubCanvas(makeCanvas());
+      reject(stub);
+      const before = JSON.stringify(stub.doc());
+      const error = await refusalOf(
+        editCanvas(stub.client, {
+          canvas: "canvasalpha1",
+          expectedLastEdited: TOKEN,
+          ...args,
+        })
+      );
+      expect(error).toBe(
+        `The Canvas changed since you read it (Last Edited is now ${TOKEN}); call read_canvas again and redo the change.`
+      );
+      expect(JSON.stringify(stub.doc())).toBe(before);
+    }
+  );
 });
 
 describe("edit_canvas locked nodes", () => {
@@ -2066,21 +2069,21 @@ describe("rename_canvas", () => {
     expect(stub.update).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "not-a-date",
-    "2026-06-04",
-  ])("refuses an unparseable expectedLastEdited %s and writes nothing", async (token) => {
-    const stub = stubCanvas(makeCanvas());
-    const error = await refusalOf(
-      renameCanvas(stub.client, {
-        canvas: "canvasalpha1",
-        expectedLastEdited: token,
-        title: "New Board",
-      })
-    );
-    expect(error).toContain("call read_canvas");
-    expect(stub.update).not.toHaveBeenCalled();
-  });
+  it.each(["not-a-date", "2026-06-04"])(
+    "refuses an unparseable expectedLastEdited %s and writes nothing",
+    async (token) => {
+      const stub = stubCanvas(makeCanvas());
+      const error = await refusalOf(
+        renameCanvas(stub.client, {
+          canvas: "canvasalpha1",
+          expectedLastEdited: token,
+          title: "New Board",
+        })
+      );
+      expect(error).toContain("call read_canvas");
+      expect(stub.update).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     ["empty", ""],
@@ -2236,21 +2239,21 @@ describe("delete_canvas", () => {
     expect(stub.get).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "not-a-date",
-    "2026-06-04",
-  ])("refuses an unparseable expectedLastEdited %s and deletes nothing", async (token) => {
-    const stub = stubCanvas(makeCanvas());
-    const error = await refusalOf(
-      deleteCanvas(stub.client, {
-        canvas: "canvasalpha1",
-        expectedLastEdited: token,
-      })
-    );
-    expect(error).toContain("call read_canvas");
-    expect(stub.delete).not.toHaveBeenCalled();
-    expect(stub.get).not.toHaveBeenCalled();
-  });
+  it.each(["not-a-date", "2026-06-04"])(
+    "refuses an unparseable expectedLastEdited %s and deletes nothing",
+    async (token) => {
+      const stub = stubCanvas(makeCanvas());
+      const error = await refusalOf(
+        deleteCanvas(stub.client, {
+          canvas: "canvasalpha1",
+          expectedLastEdited: token,
+        })
+      );
+      expect(error).toContain("call read_canvas");
+      expect(stub.delete).not.toHaveBeenCalled();
+      expect(stub.get).not.toHaveBeenCalled();
+    }
+  );
 
   it("refuses a host conflict with the edit_canvas message and does not retry", async () => {
     const stub = stubCanvas(makeCanvas());

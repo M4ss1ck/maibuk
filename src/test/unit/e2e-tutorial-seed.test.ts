@@ -12,6 +12,7 @@ vi.hoisted(() => {
     removeItem: (key) => void items.delete(key),
     setItem: (key, value) => void items.set(key, String(value)),
   };
+  vi.stubGlobal("window", { localStorage: globalThis.localStorage });
 });
 
 import { EMPTY_TUTORIAL_PROGRESS, useTutorialStore } from "@/features/tutorial/store";

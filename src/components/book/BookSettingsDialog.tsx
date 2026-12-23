@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { Button as AriaButton, Disclosure, DisclosurePanel } from "react-aria-components";
 import { Button, Modal, Select } from "@/components/ui";
 import { useTranslation } from "react-i18next";
@@ -129,7 +129,7 @@ export function BookSettingsDialog({
     t,
   ]);
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     if (hasChanges) handleSave();
   };

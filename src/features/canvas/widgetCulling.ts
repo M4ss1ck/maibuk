@@ -1,4 +1,4 @@
-import { useStore } from "@xyflow/react";
+import { useViewportStore } from "@xyflow/react";
 import { useEffect, useState } from "react";
 
 export const WIDGET_CULL_MARGIN = 0.25;
@@ -61,7 +61,7 @@ export function useDelayedFalse(value: boolean, delayMs: number): boolean {
 }
 
 export function useWidgetFrameMounted(rect: WidgetRect, stayMounted = false): boolean {
-  const wantsFrame = useStore((s) =>
+  const wantsFrame = useViewportStore((s) =>
     widgetWantsFrame(rect, s.transform, { width: s.width, height: s.height })
   );
   return useDelayedFalse(stayMounted || wantsFrame, WIDGET_UNMOUNT_DELAY_MS);

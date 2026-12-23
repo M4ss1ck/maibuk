@@ -40,7 +40,7 @@ export function registerFileDropCaretPlugin(editor: TiptapEditor): void {
 
 export function useEditorFileDrop(editor: TiptapEditor | null, enabled: boolean): void {
   useEffect(() => {
-    if (!IS_TAURI || !editor || !enabled) return;
+    if (!IS_TAURI || !editor || editor.isDestroyed || !enabled) return;
 
     registerFileDropCaretPlugin(editor);
 

@@ -46,7 +46,7 @@ Governs: `src/plugin-sdk/ui-node-budget.ts` `setRemoteElementLimitHandler`, `src
 
 ### PluginUiMutationObserver replaces Remote DOM's RemoteMutationObserver on the real-DOM path
 
-`PluginUiMutationObserver` in src/plugin-sdk/ui-observer.ts exists because Remote DOM's `RemoteMutationObserver` reads each record's index after the tick has run (Shopify/remote-dom#560; the fix, PR #561, is unmerged as of `@remote-dom/core` 1.12.0). A React commit that removes one child and inserts another above it then removes the wrong node. This observer never trusts a record's position. It keeps the children it last sent for each node and, on delivery, reconciles every touched parent against its final children, removals first. Replace it with the upstream observer once a release ships the fix.
+`PluginUiMutationObserver` in src/plugin-sdk/ui-observer.ts exists because Remote DOM's `RemoteMutationObserver` reads each record's index after the tick has run (Shopify/remote-dom#560; the fix, PR #561, is unmerged as of `@remote-dom/core` 1.12.1). A React commit that removes one child and inserts another above it then removes the wrong node. This observer never trusts a record's position. It keeps the children it last sent for each node and, on delivery, reconciles every touched parent against its final children, removals first. Replace it with the upstream observer once a release ships the fix.
 
 Governs: `src/plugin-sdk/ui-observer.ts` `PluginUiMutationObserver`
 

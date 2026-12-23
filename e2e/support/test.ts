@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type BrowserContext, test as base, expect } from "@playwright/test";
+import { type BrowserContext, type BrowserType, test as base, expect } from "@playwright/test";
 import { REPO_ROOT } from "./seed/seeds";
 import {
   needsPersistentContext,
@@ -54,6 +54,21 @@ export async function makeHermetic(context: BrowserContext): Promise<void> {
   });
 }
 
+export async function launchOnFreshProfile(
+  browserType: BrowserType,
+  options?: Parameters<BrowserType["launchPersistentContext"]>[1]
+): Promise<{ context: BrowserContext; close: () => Promise<void> }> {
+  const profile = await mkdtemp(join(tmpdir(), "maibuk-e2e-webkit-"));
+  const removeProfile = () => rm(profile, { recursive: true, force: true });
+  try {
+    const context = await browserType.launchPersistentContext(profile, options);
+    return { context, close: () => context.close().finally(removeProfile) };
+  } catch (error) {
+    await removeProfile();
+    throw error;
+  }
+}
+
 export const test = base.extend<Options & Fixtures>({
   library: ["empty", { option: true }],
   tutorialProgress: ["dismissed", { option: true }],
@@ -88,16 +103,11 @@ export const test = base.extend<Options & Fixtures>({
       await use(context);
       return;
     }
-    const profile = await mkdtemp(join(tmpdir(), "maibuk-e2e-webkit-"));
+    const persistent = await launchOnFreshProfile(playwright[browserName]);
     try {
-      const persistent = await playwright[browserName].launchPersistentContext(profile);
-      try {
-        await use(persistent);
-      } finally {
-        await persistent.close();
-      }
+      await use(persistent.context);
     } finally {
-      await rm(profile, { recursive: true, force: true });
+      await persistent.close();
     }
   },
 

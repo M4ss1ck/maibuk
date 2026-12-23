@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useStoreApi } from "@xyflow/react";
+import { useReactFlowStoreApi } from "@xyflow/react";
 import { create } from "zustand";
 import { rotatedBounds } from "@/lib/label-transform";
 import { snapBox, type SnapBox, type SnapEdge } from "@/lib/snap";
@@ -172,11 +172,12 @@ export function useCanvasSnap(): {
     options: { edgesX?: SnapEdge[]; edgesY?: SnapEdge[]; keepAspectRatio?: boolean }
   ): SnapBox;
 } {
-  const storeApi = useStoreApi();
+  const { viewportStore, nodesStore } = useReactFlowStoreApi();
 
   return useMemo(() => {
     const targetsFor = (id: string) => {
-      const { transform, width, height, nodeLookup } = storeApi.getState();
+      const { transform, width, height } = viewportStore.getState();
+      const { nodeLookup } = nodesStore.getState();
       const [tx, ty, zoom] = transform;
       const nodes: SnapNode[] = [...nodeLookup.values()].map((node) => ({
         id: node.id,
@@ -202,7 +203,7 @@ export function useCanvasSnap(): {
           clearSnapGuides();
           return position;
         }
-        const node = storeApi.getState().nodeLookup.get(id);
+        const node = nodesStore.getState().nodeLookup.get(id);
         const measured = node?.measured;
         if (!measured?.width || !measured.height) return position;
         const { targets, zoom } = targetsFor(id);
@@ -236,5 +237,5 @@ export function useCanvasSnap(): {
         return snapped.box;
       },
     };
-  }, [storeApi]);
+  }, [nodesStore, viewportStore]);
 }

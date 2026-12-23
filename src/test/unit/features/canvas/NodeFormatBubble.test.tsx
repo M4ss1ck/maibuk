@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLayoutEffect } from "react";
@@ -24,7 +25,7 @@ vi.mock("@tiptap/react", () => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
-  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+  useViewportStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
     selector({ transform: mocks.transform }),
 }));
 

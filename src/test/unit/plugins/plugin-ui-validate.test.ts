@@ -167,32 +167,29 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
-  it.each([
-    ["red"],
-    ["#fff"],
-    ["#aabbcc80"],
-    ["rgb(1,2,3)"],
-    [3],
-  ])("refuses a malformed swatch %j", (swatch) => {
-    const { receiver, violations, connection } = setup();
-    connection.mutate([
-      insert(
-        element("1", "maibuk-select", {
-          properties: {
-            label: "Palette",
-            options: [{ value: "v", label: "V", swatches: [swatch] }],
-          },
-        })
-      ),
-    ]);
-    expect(violations[0]).toMatchObject({
-      code: "invalid-prop",
-      prop: "options",
-      message:
-        "The prop maibuk-select.options has an option with a swatch that is not a #rrggbb color",
-    });
-    expect(receiver.root.children).toHaveLength(0);
-  });
+  it.each([["red"], ["#fff"], ["#aabbcc80"], ["rgb(1,2,3)"], [3]])(
+    "refuses a malformed swatch %j",
+    (swatch) => {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          element("1", "maibuk-select", {
+            properties: {
+              label: "Palette",
+              options: [{ value: "v", label: "V", swatches: [swatch] }],
+            },
+          })
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        prop: "options",
+        message:
+          "The prop maibuk-select.options has an option with a swatch that is not a #rrggbb color",
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  );
 
   it("refuses an option list longer than the limit and names the limit", () => {
     const options = [
@@ -1118,28 +1115,26 @@ describe("the connection validator", () => {
     expect(receiver.root.children).toHaveLength(0);
   });
 
-  it.each([
-    "sum",
-    "avg",
-    "min",
-    "max",
-  ])("refuses a data table %s aggregation on a non-number column", (fn) => {
-    const { receiver, violations, connection } = setup();
-    connection.mutate([
-      insert(
-        dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
-          aggregations: [{ column: "name", fn }],
-        })
-      ),
-    ]);
-    expect(violations[0]).toMatchObject({
-      code: "invalid-prop",
-      tag: "maibuk-data-table",
-      prop: "aggregations",
-      message: `The prop maibuk-data-table.aggregations needs a number column for ${fn}`,
-    });
-    expect(receiver.root.children).toHaveLength(0);
-  });
+  it.each(["sum", "avg", "min", "max"])(
+    "refuses a data table %s aggregation on a non-number column",
+    (fn) => {
+      const { receiver, violations, connection } = setup();
+      connection.mutate([
+        insert(
+          dataTableElement([{ id: "a", name: "Alpha", words: 1200 }], DATA_TABLE_COLUMNS, {
+            aggregations: [{ column: "name", fn }],
+          })
+        ),
+      ]);
+      expect(violations[0]).toMatchObject({
+        code: "invalid-prop",
+        tag: "maibuk-data-table",
+        prop: "aggregations",
+        message: `The prop maibuk-data-table.aggregations needs a number column for ${fn}`,
+      });
+      expect(receiver.root.children).toHaveLength(0);
+    }
+  );
 
   it("refuses a data table aggregation list over 32 entries or with an unknown function", () => {
     const tooMany = setup();

@@ -53,6 +53,11 @@ describe("searchSymbols", () => {
     expect(searchSymbols(all, "—", null)[0]).toBe(emDash);
   });
 
+  it("matches a pasted emoji that carries a redundant variation selector", () => {
+    const thumbsUp = entry({ glyph: "\u{1F44D}", label: "thumbs up" });
+    expect(searchSymbols([thumbsUp], "\u{1F44D}\uFE0F", null)).toEqual([thumbsUp]);
+  });
+
   it("respects the category filter while searching", () => {
     expect(searchSymbols(all, "dash", "Smileys & Emotion")).toEqual([]);
   });

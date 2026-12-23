@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   formatClockTime,
@@ -34,8 +34,8 @@ const reconcileArbitrary = fc.record({
 const MOST = 359_999_000;
 
 describe("timer properties", () => {
-  it("counts down the length minus the running time, exactly", () => {
-    fc.assert(
+  it("counts down the length minus the running time, exactly", async () => {
+    await fc.assert(
       fc.property(stretchArbitrary, ({ length, startNow, stretches }) => {
         let state = setTimerLength({ status: "idle", length: 0 }, length);
         let now = startNow;
@@ -62,8 +62,8 @@ describe("timer properties", () => {
     );
   });
 
-  it("reports an ending once, at the timer's own end", () => {
-    fc.assert(
+  it("reports an ending once, at the timer's own end", async () => {
+    await fc.assert(
       fc.property(reconcileArbitrary, ({ length, startNow, offsets, overshoot }) => {
         const endsAt = startNow + length;
         const times = [...offsets, length + overshoot].sort((left, right) => left - right);
@@ -90,8 +90,8 @@ describe("timer properties", () => {
 });
 
 describe("duration properties", () => {
-  it("round-trips split parts back to whole seconds", () => {
-    fc.assert(
+  it("round-trips split parts back to whole seconds", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: MOST }), (ms) => {
         expect(joinDuration(splitDuration(ms))).toBe(Math.ceil(ms / 1_000) * 1_000);
       }),
@@ -99,8 +99,8 @@ describe("duration properties", () => {
     );
   });
 
-  it("keeps every part inside its clamp", () => {
-    fc.assert(
+  it("keeps every part inside its clamp", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: MOST }), (ms) => {
         const parts = splitDuration(ms);
         expect(parts.hours).toBeGreaterThanOrEqual(0);
@@ -116,8 +116,8 @@ describe("duration properties", () => {
 });
 
 describe("clock time properties", () => {
-  it("always renders a well-formed time of day", () => {
-    fc.assert(
+  it("always renders a well-formed time of day", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -8_640_000_000_000, max: 8_640_000_000_000 }),
         fc.integer({ min: -1_440, max: 1_440 }),
@@ -132,8 +132,8 @@ describe("clock time properties", () => {
     );
   });
 
-  it("reads the same hour in both cycles", () => {
-    fc.assert(
+  it("reads the same hour in both cycles", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -8_640_000_000_000, max: 8_640_000_000_000 }),
         fc.integer({ min: -1_440, max: 1_440 }),
@@ -227,8 +227,8 @@ function localMinuteOfDay(zone: OffsetAt, epochMs: number): number {
 }
 
 describe("alarm properties", () => {
-  it("fires after now, within eight days, at the Alarm's own time", () => {
-    fc.assert(
+  it("fires after now, within eight days, at the Alarm's own time", async () => {
+    await fc.assert(
       fc.property(alarmNowArbitrary, ({ now, alarm, zone }) => {
         const result = nextAlarmAt(alarm, now, zone);
         expect(result).toBeGreaterThan(now);
@@ -247,8 +247,8 @@ describe("alarm properties", () => {
     );
   });
 
-  it("leaves no valid instant between now and its answer", () => {
-    fc.assert(
+  it("leaves no valid instant between now and its answer", async () => {
+    await fc.assert(
       fc.property(alarmNowArbitrary, ({ now, alarm, zone }) => {
         const result = nextAlarmAt(alarm, now, zone);
         expect(nextAlarmAt(alarm, result - 1, zone)).toBe(result);

@@ -2,8 +2,7 @@ import { filterRows } from "@/features/data-table/filter";
 import type { DataTableColumn, FilterModel, RowId } from "@/features/data-table/types";
 
 export type Selection =
-  | { kind: "ids"; ids: RowId[] }
-  | { kind: "all-matching"; filter: FilterModel; excluded: RowId[] };
+  { kind: "ids"; ids: RowId[] } | { kind: "all-matching"; filter: FilterModel; excluded: RowId[] };
 
 export function emptySelection(): Selection {
   return { kind: "ids", ids: [] };

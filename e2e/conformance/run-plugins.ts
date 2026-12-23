@@ -343,7 +343,7 @@ async function measurePlatform(
       leaks += collector.state().leaks;
       outcome.checks = [...outcome.checks, deathCheck];
       const deathExit = exitCodeForChecks([deathCheck]);
-      outcome.exitCode = outcome.exitCode > deathExit ? outcome.exitCode : deathExit;
+      if (deathExit > outcome.exitCode) outcome.exitCode = deathExit;
       if (deathCheck.status !== "pass") {
         outcome.note = `${outcome.note}; death phase: ${deathCheck.detail}`;
       }

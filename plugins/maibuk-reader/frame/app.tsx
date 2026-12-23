@@ -270,8 +270,7 @@ export interface ToolbarState {
 }
 
 export type ReadingProgress =
-  | { kind: "page"; page: number; count: number }
-  | { kind: "percent"; percent: number };
+  { kind: "page"; page: number; count: number } | { kind: "percent"; percent: number };
 
 export interface ReadingState {
   title: string;

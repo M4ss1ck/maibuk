@@ -128,19 +128,19 @@ describe("nested row controls by keyboard", () => {
     expect(pin).toHaveFocus();
   }
 
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a card's Pin button pins, never opens the canvas", async (key) => {
-    const user = userEvent.setup();
-    render(<CanvasGallery />);
+  it.each(["{Enter}", " "])(
+    "%s on a card's Pin button pins, never opens the canvas",
+    async (key) => {
+      const user = userEvent.setup();
+      render(<CanvasGallery />);
 
-    const rows = await screen.findAllByRole("row");
-    const pin = (await screen.findAllByRole("button", { name: "canvas.pinCanvas" }))[0];
-    await tabToPin(user, rows[0], pin);
-    await user.keyboard(key);
+      const rows = await screen.findAllByRole("row");
+      const pin = (await screen.findAllByRole("button", { name: "canvas.pinCanvas" }))[0];
+      await tabToPin(user, rows[0], pin);
+      await user.keyboard(key);
 
-    expect(canvasState.updateCanvas).toHaveBeenCalledTimes(1);
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
+      expect(canvasState.updateCanvas).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalled();
+    }
+  );
 });

@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import { mockItemMenuLayout } from "@/test/support/item-menu-layout";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -52,10 +53,13 @@ vi.mock("@xyflow/react", () => ({
     />
   ),
   ResizeControlVariant: { Line: "line", Handle: "handle" },
-  useStoreApi: () => ({
-    getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
-  }),
-  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+  useReactFlowStoreApi: () => {
+    const store = {
+      getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+    };
+    return { viewportStore: store, nodesStore: store };
+  },
+  useViewportStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
     selector({ transform: [0, 0, 1] }),
 }));
 

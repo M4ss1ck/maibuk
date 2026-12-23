@@ -82,7 +82,9 @@ if (typeof window !== "undefined") {
         addEventListener: () => {},
         removeEventListener: () => {},
         onchange: null,
+        // deprecated-api: MediaQueryList still declares it, so the mock must carry it.
         addListener: () => {},
+        // deprecated-api: MediaQueryList still declares it, so the mock must carry it.
         removeListener: () => {},
         dispatchEvent: () => false,
       }) as MediaQueryList;

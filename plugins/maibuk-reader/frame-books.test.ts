@@ -1915,23 +1915,23 @@ describe("Reading Themes on real Documents (#953)", () => {
     });
   }
 
-  it.each([
-    "light",
-    "sepia",
-    "dark",
-    "black",
-  ])("draws an EPUB page in the %s Reading Theme's ink", async (theme) => {
-    frame = loadFrame("flowing.epub", { settings: { ...SETTINGS, readingTheme: theme } });
-    const painted = firstPaintedTheme();
-    frame.open();
-    await vi.waitFor(() => expect(el("page-indicator").textContent).toBe("1 of 3 in this section"));
-    expect(await painted).toBe(theme);
-    const host = el("stage").firstElementChild as HTMLElement;
-    const css = Array.from((host.shadowRoot as ShadowRoot).querySelectorAll("style"))
-      .map((style) => style.textContent)
-      .join("\n");
-    expect(css).toContain("color: var(--reading-ink");
-  });
+  it.each(["light", "sepia", "dark", "black"])(
+    "draws an EPUB page in the %s Reading Theme's ink",
+    async (theme) => {
+      frame = loadFrame("flowing.epub", { settings: { ...SETTINGS, readingTheme: theme } });
+      const painted = firstPaintedTheme();
+      frame.open();
+      await vi.waitFor(() =>
+        expect(el("page-indicator").textContent).toBe("1 of 3 in this section")
+      );
+      expect(await painted).toBe(theme);
+      const host = el("stage").firstElementChild as HTMLElement;
+      const css = Array.from((host.shadowRoot as ShadowRoot).querySelectorAll("style"))
+        .map((style) => style.textContent)
+        .join("\n");
+      expect(css).toContain("color: var(--reading-ink");
+    }
+  );
 
   it("keeps a CBZ page as drawn and themes only the gutter around it", async () => {
     frame = loadFrame("pages.cbz", {
@@ -2704,7 +2704,7 @@ describe("Highlights and the selection menu (#959)", () => {
   let pick: Range | null = null;
   const hooks = { selectionRange: () => pick?.cloneRange() ?? null };
   const shadow = () =>
-    (document.getElementById("stage")?.firstElementChild as HTMLElement).shadowRoot as ShadowRoot;
+    (document.getElementById("stage")?.firstElementChild as HTMLElement)?.shadowRoot as ShadowRoot;
   const stored = () => (posted("highlights").at(-1)?.highlights ?? null) as Stored[] | null;
   const marks = () => Array.from(shadow().querySelectorAll<HTMLElement>(".reader-hl"));
   const marked = () =>

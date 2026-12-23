@@ -209,35 +209,34 @@ describe("sync item diagnostics", () => {
     { choice: "pull" as const, decision: "conflict", action: "pulled" },
     { choice: "cancel" as const, decision: "cancelled", action: "cancelled" },
     { choice: "skip" as const, decision: "deferred", action: "deferred" },
-  ])("records a conflict choice $choice as $decision", async ({
-    choice,
-    decision,
-    action: expectedAction,
-  }) => {
-    const remote = new InMemoryRemote();
-    const { ctx: setupCtx } = makeCtx(remote);
-    const id = await seedLocal(TITLE);
-    await syncEntityBatch(bookAdapter, setupCtx);
-    await editLocal(id, `${TITLE} local`);
-    await seedRemoteTitle(remote, id, `${TITLE} remote`);
-    const { ctx } = makeCtx(remote, { onConflict: vi.fn().mockResolvedValue(choice) });
-    mockRecordDiagnostic.mockClear();
+  ])(
+    "records a conflict choice $choice as $decision",
+    async ({ choice, decision, action: expectedAction }) => {
+      const remote = new InMemoryRemote();
+      const { ctx: setupCtx } = makeCtx(remote);
+      const id = await seedLocal(TITLE);
+      await syncEntityBatch(bookAdapter, setupCtx);
+      await editLocal(id, `${TITLE} local`);
+      await seedRemoteTitle(remote, id, `${TITLE} remote`);
+      const { ctx } = makeCtx(remote, { onConflict: vi.fn().mockResolvedValue(choice) });
+      mockRecordDiagnostic.mockClear();
 
-    const seen = await seenFor(remote, [id]);
-    const action = await syncEntity(bookAdapter, id, ctx, seen);
+      const seen = await seenFor(remote, [id]);
+      const action = await syncEntity(bookAdapter, id, ctx, seen);
 
-    expect(action).toBe(expectedAction);
-    const events = recordedItems();
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      kind: "sync-item",
-      entityType: "book",
-      entityId: id,
-      decision,
-      choice,
-    });
-    expectNoRecordedTitle();
-  });
+      expect(action).toBe(expectedAction);
+      const events = recordedItems();
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        kind: "sync-item",
+        entityType: "book",
+        entityId: id,
+        decision,
+        choice,
+      });
+      expectNoRecordedTitle();
+    }
+  );
 
   it("records a thrown item sync as an error with the error code only", async () => {
     const remote = new InMemoryRemote();

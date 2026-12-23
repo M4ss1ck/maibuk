@@ -1,14 +1,3 @@
-.kit-button:focus-visible,
-.kit-icon-button__button:focus-visible,
-.kit-segmented__option:focus-visible,
-.kit-chip:focus-visible,
-.kit-chip__remove:focus-visible,
-.kit-switch:focus-visible,
-.kit-slider__range:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
 .kit-button {
   display: inline-flex;
   align-items: center;
@@ -90,10 +79,6 @@
   color: var(--chrome-fg);
   cursor: pointer;
   transition: background-color var(--motion-duration-bars) var(--motion-ease);
-}
-
-.kit-icon-button__button:hover:not(:disabled) {
-  background: var(--chrome-border);
 }
 
 .kit-icon-button__button[aria-pressed="true"],
@@ -247,10 +232,6 @@ button.kit-chip {
   transition: background-color var(--motion-duration-bars) var(--motion-ease);
 }
 
-.kit-switch:hover:not(:disabled) {
-  background: var(--chrome-border);
-}
-
 .kit-switch:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -268,10 +249,6 @@ button.kit-chip {
   border-radius: 999px;
   background: var(--muted);
   transition: background-color var(--motion-duration-bars) var(--motion-ease);
-}
-
-.kit-switch[aria-checked="true"] .kit-switch__track {
-  background: var(--primary);
 }
 
 .kit-switch__thumb {
@@ -301,6 +278,28 @@ button.kit-chip {
   flex: 1;
   min-width: 0;
   accent-color: var(--primary);
+}
+.kit-button:focus-visible,
+.kit-icon-button__button:focus-visible,
+.kit-segmented__option:focus-visible,
+.kit-chip:focus-visible,
+.kit-chip__remove:focus-visible,
+.kit-switch:focus-visible,
+.kit-slider__range:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kit-icon-button__button:hover:not(:disabled) {
+  background: var(--chrome-border);
+}
+
+.kit-switch:hover:not(:disabled) {
+  background: var(--chrome-border);
+}
+
+.kit-switch[aria-checked="true"] .kit-switch__track {
+  background: var(--primary);
 }
 
 .kit-slider__value {
@@ -502,11 +501,6 @@ button.kit-chip {
   cursor: pointer;
 }
 
-.kit-menu__item:hover:not(:disabled),
-.kit-menu__item:focus-visible {
-  background: var(--chrome-border);
-}
-
 .kit-menu__item:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
@@ -524,6 +518,11 @@ button.kit-chip {
 .kit-menu__item:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.kit-menu__item:focus-visible,
+.kit-menu__item:hover:not(:disabled) {
+  background: var(--chrome-border);
 }
 
 .kit-menu__label {

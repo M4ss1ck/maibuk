@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_ECHO_SETTINGS, type Echo, type EchoSettings, findEchoes } from "./find-echoes";
 import { createAnalyzer, tokenize } from "./language";
@@ -100,8 +100,8 @@ function assertOrderAndCount(echoes: readonly Echo[], bookScope: boolean): void 
 }
 
 describe("findEchoes() properties", () => {
-  it("slices every occurrence back to its Echo, orders it, and repeats itself", () => {
-    fc.assert(
+  it("slices every occurrence back to its Echo, orders it, and repeats itself", async () => {
+    await fc.assert(
       fc.property(inputArbitrary, (input) => {
         const [first] = input.chapters;
         const text = input.single ? first : input.chapters;
@@ -116,8 +116,8 @@ describe("findEchoes() properties", () => {
     );
   });
 
-  it("never throws on arbitrary text and still slices every occurrence", () => {
-    fc.assert(
+  it("never throws on arbitrary text and still slices every occurrence", async () => {
+    await fc.assert(
       fc.property(unicodeInputArbitrary, (input) => {
         const settings = settingsOf(input.stemming, input.nearbyWindow);
         const run = () => findEchoes(input.text, input.language, settings);

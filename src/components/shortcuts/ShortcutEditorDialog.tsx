@@ -695,7 +695,7 @@ export function ShortcutEditorDialog({ isOpen, onClose }: ShortcutEditorDialogPr
           ) : (
             <Virtualizer
               layout={StickyHeaderListLayout}
-              layoutOptions={{ estimatedRowHeight: 56, estimatedHeadingHeight: 36 }}
+              layoutOptions={{ estimatedRowSize: 56, estimatedHeadingSize: 36 }}
             >
               <GridList
                 aria-label={t("shortcutEditor.listLabel")}

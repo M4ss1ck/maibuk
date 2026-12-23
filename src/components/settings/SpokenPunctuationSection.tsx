@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Button as AriaButton, Disclosure, DisclosurePanel } from "react-aria-components";
@@ -87,7 +87,7 @@ function EntryRow({
   const customized = aliases.length > 0 || settings.entries[entry.id] !== undefined;
   const focusField = () => inputRef.current?.focus();
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     const trimmed = phrase.trim();
     if (trimmed === "") return;

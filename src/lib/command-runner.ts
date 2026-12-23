@@ -4,11 +4,7 @@ import { getCommand, type CommandId } from "@/lib/shortcut-registry";
 
 export type CommandRunSource = "voice" | "palette";
 export type CommandRunOutcome =
-  | "ran"
-  | "unavailable"
-  | "refused-dialog"
-  | "refused-dialog-close"
-  | "refused-tutorial";
+  "ran" | "unavailable" | "refused-dialog" | "refused-dialog-close" | "refused-tutorial";
 
 export interface RunnableBinding {
   id: CommandId;

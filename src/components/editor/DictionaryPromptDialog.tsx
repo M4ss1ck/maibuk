@@ -34,7 +34,7 @@ export function DictionaryPromptDialog({
 
   const trimmed = word.trim();
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = (event: React.SubmitEvent) => {
     event.preventDefault();
     if (!trimmed) return;
     onSubmit(trimmed, language);

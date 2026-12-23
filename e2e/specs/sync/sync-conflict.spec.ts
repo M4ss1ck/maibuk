@@ -21,7 +21,7 @@ test.use({ library: "oneBookThreeChapters" });
 const STORM = SEED_CHAPTERS[2].text;
 const A_EDIT = " Device A saw the lamp go out.";
 const B_EDIT = " Device B relit it before dawn.";
-const conflictDialog = (page: Page) => page.getByRole("dialog", { name: "Sync Conflict" });
+const conflictDialog = (page: Page) => page.getByRole("alertdialog", { name: "Sync Conflict" });
 
 async function makeConflict(
   page: Page,
@@ -72,6 +72,7 @@ test.describe("Resolve a Sync Conflict @wf:sync-conflict", () => {
       logEntries(syncSection(deviceB)).filter({ hasText: `Pushed book ${SEED_BOOK.title}` })
     ).toHaveCount(1);
 
+    await openSettings(page);
     await syncFromSettings(page, { until: /^Pulled book/ });
     await openFirstBook(page, SEED_BOOK.title, B_EDIT.trim());
     await expect(chapterText(page)).not.toContainText(A_EDIT.trim());
@@ -88,7 +89,7 @@ test.describe("Resolve a Sync Conflict @wf:sync-conflict", () => {
     await expect(chapterText(deviceB)).not.toContainText(B_EDIT.trim());
   });
 
-  test("Escape cancels: nothing changes on either device", async ({
+  test("Escape keeps the dialog open; Cancel changes nothing on either device", async ({
     page,
     syncUrl,
     account,
@@ -96,11 +97,13 @@ test.describe("Resolve a Sync Conflict @wf:sync-conflict", () => {
   }) => {
     const deviceB = await makeConflict(page, syncUrl, account, openDevice);
     await deviceB.keyboard.press("Escape");
-    await expect(conflictDialog(deviceB)).toBeHidden();
-    await expect(syncButton(deviceB)).toHaveText("Sync", { timeout: 20_000 });
+    await expect(conflictDialog(deviceB)).toBeVisible();
+    await expectFocusWithin(conflictDialog(deviceB));
+    await choose(deviceB, "Cancel");
 
     await openFirstBook(deviceB, SEED_BOOK.title, B_EDIT.trim());
     await expect(chapterText(deviceB)).not.toContainText(A_EDIT.trim());
+    await openSettings(page);
     await syncFromSettings(page, { until: `Skipped unchanged book ${SEED_BOOK.title}` });
     await openFirstBook(page, SEED_BOOK.title, A_EDIT.trim());
     await expect(chapterText(page)).not.toContainText(B_EDIT.trim());

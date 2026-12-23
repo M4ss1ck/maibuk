@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { createReadStream, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import { version } from "./package.json";
+import packageJson from "./package.json" with { type: "json" };
 import { DEP_EXCLUDE, DEP_SCAN_ENTRIES, devWatchIgnored } from "./scripts/dev-server.mjs";
 import { startupScreenPlugin } from "./scripts/startup-screen.mjs";
 import { TEST_TIMEOUT_MS } from "./scripts/test-timeout.mjs";
@@ -15,7 +15,7 @@ const buildTarget = process.env.VITE_BUILD_TARGET || "tauri";
 const isWeb = buildTarget === "web";
 
 function builtInPluginsDevServe(): Plugin {
-  const pluginsDir = resolve(__dirname, "dist/plugins");
+  const pluginsDir = resolve(import.meta.dirname, "dist/plugins");
   const contentTypes: Record<string, string> = {
     ".json": "application/json; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -63,7 +63,7 @@ function builtInPluginsDevServe(): Plugin {
 const devServer = process.env.VITEST
   ? {}
   : {
-      watch: { ignored: devWatchIgnored(__dirname) },
+      watch: { ignored: devWatchIgnored(import.meta.dirname) },
       warmup: { clientFiles: ["./src/main.tsx"] },
     };
 
@@ -74,7 +74,7 @@ const isolation = {
 
 const pathShim = process.env.VITEST
   ? []
-  : [{ find: /^path$/, replacement: resolve(__dirname, "scripts/shims/path.ts") }];
+  : [{ find: /^path$/, replacement: resolve(import.meta.dirname, "scripts/shims/path.ts") }];
 
 export default defineConfig(() => ({
   envPrefix: ["VITE_", "TAURI_ENV_"],
@@ -82,18 +82,18 @@ export default defineConfig(() => ({
     react(),
     tailwindcss(),
     builtInPluginsDevServe(),
-    startupScreenPlugin({ root: __dirname }),
+    startupScreenPlugin({ root: import.meta.dirname }),
   ],
   resolve: {
     alias: [
-      { find: "@", replacement: resolve(__dirname, "src") },
+      { find: "@", replacement: resolve(import.meta.dirname, "src") },
       {
         find: /^moonshine-wasm$/,
-        replacement: resolve(__dirname, "vendor/moonshine/wasm/dist/index.js"),
+        replacement: resolve(import.meta.dirname, "vendor/moonshine/wasm/dist/index.js"),
       },
       {
         find: /^moonshine-wasm\/(.*)$/,
-        replacement: resolve(__dirname, "vendor/moonshine/wasm/dist/$1"),
+        replacement: resolve(import.meta.dirname, "vendor/moonshine/wasm/dist/$1"),
       },
       ...pathShim,
     ],
@@ -106,7 +106,7 @@ export default defineConfig(() => ({
     format: "es" as const,
   },
   define: {
-    __APP_VERSION__: JSON.stringify(`v${version}`),
+    __APP_VERSION__: JSON.stringify(`v${packageJson.version}`),
   },
   test: {
     globalSetup: ["./src/test/support/frame-bundle-setup.ts"],

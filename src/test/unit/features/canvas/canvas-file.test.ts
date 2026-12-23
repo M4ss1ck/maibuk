@@ -329,14 +329,13 @@ describe("canvas file", () => {
     expect(() => serializeCanvasFile("T", doc)).toThrow();
   });
 
-  it.each([
-    "nodes",
-    "edges",
-    "strokes",
-  ])("throws instead of exporting an empty file when stored %s is not a list", (key) => {
-    const doc = { schemaVersion: 7, nodes: [], edges: [], strokes: [], [key]: "x" };
-    expect(() => serializeCanvasFile("T", doc)).toThrow();
-  });
+  it.each(["nodes", "edges", "strokes"])(
+    "throws instead of exporting an empty file when stored %s is not a list",
+    (key) => {
+      const doc = { schemaVersion: 7, nodes: [], edges: [], strokes: [], [key]: "x" };
+      expect(() => serializeCanvasFile("T", doc)).toThrow();
+    }
+  );
 
   it.each([
     ["not a record", "x"],

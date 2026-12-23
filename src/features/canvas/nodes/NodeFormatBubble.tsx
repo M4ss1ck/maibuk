@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useStore } from "@xyflow/react";
+import { useViewportStore } from "@xyflow/react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
@@ -45,7 +45,7 @@ export function NodeFormatBubble({
     },
     [bubbleRef]
   );
-  const [translateX, translateY, zoom] = useStore((flowState) => flowState.transform);
+  const [translateX, translateY, zoom] = useViewportStore((flowState) => flowState.transform);
   const notes = useNoteStore((state) => state.notes);
   const books = useBookStore((state) => state.books);
   const loadBooks = useBookStore((state) => state.loadBooks);

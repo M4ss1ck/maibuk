@@ -240,7 +240,7 @@ export function createPdf(deps: FramePdfDeps): FramePdfEngine {
       pdfWorker = new pdfjs.PDFWorker({ port: pdfPort });
       deps.setZoomSetting(savedZoom(saved, deps.settings().pdfFit));
       const size = deps.fileSize();
-      const initialLength = Math.min(size > 0 ? size : 0, INITIAL_CHUNK_BYTES);
+      const initialLength = Math.min(Math.max(size, 0), INITIAL_CHUNK_BYTES);
       const initial = await withPdfLoadTimeout(deps.requestBytes(0, initialLength));
       const rangeTransport = new pdfjs.PDFDataRangeTransport(size, initial);
       transport = rangeTransport;

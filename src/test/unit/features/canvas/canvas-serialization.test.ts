@@ -592,27 +592,22 @@ describe("canvas widget nodes (schema v6)", () => {
     if (result.ok) expect(result.doc.nodes.map((node) => node.id)).toEqual(["kept"]);
   });
 
-  it.each([
-    undefined,
-    null,
-    7,
-    ["<p>x</p>"],
-  ])("defaults a non-string html (%s) to an empty string", (html) => {
-    expect(parseWidgetNode({ ...widgetNode, html })).toMatchObject({ html: "" });
-  });
+  it.each([undefined, null, 7, ["<p>x</p>"]])(
+    "defaults a non-string html (%s) to an empty string",
+    (html) => {
+      expect(parseWidgetNode({ ...widgetNode, html })).toMatchObject({ html: "" });
+    }
+  );
 
-  it.each([
-    undefined,
-    null,
-    "320",
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-  ])("defaults a non-finite size (%s) to 320x240", (size) => {
-    expect(parseWidgetNode({ ...widgetNode, width: size, height: size })).toMatchObject({
-      width: 320,
-      height: 240,
-    });
-  });
+  it.each([undefined, null, "320", Number.NaN, Number.POSITIVE_INFINITY])(
+    "defaults a non-finite size (%s) to 320x240",
+    (size) => {
+      expect(parseWidgetNode({ ...widgetNode, width: size, height: size })).toMatchObject({
+        width: 320,
+        height: 240,
+      });
+    }
+  );
 
   it("clamps finite sizes to the default fit limits", () => {
     expect(
@@ -629,28 +624,21 @@ describe("canvas widget nodes (schema v6)", () => {
     });
   });
 
-  it.each([
-    true,
-    false,
-    1,
-    "true",
-    undefined,
-    null,
-  ])("sets live only for a literal true (%s)", (live) => {
-    expect(parseWidgetNode({ ...widgetNode, live })).toMatchObject({ live: live === true });
-  });
+  it.each([true, false, 1, "true", undefined, null])(
+    "sets live only for a literal true (%s)",
+    (live) => {
+      expect(parseWidgetNode({ ...widgetNode, live })).toMatchObject({ live: live === true });
+    }
+  );
 
-  it.each([
-    undefined,
-    null,
-    true,
-    "all",
-    1,
-  ])("defaults non-object permissions (%s) to all false", (permissions) => {
-    expect(parseWidgetNode({ ...widgetNode, permissions })).toMatchObject({
-      permissions: noPermissions,
-    });
-  });
+  it.each([undefined, null, true, "all", 1])(
+    "defaults non-object permissions (%s) to all false",
+    (permissions) => {
+      expect(parseWidgetNode({ ...widgetNode, permissions })).toMatchObject({
+        permissions: noPermissions,
+      });
+    }
+  );
 
   it("keeps only permission flags that are literally true", () => {
     expect(
@@ -703,14 +691,12 @@ describe("canvas widget nodes (schema v6)", () => {
     ).toMatchObject({ storage: { keep: "yes" } });
   });
 
-  it.each([
-    undefined,
-    null,
-    "remember",
-    42,
-  ])("defaults non-object storage (%s) to empty", (storage) => {
-    expect(parseWidgetNode({ ...widgetNode, storage })).toMatchObject({ storage: {} });
-  });
+  it.each([undefined, null, "remember", 42])(
+    "defaults non-object storage (%s) to empty",
+    (storage) => {
+      expect(parseWidgetNode({ ...widgetNode, storage })).toMatchObject({ storage: {} });
+    }
+  );
 
   it("drops a storage bag whose JSON is larger than 64 KiB", () => {
     expect(parseWidgetNode({ ...widgetNode, storage: { big: "x".repeat(70_000) } })).toMatchObject({

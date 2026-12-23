@@ -64,10 +64,7 @@ export const EDITOR_CONTENT_WIDTH_FULL = 100000;
 export const DEFAULT_EDITOR_CONTENT_WIDTH = 720;
 
 export type EditorContentWidthPresetLabelKey =
-  | "editor.widthNarrow"
-  | "editor.widthComfortable"
-  | "editor.widthWide"
-  | "editor.widthFull";
+  "editor.widthNarrow" | "editor.widthComfortable" | "editor.widthWide" | "editor.widthFull";
 
 export interface EditorContentWidthPreset {
   labelKey: EditorContentWidthPresetLabelKey;
@@ -113,11 +110,7 @@ export function getDefaultBackupRetention(isWeb: boolean): number {
 export type PasteCleanupPreset = "keepAll" | "matchBook" | "plainText" | "custom";
 
 export type PasteStructuralOptionKey =
-  | "demoteHeadings"
-  | "stripLinks"
-  | "flattenLists"
-  | "removeImages"
-  | "unwrapFormattingTags";
+  "demoteHeadings" | "stripLinks" | "flattenLists" | "removeImages" | "unwrapFormattingTags";
 
 export interface PasteCleanupOptions {
   demoteHeadings: boolean;

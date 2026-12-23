@@ -116,14 +116,7 @@ export type CanvasNode =
   | LabelCanvasNode;
 
 export type CanvasToolMode =
-  | "select"
-  | "pen"
-  | "eraser"
-  | "textBox"
-  | "label"
-  | "reference"
-  | "image"
-  | "widget";
+  "select" | "pen" | "eraser" | "textBox" | "label" | "reference" | "image" | "widget";
 
 export function isPlacementTool(mode: CanvasToolMode): boolean {
   return (

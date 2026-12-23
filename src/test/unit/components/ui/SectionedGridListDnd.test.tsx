@@ -52,30 +52,31 @@ describe("SectionedDropTargetDelegate", () => {
     [200, { type: "item", key: "d", dropPosition: "after" }],
   ];
 
-  it.each(
-    probes
-  )("resolves the same drop target at y=%i whatever order the rows are in the DOM", (y, expected) => {
-    const inOrder = buildGrid(["a", "b", "c", "d"], tops);
-    const inOrderRef = createRef<HTMLElement>();
-    (inOrderRef as { current: HTMLElement | null }).current = inOrder;
-    const shuffled = buildGrid(["c", "a", "d", "b"], tops);
-    const shuffledRef = createRef<HTMLElement>();
-    (shuffledRef as { current: HTMLElement | null }).current = shuffled;
+  it.each(probes)(
+    "resolves the same drop target at y=%i whatever order the rows are in the DOM",
+    (y, expected) => {
+      const inOrder = buildGrid(["a", "b", "c", "d"], tops);
+      const inOrderRef = createRef<HTMLElement>();
+      (inOrderRef as { current: HTMLElement | null }).current = inOrder;
+      const shuffled = buildGrid(["c", "a", "d", "b"], tops);
+      const shuffledRef = createRef<HTMLElement>();
+      (shuffledRef as { current: HTMLElement | null }).current = shuffled;
 
-    const expectedTarget = new SectionedDropTargetDelegate(inOrderRef).getDropTargetFromPoint(
-      0,
-      y,
-      anyValid
-    );
-    const actual = new SectionedDropTargetDelegate(shuffledRef).getDropTargetFromPoint(
-      0,
-      y,
-      anyValid
-    );
+      const expectedTarget = new SectionedDropTargetDelegate(inOrderRef).getDropTargetFromPoint(
+        0,
+        y,
+        anyValid
+      );
+      const actual = new SectionedDropTargetDelegate(shuffledRef).getDropTargetFromPoint(
+        0,
+        y,
+        anyValid
+      );
 
-    expect(expectedTarget).toEqual(expected);
-    expect(actual).toEqual(expectedTarget);
-    document.body.innerHTML = "";
-    vi.restoreAllMocks();
-  });
+      expect(expectedTarget).toEqual(expected);
+      expect(actual).toEqual(expectedTarget);
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+    }
+  );
 });

@@ -59,19 +59,20 @@ describe("command registry", () => {
     expect(typeof lookup(es, labelKey)).toBe("string");
   });
 
-  it.each(
-    COMMAND_IDS
-  )("%s names a Context its prefix agrees with, except Focus (global) and Dictation (global or editor)", (id) => {
-    const definition: CommandDef = COMMANDS[id];
-    const prefix = id.split(".")[0];
-    expect(definition.contexts.length).toBeGreaterThan(0);
-    if (prefix === "common") expect(definition.contexts.length).toBeGreaterThan(1);
-    else if (prefix === "tutorial") expect(definition.contexts).toEqual(["global"]);
-    else if (prefix === "focus") expect(definition.contexts).toEqual(["global"]);
-    else if (prefix === "dictation") {
-      for (const context of definition.contexts) expect(["global", "editor"]).toContain(context);
-    } else expect(definition.contexts).toEqual([prefix]);
-  });
+  it.each(COMMAND_IDS)(
+    "%s names a Context its prefix agrees with, except Focus (global) and Dictation (global or editor)",
+    (id) => {
+      const definition: CommandDef = COMMANDS[id];
+      const prefix = id.split(".")[0];
+      expect(definition.contexts.length).toBeGreaterThan(0);
+      if (prefix === "common") expect(definition.contexts.length).toBeGreaterThan(1);
+      else if (prefix === "tutorial") expect(definition.contexts).toEqual(["global"]);
+      else if (prefix === "focus") expect(definition.contexts).toEqual(["global"]);
+      else if (prefix === "dictation") {
+        for (const context of definition.contexts) expect(["global", "editor"]).toContain(context);
+      } else expect(definition.contexts).toEqual([prefix]);
+    }
+  );
 
   it.each(COMMAND_IDS)("%s writes every Shortcut in canonical form", (id) => {
     const definition: CommandDef = COMMANDS[id];

@@ -31,4 +31,21 @@ describe("useSymbolsStore recents", () => {
     useSymbolsStore.getState().addRecentGlyph("—");
     expect(localStorage.getItem("maibuk-symbols")).toContain("—");
   });
+
+  it("converts recent symbols saved with a redundant emoji variation selector, without duplicates", async () => {
+    localStorage.setItem(
+      "maibuk-symbols",
+      JSON.stringify({
+        state: { recentGlyphs: ["\u{1F44D}\uFE0F", "\u231A\uFE0F", "\u2763\uFE0F", "\u231A", "—"] },
+        version: 0,
+      })
+    );
+    await useSymbolsStore.persist.rehydrate();
+    expect(useSymbolsStore.getState().recentGlyphs).toEqual([
+      "\u{1F44D}",
+      "\u231A",
+      "\u2763\uFE0F",
+      "—",
+    ]);
+  });
 });

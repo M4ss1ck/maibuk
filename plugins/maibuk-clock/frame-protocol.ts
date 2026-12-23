@@ -33,9 +33,7 @@ export interface FrameStateMessage {
 }
 
 export type WorkerToFrameMessage =
-  | FrameLabelsMessage
-  | FrameStateMessage
-  | { kind: "pomodoro.openSettings" };
+  FrameLabelsMessage | FrameStateMessage | { kind: "pomodoro.openSettings" };
 
 export type FrameToWorkerMessage =
   | { kind: "timer.start" }

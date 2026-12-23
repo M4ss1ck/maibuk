@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { HistoryMenuButton } from "@/components/versions/HistoryMenuButton";
@@ -103,7 +103,8 @@ describe("HistoryMenuButton", () => {
     renderButton();
 
     const trigger = screen.getByRole("button", { name: "More version actions" });
-    await user.click(trigger);
+    act(() => trigger.focus());
+    await user.keyboard("{Enter}");
     const saveItem = await screen.findByRole("menuitem", { name: /Save version/ });
     await waitFor(() => expect(saveItem).toHaveFocus());
 

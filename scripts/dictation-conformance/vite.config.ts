@@ -9,14 +9,14 @@ export default defineConfig((env) => {
     "Cross-Origin-Embedder-Policy": "credentialless",
   };
   return mergeConfig(baseConfig, {
-    root: __dirname,
+    root: import.meta.dirname,
     publicDir: false,
     server: { port: 5197, strictPort: true, headers: isolation },
     preview: { port: 5197, strictPort: true, headers: isolation },
     build: {
-      outDir: resolve(__dirname, "../../vendor/moonshine/conformance/harness-dist"),
+      outDir: resolve(import.meta.dirname, "../../vendor/moonshine/conformance/harness-dist"),
       emptyOutDir: true,
-      rollupOptions: { input: resolve(__dirname, "harness.html") },
+      rolldownOptions: { input: resolve(import.meta.dirname, "harness.html") },
     },
   });
 });

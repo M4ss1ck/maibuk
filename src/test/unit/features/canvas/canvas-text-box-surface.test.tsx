@@ -29,11 +29,14 @@ vi.mock("@xyflow/react", () => ({
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
   NodeResizeControl: () => null,
   ResizeControlVariant: { Line: "line", Handle: "handle" },
-  useStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
+  useViewportStore: (selector: (state: { transform: [number, number, number] }) => unknown) =>
     selector({ transform: [0, 0, 1] }),
-  useStoreApi: () => ({
-    getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
-  }),
+  useReactFlowStoreApi: () => {
+    const store = {
+      getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+    };
+    return { viewportStore: store, nodesStore: store };
+  },
 }));
 
 vi.mock("../../../../features/canvas/nodes/NodeFormatBubble", () => ({
@@ -280,14 +283,13 @@ describe("a Text Box's shared editor surface", () => {
     expect(useSearchSwitchesStore.getState().matchCase).toBe(true);
   });
 
-  it.each([
-    "editor.exportPdf",
-    "editor.viewHtml",
-    "editor.toolbarSettings",
-  ] as const)("reports %s as unavailable in a Text Box", async (id) => {
-    const { container } = renderNode();
-    await findEditor(container);
+  it.each(["editor.exportPdf", "editor.viewHtml", "editor.toolbarSettings"] as const)(
+    "reports %s as unavailable in a Text Box",
+    async (id) => {
+      const { container } = renderNode();
+      await findEditor(container);
 
-    expect(await runCommand(id, { source: "palette" })).toBe("unavailable");
-  });
+      expect(await runCommand(id, { source: "palette" })).toBe("unavailable");
+    }
+  );
 });

@@ -160,7 +160,7 @@ describe("QuickNoteEditor", () => {
       const editor = await typeInto("es", "Vienes?");
 
       useSettingsStore.setState({ editorOpeningMarks: true });
-      await userEvent.setup().type(editor, " Qué tal!");
+      await userEvent.setup().type(editor, " Qué tal!", { skipClick: true });
 
       expect(editor).toHaveTextContent("Vienes? ¡Qué tal!");
     });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { Editor } from "@tiptap/core";
@@ -47,11 +47,12 @@ function entry(index: number): SymbolEntry {
   };
 }
 
-function renderEditor(items: SymbolEntry[]) {
+function renderEditor(source: SymbolEntry[] | (() => SymbolEntry[] | Promise<SymbolEntry[]>)) {
+  const items = typeof source === "function" ? source : () => source;
   const extensions = createRichTextExtensions().map((extension) =>
     extension.name === "symbolAutocomplete"
       ? SymbolAutocomplete.configure({
-          items: ({ query }) => (query ? items : []),
+          items: ({ query }) => (query ? items() : []),
           render: createSymbolSuggestionRenderer(),
         })
       : extension
@@ -113,6 +114,38 @@ describe("SymbolAutocomplete", () => {
 
     expect(editor.getText()).toBe(items[1].glyph);
     expect(screen.queryByRole("listbox", { name: "Symbols" })).not.toBeInTheDocument();
+  });
+
+  it("shows no list until the first results arrive, and keeps the last results while the next load", async () => {
+    const user = userEvent.setup();
+    const pending: Array<(items: SymbolEntry[]) => void> = [];
+    const editor = renderEditor(() => new Promise((resolve) => pending.push(resolve)));
+    const settle = (items: SymbolEntry[]) => act(async () => pending.at(-1)?.(items));
+
+    await user.click(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), ":s");
+    expect(pending).not.toHaveLength(0);
+    expect(screen.queryByRole("listbox", { name: "Symbols" })).not.toBeInTheDocument();
+
+    await settle([entry(0), entry(1)]);
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+
+    await user.keyboard("m");
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(screen.queryByText("No symbols found")).not.toBeInTheDocument();
+
+    await user.keyboard("{Enter}");
+    expect(editor.getText()).toBe(entry(0).glyph);
+  });
+
+  it("says there are no symbols once a search comes back empty", async () => {
+    const user = userEvent.setup();
+    renderEditor(() => []);
+
+    await user.click(screen.getByRole("textbox"));
+    await user.type(screen.getByRole("textbox"), ":zzz");
+
+    await screen.findByText("No symbols found");
   });
 
   it("selects the first result with Tab", async () => {

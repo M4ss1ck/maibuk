@@ -126,12 +126,15 @@ vi.mock("@xyflow/react", async (importOriginal) => ({
     setViewport: vi.fn(),
   }),
   useViewport: () => ({ x: 0, y: 0, zoom: 1 }),
-  useStore: (selector: (state: Record<string, unknown>) => unknown) =>
+  useViewportStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({ transform: [0, 0, 0.1 + 0.9], width: 800, height: 600 }),
-  useStoreApi: () => ({
-    getState: () => ({ transform: [0, 0, 1], width: 800, height: 600 }),
-    subscribe: () => () => {},
-  }),
+  useReactFlowStoreApi: () => {
+    const store = {
+      getState: () => ({ transform: [0, 0, 1], width: 800, height: 600 }),
+      subscribe: () => () => {},
+    };
+    return { viewportStore: store, nodesStore: store };
+  },
   ViewportPortal: ({ children }: { children: React.ReactNode }) => children,
 }));
 

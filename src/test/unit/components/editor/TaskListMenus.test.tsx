@@ -192,7 +192,7 @@ describe("the editor's menu", () => {
   it("anchors at the pointer low on the screen, leaving the flip to the popover", async () => {
     const editor = await renderEditor(`<p>plain</p>`, menu);
     const pos = textPos(editor, "plain");
-    editor.view.posAtCoords = vi.fn(() => ({ pos, inside: pos }));
+    editor.view.posAtCoords = vi.fn(() => ({ pos, inside: pos, affinity: 0 as const }));
     const clientY = window.innerHeight - 10;
 
     fireEvent.contextMenu(editor.view.dom, { clientX: 40, clientY });
@@ -221,7 +221,7 @@ describe("the editor's menu", () => {
     );
     editor.commands.setTextSelection(textPos(editor, "away"));
     const pos = textPos(editor, "c");
-    editor.view.posAtCoords = vi.fn(() => ({ pos, inside: pos }));
+    editor.view.posAtCoords = vi.fn(() => ({ pos, inside: pos, affinity: 0 as const }));
 
     await user.pointer({ keys: "[MouseRight]", target: editor.view.dom });
     await user.click(await screen.findByRole("menuitem", { name: "editor.moveCheckedToBottom" }));

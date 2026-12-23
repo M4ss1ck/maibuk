@@ -67,7 +67,7 @@ export function PassphraseDialog({ isOpen, onClose, onSuccess }: PassphraseDialo
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!passphrase || isConfirmed) return;
 

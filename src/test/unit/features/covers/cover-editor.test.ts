@@ -272,22 +272,21 @@ describe("moveBy", () => {
     }
   });
 
-  it.each([
-    "rectangle",
-    "ellipse",
-    "polygon",
-  ] as const)("moves a %s's handle box with its outline", (kind) => {
-    const editor = createCoverEditor(sceneOf(shaped({ kind })));
-    editor.dispatch({ type: "moveBy", id: "shape-line", dx: 15, dy: -25 });
-    const layer = editor.scene.layers[0] as CoverLine;
-    expect(layer.shape).toMatchObject({ kind, cx: 315, cy: 375 });
-    const outline = shapeOutline(layer.shape!);
-    expect(layer.points).toHaveLength(outline.points.length);
-    outline.points.forEach(([x, y], index) => {
-      expect(layer.points[index][0]).toBeCloseTo(x, 6);
-      expect(layer.points[index][1]).toBeCloseTo(y, 6);
-    });
-  });
+  it.each(["rectangle", "ellipse", "polygon"] as const)(
+    "moves a %s's handle box with its outline",
+    (kind) => {
+      const editor = createCoverEditor(sceneOf(shaped({ kind })));
+      editor.dispatch({ type: "moveBy", id: "shape-line", dx: 15, dy: -25 });
+      const layer = editor.scene.layers[0] as CoverLine;
+      expect(layer.shape).toMatchObject({ kind, cx: 315, cy: 375 });
+      const outline = shapeOutline(layer.shape!);
+      expect(layer.points).toHaveLength(outline.points.length);
+      outline.points.forEach(([x, y], index) => {
+        expect(layer.points[index][0]).toBeCloseTo(x, 6);
+        expect(layer.points[index][1]).toBeCloseTo(y, 6);
+      });
+    }
+  );
 });
 
 describe("setBox", () => {

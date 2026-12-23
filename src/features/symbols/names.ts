@@ -89,3 +89,7 @@ export function rangeCharName(cp: number, prefix: string): string {
   if (prefix === "HANGUL") return hangulSyllableName(cp);
   return `${prefix}-${cp.toString(16).toUpperCase().padStart(4, "0")}`;
 }
+
+export function withoutRedundantEmojiSelector(glyph: string): string {
+  return glyph.replace(/(\p{Emoji_Presentation})\uFE0F/gu, "$1");
+}

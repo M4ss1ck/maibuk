@@ -31,7 +31,10 @@ const { flowState } = vi.hoisted(() => ({
 }));
 
 vi.mock("@xyflow/react", () => ({
-  useStoreApi: () => ({ getState: () => flowState }),
+  useReactFlowStoreApi: () => {
+    const store = { getState: () => flowState };
+    return { viewportStore: store, nodesStore: store };
+  },
 }));
 
 const box = (x: number, y: number, width: number, height: number): SnapBox => ({

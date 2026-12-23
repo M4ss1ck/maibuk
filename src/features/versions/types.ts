@@ -1,10 +1,5 @@
 export type VersionTrigger =
-  | "manual"
-  | "auto-idle"
-  | "close"
-  | "pre-sync"
-  | "pre-restore"
-  | "plugin";
+  "manual" | "auto-idle" | "close" | "pre-sync" | "pre-restore" | "plugin";
 
 export interface BookVersion {
   id: string;

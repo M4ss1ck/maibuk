@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { pressUntilFocused, tabTo } from "./keyboard";
 import { type LibrarySeed, prepareDevice, seedSettings } from "./storage";
-import { expect, makeHermetic, test as base } from "./test";
+import { expect, launchOnFreshProfile, makeHermetic, test as base } from "./test";
 
 export interface SyncAccount {
   email: string;
@@ -108,6 +108,8 @@ export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
   openDevice: async (
     {
       browser,
+      browserName,
+      persistentContext,
       autoSync,
       baseURL,
       viewport,
@@ -120,9 +122,9 @@ export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
     },
     use
   ) => {
-    const contexts: BrowserContext[] = [];
+    const closers: (() => Promise<void>)[] = [];
     await use(async ({ library = "empty" } = {}) => {
-      const context = await browser.newContext({
+      const options = {
         baseURL,
         viewport,
         locale,
@@ -131,15 +133,22 @@ export const test = base.extend<SyncFixtures, SyncWorkerFixtures>({
         deviceScaleFactor,
         isMobile,
         hasTouch,
-      });
-      contexts.push(context);
+      };
+      const device =
+        persistentContext && browserName === "webkit"
+          ? await launchOnFreshProfile(browser.browserType(), options)
+          : await browser
+              .newContext(options)
+              .then((context) => ({ context, close: () => context.close() }));
+      closers.push(device.close);
+      const { context } = device;
       await makeHermetic(context);
       const page = await context.newPage();
       await prepareDevice(page, { library, tutorial: "dismissed" });
       await seedSettings(page, { autoSync }, { once: true });
       return page;
     });
-    for (const context of contexts) await context.close();
+    for (const close of closers) await close();
   },
 });
 

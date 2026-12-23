@@ -33,7 +33,7 @@ run leaves the working tree unchanged.
 | -------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | pdf.js   | 6.5.438 (`pdfjs-dist`)                 | https://www.npmjs.com/package/pdfjs-dist/v/6.5.438 (https://github.com/mozilla/pdf.js)                     | Apache-2.0, `pdfjs/LICENSE`          | `pdfjs/pdf.worker.min.mjs` (package `build/pdf.worker.min.mjs`), `pdfjs/pdf.min.mjs` (package `build/pdf.min.mjs`), `pdfjs/pdf_viewer.css.txt` (package `web/pdf_viewer.css`), `pdfjs/LICENSE`        |
 | foliate-js | commit `78914aef4466eb960965702401634c2cb348e9b1` | https://github.com/johnfactotum/foliate-js/tree/78914aef4466eb960965702401634c2cb348e9b1 | MIT, `foliate/LICENSE`               | `foliate/epub.js`, `foliate/mobi.js`, `foliate/fb2.js`, `foliate/comic-book.js`, `foliate/epubcfi.js`, `foliate/search.js`, `foliate/LICENSE`, `foliate/bundle.ts`, `foliate/foliate-parsers.min.mjs` |
-| core-js  | 3.51.0 (`core-js`, a devDependency)   | https://www.npmjs.com/package/core-js/v/3.51.0 (https://github.com/zloirock/core-js)                       | MIT, `pdfjs/core-js.LICENSE`         | `pdfjs/polyfills.ts` (generated entry), `pdfjs/polyfills.min.js` (its bundle)                                                                                                                       |
+| core-js  | 3.52.0 (`core-js`, a devDependency)   | https://www.npmjs.com/package/core-js/v/3.52.0 (https://github.com/zloirock/core-js)                       | MIT, `pdfjs/core-js.LICENSE`         | `pdfjs/polyfills.ts` (generated entry), `pdfjs/polyfills.min.js` (its bundle)                                                                                                                       |
 
 `pdfjs/pdf_viewer.css.txt` is pdf.js's `web/pdf_viewer.css` under a `.txt`
 extension, so Vite hands the Plugin the file's bytes as a `?raw` string instead
@@ -72,8 +72,13 @@ update that starts calling another listed API cannot land without its polyfill.
 An API missing from the table is not caught: on a pdf.js update, read its
 release notes against the table.
 
-fflate and DOMPurify, which the reading surface also uses, are ordinary Maibuk
-dependencies and are imported normally, not vendored here.
+`dompurify/` holds `purify.es.mjs`, `LICENSE`, and `LICENSE-MPL` from
+`dompurify@3.5.2`, unmodified. `purifySource` in `../loaders.ts` sends the file's
+text to the Frame, which cannot import Maibuk's copy. When Maibuk's own
+DOMPurify is upgraded, copy the three files from `node_modules/dompurify` again.
+
+fflate, which the reading surface also uses, is an ordinary Maibuk dependency
+and is imported normally, not vendored here.
 
 ## Threading spike
 

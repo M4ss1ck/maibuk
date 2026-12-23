@@ -25,16 +25,14 @@ function ids(results: BookRow[]): string[] {
 }
 
 describe("compareValues", () => {
-  it.each([
-    "number",
-    "bytes",
-    "duration",
-    "progress",
-  ] as const)("compares %s values numerically", (kind) => {
-    expect(compareValues(2, 10, kind, "en")).toBeLessThan(0);
-    expect(compareValues(10, 2, kind, "en")).toBeGreaterThan(0);
-    expect(compareValues(3, 3, kind, "en")).toBe(0);
-  });
+  it.each(["number", "bytes", "duration", "progress"] as const)(
+    "compares %s values numerically",
+    (kind) => {
+      expect(compareValues(2, 10, kind, "en")).toBeLessThan(0);
+      expect(compareValues(10, 2, kind, "en")).toBeGreaterThan(0);
+      expect(compareValues(3, 3, kind, "en")).toBe(0);
+    }
+  );
 
   it("compares text with a numeric collator", () => {
     expect(compareValues("item 2", "item 10", "text", "en")).toBeLessThan(0);
@@ -48,15 +46,14 @@ describe("compareValues", () => {
     expect(compareValues("n", "o", "text", "es")).toBeLessThan(0);
   });
 
-  it.each([
-    "date",
-    "datetime",
-    "relative-time",
-  ] as const)("compares %s values as epoch milliseconds from numbers and ISO strings", (kind) => {
-    expect(compareValues("1970-01-01T00:00:00.000Z", 86_400_000, kind, "en")).toBeLessThan(0);
-    expect(compareValues(86_400_000, "1970-01-01T00:00:00.000Z", kind, "en")).toBeGreaterThan(0);
-    expect(compareValues(0, "1970-01-01T00:00:00.000Z", kind, "en")).toBe(0);
-  });
+  it.each(["date", "datetime", "relative-time"] as const)(
+    "compares %s values as epoch milliseconds from numbers and ISO strings",
+    (kind) => {
+      expect(compareValues("1970-01-01T00:00:00.000Z", 86_400_000, kind, "en")).toBeLessThan(0);
+      expect(compareValues(86_400_000, "1970-01-01T00:00:00.000Z", kind, "en")).toBeGreaterThan(0);
+      expect(compareValues(0, "1970-01-01T00:00:00.000Z", kind, "en")).toBe(0);
+    }
+  );
 
   it("sorts false before true", () => {
     expect(compareValues(false, true, "boolean", "en")).toBeLessThan(0);

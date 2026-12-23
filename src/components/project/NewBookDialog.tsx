@@ -23,7 +23,7 @@ export function NewBookDialog({ isOpen, onClose, onSuccess }: NewBookDialogProps
 
   const createBook = useBookStore((state) => state.createBook);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
 
     const newErrors: typeof errors = {};

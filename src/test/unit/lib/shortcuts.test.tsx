@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import { useState } from "react";
 import { render, renderHook, act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -542,6 +543,7 @@ describe("useShortcuts resolves keys from the registry and Custom Shortcuts", ()
     const onTrigger = vi.fn();
     renderHook(() => useShortcuts([{ id: "global.showHelp", onTrigger }]));
 
+    // deprecated-api: the code under test reads keyCode, so the event must carry it.
     press({ key: "?", keyCode: 229 });
     press({ key: "?", isComposing: true });
     expect(onTrigger).not.toHaveBeenCalled();

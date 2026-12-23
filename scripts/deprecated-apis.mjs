@@ -99,12 +99,12 @@ export function deprecationProblems({ root, files, diagnostics, readSource }) {
 
 async function main() {
   const root = resolve(fileURLToPath(import.meta.url), "../..");
-  const { API } = await import("typescript/unstable/sync");
+  const { API } = await import("typescript/sync");
   const api = new API({ cwd: root });
   const diagnostics = [];
   const files = new Set();
   try {
-    const snapshot = api.updateSnapshot({
+    const snapshot = api.createSnapshot({
       openProjects: PROJECTS.map((project) => resolve(root, project)),
     });
     const programs = [...snapshot.getProjects()].map((project) => project.program);

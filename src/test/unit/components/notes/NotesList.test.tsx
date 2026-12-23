@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import {
   act,
   createEvent,
@@ -259,19 +260,19 @@ describe("NotesList", () => {
       expect(onSelectNote).not.toHaveBeenCalled();
     });
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the row's Edit button renames, never opens the Note", async (key) => {
-      const user = userEvent.setup();
-      const { props, row } = renderActionList();
-      await arrowToButton(user, row, "common.edit");
-      await user.keyboard(key);
-      await waitFor(() =>
-        expect(screen.getByRole("textbox", { name: "common.rename" })).toHaveFocus()
-      );
-      expect(props.onSelectNote).not.toHaveBeenCalled();
-    });
+    it.each(["{Enter}", " "])(
+      "%s on the row's Edit button renames, never opens the Note",
+      async (key) => {
+        const user = userEvent.setup();
+        const { props, row } = renderActionList();
+        await arrowToButton(user, row, "common.edit");
+        await user.keyboard(key);
+        await waitFor(() =>
+          expect(screen.getByRole("textbox", { name: "common.rename" })).toHaveFocus()
+        );
+        expect(props.onSelectNote).not.toHaveBeenCalled();
+      }
+    );
 
     it("makes no row draggable while a Note title is being renamed, and restores it after", async () => {
       const user = userEvent.setup();
@@ -315,42 +316,42 @@ describe("NotesList", () => {
       expect(props.onRenameNote).toHaveBeenCalledWith(expect.anything(), "Two words");
     });
 
-    it.each([
-      "{Enter}",
-      "{Escape}",
-    ])("%s in the rename field hands focus back to the row", async (key) => {
-      const user = userEvent.setup();
-      const { row } = renderActionList();
-      await arrowToButton(user, row, "common.edit");
-      await user.keyboard("{Enter}");
-      await waitFor(() => expect(screen.getByDisplayValue("Alpha")).toHaveFocus());
-      await user.keyboard(key);
-      await waitFor(() => expect(row).toHaveFocus());
-    });
+    it.each(["{Enter}", "{Escape}"])(
+      "%s in the rename field hands focus back to the row",
+      async (key) => {
+        const user = userEvent.setup();
+        const { row } = renderActionList();
+        await arrowToButton(user, row, "common.edit");
+        await user.keyboard("{Enter}");
+        await waitFor(() => expect(screen.getByDisplayValue("Alpha")).toHaveFocus());
+        await user.keyboard(key);
+        await waitFor(() => expect(row).toHaveFocus());
+      }
+    );
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the row's Duplicate button duplicates, never opens the Note", async (key) => {
-      const user = userEvent.setup();
-      const { props, row } = renderActionList();
-      await arrowToButton(user, row, "notes.duplicate");
-      await user.keyboard(key);
-      expect(props.onDuplicateNote).toHaveBeenCalledTimes(1);
-      expect(props.onSelectNote).not.toHaveBeenCalled();
-    });
+    it.each(["{Enter}", " "])(
+      "%s on the row's Duplicate button duplicates, never opens the Note",
+      async (key) => {
+        const user = userEvent.setup();
+        const { props, row } = renderActionList();
+        await arrowToButton(user, row, "notes.duplicate");
+        await user.keyboard(key);
+        expect(props.onDuplicateNote).toHaveBeenCalledTimes(1);
+        expect(props.onSelectNote).not.toHaveBeenCalled();
+      }
+    );
 
-    it.each([
-      "{Enter}",
-      " ",
-    ])("%s on the row's Delete button asks to delete, never opens the Note", async (key) => {
-      const user = userEvent.setup();
-      const { props, row } = renderActionList();
-      await arrowToButton(user, row, "common.delete");
-      await user.keyboard(key);
-      await screen.findByRole("dialog", { name: "notes.deleteConfirm" });
-      expect(props.onSelectNote).not.toHaveBeenCalled();
-    });
+    it.each(["{Enter}", " "])(
+      "%s on the row's Delete button asks to delete, never opens the Note",
+      async (key) => {
+        const user = userEvent.setup();
+        const { props, row } = renderActionList();
+        await arrowToButton(user, row, "common.delete");
+        await user.keyboard(key);
+        await screen.findByRole("dialog", { name: "notes.deleteConfirm" });
+        expect(props.onSelectNote).not.toHaveBeenCalled();
+      }
+    );
   });
 
   it("renders list and tree view toggle in the title bar", () => {
@@ -1240,7 +1241,7 @@ describe("NotesList reorder", () => {
       const touchDragFrom = (origin: Element) => {
         reachedRow.mockClear();
         fireEvent.pointerDown(origin, { pointerType: "touch" });
-        fireEvent.dragStart(row);
+        fireEvent.dragStart(row, { dataTransfer: createDataTransfer() });
         return reachedRow.mock.calls.length > 0;
       };
       const grip = handleOf("a").querySelector("svg")!;
@@ -1761,7 +1762,7 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     }
   });
 
-  it("with no Note selected, Tab reaches each book group's toggle and Add-note button", async () => {
+  it("with no Note selected, Tab enters the tree once and arrows reach each book group's toggle and Add-note button", async () => {
     const user = userEvent.setup();
     useSettingsStore.setState({ notesListView: "tree", notesTreeGroupMode: "book" });
     const books = [buildBook({ id: "book-a", title: "Novel" })];
@@ -1780,15 +1781,19 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     dateToggle.focus();
     await user.tab();
     expect(mountedTreeGroupHeaders()[0]).toHaveFocus();
-    await user.tab();
+    await user.keyboard("{ArrowRight}");
     expect(novelToggle).toHaveFocus();
-    await user.tab();
+    await user.keyboard("{ArrowRight}");
     expect(addNote).toHaveFocus();
 
-    await user.tab({ shift: true });
+    await user.keyboard("{ArrowLeft}");
     expect(novelToggle).toHaveFocus();
-    await user.tab({ shift: true });
+    await user.keyboard("{ArrowLeft}");
     expect(mountedTreeGroupHeaders()[0]).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("grid")).not.toContainElement(document.activeElement as HTMLElement);
+
+    mountedTreeGroupHeaders()[0].focus();
     await user.tab({ shift: true });
     expect(dateToggle).toHaveFocus();
 
@@ -1805,12 +1810,15 @@ describe("virtualized Notes tree (#562): small viewport", () => {
     await screen.findByText("Book note");
 
     dateToggle.focus();
-    let reachedUnfiled = false;
-    for (let press = 0; press < 12 && !reachedUnfiled; press += 1) {
-      await user.tab();
-      reachedUnfiled = document.activeElement === screen.getByRole("button", { name: "Unfiled" });
+    await user.tab();
+    const unfiledRow = () =>
+      screen.getByRole("button", { name: "Unfiled" }).closest('[role="row"]');
+    for (let press = 0; press < 12 && document.activeElement !== unfiledRow(); press += 1) {
+      await user.keyboard("{ArrowDown}");
     }
-    expect(reachedUnfiled).toBe(true);
+    expect(unfiledRow()).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Unfiled" })).toHaveFocus();
   });
 
   it("with a current Note, Tab lands on its row and arrows reach the group's toggle and Add note", async () => {

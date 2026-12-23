@@ -32,11 +32,14 @@ vi.mock("@xyflow/react", async (importOriginal) => {
       zoomOut: vi.fn(),
       fitView: vi.fn(),
     }),
-    useStore: (selector: (state: { transform: number[] }) => unknown) =>
+    useViewportStore: (selector: (state: { transform: number[] }) => unknown) =>
       selector({ transform: [0, 0, 1] }),
-    useStoreApi: () => ({
-      getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
-    }),
+    useReactFlowStoreApi: () => {
+      const store = {
+        getState: () => ({ transform: [0, 0, 1], width: 1000, height: 800, nodeLookup: new Map() }),
+      };
+      return { viewportStore: store, nodesStore: store };
+    },
   };
 });
 

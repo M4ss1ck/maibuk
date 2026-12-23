@@ -276,18 +276,6 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
       }
 
       switch (e.key) {
-        case "PageDown":
-          if (currentPage < totalPages) {
-            e.preventDefault();
-            goToPage(currentPage + 1);
-          }
-          break;
-        case "PageUp":
-          if (currentPage > 1) {
-            e.preventDefault();
-            goToPage(currentPage - 1);
-          }
-          break;
         case "r":
         case "R": {
           e.preventDefault();
@@ -327,11 +315,22 @@ export function VersionPanel({ isOpen, onClose, bookId, flushBeforeCompare }: Ve
     renamingId,
     confirmAction,
     startRename,
-    currentPage,
-    totalPages,
-    goToPage,
     cancelConfirm,
   ]);
+
+  useEffect(() => {
+    if (!isOpen || compare || previewSnapshot || renamingId) return;
+    const onPageKey = (e: KeyboardEvent) => {
+      const step = e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
+      const nextPage = currentPage + step;
+      if (step === 0 || nextPage < 1 || nextPage > totalPages) return;
+      e.preventDefault();
+      e.stopPropagation();
+      goToPage(nextPage);
+    };
+    document.addEventListener("keydown", onPageKey, true);
+    return () => document.removeEventListener("keydown", onPageKey, true);
+  }, [isOpen, compare, previewSnapshot, renamingId, currentPage, totalPages, goToPage]);
 
   useEffect(() => {
     if (!isOpen || compare || previewSnapshot) return;

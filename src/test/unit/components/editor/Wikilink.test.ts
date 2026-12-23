@@ -64,6 +64,9 @@ describe("picking a [[ suggestion", () => {
               onStart: (props: SuggestionProps) => {
                 picks.push(props.command as Pick);
               },
+              onUpdate: (props: SuggestionProps) => {
+                picks.push(props.command as Pick);
+              },
               onExit: (props: SuggestionProps) => {
                 exits.push(props.query);
               },

@@ -144,7 +144,7 @@ export function buildTopology(rings: readonly (readonly MapPoint[])[]): Topology
   const addArc = (points: MapPoint[]): void => {
     const forward = sequenceKey(points);
     const backward = sequenceKey([...points].reverse());
-    const key = forward < backward ? forward : backward;
+    const key = [forward, backward].sort()[0];
     const arc = arcs.get(key);
     if (arc) arc.uses += 1;
     else arcs.set(key, { points, uses: 1 });

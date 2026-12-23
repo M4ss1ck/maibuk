@@ -307,11 +307,6 @@ option {
   padding: 0.75em;
 }
 
-.canvas-node-content pre code {
-  background: none;
-  padding: 0;
-}
-
 .canvas-node-content mark {
   background-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
 }
@@ -326,7 +321,12 @@ option {
 }
 
 .react-flow {
+  color-scheme: light;
   --xy-edge-stroke-selected: var(--xy-edge-stroke-default);
+}
+
+.dark .react-flow {
+  color-scheme: dark;
 }
 
 .canvas-widget-fullscreen .react-flow__renderer {
@@ -348,12 +348,6 @@ option {
 .canvas-node-content table th {
   background-color: var(--color-table-header);
   font-weight: 600;
-}
-
-.editor-content p,
-.editor-content li > ul,
-.editor-content li > ol {
-  margin-block: calc((var(--line-height) - 1) * 4 / 3 * 1em);
 }
 
 .editor-content h1 {
@@ -421,10 +415,10 @@ option {
   visibility: hidden;
 }
 
-ul.task-list-root:hover > .task-list-menu,
-ul.task-list-caret > .task-list-menu,
 .task-list-menu:focus-within,
-.task-list-menu:has([aria-expanded="true"]) {
+.task-list-menu:has([aria-expanded="true"]),
+ul.task-list-caret > .task-list-menu,
+ul.task-list-root:hover > .task-list-menu {
   visibility: visible;
 }
 
@@ -460,6 +454,12 @@ ul.task-list-caret > .task-list-menu,
   flex: 0 0 auto;
   position: relative;
   top: -0.3em;
+}
+
+.editor-content ul[data-type="taskList"] li[data-checked] > label::before {
+  content: "";
+  height: 2px;
+  margin-right: -0.25rem;
 }
 
 .editor-content ul[data-type="taskList"] li[data-checked] > label input[type="checkbox"] {
@@ -500,7 +500,7 @@ ul.task-list-caret > .task-list-menu,
   transform: rotate(45deg) scale(1);
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked] > label span {
+.editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle {
   order: 1;
   width: 0.85rem;
   height: 0.85rem;
@@ -516,12 +516,7 @@ ul.task-list-caret > .task-list-menu,
   line-height: 1;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked] > label span .task-item-drag-icon {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
-.editor-content ul[data-type="taskList"] li[data-checked] > label span::before {
+.editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle::before {
   content: "";
   width: 2px;
   height: 2px;
@@ -535,22 +530,26 @@ ul.task-list-caret > .task-list-menu,
     4px 4px 0 currentColor;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked]:hover > label span {
+.editor-content ul[data-type="taskList"] li[data-checked]:hover > label > .task-item-drag-handle {
   opacity: 1;
   pointer-events: auto;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked]:focus-within > label span {
+.editor-content
+  ul[data-type="taskList"]
+  li[data-checked]:focus-within
+  > label
+  > .task-item-drag-handle {
   opacity: 1;
   pointer-events: auto;
 }
 
-.editor-content ul[data-type="taskList"] li[data-checked] > label span:active {
+.editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle:active {
   cursor: grabbing;
 }
 
 @media (hover: none) {
-  .editor-content ul[data-type="taskList"] li[data-checked] > label span {
+  .editor-content ul[data-type="taskList"] li[data-checked] > label > .task-item-drag-handle {
     opacity: 1;
     pointer-events: auto;
   }
@@ -559,14 +558,6 @@ ul.task-list-caret > .task-list-menu,
 .editor-content ul[data-type="taskList"] li[data-checked] > div {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.editor-content ul[data-type="taskList"] li[data-checked] > div > p {
-  margin: 0;
-}
-
-.editor-content ul[data-type="taskList"] li[data-checked] > div > p + p {
-  margin-top: 0.35rem;
 }
 
 .editor-content ul[data-type="taskList"] li[data-checked="true"] > div {
@@ -622,6 +613,11 @@ ul.task-list-caret > .task-list-menu,
   padding: 0.125em 0.375em;
   border-radius: 0.25em;
   font-size: 0.9em;
+}
+
+.canvas-node-content pre code {
+  background: none;
+  padding: 0;
 }
 
 .editor-content pre {
@@ -817,23 +813,18 @@ ul.task-list-caret > .task-list-menu,
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-.code-block-wrapper:hover .code-block-language,
-.code-block-wrapper:focus-within .code-block-language,
-.code-block-language:focus-visible,
-.code-block-wrapper:hover .code-block-copy,
-.code-block-wrapper:focus-within .code-block-copy,
-.code-block-copy:focus-visible {
-  opacity: 1;
-}
-
 .code-block-language:hover,
 .code-block-copy:hover {
   background-color: rgba(0, 0, 0, 0.12);
 }
 
-.dark .code-block-language:hover,
-.dark .code-block-copy:hover {
-  background-color: rgba(255, 255, 255, 0.16);
+.code-block-language:focus-visible,
+.code-block-copy:focus-visible,
+.code-block-wrapper:hover .code-block-language,
+.code-block-wrapper:focus-within .code-block-language,
+.code-block-wrapper:hover .code-block-copy,
+.code-block-wrapper:focus-within .code-block-copy {
+  opacity: 1;
 }
 
 .editor-content .heading-collapsible {
@@ -865,7 +856,6 @@ ul.task-list-caret > .task-list-menu,
   height: 100%;
 }
 
-.editor-content .heading-collapsible:hover .heading-collapse-toggle,
 .heading-collapse-toggle[data-collapsed="true"] {
   opacity: 0.7;
 }
@@ -873,6 +863,10 @@ ul.task-list-caret > .task-list-menu,
 .heading-collapse-toggle:hover {
   opacity: 1;
   color: var(--color-foreground);
+}
+
+.editor-content .heading-collapsible:hover .heading-collapse-toggle {
+  opacity: 0.7;
 }
 
 .heading-collapse-toggle[data-collapsed="true"] {
@@ -984,10 +978,6 @@ ul.task-list-caret > .task-list-menu,
   font-weight: 600;
 }
 
-.editor-content table tr:hover td {
-  background-color: color-mix(in srgb, var(--color-table-border) 40%, transparent);
-}
-
 .editor-content.resize-cursor {
   cursor: col-resize;
 }
@@ -1004,15 +994,10 @@ ul.task-list-caret > .task-list-menu,
   pointer-events: none;
 }
 
+.editor-content.resize-cursor .column-resize-handle,
 .editor-content table th:hover .column-resize-handle,
-.editor-content table td:hover .column-resize-handle,
-.editor-content.resize-cursor .column-resize-handle {
+.editor-content table td:hover .column-resize-handle {
   opacity: 1;
-}
-
-.editor-content table th:hover,
-.editor-content table td:hover {
-  box-shadow: inset -2px 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
 }
 
 .editor-content .selectedCell {
@@ -1111,17 +1096,6 @@ ul.task-list-caret > .task-list-menu,
   max-width: 100%;
 }
 
-.editor-image-figure.natural-width img {
-  width: auto;
-}
-
-.editor-image-figure.natural-width .image-caption {
-  contain: inline-size;
-  text-wrap: balance;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
 .image-caption [data-node-view-content-react] {
   outline: none;
   white-space: pre-wrap;
@@ -1137,6 +1111,13 @@ ul.task-list-caret > .task-list-menu,
 
 .image-caption:focus-within {
   border-bottom: 1px solid var(--color-primary);
+}
+
+.editor-image-figure.natural-width .image-caption {
+  contain: inline-size;
+  text-wrap: balance;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .image-resize-handle {
@@ -1254,10 +1235,6 @@ ul.task-list-caret > .task-list-menu,
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-}
-
-.editor-content a:hover {
-  color: var(--color-primary-hover);
 }
 
 .link-preview-snippet {
@@ -1490,10 +1467,6 @@ li.footnote-item,
   margin: 1em 0 0.5em;
 }
 
-.wiktionary-content p {
-  margin: 0.75em 0;
-}
-
 .wiktionary-content ul,
 .wiktionary-content ol {
   margin: 0.5em 0;
@@ -1506,6 +1479,24 @@ li.footnote-item,
 
 .wiktionary-content ol {
   list-style-type: decimal;
+}
+
+.editor-content p,
+.editor-content li > ul,
+.editor-content li > ol {
+  margin-block: calc((var(--line-height) - 1) * 4 / 3 * 1em);
+}
+
+.wiktionary-content p {
+  margin: 0.75em 0;
+}
+
+.editor-content ul[data-type="taskList"] li[data-checked] > div > p {
+  margin: 0;
+}
+
+.editor-content ul[data-type="taskList"] li[data-checked] > div > p + p {
+  margin-top: 0.35rem;
 }
 
 .wiktionary-content li {
@@ -1524,6 +1515,10 @@ li.footnote-item,
 .wiktionary-content a {
   color: var(--color-primary);
   text-decoration: none;
+}
+
+.editor-content a:hover {
+  color: var(--color-primary-hover);
 }
 
 .wiktionary-content a:hover {
@@ -1552,6 +1547,15 @@ li.footnote-item,
   font-weight: 600;
 }
 
+.editor-content table th:hover,
+.editor-content table td:hover {
+  box-shadow: inset -2px 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
+}
+
+.editor-content table tr:hover td {
+  background-color: color-mix(in srgb, var(--color-table-border) 40%, transparent);
+}
+
 .wiktionary-content blockquote {
   margin: 0.75em 0;
   padding-left: 1em;
@@ -1562,6 +1566,10 @@ li.footnote-item,
 .wiktionary-content img {
   max-width: 100%;
   height: auto;
+}
+
+.editor-image-figure.natural-width img {
+  width: auto;
 }
 
 .wiktionary-content sup,
@@ -1772,11 +1780,6 @@ li.footnote-item,
   scroll-behavior: auto !important;
 }
 
-[data-motion="reduce"] .progress-update:indeterminate {
-  animation: none;
-  background-position: 50% 0;
-}
-
 [data-tutorial-portal] .react-joyride__floater {
   /* biome-ignore lint/complexity/noImportantStyles: Joyride sets these inline, and only !important outranks an inline style. */
   filter: none !important;
@@ -1803,16 +1806,6 @@ li.footnote-item,
   box-shadow: inset 0 -2px 0 var(--color-primary);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-}
-
-.ProseMirror[data-color-preview="text"] *::selection,
-.ProseMirror[data-color-preview="text"] .selection-kept {
-  color: var(--editor-color-preview);
-}
-
-.ProseMirror[data-color-preview="highlight"] *::selection,
-.ProseMirror[data-color-preview="highlight"] .selection-kept {
-  background-color: var(--editor-color-preview);
 }
 
 .eink {
@@ -1919,6 +1912,14 @@ li.footnote-item,
   --color-primary-hover-foreground: #000 !important;
 }
 
+.eink .react-flow {
+  color-scheme: light;
+}
+
+.eink.dark .react-flow {
+  color-scheme: dark;
+}
+
 .eink [data-resource-segment="data"] {
   background-image: repeating-linear-gradient(
     45deg,
@@ -1974,19 +1975,24 @@ li.footnote-item,
   border: 1px solid var(--color-foreground);
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: e-ink overrides must follow the dark and hover rules they replace. */
 .eink .code-block-language,
 .eink .code-block-language-input,
+/* biome-ignore lint/style/noDescendingSpecificity: e-ink overrides must follow the dark and hover rules they replace. */
 .eink .code-block-copy {
   background-color: var(--color-background);
   border: 1px solid var(--color-foreground);
   color: var(--color-foreground);
 }
 
-.eink .code-block-language:hover,
-.eink .code-block-copy:hover {
-  background-color: var(--color-background);
-  border: 1px solid var(--color-foreground);
-  color: var(--color-foreground);
+.dark .code-block-language:hover,
+.dark .code-block-copy:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-motion="reduce"] .progress-update:indeterminate {
+  animation: none;
+  background-position: 50% 0;
 }
 
 .eink :is(.editor-content pre code, .markdown-hint) .hljs-comment,
@@ -1995,6 +2001,7 @@ li.footnote-item,
   font-style: italic;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: e-ink overrides must follow the dark and hover rules they replace. */
 .eink :is(.editor-content pre code, .markdown-hint) .hljs-keyword,
 .eink :is(.editor-content pre code, .markdown-hint) .hljs-selector-tag,
 .eink :is(.editor-content pre code, .markdown-hint) .hljs-literal,
@@ -2063,6 +2070,23 @@ li.footnote-item,
   text-shadow: none !important;
   /* biome-ignore lint/complexity/noImportantStyles: Tailwind backdrop utilities set these, and only !important outranks them. */
   backdrop-filter: none !important;
+}
+
+.ProseMirror[data-color-preview="text"] *::selection,
+.ProseMirror[data-color-preview="text"] .selection-kept {
+  color: var(--editor-color-preview);
+}
+
+.ProseMirror[data-color-preview="highlight"] *::selection,
+.ProseMirror[data-color-preview="highlight"] .selection-kept {
+  background-color: var(--editor-color-preview);
+}
+
+.eink .code-block-language:hover,
+.eink .code-block-copy:hover {
+  background-color: var(--color-background);
+  border: 1px solid var(--color-foreground);
+  color: var(--color-foreground);
 }
 
 .eink [class*="bg-black/"],

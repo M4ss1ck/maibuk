@@ -74,23 +74,25 @@ describe("CanvasGallery Export by keyboard", () => {
     exportMock.mockResolvedValue("saved");
   });
 
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a card's Export button exports that canvas once, never opens it", async (key) => {
-    const user = userEvent.setup();
-    render(<CanvasGallery />);
+  it.each(["{Enter}", " "])(
+    "%s on a card's Export button exports that canvas once, never opens it",
+    async (key) => {
+      const user = userEvent.setup();
+      render(<CanvasGallery />);
 
-    const rows = await screen.findAllByRole("row");
-    const exportButton = (await screen.findAllByRole("button", { name: "canvas.exportCanvas" }))[0];
-    await tabToButton(user, rows[0], exportButton);
-    await user.keyboard(key);
+      const rows = await screen.findAllByRole("row");
+      const exportButton = (
+        await screen.findAllByRole("button", { name: "canvas.exportCanvas" })
+      )[0];
+      await tabToButton(user, rows[0], exportButton);
+      await user.keyboard(key);
 
-    await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(1));
-    expect(exportMock).toHaveBeenCalledWith("c1");
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(canvasState.updateCanvas).not.toHaveBeenCalled();
-  });
+      await waitFor(() => expect(exportMock).toHaveBeenCalledTimes(1));
+      expect(exportMock).toHaveBeenCalledWith("c1");
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(canvasState.updateCanvas).not.toHaveBeenCalled();
+    }
+  );
 
   it("shows the success toast when the canvas is saved", async () => {
     const user = userEvent.setup();

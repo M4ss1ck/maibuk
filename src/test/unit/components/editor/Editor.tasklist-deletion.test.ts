@@ -73,6 +73,7 @@ function dispatchBackspace(editor: Editor) {
     new KeyboardEvent("keydown", {
       key: "Backspace",
       code: "Backspace",
+      // deprecated-api: the code under test reads keyCode, so the event must carry it.
       keyCode: 8,
       bubbles: true,
       cancelable: true,
@@ -108,6 +109,7 @@ describe("task item deletion", () => {
       new KeyboardEvent("keydown", {
         key: "Backspace",
         code: "Backspace",
+        // deprecated-api: the code under test reads keyCode, so the event must carry it.
         keyCode: 8,
         bubbles: true,
         cancelable: true,

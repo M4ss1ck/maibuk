@@ -30,11 +30,12 @@ describe("Node version pin", () => {
     );
   });
 
-  it.each(
-    workflows.map((w) => [w.name, w.text] as const)
-  )("%s sets up Node from .node-version only", (_name, text) => {
-    const count = (needle: string) => text.split(needle).length - 1;
-    expect(count('node-version-file: ".node-version"')).toBe(count("uses: actions/setup-node@"));
-    expect(text).not.toMatch(/\bnode-version:/);
-  });
+  it.each(workflows.map((w) => [w.name, w.text] as const))(
+    "%s sets up Node from .node-version only",
+    (_name, text) => {
+      const count = (needle: string) => text.split(needle).length - 1;
+      expect(count('node-version-file: ".node-version"')).toBe(count("uses: actions/setup-node@"));
+      expect(text).not.toMatch(/\bnode-version:/);
+    }
+  );
 });

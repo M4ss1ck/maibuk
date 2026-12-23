@@ -225,9 +225,9 @@ describe("Map editor page", () => {
 
       await pickOption(user, en["properties.lineStyle"], en["properties.style.coast"]);
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).style).toBe("coast")
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.style).toBe("coast")
       );
-      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).enclosesFills).toBe(
+      expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.enclosesFills).toBe(
         true
       );
       await waitFor(() =>
@@ -242,7 +242,7 @@ describe("Map editor page", () => {
       expect(encloses).toHaveFocus();
       await user.keyboard(" ");
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).enclosesFills).toBe(
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.enclosesFills).toBe(
           false
         )
       );
@@ -440,7 +440,7 @@ describe("Map editor page", () => {
       await selectRow(user, "Line one");
       await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: MOVE_RIGHT });
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points[0][0]).toBe(11)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points[0][0]).toBe(11)
       );
       expect(linePoints(storage)[0][0]).toBe(10);
 
@@ -486,7 +486,7 @@ describe("Map editor page", () => {
       await selectRow(user, "Line one");
       await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: MOVE_RIGHT });
       await waitFor(() =>
-        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement).points[0][0]).toBe(11)
+        expect((runtime.editor?.getSnapshot().elements[0] as MapLineElement)?.points[0][0]).toBe(11)
       );
       expect(linePoints(storage)[0][0]).toBe(10);
 

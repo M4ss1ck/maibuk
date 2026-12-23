@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { Editor } from "@tiptap/core";
-import { schema } from "@tiptap/pm/schema-basic";
+import { Editor, getSchema } from "@tiptap/core";
 import { EditorState } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
@@ -24,7 +23,7 @@ describe("registerFileDropCaretPlugin()", () => {
 describe("file drop caret plugin", () => {
   it("stores the caret position from meta and clears it with null", () => {
     const plugin = createFileDropCaretPlugin();
-    let state = EditorState.create({ schema, plugins: [plugin] });
+    let state = EditorState.create({ schema: getSchema([StarterKit]), plugins: [plugin] });
     expect(fileDropCaretKey.getState(state)).toBeNull();
 
     state = state.apply(state.tr.setMeta(fileDropCaretKey, 1));

@@ -320,7 +320,7 @@ describe("what the list shows and what it saves", () => {
     const editor = build(`${taskList(task(false, "a"))}<p>x</p>${taskList(task(false, "b"))}`);
     const marked = () =>
       Array.from(editor.view.dom.querySelectorAll("ul.task-list-caret")).map((list) =>
-        list.textContent?.trim()
+        list.querySelector("li > div")?.textContent?.trim()
       );
 
     editor.commands.setTextSelection(textPos(editor, "b"));

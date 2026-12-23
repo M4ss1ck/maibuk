@@ -255,8 +255,8 @@ function aggregateColumn(values: unknown[], fn: AggregationFn): number | undefin
     case "avg":
       return numbers.reduce((total, number) => total + number, 0) / numbers.length;
     case "min":
-      return numbers.reduce((lowest, number) => (number < lowest ? number : lowest));
+      return numbers.reduce((lowest, number) => Math.min(number, lowest));
     case "max":
-      return numbers.reduce((highest, number) => (number > highest ? number : highest));
+      return numbers.reduce((highest, number) => Math.max(number, highest));
   }
 }

@@ -92,9 +92,7 @@ interface ClickChoicesState {
 export const useClickChoicesStore = create<ClickChoicesState>(() => ({ choices: [] }));
 
 export type PressByNameResult =
-  | { kind: "pressed"; name: string }
-  | { kind: "choices"; count: number }
-  | { kind: "not_found" };
+  { kind: "pressed"; name: string } | { kind: "choices"; count: number } | { kind: "not_found" };
 
 export type PressChoiceResult = { kind: "pressed"; name: string } | { kind: "no_choice" };
 

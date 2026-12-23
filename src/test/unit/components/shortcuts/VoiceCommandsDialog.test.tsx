@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhraseRecordingResult } from "@/features/dictation/session";
@@ -206,30 +206,30 @@ describe("VoiceCommandsDialog Phrase Recording (#270)", () => {
 });
 
 describe("nested row controls by keyboard", () => {
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a phrase row's Remove button removes, never edits the phrase", async (key) => {
-    const user = userEvent.setup();
-    renderDialog();
-    const rowEl = screen.getAllByRole("row")[0];
-    const remove = within(rowEl).getByRole("button", { name: /^Remove / });
-    const phrase = (remove.getAttribute("aria-label") ?? "")
-      .replace(/^Remove /, "")
-      .replace(/ from .*$/, "");
-    expect(phrase.length).toBeGreaterThan(0);
+  it.each(["{Enter}", " "])(
+    "%s on a phrase row's Remove button removes, never edits the phrase",
+    async (key) => {
+      const user = userEvent.setup();
+      renderDialog();
+      const rowEl = screen.getAllByRole("row")[0];
+      const remove = within(rowEl).getByRole("button", { name: /^Remove / });
+      const phrase = (remove.getAttribute("aria-label") ?? "")
+        .replace(/^Remove /, "")
+        .replace(/ from .*$/, "");
+      expect(phrase.length).toBeGreaterThan(0);
 
-    rowEl.focus();
-    for (let i = 0; i < 6 && document.activeElement !== remove; i++) {
-      await user.keyboard("{ArrowRight}");
+      rowEl.focus();
+      for (let i = 0; i < 6 && document.activeElement !== remove; i++) {
+        await user.keyboard("{ArrowRight}");
+      }
+      expect(remove).toHaveFocus();
+      await user.keyboard(key);
+
+      expect(screen.queryByText(phrase)).toBeNull();
+      expect(phraseField()).toHaveValue("");
+      expect(phraseField()).toHaveAccessibleName(/New voice command/);
     }
-    expect(remove).toHaveFocus();
-    await user.keyboard(key);
-
-    expect(screen.queryByText(phrase)).toBeNull();
-    expect(phraseField()).toHaveValue("");
-    expect(phraseField()).toHaveAccessibleName(/New voice command/);
-  });
+  );
 });
 
 describe("Plugin binding conflicts on Voice reset", () => {
@@ -259,6 +259,11 @@ describe("Plugin binding conflicts on Voice reset", () => {
     await user.keyboard("{Enter}");
   }
 
+  function replaceFocused() {
+    const replace = within(screen.getByRole("alert")).getAllByRole("button")[0];
+    return waitFor(() => expect(replace).toHaveFocus());
+  }
+
   it("prompts before a Reset takes a phrase from an active Plugin binding", async () => {
     registerEchoes("Dark theme");
     useShortcutSettingsStore
@@ -273,6 +278,7 @@ describe("Plugin binding conflicts on Voice reset", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/dark theme/i);
     expect(voice()["global.themeDark"]).toEqual({ en: ["gloomy mode on"] });
 
+    await replaceFocused();
     await user.keyboard("{Enter}");
     expect(voice()["global.themeDark"]).toBeUndefined();
     expect(voice()[pluginId]).toEqual({ en: [] });
@@ -292,6 +298,7 @@ describe("Plugin binding conflicts on Voice reset", () => {
     await pressReset(user);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/make bold/i);
+    await replaceFocused();
 
     const cancel = within(alert).getByRole("button", { name: "Cancel" });
     for (let press = 0; press < 6 && document.activeElement !== cancel; press += 1) {

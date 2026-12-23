@@ -7,10 +7,7 @@ interface WpmChartProps {
 }
 
 type WpmMetricKey =
-  | "metrics.wpm"
-  | "metrics.netWords"
-  | "metrics.editRatio"
-  | "metrics.deepestSession";
+  "metrics.wpm" | "metrics.netWords" | "metrics.editRatio" | "metrics.deepestSession";
 
 export function WpmChart({ aggregate, isLoading }: WpmChartProps) {
   const { t } = useTranslation();

@@ -20,7 +20,7 @@ test.describe("phone Task List menu @touch @wf:editor-task-list-menu", () => {
     await page.keyboard.type("[x] done");
     await page.keyboard.press("Enter");
     await page.keyboard.type("open");
-    const items = text.getByRole("listitem");
+    const items = text.getByRole("listitem").locator("> div");
     await expect(items).toHaveText(["done", "open"]);
 
     await page.getByRole("button", { name: "Task List actions" }).tap();

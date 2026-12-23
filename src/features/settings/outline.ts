@@ -115,9 +115,7 @@ export interface OutlinePin {
 }
 
 export type OutlinePinEvent =
-  | { type: "jump"; selection: OutlineSelection }
-  | { type: "scroll" }
-  | { type: "settled" };
+  { type: "jump"; selection: OutlineSelection } | { type: "scroll" } | { type: "settled" };
 
 export const INITIAL_OUTLINE_PIN: OutlinePin = { pinned: null, jumping: false };
 

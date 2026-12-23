@@ -82,25 +82,25 @@ describe("runConformance", () => {
     expect(result).toEqual({ engine: ENGINE, checks: [] });
   });
 
-  it.each([
-    "all",
-    "no-t8",
-  ] as const)("on a %s plan runs the checks under that plan at once, then posts result and done", async (plan) => {
-    launchWith(plan);
+  it.each(["all", "no-t8"] as const)(
+    "on a %s plan runs the checks under that plan at once, then posts result and done",
+    async (plan) => {
+      launchWith(plan);
 
-    await runConformance();
+      await runConformance();
 
-    expect(mocks.runConformanceChecks).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.any(Function),
-      {
-        plan,
-      }
-    );
-    expect(mocks.reporter.result).toHaveBeenCalledWith({ engine: ENGINE, checks: [] });
-    expect(mocks.reporter.done).toHaveBeenCalledTimes(1);
-    expect(mocks.dispose).toHaveBeenCalledTimes(1);
-  });
+      expect(mocks.runConformanceChecks).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.any(Function),
+        {
+          plan,
+        }
+      );
+      expect(mocks.reporter.result).toHaveBeenCalledWith({ engine: ENGINE, checks: [] });
+      expect(mocks.reporter.done).toHaveBeenCalledTimes(1);
+      expect(mocks.dispose).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it("on a t8-only plan runs T8 only after the blame window has passed", async () => {
     launchWith("t8-only");

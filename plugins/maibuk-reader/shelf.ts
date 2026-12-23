@@ -280,11 +280,7 @@ export const BUNDLED_FONTS = [
 ] as const;
 
 export type ReaderFont =
-  | "publisher"
-  | (typeof BUNDLED_FONTS)[number]
-  | "system-serif"
-  | "system-sans"
-  | `user:${string}`;
+  "publisher" | (typeof BUNDLED_FONTS)[number] | "system-serif" | "system-sans" | `user:${string}`;
 
 export function toReaderFont(value: unknown): ReaderFont {
   if (typeof value !== "string") return "publisher";
@@ -500,8 +496,7 @@ function parseProgress(value: Record<string, unknown>): ShelfProgress | null {
 }
 
 export type ProgressSummary =
-  | { kind: "page"; page: number; pageCount: number }
-  | { kind: "percent"; percent: number };
+  { kind: "page"; page: number; pageCount: number } | { kind: "percent"; percent: number };
 
 export function progressSummary(progress: ShelfProgress | null): ProgressSummary | null {
   if (progress === null) return null;

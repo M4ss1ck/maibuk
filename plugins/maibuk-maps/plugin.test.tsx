@@ -69,7 +69,7 @@ describe("Maps page", () => {
       await tabTo(user, create);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["create.title"] });
-      expect(within(dialog).getByRole("textbox", { name: en["create.name"] })).toHaveFocus();
+      expect(await within(dialog).findByRole("textbox", { name: en["create.name"] })).toHaveFocus();
       await user.keyboard("Northern Reach");
 
       await pickOption(user, en["create.book"], "The Salt Road", dialog);
@@ -107,7 +107,7 @@ describe("Maps page", () => {
       await tabTo(user, create);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["create.title"] });
-      expect(within(dialog).getByRole("textbox", { name: en["create.name"] })).toHaveFocus();
+      expect(await within(dialog).findByRole("textbox", { name: en["create.name"] })).toHaveFocus();
       await user.keyboard("Archipelago Reach");
 
       const startFrom = within(dialog).getByRole("radiogroup", { name: en["create.template"] });
@@ -161,7 +161,9 @@ describe("Maps page", () => {
       await tabTo(user, create);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["create.title"] });
-      const startFrom = within(dialog).getByRole("radiogroup", { name: en["create.template"] });
+      const startFrom = await within(dialog).findByRole("radiogroup", {
+        name: en["create.template"],
+      });
       expect(within(startFrom).getByRole("radio", { name: en["template.blank"] })).toBeChecked();
 
       await user.keyboard("Plain Coast");
@@ -186,7 +188,9 @@ describe("Maps page", () => {
       await tabTo(user, create);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: es["create.title"] });
-      const startFrom = within(dialog).getByRole("radiogroup", { name: es["create.template"] });
+      const startFrom = await within(dialog).findByRole("radiogroup", {
+        name: es["create.template"],
+      });
       const blank = within(startFrom).getByRole("radio", { name: es["template.blank"] });
       await tabTo(user, blank);
       for (const label of [
@@ -218,7 +222,7 @@ describe("Maps page", () => {
       await tabTo(user, create);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog");
-      await tabTo(user, within(dialog).getByRole("button", { name: en["create.submit"] }));
+      await tabTo(user, await within(dialog).findByRole("button", { name: en["create.submit"] }));
       await user.keyboard("{Enter}");
       await within(dialog).findByText(en["dialog.emptyName"]);
       expect(storage.has(INDEX_KEY)).toBe(false);
@@ -251,7 +255,7 @@ describe("Maps page", () => {
 
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["rename.title"] });
-      const field = within(dialog).getByRole("textbox", { name: en["create.name"] });
+      const field = await within(dialog).findByRole("textbox", { name: en["create.name"] });
       expect(field).toHaveValue("Isles");
       await user.keyboard("{Control>}a{/Control}Shattered Isles");
       await tabTo(user, within(dialog).getByRole("button", { name: en["rename.submit"] }));
@@ -276,7 +280,7 @@ describe("Maps page", () => {
       await tabTo(user, remove);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("alertdialog");
-      expect(within(dialog).getByText("Delete Coast?")).toBeInTheDocument();
+      await within(dialog).findByText("Delete Coast?");
 
       await user.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
@@ -286,7 +290,7 @@ describe("Maps page", () => {
       await tabTo(user, screen.getByRole("button", { name: `${en["list.delete"]} Coast` }));
       await user.keyboard("{Enter}");
       const again = await screen.findByRole("alertdialog");
-      await tabTo(user, within(again).getByRole("button", { name: en["delete.confirm"] }));
+      await tabTo(user, await within(again).findByRole("button", { name: en["delete.confirm"] }));
       await user.keyboard("{Enter}");
 
       await waitFor(() => expect(names()).toEqual(["Isles", "Loose"]));
@@ -673,7 +677,7 @@ describe("Map editor Place dialog", () => {
       await user.keyboard("{Enter}");
 
       const dialog = await screen.findByRole("dialog", { name: en["place.title"] });
-      const alt = within(dialog).getByRole("textbox", { name: en["place.alt"] });
+      const alt = await within(dialog).findByRole("textbox", { name: en["place.alt"] });
       expect(alt).toHaveValue("Coast");
 
       await within(dialog).findByLabelText(en["place.target"]);
@@ -856,7 +860,7 @@ describe("Map editor Place dialog", () => {
       await tabTo(user, placeButton, 120);
       await user.keyboard("{Enter}");
       const dialog = await screen.findByRole("dialog", { name: en["place.title"] });
-      const alt = within(dialog).getByRole("textbox", { name: en["place.alt"] });
+      const alt = await within(dialog).findByRole("textbox", { name: en["place.alt"] });
 
       await tabTo(user, alt);
       await user.keyboard("{Control>}a{/Control}");

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   RETENTION_RECENT_MAX,
   retainVersions,
@@ -139,8 +139,8 @@ describe("retainVersions", () => {
     expect(retainVersions(candidates, NOW)).toEqual(new Set(["edge-kept"]));
   });
 
-  it("is independent of input order", () => {
-    fc.assert(
+  it("is independent of input order", async () => {
+    await fc.assert(
       fc.property(
         candidatesArb(NOW, "p").chain((cands) =>
           fc
@@ -158,8 +158,8 @@ describe("retainVersions", () => {
     );
   });
 
-  it("is monotone under time: a Version kept later was kept earlier", () => {
-    fc.assert(
+  it("is monotone under time: a Version kept later was kept earlier", async () => {
+    await fc.assert(
       fc.property(
         fc
           .tuple(
@@ -187,8 +187,8 @@ describe("retainVersions", () => {
     );
   });
 
-  it("is monotone under time on a busy day, as Versions age out of the recent window", () => {
-    fc.assert(
+  it("is monotone under time on a busy day, as Versions age out of the recent window", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1_700_000_000, max: 1_800_000_000 }),
         fc.array(fc.integer({ min: 0, max: 3 * DAY }), { minLength: 11, maxLength: 40 }),
@@ -210,8 +210,8 @@ describe("retainVersions", () => {
     );
   });
 
-  it("stays monotone under time for every real Version when another is stamped ahead of the clock", () => {
-    fc.assert(
+  it("stays monotone under time for every real Version when another is stamped ahead of the clock", async () => {
+    await fc.assert(
       fc.property(
         fc
           .tuple(
@@ -243,8 +243,8 @@ describe("retainVersions", () => {
     );
   });
 
-  it("is monotone under additions: a kept Version stays kept without the additions", () => {
-    fc.assert(
+  it("is monotone under additions: a kept Version stays kept without the additions", async () => {
+    await fc.assert(
       fc.property(candidatesArb(NOW, "a"), candidatesArb(NOW, "b"), (a, b) => {
         const keptUnion = retainVersions([...a, ...b], NOW);
         const keptA = retainVersions(a, NOW);
@@ -258,8 +258,8 @@ describe("retainVersions", () => {
     );
   });
 
-  it("converges: two devices with the same union, reordered and duplicated, agree", () => {
-    fc.assert(
+  it("converges: two devices with the same union, reordered and duplicated, agree", async () => {
+    await fc.assert(
       fc.property(
         candidatesArb(NOW, "c").chain((union) =>
           fc.tuple(

@@ -200,26 +200,28 @@ describe("Settings rows", () => {
     resetStores();
   });
 
-  it.each([
-    "web",
-    "desktop",
-  ] as const)("renders every declared row exactly once on %s", async (platform) => {
-    platformState.isWeb = platform === "web";
-    platformState.isDesktop = platform === "desktop";
-    const user = userEvent.setup();
-    renderSettings();
+  it.each(["web", "desktop"] as const)(
+    "renders every declared row exactly once on %s",
+    async (platform) => {
+      platformState.isWeb = platform === "web";
+      platformState.isDesktop = platform === "desktop";
+      const user = userEvent.setup();
+      renderSettings();
 
-    await openCollapsedBlocks(user);
+      await openCollapsedBlocks(user);
 
-    const actualPlatform = currentSettingsPlatform();
-    expect(actualPlatform).toBe(platform);
-    for (const section of SETTINGS_SECTIONS) {
-      for (const row of section.rows) {
-        const count = document.querySelectorAll(`[data-settings-row="${row.id}"]`).length;
-        expect(count, `${row.id} on ${platform}`).toBe(rowOnPlatform(row, actualPlatform) ? 1 : 0);
+      const actualPlatform = currentSettingsPlatform();
+      expect(actualPlatform).toBe(platform);
+      for (const section of SETTINGS_SECTIONS) {
+        for (const row of section.rows) {
+          const count = document.querySelectorAll(`[data-settings-row="${row.id}"]`).length;
+          expect(count, `${row.id} on ${platform}`).toBe(
+            rowOnPlatform(row, actualPlatform) ? 1 : 0
+          );
+        }
       }
     }
-  });
+  );
 
   it("keeps every named control inside a row", async () => {
     const user = userEvent.setup();

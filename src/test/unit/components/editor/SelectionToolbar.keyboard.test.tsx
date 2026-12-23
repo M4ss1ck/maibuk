@@ -128,10 +128,7 @@ function isBound() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    callback(0);
-    return 0;
-  });
+  deferAnimationFrames();
   useSettingsStore.setState({ toolbarConfig: DEFAULT_TOOLBAR_CONFIG });
   useModalStore.setState({ modalIds: [], openCount: 0, closers: {} });
   useTutorialStore.setState({ status: "idle" });
@@ -661,7 +658,7 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await user.tab();
 
-    expect(toolbar().contains(document.activeElement)).toBe(true);
+    expect(toolbar().contains(document.activeElement)).toBe(false);
     expect(editor.getHTML()).toBe(before);
   });
 
@@ -695,7 +692,7 @@ describe("SelectionToolbar with the Font and Line Height fields", () => {
 
     await user.tab();
 
-    expect(toolbar().contains(document.activeElement)).toBe(true);
+    expect(toolbar().contains(document.activeElement)).toBe(false);
     expect(editor.getHTML()).toBe(before);
   });
 

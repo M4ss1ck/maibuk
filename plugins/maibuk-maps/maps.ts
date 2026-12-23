@@ -222,11 +222,7 @@ export function curvedSegments(pointCount: number, closed: boolean): boolean[] {
 }
 
 export type MapElement =
-  | MapLineElement
-  | MapFillElement
-  | MapStampElement
-  | MapLabelElement
-  | MapImageElement;
+  MapLineElement | MapFillElement | MapStampElement | MapLabelElement | MapImageElement;
 
 export function isAreaFill(
   element: MapElement

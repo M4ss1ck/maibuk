@@ -13,26 +13,26 @@ import { effectiveShortcuts } from "@/lib/shortcut-resolve";
 import { registerPluginCommands } from "@/lib/shortcut-registry";
 
 describe("nested row controls by keyboard", () => {
-  it.each([
-    "{Enter}",
-    " ",
-  ])("%s on a row's Voice button opens Voice commands, never the row", async (key) => {
-    const { user } = await openEditor();
-    await focusRow(user, "editor.bold");
-    for (let press = 0; press < 8; press += 1) {
-      if (
-        /^shortcutEditor\.voice\.open/.test(
-          document.activeElement?.getAttribute("aria-label") ?? ""
+  it.each(["{Enter}", " "])(
+    "%s on a row's Voice button opens Voice commands, never the row",
+    async (key) => {
+      const { user } = await openEditor();
+      await focusRow(user, "editor.bold");
+      for (let press = 0; press < 8; press += 1) {
+        if (
+          /^shortcutEditor\.voice\.open/.test(
+            document.activeElement?.getAttribute("aria-label") ?? ""
+          )
         )
-      )
-        break;
-      await user.keyboard("{ArrowRight}");
+          break;
+        await user.keyboard("{ArrowRight}");
+      }
+      expectFocusName(/^shortcutEditor\.voice\.open/);
+      await user.keyboard(key);
+      const dialog = await findDialogTitled('shortcutEditor.voice.title {"command":"editor.bold"}');
+      expect(dialog).toBeInTheDocument();
     }
-    expectFocusName(/^shortcutEditor\.voice\.open/);
-    await user.keyboard(key);
-    const dialog = await findDialogTitled('shortcutEditor.voice.title {"command":"editor.bold"}');
-    expect(dialog).toBeInTheDocument();
-  });
+  );
 });
 
 describe("Plugin Commands in the Shortcut Editor", () => {

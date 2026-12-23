@@ -190,7 +190,7 @@ Governs: `scripts/build-cuba-template.ts`
 
 ### buildFrameEntry prepends a generated banner after minification because the bundle lives in the source tree during tests
 
-In scripts/build-plugin.ts buildFrameEntry, minification drops a Rollup banner, so the built Frame bundle gets a plain generated banner naming its source after the build. During tests the bundle lives in the Plugin source tree, and a reader there must know not to edit it by hand. Removing the banner would leave a minified generated file that looks hand-written and invites edits the next build overwrites.
+In scripts/build-plugin.ts buildFrameEntry, minification drops a Rolldown banner, so the built Frame bundle gets a plain generated banner naming its source after the build. During tests the bundle lives in the Plugin source tree, and a reader there must know not to edit it by hand. Removing the banner would leave a minified generated file that looks hand-written and invites edits the next build overwrites.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -230,9 +230,9 @@ scripts/build-plugin.ts buildFrameEntry bundles a manifest frameEntry source int
 
 Governs: `scripts/build-plugin.ts`
 
-### Frame entry builds pin esbuild jsxDev off because this Node process never sets NODE_ENV
+### Frame entry builds pin the development JSX transform off because a test run sets NODE_ENV
 
-In scripts/build-plugin.ts buildFrameEntry, a Frame entry is Preact and JSX, so esbuild automatic runtime resolves preact/jsx-runtime with jsxDev pinned false. This Node process never sets NODE_ENV, so the transform would otherwise emit jsxDEV, which Preact production runtime ships as undefined. Leaving jsxDev unset would break every Frame bundle built from a plain Node script invocation.
+In scripts/build-plugin.ts buildFrameEntry, a Frame entry is Preact and JSX, so Vite's Oxc transform uses the automatic runtime from preact/jsx-runtime with oxc.jsx.development pinned false. Vite takes that default from NODE_ENV: a plain Node script leaves it unset and builds for production, but Vitest sets it to test, and an unpinned build there would emit jsxDEV from preact/jsx-dev-runtime. The pin gives tests the same bundle the app ships.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -248,9 +248,9 @@ In scripts/build-plugin.ts buildPlugin, the Vite build sets publicDir false. The
 
 Governs: `scripts/build-plugin.ts`
 
-### Plugin entry builds pin esbuild jsxDev off because this Node entry never sets NODE_ENV
+### Plugin entry builds pin the development JSX transform off because a test run sets NODE_ENV
 
-In scripts/build-plugin.ts buildPlugin, a Plugin bundle is React and JSX, so esbuild automatic runtime resolves react/jsx-runtime with jsxDev pinned false. This Node entry never sets NODE_ENV, so the transform would otherwise emit jsxDEV, which React production runtime ships as undefined. Leaving jsxDev unset would break every Plugin bundle built without NODE_ENV in the environment.
+In scripts/build-plugin.ts buildPlugin, a Plugin bundle is React and JSX, so Vite's Oxc transform uses the automatic runtime from react/jsx-runtime with oxc.jsx.development pinned false. Vite takes that default from NODE_ENV: a plain Node script leaves it unset and builds for production, but Vitest sets it to test, and an unpinned build there would emit jsxDEV. The define makes the bundle use React's production runtime, which ships jsxDEV as undefined, so that bundle would throw on its first element.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -274,7 +274,7 @@ Governs: `scripts/build-plugin.ts`
 
 ### The Frame IIFE global name is filler the format requires
 
-In scripts/build-plugin.ts, the Frame build sets the lib name MaibukFrame with formats ["iife"]. Rollup requires a global name for an IIFE build and the Frame never reads it, so the name is arbitrary filler: removing the field breaks the build, and hunting for a reader of the global finds none.
+In scripts/build-plugin.ts, the Frame build sets the lib name MaibukFrame with formats ["iife"]. Vite requires a global name for an IIFE library build and the Frame never reads it, so the name is arbitrary filler: removing the field breaks the build, and hunting for a reader of the global finds none.
 
 Governs: `scripts/build-plugin.ts`
 
@@ -308,9 +308,9 @@ scripts/deprecated-apis.mjs main asks each project for suggestion diagnostics fi
 
 Governs: `scripts/deprecated-apis.mjs`
 
-### The deprecation gate pins the TypeScript compiler it imports through the unstable sync API path
+### The deprecation gate runs on the sync API of the pinned TypeScript compiler
 
-In scripts/deprecated-apis.mjs main, the compiler API ships with TypeScript 7 as typescript/unstable/sync. It is pinned with the compiler in package.json, so a bump that moves the unstable API fails in this gate first rather than in unrelated code. Treating the unstable path as durable would let a compiler upgrade break the deprecation gate silently inside a larger change.
+In scripts/deprecated-apis.mjs main, the compiler API ships with TypeScript 7 as typescript/sync. package.json pins the compiler to one minor with a tilde, so an API change (7.1 moved it from typescript/unstable/sync and replaced updateSnapshot with createSnapshot) fails in this gate during a deliberate bump rather than inside unrelated work.
 
 Governs: `scripts/deprecated-apis.mjs`
 
@@ -538,7 +538,7 @@ Governs: `scripts/gen-dictation-catalog.mjs`
 
 ### Runs as plain Node instead of through tsx
 
-scripts/generate-lucide-icon-names.mjs imports lucide-react/dist/esm/dynamicIconImports.js directly under plain Node. The Lucide package exposes its dynamic-import map only as that ESM file, which tsx CJS interop misreads. Moving the script to tsx like the other generators breaks icon name generation or reads the wrong map.
+scripts/generate-lucide-icon-names.mjs imports dynamicIconImports from lucide-react/dynamic under plain Node. The Lucide package ships that map only as ESM, which tsx CJS interop misreads. Moving the script to tsx like the other generators breaks icon name generation or reads the wrong map.
 
 Governs: `scripts/generate-lucide-icon-names.mjs`
 

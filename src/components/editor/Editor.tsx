@@ -350,7 +350,7 @@ export function Editor({
     return () => document.removeEventListener("visibilitychange", flushIfHidden);
   }, [runEmit]);
 
-  const editor = useEditor({
+  const createdEditor = useEditor({
     extensions: [
       ...createRichTextExtensions({
         onMarkdownPaste: handleMarkdownPaste,
@@ -420,6 +420,7 @@ export function Editor({
     },
     onUpdate: () => scheduleEmit("content"),
   });
+  const editor = createdEditor?.isDestroyed ? null : createdEditor;
   editorInstanceRef.current = editor;
   useEditorCommandSource(editor);
 
@@ -430,14 +431,14 @@ export function Editor({
   useBoundShortcutIds(keymapShortcutIds, editable);
 
   useEffect(() => {
-    onEditorReady?.(editor ?? null);
+    onEditorReady?.(editor?.isDestroyed ? null : editor);
     return () => onEditorReady?.(null);
   }, [editor, onEditorReady]);
 
   useEditorFileDrop(editor, editable);
 
   useEffect(() => {
-    if (!editor || content === null) return;
+    if (!editor || editor.isDestroyed || content === null) return;
     if (appliedContentRef.current === content) return;
     if (contentDirtyRef.current) {
       if (editor.getHTML() === content) {
@@ -459,7 +460,8 @@ export function Editor({
   const pluginLanguageRef = useRef(pluginReportedLanguage);
   pluginLanguageRef.current = pluginReportedLanguage;
   useLayoutEffect(() => {
-    if (!editor || pluginEntityKind === null || pluginEntityId === null) return;
+    if (!editor || editor.isDestroyed) return;
+    if (pluginEntityKind === null || pluginEntityId === null) return;
     pluginEditorIdRef.current ??= crypto.randomUUID();
     return registerPluginEditor({
       id: pluginEditorIdRef.current,
@@ -502,17 +504,17 @@ export function Editor({
   }, [editor, autoFocusIfUnfocused]);
 
   useEffect(() => {
-    if (!editor?.commands?.setSpellCheckEnabled) return;
+    if (!editor || editor.isDestroyed || !editor.commands.setSpellCheckEnabled) return;
     editor.commands.setSpellCheckEnabled(spellCheckEnabled);
   }, [editor, spellCheckEnabled]);
 
   useEffect(() => {
-    if (!editor?.commands?.setSpellCheckLanguage) return;
+    if (!editor || editor.isDestroyed || !editor.commands.setSpellCheckLanguage) return;
     editor.commands.setSpellCheckLanguage(activeSpellCheckLanguage);
   }, [editor, activeSpellCheckLanguage]);
 
   useEffect(() => {
-    if (editor && onWordCountChange) {
+    if (editor && !editor.isDestroyed && onWordCountChange) {
       const words = editor.storage.characterCount.words();
       onWordCountChange(words);
     }
@@ -524,7 +526,7 @@ export function Editor({
   }, [runEmit, onBlur]);
 
   useEffect(() => {
-    if (!editor || !onStatsChange) return;
+    if (!editor || editor.isDestroyed || !onStatsChange) return;
 
     const markStatsDirty = () => scheduleEmit("stats");
     runEmit();

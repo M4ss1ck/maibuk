@@ -459,20 +459,21 @@ describe("the names tier (issue #274)", () => {
   const namesOf = (language: DictationLanguage) =>
     phraseItems(language).filter((item) => item.kind === "names");
 
-  it.each(
-    LANGUAGES
-  )("%s: about ten lines, after the ship-bar tiers, each with its names", (language) => {
-    const items = phraseItems(language).filter((item) => item.kind !== "alone");
-    const names = namesOf(language);
-    expect(names.length).toBeGreaterThanOrEqual(10);
-    expect(items.slice(-names.length)).toEqual(names);
-    for (const item of names) {
-      expect(item.id, item.say).toMatch(/^n-/);
-      expect(item.say, item.say).not.toMatch(/[{}]/);
-      expect(item.names?.length, item.say).toBeGreaterThan(0);
-      expect(new Set(item.names).size, item.say).toBe(item.names?.length);
+  it.each(LANGUAGES)(
+    "%s: about ten lines, after the ship-bar tiers, each with its names",
+    (language) => {
+      const items = phraseItems(language).filter((item) => item.kind !== "alone");
+      const names = namesOf(language);
+      expect(names.length).toBeGreaterThanOrEqual(10);
+      expect(items.slice(-names.length)).toEqual(names);
+      for (const item of names) {
+        expect(item.id, item.say).toMatch(/^n-/);
+        expect(item.say, item.say).not.toMatch(/[{}]/);
+        expect(item.names?.length, item.say).toBeGreaterThan(0);
+        expect(new Set(item.names).size, item.say).toBe(item.names?.length);
+      }
     }
-  });
+  );
 
   it.each(LANGUAGES)("%s: a names line runs nothing on its own text", (language) => {
     for (const capabilities of [catalogCapabilities(language), PUNCTUATES, NO_PUNCTUATION]) {

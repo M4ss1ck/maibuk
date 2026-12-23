@@ -1,4 +1,5 @@
 // @vitest-environment node
+// biome-ignore-all lint/correctness/noComponentHookFactories: each test declares the component it renders, once.
 import { PLUGIN_UI_BATCH_MS, frameBatch, servePluginUi } from "@/plugin-sdk/worker-ui";
 import { countRemoteNode, createMountBudget, renderingWithin } from "@/plugin-sdk/ui-node-budget";
 import { PLUGIN_ERROR_MESSAGE } from "@/plugin-sdk/protocol";

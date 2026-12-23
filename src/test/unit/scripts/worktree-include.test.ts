@@ -11,11 +11,12 @@ function patterns(): string[] {
 }
 
 describe(".worktreeinclude", () => {
-  it.each(
-    RUNTIMES.map((runtime) => runtime.name)
-  )("copies the %s Moonshine runtime into new worktrees", (name) => {
-    expect(patterns()).toContain(`vendor/moonshine/${name}/**`);
-  });
+  it.each(RUNTIMES.map((runtime) => runtime.name))(
+    "copies the %s Moonshine runtime into new worktrees",
+    (name) => {
+      expect(patterns()).toContain(`vendor/moonshine/${name}/**`);
+    }
+  );
 
   it("does not copy the downloaded models or test assets", () => {
     expect(patterns().filter((p) => p.startsWith("vendor/moonshine/models"))).toEqual([]);

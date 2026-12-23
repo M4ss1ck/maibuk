@@ -14,16 +14,13 @@ import { IS_WEB, getDialog, getFileSystem, getWebDialog } from "@/lib/platform";
 export type CanvasFileExportOutcome = "saved" | "cancelled" | "failed";
 
 type NothingImported =
-  | { status: "cancelled" }
-  | { status: "refused"; reason: CanvasFileRefusal["reason"] | "failed" };
+  { status: "cancelled" } | { status: "refused"; reason: CanvasFileRefusal["reason"] | "failed" };
 
 export type CanvasFilePickOutcome =
-  | { status: "picked"; title: string; doc: CanvasDoc }
-  | NothingImported;
+  { status: "picked"; title: string; doc: CanvasDoc } | NothingImported;
 
 export type CanvasFileImportOutcome =
-  | { status: "created"; id: string; hasWidgets: boolean }
-  | NothingImported;
+  { status: "created"; id: string; hasWidgets: boolean } | NothingImported;
 
 const JSON_FILTER = { name: "JSON", extensions: ["json"] };
 const CANVAS_FILE_EXTENSION = "canvas.json";

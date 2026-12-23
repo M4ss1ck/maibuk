@@ -104,12 +104,10 @@ describe("isHtmlDocument", () => {
     expect(isHtmlDocument(text)).toBe(true);
   });
 
-  it.each([
-    "",
-    "<p>hello</p>",
-    "plain text <html>",
-    "<div><!doctype html></div>",
-  ])("leaves %j alone", (text) => {
-    expect(isHtmlDocument(text)).toBe(false);
-  });
+  it.each(["", "<p>hello</p>", "plain text <html>", "<div><!doctype html></div>"])(
+    "leaves %j alone",
+    (text) => {
+      expect(isHtmlDocument(text)).toBe(false);
+    }
+  );
 });

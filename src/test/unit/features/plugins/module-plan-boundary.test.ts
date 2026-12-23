@@ -35,7 +35,9 @@ const MODULE_PLAN_SPECIFIER = /(?:^@\/features\/plugins\/|^\.\/|\/)module-plan$/
 
 describe("Plugin module lexer boundary (#655)", () => {
   it("only module-plan.ts imports es-module-lexer in app code", () => {
-    const importers = appSourceFiles().filter((file) => /["']es-module-lexer["']/.test(read(file)));
+    const importers = appSourceFiles().filter((file) =>
+      /["']es-module-lexer(?:\/[^"']*)?["']/.test(read(file))
+    );
     expect(importers).toEqual([LEXER_FILE]);
   });
 

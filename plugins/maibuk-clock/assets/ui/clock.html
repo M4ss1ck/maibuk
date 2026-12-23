@@ -1,3 +1,5 @@
+<!-- biome-ignore-all lint/a11y/noLabelWithoutControl: label text is filled at runtime in the author's language. -->
+<!-- biome-ignore-all lint/a11y/useHeadingContent: heading text is filled at runtime in the author's language. -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -359,12 +361,6 @@
         letter-spacing: -0.04em;
         text-align: center;
         font-variant-numeric: tabular-nums;
-      }
-
-      .field input:focus-visible {
-        border-color: var(--maibuk-color-primary);
-        outline: 2px solid var(--maibuk-color-primary);
-        outline-offset: 2px;
       }
 
       .field label {
@@ -1044,12 +1040,6 @@
         gap: 8px;
       }
 
-      .dialog .field input {
-        width: 120px;
-        height: 104px;
-        font-size: 4rem;
-      }
-
       .dialog .field-separator {
         font-size: 4rem;
         line-height: 104px;
@@ -1075,11 +1065,6 @@
         background: var(--maibuk-color-background);
         color: var(--maibuk-color-foreground);
         font-size: 0.9375rem;
-      }
-
-      .dialog-label input:focus-visible {
-        outline: 2px solid var(--maibuk-color-primary);
-        outline-offset: 2px;
       }
 
       .dialog-repeat {
@@ -1247,6 +1232,23 @@
         font-variant-numeric: tabular-nums;
       }
 
+      .field input:focus-visible {
+        border-color: var(--maibuk-color-primary);
+        outline: 2px solid var(--maibuk-color-primary);
+        outline-offset: 2px;
+      }
+
+      .dialog .field input {
+        width: 120px;
+        height: 104px;
+        font-size: 4rem;
+      }
+
+      .dialog-label input:focus-visible {
+        outline: 2px solid var(--maibuk-color-primary);
+        outline-offset: 2px;
+      }
+
       .dialog input[aria-invalid="true"] {
         border-color: var(--maibuk-color-destructive);
       }
@@ -1410,7 +1412,7 @@
   <body>
     <main id="clock" hidden>
       <header>
-        <nav id="sections" class="tabs" role="tablist" aria-label="">
+        <div id="sections" class="tabs" role="tablist">
           <button
             class="tab"
             type="button"
@@ -1463,7 +1465,7 @@
             <span id="tab-alarms-label"></span>
             <span class="dot" id="dot-alarms" hidden><span class="sr-only"></span></span>
           </button>
-        </nav>
+        </div>
         <p id="pomodoros-today" class="today"></p>
         <button id="add-alarm" class="primary add-alarm" type="button">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
@@ -1612,7 +1614,7 @@
       >
         <div class="hero hero-stopwatch">
           <div class="stopwatch-main">
-            <div id="stopwatch-time" class="stopwatch-time" role="timer" aria-label="">
+            <div id="stopwatch-time" class="stopwatch-time" role="timer">
               <span id="stopwatch-digits" class="stopwatch-digits"></span>
               <span id="stopwatch-hundredths" class="stopwatch-hundredths"></span>
             </div>
