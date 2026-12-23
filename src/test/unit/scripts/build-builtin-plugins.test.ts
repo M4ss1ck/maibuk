@@ -76,6 +76,7 @@ describe("buildBuiltInPlugins()", () => {
       .map((file) => file.path)
       .sort();
     expect(built).toEqual(["assets/note.txt", "index.js", "manifest.json"]);
+    expect(readFileSync(join(pluginDir, "index.js"), "utf8")).not.toMatch(/^\/\/ .*\.[jt]sx?$/m);
 
     const index = readIndex(outRoot);
     expect(index.plugins).toHaveLength(1);

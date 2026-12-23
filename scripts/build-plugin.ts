@@ -5,6 +5,12 @@ import { type Alias, build } from "vite";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 
+const PUBLISHED_BUNDLE = {
+  external: [],
+  experimental: { attachDebugInfo: "none" as const },
+  output: { codeSplitting: false },
+};
+
 function resolveEntry(sourceDir: string): string {
   for (const name of ["index.tsx", "index.ts"]) {
     const candidate = join(sourceDir, name);
@@ -68,10 +74,7 @@ async function buildFrameEntry(options: {
         name: "MaibukFrame",
         fileName: () => frameEntry.bundle,
       },
-      rolldownOptions: {
-        external: [],
-        output: { codeSplitting: false },
-      },
+      rolldownOptions: PUBLISHED_BUNDLE,
     },
   });
   const bundlePath = join(outDir, frameEntry.bundle);
@@ -109,10 +112,7 @@ export async function buildPlugin(options: BuildPluginOptions): Promise<void> {
         formats: ["es"],
         fileName: () => manifest.entry,
       },
-      rolldownOptions: {
-        external: [],
-        output: { codeSplitting: false },
-      },
+      rolldownOptions: PUBLISHED_BUNDLE,
     },
   });
   if (!existsSync(join(outDir, manifest.entry))) {
