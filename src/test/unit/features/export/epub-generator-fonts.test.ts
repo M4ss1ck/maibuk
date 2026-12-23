@@ -4,7 +4,13 @@ import { buildBook, buildChapter } from "@/test/support/fixtures";
 
 const mockEpub = vi.hoisted(() => vi.fn());
 vi.mock("epub-gen-memory", () => ({
-  default: mockEpub,
+  EPub: class {
+    constructor(
+      private options: unknown,
+      private content: unknown
+    ) {}
+    genEpub = () => mockEpub(this.options, this.content);
+  },
 }));
 
 import { generateEpub } from "@/features/export/epub-generator";

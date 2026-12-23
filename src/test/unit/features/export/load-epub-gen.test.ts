@@ -20,4 +20,21 @@ describe("loadEpubGen()", () => {
       expect.anything()
     );
   });
+
+  it("loads when the bundler hands the whole CommonJS exports object over as the default", async () => {
+    const generated = new Blob(["epub"]);
+    class EPub {
+      genEpub = async () => generated;
+    }
+    vi.resetModules();
+    vi.doMock("epub-gen-memory", () => ({ EPub, default: { EPub, default: vi.fn() } }));
+    try {
+      const { loadEpubGen: load } = await import("@/features/export/load-epub-gen");
+      const epub = await load();
+      await expect(epub({ title: "Atlas" }, [])).resolves.toBe(generated);
+    } finally {
+      vi.doUnmock("epub-gen-memory");
+      vi.resetModules();
+    }
+  });
 });
