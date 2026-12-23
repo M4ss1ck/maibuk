@@ -1,7 +1,16 @@
 import { createRef } from "react";
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { WikilinkList, type WikilinkListHandle } from "@/components/editor/WikilinkSuggestion";
+import { Editor } from "@tiptap/core";
+import { EditorContent } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import userEvent from "@testing-library/user-event";
+import { Wikilink } from "@/components/editor/extensions/Wikilink";
+import {
+  createWikilinkRenderer,
+  WikilinkList,
+  type WikilinkListHandle,
+} from "@/components/editor/WikilinkSuggestion";
 import type { WikilinkCandidate } from "@/features/links/wikilink-targets";
 
 vi.mock("@/i18n", () => ({
@@ -73,5 +82,36 @@ describe("WikilinkList", () => {
     expect(
       screen.getByRole("option", { name: /editor.createNoteFromWikilink:New Idea/ })
     ).toBeInTheDocument();
+  });
+});
+
+describe("createWikilinkRenderer()", () => {
+  it("never says there are no matches while the matches load", async () => {
+    const user = userEvent.setup();
+    const editor = new Editor({
+      extensions: [
+        StarterKit,
+        Wikilink.configure({
+          suggestion: {
+            items: () => ITEMS,
+            onCreateNote: vi.fn(),
+            render: createWikilinkRenderer(),
+          },
+        }),
+      ],
+    });
+    render(<EditorContent editor={editor} />);
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => seen.push(document.body.textContent ?? ""));
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    await user.click(screen.getByRole("textbox"));
+    await user.keyboard("[[[[ke");
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+    observer.disconnect();
+    editor.destroy();
+
+    expect(seen.some((text) => text.includes("Keeper's Log"))).toBe(true);
+    expect(seen.filter((text) => text.includes("editor.noMatches"))).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 import { ReactRenderer } from "@tiptap/react";
-import type { SuggestionOptions } from "@tiptap/suggestion";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import type { WikilinkCandidate } from "@/features/links/wikilink-targets";
 import i18n from "@/i18n";
 
@@ -99,8 +99,12 @@ export function createWikilinkRenderer(): SuggestionOptions["render"] {
       container.style.top = `${rect.bottom + window.scrollY}px`;
     };
 
-    return {
-      onStart: (props) => {
+    const show = (props: SuggestionProps) => {
+      if (props.loading) {
+        component?.updateProps({ command: props.command });
+      } else if (component) {
+        component.updateProps({ items: props.items, command: props.command });
+      } else {
         component = new ReactRenderer(WikilinkList, {
           props: { items: props.items, command: props.command },
           editor: props.editor,
@@ -108,12 +112,13 @@ export function createWikilinkRenderer(): SuggestionOptions["render"] {
         container = document.createElement("div");
         container.appendChild(component.element);
         document.body.appendChild(container);
-        position(props.clientRect);
-      },
-      onUpdate: (props) => {
-        component?.updateProps({ items: props.items, command: props.command });
-        position(props.clientRect);
-      },
+      }
+      position(props.clientRect);
+    };
+
+    return {
+      onStart: show,
+      onUpdate: show,
       onKeyDown: (props) => {
         if (props.event.key === "Escape") return true;
         return component?.ref?.onKeyDown(props) ?? false;

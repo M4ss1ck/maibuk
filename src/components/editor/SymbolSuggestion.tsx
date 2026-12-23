@@ -1,5 +1,5 @@
 import { ReactRenderer } from "@tiptap/react";
-import type { SuggestionOptions } from "@tiptap/suggestion";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import type { SymbolEntry } from "@/features/symbols/types";
 import i18n from "@/i18n";
 
@@ -76,11 +76,15 @@ export function createSymbolSuggestionRenderer(): SuggestionOptions<
       container.style.top = `${rect.bottom + window.scrollY}px`;
     };
 
-    return {
-      onStart: (props) => {
+    const show = (props: SuggestionProps<SymbolEntry, SymbolEntry>) => {
+      command = props.command;
+      if (!props.loading) {
         items = props.items;
         selectedIndex = 0;
-        command = props.command;
+      }
+      if (component) {
+        updateComponent();
+      } else if (!props.loading) {
         component = new ReactRenderer(SymbolSuggestionList, {
           props: { items, selectedIndex, command },
           editor: props.editor,
@@ -88,15 +92,13 @@ export function createSymbolSuggestionRenderer(): SuggestionOptions<
         container = document.createElement("div");
         container.appendChild(component.element);
         document.body.appendChild(container);
-        position(props.clientRect);
-      },
-      onUpdate: (props) => {
-        items = props.items;
-        selectedIndex = 0;
-        command = props.command;
-        updateComponent();
-        position(props.clientRect);
-      },
+      }
+      position(props.clientRect);
+    };
+
+    return {
+      onStart: show,
+      onUpdate: show,
       onKeyDown: ({ event }) => {
         if (event.key === "ArrowDown") {
           selectedIndex = (selectedIndex + 1) % Math.max(items.length, 1);
