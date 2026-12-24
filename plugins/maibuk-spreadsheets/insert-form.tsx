@@ -22,7 +22,7 @@ export function InsertForm(props: InsertFormProps) {
 
   useEffect(() => {
     let active = true;
-    listPlaceTargets(client).then(
+    listPlaceTargets(client, language).then(
       (next) => {
         if (!active) return;
         setTargets(next.slice(0, PLUGIN_UI_LIMITS.maxOptions));
@@ -35,7 +35,7 @@ export function InsertForm(props: InsertFormProps) {
     return () => {
       active = false;
     };
-  }, [client]);
+  }, [client, language]);
 
   const charts = session.charts();
   const options = [

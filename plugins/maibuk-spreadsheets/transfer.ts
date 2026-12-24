@@ -23,19 +23,23 @@ export interface PlaceTarget {
   label: string;
 }
 
-export async function listPlaceTargets(client: PluginClient): Promise<PlaceTarget[]> {
+export async function listPlaceTargets(
+  client: PluginClient,
+  language: string
+): Promise<PlaceTarget[]> {
   const books = await client.library.books.list();
   const titles = new Map(books.map((book) => [book.id, book.title]));
-  const label = (title: string, bookId: string | null) => {
+  const label = (title: string, untitled: SpreadsheetsKey, bookId: string | null) => {
+    const name = title.trim() || translate(language, untitled);
     const book = bookId === null ? undefined : titles.get(bookId);
-    return (book === undefined ? title : `${book}: ${title}`).slice(0, 200);
+    return (book === undefined ? name : `${book}: ${name}`).slice(0, 200);
   };
   const chapters = await Promise.all(
     books.map(async (book) =>
       (await client.library.chapters.list({ bookId: book.id })).map((chapter) => ({
         id: chapter.id,
         kind: "chapter" as const,
-        label: label(chapter.title, book.id),
+        label: label(chapter.title, "insert.untitledChapter", book.id),
       }))
     )
   );
@@ -45,7 +49,7 @@ export async function listPlaceTargets(client: PluginClient): Promise<PlaceTarge
     ...notes.map((note) => ({
       id: note.id,
       kind: "note" as const,
-      label: label(note.title, note.bookId),
+      label: label(note.title, "insert.untitledNote", note.bookId),
     })),
   ];
 }

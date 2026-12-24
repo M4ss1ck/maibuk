@@ -97,6 +97,8 @@
   "insert.what": "Qué insertar",
   "insert.range": "Celdas seleccionadas ({{range}})",
   "insert.chart": "Gráfico: {{title}}",
+  "insert.untitledChapter": "Capítulo sin título",
+  "insert.untitledNote": "Nota sin título",
   "insert.unnamedChart": "Gráfico {{number}}",
   "insert.target": "Capítulo o nota",
   "insert.loading": "Cargando capítulos y notas…",
