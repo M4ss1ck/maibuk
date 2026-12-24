@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.27";
+export const PLUGIN_API_VERSION = "0.1.28";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",

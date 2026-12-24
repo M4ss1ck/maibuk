@@ -28,8 +28,28 @@ function manifestWith(apiVersion: string): PluginManifest {
 const APP = "0.12.0";
 
 describe("Plugin API patch compatibility (ADR 0029)", () => {
-  it("the host reports Plugin API 0.1.27", () => {
-    expect(PLUGIN_API_VERSION).toBe("0.1.27");
+  it("the host reports Plugin API 0.1.28", () => {
+    expect(PLUGIN_API_VERSION).toBe("0.1.28");
+  });
+
+  it("a ^0.1.27 Plugin still loads against the 0.1.28 host", () => {
+    const verdict = checkPluginCompatibility(manifestWith("^0.1.27"), {
+      apiVersion: "0.1.28",
+      appVersion: APP,
+    });
+    expect(verdict.verdict).toBe("ok");
+  });
+
+  it("a ^0.1.28 Plugin is refused by a 0.1.27 host with the usual message", () => {
+    const verdict = checkPluginCompatibility(manifestWith("^0.1.28"), {
+      apiVersion: "0.1.27",
+      appVersion: APP,
+    });
+    expect(verdict).toEqual({
+      verdict: "needs-newer-app",
+      reason: "api-version",
+      message: "Needs Plugin API ^0.1.28; this app provides 0.1.27",
+    });
   });
 
   it("a ^0.1.26 Plugin still loads against the 0.1.27 host", () => {

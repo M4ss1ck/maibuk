@@ -1,7 +1,10 @@
 import { SANDBOX_BASE_CSP_DIRECTIVES, buildCsp } from "@/lib/sandbox/csp";
 import { hostDocument } from "@/lib/sandbox/document";
 
-export const FRAME_CSP = buildCsp(SANDBOX_BASE_CSP_DIRECTIVES);
+export const FRAME_CSP = buildCsp({
+  ...SANDBOX_BASE_CSP_DIRECTIVES,
+  "script-src": `${SANDBOX_BASE_CSP_DIRECTIVES["script-src"]} 'wasm-unsafe-eval'`,
+});
 
 export const FRAME_LOAD_MESSAGE = { kind: "frame-load" } as const;
 export const FRAME_THEME_MESSAGE = { kind: "frame-theme" } as const;

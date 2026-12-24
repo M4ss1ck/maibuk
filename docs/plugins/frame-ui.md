@@ -129,5 +129,6 @@ The test kit mounts a Frame for the same `client.onFrame` path, with a port a te
 - The Frame is an iframe with `sandbox="allow-scripts"` only. Its origin is opaque, and it is never given `allow-same-origin`.
 - The Frame's document is fixed host code, never Plugin bytes. The host posts one load message with your verified files, and a shim makes them `blob:` URLs inside the Frame.
 - The Frame's content security policy allows only its own verified files as `blob:` and `data:` resources plus inline style. `connect-src`, `frame-src`, and `worker-src` are `'none'`, so a Frame reaches no network, nests no frame, and starts no Worker; `form-action`, `base-uri`, and `object-src` are `'none'` too.
+- A Frame may compile WebAssembly from bytes it already holds. `eval` and `new Function` stay blocked. Because `connect-src` is `'none'`, the Frame cannot fetch a `.wasm` file: inline the bytes in the Frame script or send them over the port.
 - Every file a Frame loads comes from your verified hashed folder. Keep the HTML, CSS, JS, images, and fonts inside it and reference them with relative paths. The manifest is never loadable.
 - A relative import inside a module script is not supported and fails closed, because a `blob:` module cannot resolve relative specifiers in an opaque origin.
