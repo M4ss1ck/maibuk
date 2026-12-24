@@ -11,6 +11,8 @@ export interface ChartFormProps {
   sheets: readonly SheetName[];
   onSubmit(chart: Chart): void;
   onDelete(): void;
+  onSavePng(): void;
+  onInsert(): void;
   onCancel(): void;
 }
 
@@ -215,9 +217,17 @@ export function ChartForm(props: ChartFormProps) {
       ) : null}
       <ui.View direction="row" gap="sm" justify="end" wrap>
         {isNew ? null : (
-          <ui.Button variant="destructive" icon="trash-2" onPress={props.onDelete}>
-            {t("chartForm.delete")}
-          </ui.Button>
+          <>
+            <ui.Button variant="destructive" icon="trash-2" onPress={props.onDelete}>
+              {t("chartForm.delete")}
+            </ui.Button>
+            <ui.Button variant="secondary" icon="download" onPress={props.onSavePng}>
+              {t("insert.savePng")}
+            </ui.Button>
+            <ui.Button variant="secondary" icon="file-input" onPress={props.onInsert}>
+              {t("insert.title")}
+            </ui.Button>
+          </>
         )}
         <ui.Button variant="secondary" onPress={props.onCancel}>
           {t("dialog.cancel")}

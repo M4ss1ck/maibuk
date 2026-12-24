@@ -63,7 +63,7 @@ function withReader<T>(model: Model, use: (read: Reader) => T): T {
   }
 }
 
-function usedRange(model: Model, sheet: number, range: CellRange): CellRange | null {
+export function usedRange(model: Model, sheet: number, range: CellRange): CellRange | null {
   if (range.r2 < LAST_ROW && range.c2 < LAST_COLUMN) return range;
   let lastRow = 0;
   let lastColumn = 0;

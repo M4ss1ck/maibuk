@@ -19,6 +19,8 @@ export interface Engine {
   onChange(listener: () => void): () => void;
   onView(listener: () => void): () => void;
   snapshot(): { bytes: Uint8Array; charts: Charts };
+  /** Adds one selected Sheet of typed values, never formulas, as one undo step. */
+  importSheet(name: string, rows: readonly (readonly string[])[]): void;
 }
 
 interface HistoryItem {
@@ -38,6 +40,10 @@ const TEXT_CELL = 2;
 const DELETED_TARGET = "#REF!";
 const MAX_FORKS = 50;
 const MAX_FORK_BYTES = 8_000_000;
+const SHEET_NAME_LENGTH = 31;
+const FALLBACK_SHEET_NAME = "CSV";
+/** Text that typing would turn into a formula or a rounded number. */
+const KEPT_AS_TEXT = /^(?:=|[+-]?0\d|\d{16,}$)/;
 const NOT_WRAPPED = /^(?:constructor|free|__.*)$/;
 const READS = /^(?:evaluate|(?:get|can|is|to|copy|flush|cycle|resolve)[A-Z].*)$/;
 
@@ -54,6 +60,21 @@ function createListeners() {
       for (const listener of [...listeners]) listener();
     },
   };
+}
+
+function freeSheetName(wanted: string, taken: readonly string[]): string {
+  const clean = wanted
+    .replace(/[[\]:\\/?*]+/g, " ")
+    .slice(0, SHEET_NAME_LENGTH)
+    .replace(/^[\s']+|[\s']+$/g, "");
+  const base = clean || FALLBACK_SHEET_NAME;
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let name = base;
+  for (let n = 2; used.has(name.toLowerCase()); n += 1) {
+    const suffix = ` (${n})`;
+    name = `${base.slice(0, SHEET_NAME_LENGTH - suffix.length)}${suffix}`;
+  }
+  return name;
 }
 
 function copyView(from: Model, to: Model) {
@@ -320,8 +341,29 @@ export function createEngine(
 
   live.flushSendQueue();
 
+  function importSheet(wanted: string, rows: readonly (readonly string[])[]) {
+    editOnFork(() => {
+      const taken = live.getWorksheetsProperties().map((sheet) => sheet.name);
+      live.newSheet();
+      const sheet = taken.length;
+      live.renameSheet(sheet, freeSheetName(wanted, taken));
+      live.setSelectedSheet(sheet);
+      rows.forEach((values, row) => {
+        values.forEach((value, column) => {
+          if (value === "") return;
+          const isKept = KEPT_AS_TEXT.test(value);
+          live.setUserInput(sheet, row + 1, column + 1, isKept ? `'${value}` : value);
+          if (!isKept && live.getCellContent(sheet, row + 1, column + 1).startsWith("=")) {
+            live.setUserInput(sheet, row + 1, column + 1, `'${value}`);
+          }
+        });
+      });
+    });
+  }
+
   return {
     model,
+    importSheet,
     getCharts: () => charts,
     setCharts: (next) => {
       if (next === charts) return;

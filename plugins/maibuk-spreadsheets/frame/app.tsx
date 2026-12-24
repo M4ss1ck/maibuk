@@ -15,6 +15,7 @@ import { type ChartLayer, createChartLayer } from "./chart-layer";
 import { type Engine, createEngine } from "./engine";
 import { installGridKeys } from "./grid-keys";
 import { createSender } from "./sender";
+import { rangeTable, sheetCsv } from "./transfer";
 
 const GRID = ".ic-workbook-container";
 const UNDO_KEYS: Readonly<Record<FrameCommand, string>> = { undo: "z", redo: "y" };
@@ -49,8 +50,10 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
   let setLanguage: (language: string) => void = () => {};
   let sendPending: () => void = () => {};
   let commitEdit: () => void = () => {};
+  let redraw: () => void = () => {};
   let charts: ChartLayer | null = null;
   let openId = "";
+  let opened: Pick<Engine, "model" | "importSheet"> | null = null;
 
   function finish(): void {
     commitEdit();
@@ -70,7 +73,9 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
     setLanguage = () => {};
     sendPending = () => {};
     commitEdit = () => {};
+    redraw = () => {};
     charts = null;
+    opened = null;
     live.textContent = "";
   }
 
@@ -170,6 +175,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
     });
     charts = layer;
     openId = id;
+    opened = { model, importSheet: engine.importSheet };
 
     setLanguage = applyLanguage;
     command = (name) => {
@@ -185,6 +191,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       );
     };
     sendPending = sender.flush;
+    redraw = keys.redraw;
     commitEdit = () => {
       keys.commitEdit();
       layer?.commit();
@@ -198,6 +205,19 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       surface.remove();
       queueMicrotask(() => root.unmount());
     };
+  }
+
+  function importCsv(requestId: string, name: string, rows: string[][]): void {
+    if (opened === null) return;
+    finish();
+    let imported = true;
+    try {
+      opened.importSheet(name, rows);
+      redraw();
+    } catch {
+      imported = false;
+    }
+    post({ kind: "import-csv", id: openId, requestId, imported });
   }
 
   port.onmessage = (event: MessageEvent) => {
@@ -226,6 +246,25 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       case "chart-png":
         void sendPng(message.chartId, message.requestId);
         break;
+      case "import-csv":
+        importCsv(message.requestId, message.name, message.rows);
+        break;
+      case "export-csv": {
+        if (opened === null) break;
+        finish();
+        const { model } = opened;
+        const { name } = model.getWorksheetsProperties()[model.getSelectedSheet()];
+        const { requestId } = message;
+        post({ kind: "export-csv", id: openId, requestId, sheet: name, text: sheetCsv(model) });
+        break;
+      }
+      case "read-range": {
+        if (opened === null) break;
+        finish();
+        const { requestId } = message;
+        post({ kind: "read-range", id: openId, requestId, table: rangeTable(opened.model) });
+        break;
+      }
       case "suggest-chart":
         commitEdit();
         if (charts !== null) {

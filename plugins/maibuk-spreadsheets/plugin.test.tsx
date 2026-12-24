@@ -12,6 +12,7 @@ import en from "./locales/runtime/en.json";
 import type { Chart } from "./charts";
 import { format } from "./i18n";
 import {
+  EXPORT_CSV,
   INSERT_CHART,
   REDO,
   SPREADSHEETS_PAGE_ID,
@@ -30,15 +31,30 @@ afterEach(async () => {
   for (const host of hosts.splice(0)) await host.stop();
 });
 
+const LIBRARY = {
+  books: [{ id: "b1", title: "Saga" }],
+  chapters: [{ id: "c1", bookId: "b1", title: "Chapter One" }],
+  notes: [],
+};
+
 function hostFor(storage: Map<string, unknown>) {
   const parsed = parsePluginManifest(readFileSync(join(__dirname, "manifest.json"), "utf8"), {
     builtIn: true,
   });
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
-  const host = createTestHost({ manifest: parsed.manifest, storage, language: "en" });
+  const host = createTestHost({
+    manifest: parsed.manifest,
+    library: LIBRARY as never,
+    storage,
+    language: "en",
+  });
   hosts.push(host);
-  const runtime = startSpreadsheets(createPluginClient(host.port), servePluginUi);
-  return { host, runtime };
+  const client = createPluginClient(host.port);
+  const insert = vi.spyOn(client.editor, "insert").mockResolvedValue({ status: "applied" });
+  // jsdom cannot pass file bytes through a MessagePort, so the save stops at the SDK.
+  const save = vi.spyOn(client.files, "save").mockResolvedValue({ status: "saved" });
+  const runtime = startSpreadsheets(client, servePluginUi);
+  return { host, runtime, insert, save };
 }
 
 function seeded(title = "Stats"): Map<string, unknown> {
@@ -393,6 +409,200 @@ describe("Spreadsheet page", () => {
     frame.send(view);
     await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: INSERT_CHART });
     await waitFor(() => expect(sent(frame, "suggest-chart")).toHaveLength(1));
+    await page.unmount();
+  });
+});
+
+describe("CSV, PNG and inserting", () => {
+  const CHART = {
+    id: "c9",
+    sheetId: 1,
+    range: { sheetId: 1, r1: 1, c1: 1, r2: 3, c2: 2 },
+    type: "line",
+    title: "Levels",
+    x: 0,
+    y: 0,
+    w: 300,
+    h: 200,
+    orientation: "columns",
+    headerRow: true,
+    headerColumn: true,
+    horizontal: false,
+    stacked: false,
+    thresholds: [],
+  };
+
+  async function openEditor(storage = seeded()) {
+    const { host, runtime, insert, save } = hostFor(storage);
+    await runtime.openSpreadsheet("s1");
+    const page = await host.renderPage(SPREADSHEET_PAGE_ID);
+    const frame = host.mountFrame(SPREADSHEET_FRAME_SRC);
+    frame.send({ kind: "ready" });
+    frame.send({
+      kind: "view",
+      id: "s1",
+      sheet: "Sheet1",
+      sheets: [{ id: 1, name: "Sheet1" }],
+      selection: "A1:B3",
+      canUndo: false,
+      canRedo: false,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: en["editor.insert"] })).toBeEnabled()
+    );
+    return { host, insert, save, page, frame, user: userEvent.setup({ delay: null }) };
+  }
+
+  type Frame = Awaited<ReturnType<typeof openEditor>>["frame"];
+
+  async function answer(frame: Frame, kind: string, reply: Record<string, unknown>) {
+    const find = () =>
+      frame.messages.find((message) => (message as { kind: string }).kind === kind);
+    await waitFor(() => expect(find()).toBeDefined());
+    const { requestId } = find() as { requestId: string };
+    frame.send({ kind, id: "s1", requestId, ...reply });
+  }
+
+  const withChart = () => {
+    const storage = seeded();
+    const doc = storage.get(documentKey("s1")) as Record<string, unknown>;
+    storage.set(documentKey("s1"), { ...doc, charts: [CHART] });
+    return storage;
+  };
+
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it("imports a CSV file by keyboard into a Sheet named after it", async () => {
+    const { host, page, frame, user } = await openEditor();
+    host.files.queuePick({ name: "levels.csv", bytes: bytes("Id;HP\r\n007;=A1\r\n") });
+    await press(user, screen.getByRole("button", { name: en["editor.import"] }));
+    await answer(frame, "import-csv", { imported: true });
+
+    expect(frame.messages).toContainEqual(
+      expect.objectContaining({
+        kind: "import-csv",
+        name: "levels",
+        rows: [
+          ["Id", "HP"],
+          ["007", "=A1"],
+        ],
+      })
+    );
+    await waitFor(() =>
+      expect(host.notifications).toContainEqual({
+        variant: "success",
+        message: format(en["import.done"], { file: "levels.csv" }),
+      })
+    );
+    await page.unmount();
+  });
+
+  it("refuses a CSV file over 5 MB", async () => {
+    const { host, page, frame, user } = await openEditor();
+    host.files.queuePick({ name: "big.csv", bytes: new Uint8Array(5 * 1024 * 1024 + 1) });
+    await press(user, screen.getByRole("button", { name: en["editor.import"] }));
+    await waitFor(() =>
+      expect(host.notifications).toContainEqual({ variant: "error", message: en["import.tooBig"] })
+    );
+    expect(frame.messages).not.toContainEqual(expect.objectContaining({ kind: "import-csv" }));
+    await page.unmount();
+  });
+
+  it("exports the current Sheet as CSV with a BOM from the Command", async () => {
+    const { host, save, page, frame } = await openEditor();
+    await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: EXPORT_CSV });
+    await answer(frame, "export-csv", { sheet: "Sheet1", text: "=1,a\r\n" });
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const [sent] = save.mock.calls[0];
+    expect([sent.name, sent.mimeType]).toEqual(["Stats - Sheet1.csv", "text/csv"]);
+    expect([...(sent.bytes as Uint8Array)]).toEqual([0xef, 0xbb, 0xbf, ...bytes("=1,a\r\n")]);
+    await page.unmount();
+  });
+
+  async function openInsert(user: User) {
+    await press(user, screen.getByRole("button", { name: en["editor.insert"] }));
+    const dialog = await screen.findByRole("dialog", { name: en["insert.title"] });
+    await within(dialog).findByLabelText(en["insert.target"]);
+    return dialog;
+  }
+
+  async function submit(user: User, dialog: HTMLElement) {
+    await press(user, within(dialog).getByRole("button", { name: en["insert.submit"] }));
+  }
+
+  it("inserts the selected cells into a Chapter by keyboard", async () => {
+    const { host, insert, page, frame, user } = await openEditor();
+    await submit(user, await openInsert(user));
+    await answer(frame, "read-range", { table: { status: "ok", html: "<table></table>" } });
+
+    await waitFor(() =>
+      expect(insert).toHaveBeenCalledWith({ content: { html: "<table></table>" } })
+    );
+    expect(host.navigations).toEqual([{ entity: { kind: "chapter", id: "c1" } }]);
+    await waitFor(() =>
+      expect(host.notifications).toContainEqual(expect.objectContaining({ variant: "success" }))
+    );
+    await page.unmount();
+  });
+
+  it("inserts once when the reopened editor is not ready at first", async () => {
+    const { host, insert, page, frame, user } = await openEditor();
+    insert.mockResolvedValueOnce({ status: "no-target" });
+    await submit(user, await openInsert(user));
+    await answer(frame, "read-range", { table: { status: "ok", html: "<table></table>" } });
+    await waitFor(() =>
+      expect(host.notifications).toContainEqual(expect.objectContaining({ variant: "success" }))
+    );
+    expect(insert).toHaveBeenCalledTimes(2);
+    await page.unmount();
+  });
+
+  it("says a table is too large and leaves the Spreadsheet on screen", async () => {
+    const { host, insert, page, frame, user } = await openEditor();
+    await submit(user, await openInsert(user));
+    await answer(frame, "read-range", { table: { status: "too-large" } });
+    await waitFor(() =>
+      expect(host.notifications).toContainEqual({
+        variant: "error",
+        message: en["insert.tooLarge"],
+      })
+    );
+    expect(host.navigations).toEqual([]);
+    expect(insert).not.toHaveBeenCalled();
+    await page.unmount();
+  });
+
+  it("inserts a Chart picked by title as a PNG image", async () => {
+    const { insert, page, frame, user } = await openEditor(withChart());
+    const dialog = await openInsert(user);
+    const what = within(dialog).getByLabelText(en["insert.what"]);
+    await tabTo(user, what);
+    await user.keyboard("{Enter}");
+    await screen.findByRole("listbox");
+    await user.keyboard("{End}{Enter}");
+    await submit(user, dialog);
+    await answer(frame, "chart-png", { bytes: new Uint8Array([1, 2, 3]) });
+    await waitFor(() =>
+      expect(insert).toHaveBeenCalledWith({
+        content: { html: '<img src="data:image/png;base64,AQID" alt="Levels">' },
+      })
+    );
+    await page.unmount();
+  });
+
+  it("saves a Chart as PNG from the Edit chart form", async () => {
+    const { save, page, frame, user } = await openEditor(withChart());
+    frame.send({ kind: "chart-edit", id: "s1", chartId: "c9" });
+    const dialog = await screen.findByRole("dialog", { name: en["chartForm.editTitle"] });
+    await press(user, within(dialog).getByRole("button", { name: en["insert.savePng"] }));
+    await answer(frame, "chart-png", { bytes: new Uint8Array([1, 2, 3]) });
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({
+        name: "Levels.png",
+        mimeType: "image/png",
+        bytes: expect.anything(),
+      })
+    );
     await page.unmount();
   });
 });

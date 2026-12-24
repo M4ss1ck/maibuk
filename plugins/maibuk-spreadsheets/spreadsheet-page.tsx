@@ -2,10 +2,12 @@
 import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
 import { ui, type PluginClient } from "@/plugin-sdk";
 import { ChartForm } from "./chart-form";
+import { InsertForm } from "./insert-form";
 import type { FrameFailure } from "./frame-protocol";
 import { type SpreadsheetsKey, translate, useLanguage } from "./i18n";
 import type { SaveStatus, SpreadsheetSession } from "./session";
 import { MAX_NAME_LENGTH } from "./spreadsheets";
+import type { Transfer } from "./transfer";
 
 export const SPREADSHEET_PAGE_ID = "spreadsheet";
 export const SPREADSHEET_FRAME_SRC = "assets/ui/spreadsheet.html";
@@ -31,13 +33,18 @@ input:hover, input:focus { border-color: var(--color-border); }
 
 export interface SpreadsheetPageDeps {
   client: PluginClient;
-  runtime: { readonly session: SpreadsheetSession | null; backToList(): Promise<void> };
+  runtime: {
+    readonly session: SpreadsheetSession | null;
+    readonly transfer: Transfer | null;
+    backToList(): Promise<void>;
+  };
 }
 
 export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType {
   const { client, runtime } = deps;
 
-  function Editor({ session }: { session: SpreadsheetSession }) {
+  function Editor({ session, transfer }: { session: SpreadsheetSession; transfer: Transfer }) {
+    const isUnready = () => state.view === null || state.failure !== null;
     const language = useLanguage(client);
     const t = (key: SpreadsheetsKey) => translate(language, key);
     const state = useSyncExternalStore(session.subscribe, session.getState);
@@ -47,6 +54,7 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
     useEffect(
       () => () => {
         session.closeChartForm();
+        session.closeInsertForm();
         void session.save();
       },
       [session]
@@ -101,10 +109,31 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
               variant="secondary"
               size="sm"
               icon="chart-column"
-              isDisabled={state.view === null || state.failure !== null}
+              isDisabled={isUnready()}
               onPress={() => void session.insertChart()}
             >
               {t("editor.chart")}
+            </ui.Button>
+            <ui.IconButton
+              label={t("editor.import")}
+              icon="upload"
+              isDisabled={isUnready()}
+              onPress={() => void transfer.importCsv()}
+            />
+            <ui.IconButton
+              label={t("editor.export")}
+              icon="download"
+              isDisabled={isUnready()}
+              onPress={() => void transfer.exportCsv()}
+            />
+            <ui.Button
+              variant="secondary"
+              size="sm"
+              icon="file-input"
+              isDisabled={isUnready()}
+              onPress={() => session.openInsertForm("range")}
+            >
+              {t("editor.insert")}
             </ui.Button>
           </ui.View>
         </ui.Surface>
@@ -132,6 +161,29 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
               onSubmit={session.putChart}
               onDelete={() => session.removeChart(state.chartForm?.chart.id ?? "")}
               onCancel={session.closeChartForm}
+              onSavePng={() => {
+                const id = state.chartForm?.chart.id ?? "";
+                session.closeChartForm();
+                void transfer.savePng(id);
+              }}
+              onInsert={() => session.openInsertForm(state.chartForm?.chart.id ?? "range")}
+            />
+          )}
+        </ui.Modal>
+        <ui.Modal
+          title={t("insert.title")}
+          isOpen={state.insertForm !== null}
+          onOpenChange={(event) => {
+            if (!event.detail) session.closeInsertForm();
+          }}
+        >
+          {state.insertForm === null ? null : (
+            <InsertForm
+              client={client}
+              session={session}
+              transfer={transfer}
+              language={language}
+              initialChoice={state.insertForm.choice}
             />
           )}
         </ui.Modal>
@@ -141,8 +193,10 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
 
   return function SpreadsheetPage() {
     const language = useLanguage(client);
-    const { session } = runtime;
-    if (session !== null) return <Editor key={session.id} session={session} />;
+    const { session, transfer } = runtime;
+    if (session !== null && transfer !== null) {
+      return <Editor key={session.id} session={session} transfer={transfer} />;
+    }
     return (
       <ui.View direction="column" gap="md" align="start">
         <ui.Text>{translate(language, "editor.none")}</ui.Text>

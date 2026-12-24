@@ -7,6 +7,7 @@ import {
 } from "@/plugin-sdk";
 import { SPREADSHEET_PAGE_ID, createSpreadsheetPage } from "./spreadsheet-page";
 import { type SpreadsheetSession, createSession } from "./session";
+import { type Transfer, createTransfer } from "./transfer";
 import { createSpreadsheetStore, migrateData, type LoadResult } from "./spreadsheets";
 import { SPREADSHEETS_PAGE_ID, createSpreadsheetsPage } from "./spreadsheets-page";
 
@@ -17,6 +18,10 @@ export const OPEN_SPREADSHEET = "openSpreadsheet";
 export const UNDO = "undo";
 export const REDO = "redo";
 export const INSERT_CHART = "insertChart";
+export const IMPORT_CSV = "importCsv";
+export const EXPORT_CSV = "exportCsv";
+export const INSERT_INTO_CHAPTER = "insertIntoChapter";
+export const SAVE_CHART_PNG = "saveChartPng";
 
 export type SpreadsheetsServe = (
   client: Pick<PluginClient, "onHostRequest">,
@@ -29,6 +34,7 @@ export type SpreadsheetsServe = (
 export interface SpreadsheetsRuntime {
   readonly currentId: string | null;
   readonly session: SpreadsheetSession | null;
+  readonly transfer: Transfer | null;
   openSpreadsheet(id: string): Promise<LoadResult["status"]>;
   backToList(): Promise<void>;
 }
@@ -39,6 +45,7 @@ export function startSpreadsheets(
 ): SpreadsheetsRuntime {
   const store = createSpreadsheetStore(client.storage);
   let session: SpreadsheetSession | null = null;
+  let transfer: Transfer | null = null;
   let language = "en";
 
   function applyLanguage(next: string): void {
@@ -63,6 +70,10 @@ export function startSpreadsheets(
       return session;
     },
 
+    get transfer() {
+      return transfer;
+    },
+
     async openSpreadsheet(id) {
       await session?.save();
       if (session?.hasPending) {
@@ -71,6 +82,7 @@ export function startSpreadsheets(
         const result = await store.load(id);
         if (result.status !== "ok") return result.status;
         session = createSession({ store, doc: result.doc, language });
+        transfer = createTransfer(client, session, () => language);
       }
       await client.navigation.openPage({ pageId: SPREADSHEET_PAGE_ID });
       return "ok";
@@ -80,6 +92,7 @@ export function startSpreadsheets(
       await session?.leave();
       if (session?.hasPending) return;
       session = null;
+      transfer = null;
       await client.navigation.openPage({ pageId: SPREADSHEETS_PAGE_ID });
     },
   };
@@ -94,6 +107,14 @@ export function startSpreadsheets(
       session?.run(id);
     } else if (id === INSERT_CHART) {
       void session?.insertChart();
+    } else if (id === IMPORT_CSV) {
+      void transfer?.importCsv();
+    } else if (id === EXPORT_CSV) {
+      void transfer?.exportCsv();
+    } else if (id === INSERT_INTO_CHAPTER) {
+      session?.openInsertForm("range");
+    } else if (id === SAVE_CHART_PNG) {
+      void transfer?.savePngCommand();
     }
     return null;
   }

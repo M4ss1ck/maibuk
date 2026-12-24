@@ -6,6 +6,11 @@ export type FrameCommand = (typeof FRAME_COMMANDS)[number];
 export const FRAME_FAILURES = ["unreadable", "engine"] as const;
 export type FrameFailure = (typeof FRAME_FAILURES)[number];
 
+export const MAX_TABLE_ROWS = 200;
+export const MAX_TABLE_COLUMNS = 20;
+
+export type TableResult = { status: "ok"; html: string } | { status: "empty" | "too-large" };
+
 export interface LoadMessage {
   kind: "load";
   id: string;
@@ -23,7 +28,10 @@ export type FrameInbound =
   | { kind: "chart-put"; chart: Chart }
   | { kind: "chart-remove"; chartId: string }
   | { kind: "chart-png"; chartId: string; requestId: string }
-  | { kind: "suggest-chart"; requestId: string };
+  | { kind: "suggest-chart"; requestId: string }
+  | { kind: "export-csv"; requestId: string }
+  | { kind: "import-csv"; requestId: string; name: string; rows: string[][] }
+  | { kind: "read-range"; requestId: string };
 
 export interface SpreadsheetView {
   sheet: string;
@@ -41,7 +49,10 @@ export type FrameOutbound =
   | { kind: "flushed" }
   | { kind: "chart-edit"; id: string; chartId: string }
   | { kind: "chart-png"; id: string; requestId: string; bytes: Uint8Array | null }
-  | { kind: "suggest-chart"; id: string; requestId: string; chart: Chart };
+  | { kind: "suggest-chart"; id: string; requestId: string; chart: Chart }
+  | { kind: "export-csv"; id: string; requestId: string; sheet: string; text: string }
+  | { kind: "import-csv"; id: string; requestId: string; imported: boolean }
+  | { kind: "read-range"; id: string; requestId: string; table: TableResult };
 
 function isBytes(value: unknown): value is Uint8Array {
   return Object.prototype.toString.call(value) === "[object Uint8Array]";
@@ -49,6 +60,19 @@ function isBytes(value: unknown): value is Uint8Array {
 
 function isChartList(value: unknown): value is SheetChart[] {
   return Array.isArray(value) && value.every(isSheetChart);
+}
+
+function isRows(value: unknown): value is string[][] {
+  return (
+    Array.isArray(value) &&
+    value.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === "string"))
+  );
+}
+
+function isTableResult(value: unknown): value is TableResult {
+  if (!isRecord(value)) return false;
+  if (value.status === "ok") return typeof value.html === "string";
+  return value.status === "empty" || value.status === "too-large";
 }
 
 function isSheetList(value: unknown): value is SpreadsheetView["sheets"] {
@@ -95,7 +119,13 @@ export function readFrameInbound(value: unknown): FrameInbound | null {
       valid = typeof value.chartId === "string" && typeof value.requestId === "string";
       break;
     case "suggest-chart":
+    case "export-csv":
+    case "read-range":
       valid = typeof value.requestId === "string";
+      break;
+    case "import-csv":
+      valid =
+        typeof value.requestId === "string" && typeof value.name === "string" && isRows(value.rows);
   }
   return valid ? (value as unknown as FrameInbound) : null;
 }
@@ -139,6 +169,25 @@ export function readFrameOutbound(value: unknown): FrameOutbound | null {
     case "suggest-chart":
       valid =
         typeof value.id === "string" && typeof value.requestId === "string" && isChart(value.chart);
+      break;
+    case "export-csv":
+      valid =
+        typeof value.id === "string" &&
+        typeof value.requestId === "string" &&
+        typeof value.sheet === "string" &&
+        typeof value.text === "string";
+      break;
+    case "import-csv":
+      valid =
+        typeof value.id === "string" &&
+        typeof value.requestId === "string" &&
+        typeof value.imported === "boolean";
+      break;
+    case "read-range":
+      valid =
+        typeof value.id === "string" &&
+        typeof value.requestId === "string" &&
+        isTableResult(value.table);
   }
   return valid ? (value as unknown as FrameOutbound) : null;
 }

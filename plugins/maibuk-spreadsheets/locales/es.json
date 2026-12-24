@@ -7,5 +7,9 @@
   "commands.redo.label": "Rehacer",
   "commands.insertChart.label": "Insertar gráfico",
   "pages.spreadsheets.title": "Hojas de cálculo",
-  "pages.spreadsheet.title": "Hoja de cálculo"
+  "pages.spreadsheet.title": "Hoja de cálculo",
+  "commands.importCsv.label": "Importar CSV",
+  "commands.exportCsv.label": "Exportar CSV",
+  "commands.insertIntoChapter.label": "Insertar en un capítulo",
+  "commands.saveChartPng.label": "Guardar gráfico como PNG"
 }

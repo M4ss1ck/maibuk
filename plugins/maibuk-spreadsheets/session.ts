@@ -7,11 +7,14 @@ import {
   type FrameInbound,
   readFrameOutbound,
   type SpreadsheetView,
+  type TableResult,
 } from "./frame-protocol";
 import type { Spreadsheet, SpreadsheetContent, SpreadsheetStore } from "./spreadsheets";
 
 export const FLUSH_TIMEOUT_MS = 2000;
 export const REQUEST_TIMEOUT_MS = 5000;
+export const IMPORT_TIMEOUT_MS = 60_000;
+export const RANGE_CHOICE = "range";
 
 export type SaveStatus = "saved" | "saving" | "failed";
 
@@ -21,6 +24,8 @@ export interface SessionState {
   failure: FrameFailure | null;
   view: SpreadsheetView | null;
   chartForm: { chart: Chart; isNew: boolean } | null;
+  /** The open Insert dialog; choice is "range" or a Chart id. */
+  insertForm: { choice: string } | null;
   chartFailed: boolean;
 }
 
@@ -42,6 +47,12 @@ export interface SpreadsheetSession {
   putChart(chart: Chart): void;
   removeChart(chartId: string): void;
   closeChartForm(): void;
+  charts(): SheetChart[];
+  openInsertForm(choice: string): void;
+  closeInsertForm(): void;
+  exportCsv(): Promise<{ sheet: string; text: string }>;
+  importCsv(name: string, rows: string[][]): Promise<boolean>;
+  readRange(): Promise<TableResult>;
 }
 
 export interface SessionOptions {
@@ -65,6 +76,7 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     failure: null,
     view: null,
     chartForm: null,
+    insertForm: null,
     chartFailed: false,
   };
 
@@ -75,7 +87,10 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
 
   const send = (message: FrameInbound) => port?.postMessage(message);
 
-  function request<T>(message: (requestId: string) => FrameInbound): Promise<T> {
+  function request<T>(
+    message: (requestId: string) => FrameInbound,
+    timeout = REQUEST_TIMEOUT_MS
+  ): Promise<T> {
     if (!isLive) return Promise.reject(new Error("no-frame"));
     const requestId = newId();
     return new Promise<T>((resolve, reject) => {
@@ -86,7 +101,7 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
       const timer = setTimeout(() => {
         settle();
         reject(new Error("timeout"));
-      }, REQUEST_TIMEOUT_MS);
+      }, timeout);
       pending.set(requestId, {
         resolve: (value) => {
           settle();
@@ -141,7 +156,7 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     } else if (message.kind === "failed") {
       isLive = false;
       cancelRequests();
-      update({ failure: message.reason, chartForm: null });
+      update({ failure: message.reason, chartForm: null, insertForm: null });
     } else if (message.kind === "chart-edit") {
       const chart = content.charts.find((one) => one.id === message.chartId);
       if (isChart(chart)) update({ chartForm: { chart, isNew: false }, chartFailed: false });
@@ -149,6 +164,12 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
       pending.get(message.requestId)?.resolve(message.bytes);
     } else if (message.kind === "suggest-chart") {
       pending.get(message.requestId)?.resolve(message.chart);
+    } else if (message.kind === "export-csv") {
+      pending.get(message.requestId)?.resolve({ sheet: message.sheet, text: message.text });
+    } else if (message.kind === "import-csv") {
+      pending.get(message.requestId)?.resolve(message.imported);
+    } else if (message.kind === "read-range") {
+      pending.get(message.requestId)?.resolve(message.table);
     }
   }
 
@@ -198,6 +219,17 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     closeChartForm() {
       if (state.chartForm !== null) update({ chartForm: null });
     },
+    charts: () => content.charts,
+    openInsertForm(choice) {
+      update({ insertForm: { choice }, chartForm: null });
+    },
+    closeInsertForm() {
+      if (state.insertForm !== null) update({ insertForm: null });
+    },
+    exportCsv: () => request((requestId) => ({ kind: "export-csv", requestId })),
+    importCsv: (name, rows) =>
+      request((requestId) => ({ kind: "import-csv", requestId, name, rows }), IMPORT_TIMEOUT_MS),
+    readRange: () => request((requestId) => ({ kind: "read-range", requestId })),
     get hasPending() {
       return autosave.hasPending;
     },

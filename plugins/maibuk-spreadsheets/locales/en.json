@@ -7,5 +7,9 @@
   "commands.redo.label": "Redo",
   "commands.insertChart.label": "Insert chart",
   "pages.spreadsheets.title": "Spreadsheets",
-  "pages.spreadsheet.title": "Spreadsheet"
+  "pages.spreadsheet.title": "Spreadsheet",
+  "commands.importCsv.label": "Import CSV",
+  "commands.exportCsv.label": "Export CSV",
+  "commands.insertIntoChapter.label": "Insert into Chapter",
+  "commands.saveChartPng.label": "Save Chart as PNG"
 }

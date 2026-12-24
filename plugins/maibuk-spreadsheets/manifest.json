@@ -15,7 +15,7 @@
   "defaultLanguage": "en",
   "frameEntry": { "source": "frame/entry.tsx", "bundle": "assets/ui/spreadsheet.js" },
   "permissions": {
-    "required": ["editor:write", "files:pick", "files:save"],
+    "required": ["library:read", "editor:write", "files:pick", "files:save"],
     "optional": []
   },
   "contributes": {
@@ -44,7 +44,11 @@
         "contexts": ["spreadsheet"],
         "defaults": [["Mod+Shift+z"], ["Mod+y"]]
       },
-      { "id": "insertChart", "label": "Insert chart", "contexts": ["spreadsheet"] }
+      { "id": "insertChart", "label": "Insert chart", "contexts": ["spreadsheet"] },
+      { "id": "importCsv", "label": "Import CSV", "contexts": ["spreadsheet"] },
+      { "id": "exportCsv", "label": "Export CSV", "contexts": ["spreadsheet"] },
+      { "id": "insertIntoChapter", "label": "Insert into Chapter", "contexts": ["spreadsheet"] },
+      { "id": "saveChartPng", "label": "Save Chart as PNG", "contexts": ["spreadsheet"] }
     ],
     "pages": [
       {

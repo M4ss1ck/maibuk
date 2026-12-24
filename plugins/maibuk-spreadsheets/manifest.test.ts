@@ -20,9 +20,14 @@ describe("Spreadsheets manifest", () => {
     expect(result.ok ? [] : result.problems).toEqual([]);
   });
 
-  it("runs on the web and desktop, with editor writes and file pick and save", () => {
+  it("runs on the web and desktop, with Library reads, editor writes, and file pick and save", () => {
     expect(manifest().platforms).toEqual(["web", "desktop"]);
-    expect(manifest().permissions.required).toEqual(["editor:write", "files:pick", "files:save"]);
+    expect(manifest().permissions.required).toEqual([
+      "library:read",
+      "editor:write",
+      "files:pick",
+      "files:save",
+    ]);
     expect(manifest().dataVersion).toBe(DATA_VERSION);
   });
 
