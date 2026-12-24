@@ -70,6 +70,7 @@ test.describe("Spreadsheet Charts @wf:plugins-spreadsheets-charts @sc:plugin.mai
     await expect(chart(page, name)).toHaveAccessibleDescription(
       /3 points per series\..*Power: 10 to 40, lowest 10, highest 40\..*Threshold Boss: 30\./
     );
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await capture(page, "spreadsheets-chart");
 
     await enterCells(page);
