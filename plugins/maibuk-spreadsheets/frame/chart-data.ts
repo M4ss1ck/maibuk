@@ -195,5 +195,9 @@ export function dataRegion(model: Model, sheet: number, row: number, column: num
     if (hasData(r1 - 1, c2 + 1, r2 + 1, c2 + 1)) range.c2 += 1;
     grew = r1 !== range.r1 || c1 !== range.c1 || r2 !== range.r2 || c2 !== range.c2;
   }
+  while (range.r1 < range.r2 && !hasData(range.r1, range.c1, range.r1, range.c2)) range.r1 += 1;
+  while (range.r1 < range.r2 && !hasData(range.r2, range.c1, range.r2, range.c2)) range.r2 -= 1;
+  while (range.c1 < range.c2 && !hasData(range.r1, range.c1, range.r2, range.c1)) range.c1 += 1;
+  while (range.c1 < range.c2 && !hasData(range.r1, range.c2, range.r2, range.c2)) range.c2 -= 1;
   return range;
 }

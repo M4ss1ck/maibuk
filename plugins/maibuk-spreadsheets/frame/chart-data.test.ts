@@ -212,3 +212,32 @@ it("grows from one cell to the block of data around it", () => {
   expect(dataRegion(model, 0, 3, 2)).toEqual({ r1: 2, c1: 2, r2: 4, c2: 3 });
   expect(dataRegion(model, 0, 9, 9)).toEqual({ r1: 9, c1: 9, r2: 9, c2: 9 });
 });
+
+describe("a chart suggested from the blank cell under the data", () => {
+  it("leaves the blank row out and takes a counting first column as labels", () => {
+    const model = new Model("Test", "en", "UTC", "en");
+    const rows = [
+      ["Level", "HP"],
+      ["1", "20"],
+      ["2", "35"],
+      ["3", "55"],
+    ];
+    rows.forEach((cells, r) => {
+      cells.forEach((text, c) => {
+        model.setUserInput(0, r + 1, c + 1, text);
+      });
+    });
+    const region = dataRegion(model, 0, 5, 1);
+    expect(region).toEqual({ r1: 1, c1: 1, r2: 4, c2: 2 });
+    const [{ sheet_id: sheetId }] = model.getWorksheetsProperties();
+    expect(detectHeaders(model, { ...region, sheetId })).toEqual({
+      headerRow: true,
+      headerColumn: true,
+    });
+  });
+
+  it("stays on the cell when nothing touches it", () => {
+    const model = new Model("Test", "en", "UTC", "en");
+    expect(dataRegion(model, 0, 5, 3)).toEqual({ r1: 5, c1: 3, r2: 5, c2: 3 });
+  });
+});
