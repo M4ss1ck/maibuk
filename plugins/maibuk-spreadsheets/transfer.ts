@@ -156,13 +156,14 @@ export function createTransfer(
         } finally {
           await client.files.release({ grant });
         }
-        const rows = parseCsv(decodeCsv(bytes));
+        const { rows, decimal } = parseCsv(decodeCsv(bytes));
         if (rows.length === 0) return await fail("import.empty");
         const isTooMany =
           rows.length > MAX_SHEET_ROWS || rows.some((row) => row.length > MAX_SHEET_COLUMNS);
         if (isTooMany) return await fail("import.tooMany");
         const sheetName = name.replace(/\.[^.]*$/, "");
-        if (!(await session.importCsv(sheetName, rows))) return await fail("import.failed");
+        if (!(await session.importCsv(sheetName, rows, decimal)))
+          return await fail("import.failed");
         await notify("success", format(t("import.done"), { file: name }));
       } catch {
         await fail("import.failed");

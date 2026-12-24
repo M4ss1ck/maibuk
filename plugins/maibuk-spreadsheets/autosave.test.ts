@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createAutosave } from "./autosave";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AUTOSAVE_DELAY_MS, createAutosave } from "./autosave";
 
 function manualTimers() {
   let next = 0;
@@ -198,5 +198,54 @@ describe("createAutosave", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("after a failed save", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function attemptsIn(ms: number, save: { mock: { calls: unknown[][] } }) {
+      const before = save.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(ms);
+      return save.mock.calls.length - before;
+    }
+
+    it("tries again after 2 s, doubling up to 60 s, until it is saved", async () => {
+      const save = vi.fn<(doc: string) => Promise<void>>().mockRejectedValue(new Error("full"));
+      const autosave = createAutosave<string>({ save });
+      autosave.schedule("kept");
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(save).toHaveBeenCalledOnce();
+      for (const seconds of [2, 4, 8, 16, 32, 60, 60]) {
+        expect(await attemptsIn(seconds * 1000 - 1, save)).toBe(0);
+        expect(await attemptsIn(1, save)).toBe(1);
+      }
+
+      save.mockResolvedValue(undefined);
+      expect(await attemptsIn(60_000, save)).toBe(1);
+      expect(autosave.hasPending).toBe(false);
+      expect(await attemptsIn(600_000, save)).toBe(0);
+    });
+
+    it("saves the newest document, and starts at 2 s again after a success", async () => {
+      const save = vi.fn<(doc: string) => Promise<void>>().mockRejectedValueOnce(new Error("full"));
+      const autosave = createAutosave<string>({ save });
+      autosave.schedule("old");
+      await autosave.flush();
+      autosave.schedule("new");
+      expect(await attemptsIn(AUTOSAVE_DELAY_MS, save)).toBe(1);
+      expect(save).toHaveBeenLastCalledWith("new");
+      expect(await attemptsIn(60_000, save)).toBe(0);
+
+      save.mockRejectedValueOnce(new Error("full"));
+      autosave.schedule("last");
+      await autosave.flush();
+      expect(await attemptsIn(2000, save)).toBe(1);
+      expect(autosave.hasPending).toBe(false);
+    });
   });
 });

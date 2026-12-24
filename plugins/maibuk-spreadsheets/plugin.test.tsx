@@ -256,6 +256,44 @@ describe("Spreadsheet page", () => {
     await page.unmount();
   });
 
+  it("shows an error notification when the save on leaving the page fails", async () => {
+    const storage = seeded();
+    const { host, page, frame } = await openEditor(storage);
+    storage.set = () => {
+      throw new Error("full");
+    };
+    frame.send(edit);
+    await screen.findByText(en["editor.saving"]);
+    await page.unmount();
+    await waitFor(() =>
+      expect(host.notifications).toContainEqual({
+        variant: "error",
+        message: format(en["editor.leaveFailed"], { title: "Stats" }),
+      })
+    );
+  });
+
+  it("says the Spreadsheet was deleted and goes to the list by keyboard", async () => {
+    const storage = seeded();
+    const { host, runtime, page, frame, user } = await openEditor(storage);
+    storage.delete(documentKey("s1"));
+    storage.set(INDEX_KEY, []);
+    frame.send(edit);
+    await screen.findByText(en["editor.deleted"], {}, { timeout: 3000 });
+    expect(screen.queryByText(en["editor.saved"])).toBeNull();
+
+    await press(
+      user,
+      screen.getAllByRole("button", { name: en["editor.back"] }).at(-1) as HTMLElement
+    );
+    await waitFor(() =>
+      expect(host.pageNavigations.at(-1)).toMatchObject({ pageId: SPREADSHEETS_PAGE_ID })
+    );
+    expect(runtime.currentId).toBeNull();
+    expect(savedChunks(storage)).toEqual([]);
+    await page.unmount();
+  });
+
   it("runs undo and redo as Commands on the Frame, once each", async () => {
     const { host, page, frame } = await openEditor(seeded());
     await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: UNDO });
@@ -484,6 +522,7 @@ describe("CSV, PNG and inserting", () => {
           ["Id", "HP"],
           ["007", "=A1"],
         ],
+        decimal: ",",
       })
     );
     await waitFor(() =>
@@ -642,6 +681,7 @@ describe("coming back after the Worker stopped", () => {
     const confirm = await screen.findByRole("alertdialog");
     await press(user, within(confirm).getByRole("button", { name: en["delete.confirm"] }));
     await waitFor(() => expect(storage.has(OPEN_KEY)).toBe(false));
+    await waitFor(() => expect(runtime.currentId).toBeNull());
     await page.unmount();
   });
 

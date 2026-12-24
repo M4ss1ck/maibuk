@@ -2,26 +2,97 @@ export const MAX_CSV_BYTES = 5 * 1024 * 1024;
 export const MAX_SHEET_ROWS = 1_048_576;
 export const MAX_SHEET_COLUMNS = 16_384;
 
-const DELIMITERS = [",", ";", "\t"] as const;
+export type Decimal = "." | ",";
 
-function detectDelimiter(text: string): string {
-  const counts = DELIMITERS.map(() => 0);
+export interface CsvFile {
+  rows: string[][];
+  decimal: Decimal;
+}
+
+export interface NumberFormat {
+  decimal: string;
+  group: string;
+}
+
+const DELIMITERS = ["\t", ";", ","] as const;
+type Delimiter = (typeof DELIMITERS)[number];
+
+const SAMPLE_LINES = 50;
+const NUMERIC =
+  /^(\s*[+-]?\s*[$€£¥]?\s*[+-]?)(\d[\d.,]*|[.,]\d[\d.,]*)((?:e[+-]?\d+)?\s*[%$€£¥]?\s*)$/i;
+const NUMBER_IN: Readonly<Record<Decimal, RegExp>> = {
+  ".": /^(?:[1-9]\d{0,2}(?:,\d{3})+|\d+)?(?:\.\d+)?$/,
+  ",": /^(?:[1-9]\d{0,2}(?:\.\d{3})+|\d+)?(?:,\d+)?$/,
+};
+const DOTTED_DATE = /^\s*\d{1,4}\.\d{1,2}\.\d{1,4}\s*$/;
+const LEADING_ZERO = /^[+-]?0\d/;
+
+function sampleLines(text: string): string[] {
+  const lines: string[] = [];
+  let line = "";
   let quoted = false;
   for (const char of text) {
     if (char === '"') quoted = !quoted;
     else if (quoted) continue;
-    else if (char === "\n" || char === "\r") break;
+    else if (char !== "\n" && char !== "\r") line += char;
     else {
-      const index = (DELIMITERS as readonly string[]).indexOf(char);
-      if (index >= 0) counts[index] += 1;
+      if (line !== "") lines.push(line);
+      line = "";
+      if (lines.length === SAMPLE_LINES) return lines;
     }
   }
-  return DELIMITERS[counts.indexOf(Math.max(...counts))];
+  if (line !== "") lines.push(line);
+  return lines;
 }
 
-export function parseCsv(input: string): string[][] {
+function detectDelimiter(text: string): Delimiter {
+  const lines = sampleLines(text);
+  if (lines.length === 0) return ",";
+  const count = (line: string, delimiter: Delimiter) => line.split(delimiter).length - 1;
+  const regular = DELIMITERS.find((delimiter) => {
+    const first = count(lines[0], delimiter);
+    return first > 0 && lines.every((line) => count(line, delimiter) === first);
+  });
+  if (regular !== undefined && regular !== ",") return regular;
+  const header = lines[0].replace(/(\d),(?=\d)/g, "$1");
+  return DELIMITERS.reduce<Delimiter>(
+    (best, delimiter) => (count(header, delimiter) > count(header, best) ? delimiter : best),
+    ","
+  );
+}
+
+function detectDecimal(rows: readonly (readonly string[])[], delimiter: Delimiter): Decimal {
+  let commas = 0;
+  let points = 0;
+  for (const value of rows.flat()) {
+    const body = LEADING_ZERO.test(value) ? undefined : NUMERIC.exec(value)?.[2];
+    if (body === undefined) continue;
+    const isComma = NUMBER_IN[","].test(body);
+    const isPoint = NUMBER_IN["."].test(body);
+    if (isComma && !isPoint) commas += 1;
+    if (isPoint && !isComma) points += 1;
+  }
+  if (commas !== points) return commas > points ? "," : ".";
+  return delimiter === ";" ? "," : ".";
+}
+
+export function numberFormat(locale: string): NumberFormat {
+  const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+  const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return { decimal: read("decimal"), group: read("group") };
+}
+
+export function convertNumber(value: string, from: Decimal, to: NumberFormat): string | null {
+  const [, before, body, after] = NUMERIC.exec(value) ?? [];
+  if (body === undefined || !/[.,]/.test(body) || DOTTED_DATE.test(value)) return value;
+  if (!NUMBER_IN[from].test(body)) return null;
+  const written = body.replace(/[.,]/g, (mark) => (mark === from ? to.decimal : to.group));
+  return before + written + after;
+}
+
+export function parseCsv(input: string): CsvFile {
   const text = input.startsWith("\uFEFF") ? input.slice(1) : input;
-  if (text === "") return [];
+  if (text === "") return { rows: [], decimal: "." };
   const delimiter = detectDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
@@ -53,14 +124,20 @@ export function parseCsv(input: string): string[][] {
     row = [];
     if (text[at] === "\r" && text[at + 1] === "\n") at += 1;
     at += 1;
-    if (at >= text.length) return rows;
+    if (at >= text.length) return { rows, decimal: detectDecimal(rows, delimiter) };
   }
 }
 
-export function toCsv(rows: readonly (readonly string[])[]): string {
+export function toCsv(rows: readonly (readonly string[])[], decimal: Decimal = "."): string {
+  const delimiter = decimal === "," ? ";" : ",";
+  const needsQuotes = decimal === "," ? /[";\t\r\n]/ : /[",;\t\r\n]/;
   const field = (value: string) =>
-    /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-  return rows.map((row) => `${row.map(field).join(",")}\r\n`).join("");
+    needsQuotes.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  const line = (row: readonly string[]) => {
+    const isAlone = row.length === 1 && delimiter === ";";
+    return row.map(field).join(delimiter) + (isAlone ? delimiter : "");
+  };
+  return rows.map((row) => `${line(row)}\r\n`).join("");
 }
 
 export function csvBytes(text: string): Uint8Array {

@@ -8,7 +8,9 @@ import {
   type FrameOutbound,
   type LoadMessage,
   readFrameInbound,
+  refusedLoadId,
 } from "../frame-protocol";
+import type { Decimal } from "../csv";
 import { baseLanguage, translate } from "../i18n";
 import { announcement, selectionText } from "./cell-text";
 import { type ChartLayer, createChartLayer } from "./chart-layer";
@@ -31,11 +33,11 @@ function localTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-function newModel(language: string): Model {
+function newModel(language: "en" | "es"): Model {
   try {
-    return new Model("Spreadsheet", "en", localTimeZone(), language);
+    return new Model("Spreadsheet", language, localTimeZone(), language);
   } catch {
-    return new Model("Spreadsheet", "en", "UTC", language);
+    return new Model("Spreadsheet", language, "UTC", language);
   }
 }
 
@@ -207,12 +209,12 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
     };
   }
 
-  function importCsv(requestId: string, name: string, rows: string[][]): void {
+  function importCsv(requestId: string, name: string, rows: string[][], decimal: Decimal): void {
     if (opened === null) return;
     finish();
     let imported = true;
     try {
-      opened.importSheet(name, rows);
+      opened.importSheet(name, rows, decimal);
       redraw();
     } catch {
       imported = false;
@@ -222,6 +224,12 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
 
   port.onmessage = (event: MessageEvent) => {
     const message = readFrameInbound(event.data);
+    const refusedId = message === null ? refusedLoadId(event.data) : null;
+    if (refusedId !== null) {
+      reset();
+      post({ kind: "failed", id: refusedId, reason: "unreadable" });
+      return;
+    }
     switch (message?.kind) {
       case "load":
         open(message);
@@ -247,7 +255,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
         void sendPng(message.chartId, message.requestId);
         break;
       case "import-csv":
-        importCsv(message.requestId, message.name, message.rows);
+        importCsv(message.requestId, message.name, message.rows, message.decimal);
         break;
       case "export-csv": {
         if (opened === null) break;

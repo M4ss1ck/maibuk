@@ -1,5 +1,6 @@
 import { type Area, Model } from "@ironcalc/wasm";
 import { remapChart, type SheetChart } from "../charts";
+import { type Decimal, convertNumber, numberFormat } from "../csv";
 import { usedRange } from "./chart-data";
 import {
   LAST_COLUMN,
@@ -22,7 +23,7 @@ export interface Engine {
   onChange(listener: () => void): () => void;
   onView(listener: () => void): () => void;
   snapshot(): { bytes: Uint8Array; charts: Charts };
-  importSheet(name: string, rows: readonly (readonly string[])[]): void;
+  importSheet(name: string, rows: readonly (readonly string[])[], decimal: Decimal): void;
 }
 
 interface HistoryItem {
@@ -44,7 +45,7 @@ const MAX_FORKS = 50;
 const MAX_FORK_BYTES = 8_000_000;
 const SHEET_NAME_LENGTH = 31;
 const FALLBACK_SHEET_NAME = "CSV";
-const KEPT_AS_TEXT = /^(?:=|[+-]?0\d|\d{16,}$)/;
+const KEPT_AS_TEXT = /^(?:[=']|[+-]?0\d|\d{16,}$)/;
 const NOT_WRAPPED = /^(?:constructor|free|__.*)$/;
 const READS = /^(?:evaluate|(?:get|can|is|to|copy|flush|cycle|resolve)[A-Z].*)$/;
 
@@ -79,7 +80,7 @@ function freeSheetName(wanted: string, taken: readonly string[]): string {
 }
 
 function copyView(from: Model, to: Model) {
-  const active = from.getSelectedSheet();
+  const active = Math.min(from.getSelectedSheet(), from.getWorksheetsProperties().length - 1);
   from.getWorksheetsProperties().forEach((_, sheet) => {
     from.setSelectedSheet(sheet);
     to.setSelectedSheet(sheet);
@@ -299,6 +300,8 @@ export function createEngine(
           if (scope === index) live.deleteDefinedName(name, scope);
         }
         live.deleteSheet(index);
+        const last = live.getWorksheetsProperties().length - 1;
+        if (live.getSelectedSheet() > last) live.setSelectedSheet(last);
       },
       () => {
         if (!sheet) return;
@@ -360,7 +363,8 @@ export function createEngine(
 
   live.flushSendQueue();
 
-  function importSheet(wanted: string, rows: readonly (readonly string[])[]) {
+  function importSheet(wanted: string, rows: readonly (readonly string[])[], decimal: Decimal) {
+    const numbers = numberFormat(live.getLocale());
     editOnFork(() => {
       const taken = live.getWorksheetsProperties().map((sheet) => sheet.name);
       live.newSheet();
@@ -370,9 +374,9 @@ export function createEngine(
       rows.forEach((values, row) => {
         values.forEach((value, column) => {
           if (value === "") return;
-          const isKept = KEPT_AS_TEXT.test(value);
-          live.setUserInput(sheet, row + 1, column + 1, isKept ? `'${value}` : value);
-          if (!isKept && live.getCellContent(sheet, row + 1, column + 1).startsWith("=")) {
+          const input = KEPT_AS_TEXT.test(value) ? null : convertNumber(value, decimal, numbers);
+          live.setUserInput(sheet, row + 1, column + 1, input ?? `'${value}`);
+          if (input !== null && live.getCellContent(sheet, row + 1, column + 1).startsWith("=")) {
             live.setUserInput(sheet, row + 1, column + 1, `'${value}`);
           }
         });

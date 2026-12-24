@@ -7,8 +7,13 @@ function rows(r1: number, r2: number): CellRange {
   return { r1, c1: 2, r2, c2: 3 };
 }
 
-function remapRows(range: [number, number], edit: Omit<AxisEdit, "axis">) {
-  const next = remapRange(rows(...range), { axis: "row", ...edit } as AxisEdit);
+type RowEdit = { at: number; count: number } & (
+  | { kind: "insert" | "delete" }
+  | { kind: "move"; delta: number }
+);
+
+function remapRows(range: [number, number], edit: RowEdit) {
+  const next = remapRange(rows(...range), { axis: "row", ...edit });
   return next && [next.r1, next.r2];
 }
 
@@ -33,6 +38,17 @@ describe("remapRange", () => {
     ["entirely", 1, 9, null],
   ])("deletes rows %s", (_, at, count, expected) => {
     expect(remapRows([3, 6], { kind: "delete", at, count })).toEqual(expected);
+  });
+
+  it.each([
+    ["down inside", 4, 1, 1, [3, 6]],
+    ["from the first row to the last", 3, 1, 3, [3, 6]],
+    ["from the last row to the first", 6, 1, -3, [3, 6]],
+    ["out of the range", 6, 1, 1, [3, 7]],
+    ["into the range", 2, 1, 2, [2, 6]],
+    ["all of them", 3, 4, 2, [5, 8]],
+  ])("moves rows %s", (_, at, count, delta, expected) => {
+    expect(remapRows([3, 6], { kind: "move", at, count, delta })).toEqual(expected);
   });
 
   it("changes only columns for a column edit", () => {

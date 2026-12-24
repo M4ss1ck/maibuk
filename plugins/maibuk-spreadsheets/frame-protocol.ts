@@ -1,3 +1,4 @@
+import type { Decimal } from "./csv";
 import { type Chart, isChart, isRecord, isSheetChart, type SheetChart } from "./charts";
 
 export const FRAME_COMMANDS = ["undo", "redo"] as const;
@@ -30,7 +31,7 @@ export type FrameInbound =
   | { kind: "chart-png"; chartId: string; requestId: string }
   | { kind: "suggest-chart"; requestId: string }
   | { kind: "export-csv"; requestId: string }
-  | { kind: "import-csv"; requestId: string; name: string; rows: string[][] }
+  | { kind: "import-csv"; requestId: string; name: string; rows: string[][]; decimal: Decimal }
   | { kind: "read-range"; requestId: string };
 
 export interface SpreadsheetView {
@@ -88,6 +89,11 @@ function isOneOf<T extends string>(options: readonly T[], value: unknown): value
   return (options as readonly unknown[]).includes(value);
 }
 
+export function refusedLoadId(value: unknown): string | null {
+  if (!isRecord(value) || value.kind !== "load") return null;
+  return typeof value.id === "string" ? value.id : null;
+}
+
 export function readFrameInbound(value: unknown): FrameInbound | null {
   if (!isRecord(value)) return null;
   let valid = false;
@@ -125,7 +131,10 @@ export function readFrameInbound(value: unknown): FrameInbound | null {
       break;
     case "import-csv":
       valid =
-        typeof value.requestId === "string" && typeof value.name === "string" && isRows(value.rows);
+        typeof value.requestId === "string" &&
+        typeof value.name === "string" &&
+        isRows(value.rows) &&
+        isOneOf([".", ","], value.decimal);
   }
   return valid ? (value as unknown as FrameInbound) : null;
 }

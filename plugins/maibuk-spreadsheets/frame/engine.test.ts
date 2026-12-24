@@ -419,6 +419,31 @@ describe("named values", () => {
     expect(reloaded.getFormattedCellValue(0, 1, 5)).toBe("#NAME?");
   });
 
+  it.each(["insertRows", "insertColumns"] as const)(
+    "takes %s after a Sheet other than the selected last one is deleted",
+    (edit) => {
+      const { model } = createEngine(new Model("Test", "en", "UTC", "en"));
+      model.newSheet();
+      model.newSheet();
+      model.setUserInput(2, 1, 1, "kept");
+      model.setSelectedSheet(2);
+      model.deleteSheet(0);
+      expect(model.getSelectedSheet()).toBe(1);
+      model[edit](1, 1, 1);
+      const [row, column] = edit === "insertRows" ? [2, 1] : [1, 2];
+      expect(model.getCellContent(1, row, column)).toBe("kept");
+    }
+  );
+
+  it("takes a row after the selected new Sheet is undone", () => {
+    const { model } = createEngine(new Model("Test", "en", "UTC", "en"));
+    model.newSheet();
+    model.setSelectedSheet(1);
+    model.undo();
+    expect(model.getSelectedSheet()).toBe(0);
+    expect(() => model.insertRows(0, 1, 1)).not.toThrow();
+  });
+
   it("does not adopt a new Sheet that reuses the name of a deleted one", () => {
     const { model } = seeded();
     model.deleteSheet(0);
@@ -434,29 +459,42 @@ describe("named values", () => {
     [3, 1, 1],
     [1, 4, 5],
     [8, 1, -7],
-  ])("moves names as the engine moves formulas: %i, %i by %i", (at, count, delta) => {
-    for (const axis of ["row", "column"] as const) {
-      const { model } = createEngine(new Model("Test", "en", "UTC", "en"));
-      const ref = (index: number) =>
-        axis === "row" ? `$A$${index}` : `$${"ABCDEFGHIJ"[index - 1]}$1`;
-      const spans: string[] = [];
-      for (let start = 1; start <= 10; start += 1) {
-        for (let end = start + 1; end <= 10; end += 1) spans.push(`${ref(start)}:${ref(end)}`);
+  ])(
+    "moves names as the engine moves formulas, but keeps a range the move stays inside: %i, %i by %i",
+    (at, count, delta) => {
+      for (const axis of ["row", "column"] as const) {
+        const { model } = createEngine(new Model("Test", "en", "UTC", "en"));
+        const ref = (index: number) =>
+          axis === "row" ? `$A$${index}` : `$${"ABCDEFGHIJ"[index - 1]}$1`;
+        const spans: string[] = [];
+        const bounds: [number, number][] = [];
+        for (let start = 1; start <= 10; start += 1) {
+          for (let end = start + 1; end <= 10; end += 1) {
+            spans.push(`${ref(start)}:${ref(end)}`);
+            bounds.push([start, end]);
+          }
+        }
+        spans.forEach((span, index) => {
+          model.newDefinedName(`SPAN_${index}`, null, `Sheet1!${span}`);
+          model.setUserInput(0, 40 + index, 30, `=SUM(${span})`);
+        });
+        if (axis === "row") model.moveRows(0, at, count, delta);
+        else model.moveColumns(0, at, count, delta);
+        const names = new Map(model.getDefinedNameList().map((name) => [name.name, name.formula]));
+        const followed = spans.map((_, index) => names.get(`SPAN_${index}`));
+        const formulas = spans.map((_, index) =>
+          model.getCellContent(0, 40 + index, 30).replace(/^=SUM\((.*)\)$/, "Sheet1!$1")
+        );
+        const low = Math.min(at, at + delta);
+        const high = Math.max(at + count - 1, at + count - 1 + delta);
+        const expected = spans.map((span, index) => {
+          const [start, end] = bounds[index];
+          return start <= low && end >= high ? `Sheet1!${span}` : formulas[index];
+        });
+        expect(followed).toEqual(expected);
       }
-      spans.forEach((span, index) => {
-        model.newDefinedName(`SPAN_${index}`, null, `Sheet1!${span}`);
-        model.setUserInput(0, 40 + index, 30, `=SUM(${span})`);
-      });
-      if (axis === "row") model.moveRows(0, at, count, delta);
-      else model.moveColumns(0, at, count, delta);
-      const names = new Map(model.getDefinedNameList().map((name) => [name.name, name.formula]));
-      const followed = spans.map((_, index) => names.get(`SPAN_${index}`));
-      const formulas = spans.map((_, index) =>
-        model.getCellContent(0, 40 + index, 30).replace(/^=SUM\((.*)\)$/, "Sheet1!$1")
-      );
-      expect(followed).toEqual(formulas);
     }
-  });
+  );
 });
 
 describe("charts", () => {

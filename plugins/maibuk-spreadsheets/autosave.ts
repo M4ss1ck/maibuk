@@ -1,4 +1,6 @@
 export const AUTOSAVE_DELAY_MS = 600;
+export const RETRY_FIRST_MS = 2000;
+export const RETRY_LONGEST_MS = 60_000;
 
 export interface AutosaveOptions<Doc> {
   save(doc: Doc): Promise<void>;
@@ -25,6 +27,7 @@ export function createAutosave<Doc>(options: AutosaveOptions<Doc>): Autosave<Doc
   let timer: unknown = null;
   let hasTimer = false;
   let pending: { doc: Doc } | null = null;
+  let failures = 0;
   let queue: Promise<void> = Promise.resolve();
 
   function stopTimer(): void {
@@ -34,14 +37,26 @@ export function createAutosave<Doc>(options: AutosaveOptions<Doc>): Autosave<Doc
     hasTimer = false;
   }
 
+  function startTimer(ms: number): void {
+    hasTimer = true;
+    timer = setTimer(() => {
+      timer = null;
+      hasTimer = false;
+      void enqueue();
+    }, ms);
+  }
+
   async function drain(): Promise<void> {
     while (pending !== null && !hasTimer) {
       const doc = pending.doc;
       pending = null;
       try {
         await options.save(doc);
+        failures = 0;
       } catch (error) {
         if (pending === null) pending = { doc };
+        if (!hasTimer) startTimer(Math.min(RETRY_FIRST_MS * 2 ** failures, RETRY_LONGEST_MS));
+        failures += 1;
         options.onError?.(error);
         return;
       }
@@ -57,12 +72,7 @@ export function createAutosave<Doc>(options: AutosaveOptions<Doc>): Autosave<Doc
     schedule(doc) {
       pending = { doc };
       stopTimer();
-      hasTimer = true;
-      timer = setTimer(() => {
-        timer = null;
-        hasTimer = false;
-        void enqueue();
-      }, delayMs);
+      startTimer(delayMs);
     },
 
     flush() {

@@ -3,9 +3,8 @@ import { useEffect, useState, useSyncExternalStore, type ComponentType } from "r
 import { ui, type PluginClient } from "@/plugin-sdk";
 import { ChartForm } from "./chart-form";
 import { InsertForm } from "./insert-form";
-import type { FrameFailure } from "./frame-protocol";
 import { type SpreadsheetsKey, translate, useLanguage } from "./i18n";
-import type { SaveStatus, SpreadsheetSession } from "./session";
+import type { SaveStatus, SessionFailure, SpreadsheetSession } from "./session";
 import { MAX_NAME_LENGTH } from "./spreadsheets";
 import type { Transfer } from "./transfer";
 
@@ -18,9 +17,10 @@ const SAVE_KEYS: Readonly<Record<SaveStatus, SpreadsheetsKey>> = {
   failed: "editor.saveFailed",
 };
 
-const FAILURE_KEYS: Readonly<Record<FrameFailure, SpreadsheetsKey>> = {
+const FAILURE_KEYS: Readonly<Record<SessionFailure, SpreadsheetsKey>> = {
   unreadable: "editor.unreadable",
   engine: "editor.stopped",
+  deleted: "editor.deleted",
 };
 
 const BAR_CSS = `
@@ -36,6 +36,7 @@ export interface SpreadsheetPageDeps {
   runtime: {
     readonly session: SpreadsheetSession | null;
     readonly transfer: Transfer | null;
+    saveOnLeave(session: SpreadsheetSession): Promise<void>;
     backToList(): Promise<void>;
     reopen(): Promise<void>;
   };
@@ -56,7 +57,7 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
       () => () => {
         session.closeChartForm();
         session.closeInsertForm();
-        void session.save();
+        void runtime.saveOnLeave(session);
       },
       [session]
     );
@@ -92,7 +93,7 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
               onInput={(event) => setTitle(event.detail)}
               onChange={rename}
             />
-            {state.save === "failed" ? (
+            {state.failure === "deleted" ? null : state.save === "failed" ? (
               <>
                 <ui.Status tone="danger">{t("editor.saveFailed")}</ui.Status>
                 <ui.Button variant="secondary" size="sm" onPress={() => void session.save()}>
@@ -141,7 +142,12 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
         {state.failure === null ? (
           <ui.Frame src={SPREADSHEET_FRAME_SRC} title={t("editor.frameTitle")} fill />
         ) : (
-          <ui.Status tone="danger">{t(FAILURE_KEYS[state.failure])}</ui.Status>
+          <ui.View direction="column" gap="md" align="start">
+            <ui.Status tone="danger">{t(FAILURE_KEYS[state.failure])}</ui.Status>
+            {state.failure === "deleted" ? (
+              <ui.Button onPress={() => void runtime.backToList()}>{t("editor.back")}</ui.Button>
+            ) : null}
+          </ui.View>
         )}
         <ui.Modal
           title={t(

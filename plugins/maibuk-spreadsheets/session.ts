@@ -1,6 +1,7 @@
 import type { PluginFrame } from "@/plugin-sdk";
 import { createAutosave } from "./autosave";
 import { type Chart, isChart, newId, type SheetChart } from "./charts";
+import type { Decimal } from "./csv";
 import {
   type FrameCommand,
   type FrameFailure,
@@ -16,12 +17,13 @@ export const REQUEST_TIMEOUT_MS = 5000;
 export const IMPORT_TIMEOUT_MS = 60_000;
 export const RANGE_CHOICE = "range";
 
+export type SessionFailure = FrameFailure | "deleted";
 export type SaveStatus = "saved" | "saving" | "failed";
 
 export interface SessionState {
   title: string;
   save: SaveStatus;
-  failure: FrameFailure | null;
+  failure: SessionFailure | null;
   view: SpreadsheetView | null;
   chartForm: { chart: Chart; isNew: boolean } | null;
   insertForm: { choice: string } | null;
@@ -49,7 +51,7 @@ export interface SpreadsheetSession {
   openInsertForm(choice: string): void;
   closeInsertForm(): void;
   exportCsv(): Promise<{ sheet: string; text: string }>;
-  importCsv(name: string, rows: string[][]): Promise<boolean>;
+  importCsv(name: string, rows: string[][], decimal: Decimal): Promise<boolean>;
   readRange(): Promise<TableResult>;
 }
 
@@ -118,13 +120,22 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     for (const waiting of [...pending.values()]) waiting.reject(new Error("frame-gone"));
   }
 
+  function stop(failure: SessionFailure): void {
+    isLive = false;
+    cancelRequests();
+    update({ failure, chartForm: null, insertForm: null });
+  }
+
+  const isNotFound = (error: unknown) => error instanceof Error && error.message === "not-found";
+
   const autosave = createAutosave<SpreadsheetContent>({
     async save(next) {
       try {
         await store.save(id, next);
       } catch (error) {
-        const wasDeleted = error instanceof Error && error.message === "not-found";
-        if (!wasDeleted) throw error;
+        if (!isNotFound(error)) throw error;
+        stop("deleted");
+        return;
       }
       if (!autosave.hasPending) update({ save: "saved" });
     },
@@ -152,9 +163,7 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
       const { sheet, selection, canUndo, canRedo } = message;
       update({ view: { sheet, sheets: message.sheets, selection, canUndo, canRedo } });
     } else if (message.kind === "failed") {
-      isLive = false;
-      cancelRequests();
-      update({ failure: message.reason, chartForm: null, insertForm: null });
+      stop(message.reason);
     } else if (message.kind === "chart-edit") {
       const chart = content.charts.find((one) => one.id === message.chartId);
       if (isChart(chart)) update({ chartForm: { chart, isNew: false }, chartFailed: false });
@@ -225,8 +234,11 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
       if (state.insertForm !== null) update({ insertForm: null });
     },
     exportCsv: () => request((requestId) => ({ kind: "export-csv", requestId })),
-    importCsv: (name, rows) =>
-      request((requestId) => ({ kind: "import-csv", requestId, name, rows }), IMPORT_TIMEOUT_MS),
+    importCsv: (name, rows, decimal) =>
+      request(
+        (requestId) => ({ kind: "import-csv", requestId, name, rows, decimal }),
+        IMPORT_TIMEOUT_MS
+      ),
     readRange: () => request((requestId) => ({ kind: "read-range", requestId })),
     get hasPending() {
       return autosave.hasPending;
@@ -252,8 +264,13 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     },
     run: (command) => send({ kind: "command", command }),
     async rename(title) {
-      const entry = await store.rename(id, title);
-      update({ title: entry.title });
+      try {
+        const entry = await store.rename(id, title);
+        update({ title: entry.title });
+      } catch (error) {
+        if (isNotFound(error)) stop("deleted");
+        throw error;
+      }
     },
     async save() {
       if (autosave.hasPending) update({ save: "saving" });

@@ -112,6 +112,27 @@ describe("Spreadsheet Frame", () => {
     expect(changes()).toHaveLength(1);
   });
 
+  it("starts a new Spreadsheet with the number format of the language", async () => {
+    await open(null, "es-CU");
+    expect(model().getLocale()).toBe("es");
+    await type(1, "1,5");
+    await tell({ kind: "flush" });
+    const change = changes().at(-1);
+    if (change?.kind !== "changed") return expect.fail("nothing was sent");
+
+    await open(change.bytes, "en");
+    expect(model().getLocale()).toBe("es");
+    await open(null, "fr");
+    expect(model().getLocale()).toBe("en");
+  });
+
+  it("answers a document it cannot accept and closes the one before", async () => {
+    await open();
+    await tell({ kind: "load", id: "s2", bytes: null, charts: [{}] } as unknown as FrameInbound);
+    expect(sent.at(-1)).toEqual({ kind: "failed", id: "s2", reason: "unreadable" });
+    expect(container()).toBeNull();
+  });
+
   it("reports unreadable bytes, shows no grid, and never sends a document", async () => {
     await open(new Uint8Array([1, 2, 3]));
     await tell({ kind: "command", command: "undo" });

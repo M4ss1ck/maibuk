@@ -68,6 +68,7 @@ describe("Frame protocol", () => {
     { ...put, chart: { ...drawable, thresholds: [{ id: "1", label: "", value: "5" }] } },
     { kind: "chart-remove" },
     { kind: "chart-png", chartId: "c" },
+    { kind: "import-csv", requestId: "r", name: "n", rows: [["1"]], decimal: ";" },
   ])("refuses anything else from the Worker: %o", (message) => {
     expect(readFrameInbound(message)).toBeNull();
   });

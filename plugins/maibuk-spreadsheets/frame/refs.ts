@@ -27,6 +27,9 @@ function remapSpan([start, end]: Span, limit: number, edit: AxisEdit): Span | nu
   if (start === 1 && end === limit) return [start, end];
   const { at, count } = edit;
   if (edit.kind === "move") {
+    const low = Math.min(at, at + edit.delta);
+    const high = Math.max(at, at + edit.delta) + count - 1;
+    if (start <= low && end >= high) return [start, end];
     const a = movedIndex(start, at, count, edit.delta);
     const b = movedIndex(end, at, count, edit.delta);
     return [Math.min(a, b), Math.max(a, b)];

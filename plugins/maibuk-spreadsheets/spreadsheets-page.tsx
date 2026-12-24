@@ -10,6 +10,7 @@ export interface SpreadsheetsPageDeps {
   client: PluginClient;
   store: SpreadsheetStore;
   openSpreadsheet(id: string): Promise<LoadResult["status"]>;
+  removeSpreadsheet(id: string): Promise<void>;
 }
 
 const LIST_CSS = `
@@ -33,7 +34,7 @@ function isForm(dialog: Dialog): dialog is FormDialog {
 }
 
 export function createSpreadsheetsPage(deps: SpreadsheetsPageDeps): ComponentType {
-  const { client, store, openSpreadsheet } = deps;
+  const { client, store, openSpreadsheet, removeSpreadsheet } = deps;
 
   return function SpreadsheetsPage() {
     const language = useLanguage(client);
@@ -109,7 +110,7 @@ export function createSpreadsheetsPage(deps: SpreadsheetsPageDeps): ComponentTyp
       if (dialog?.kind === "create") write(() => store.create(dialog.title));
       else if (dialog?.kind === "rename") {
         write(() => store.rename(dialog.entry.id, dialog.title));
-      } else if (dialog?.kind === "delete") write(() => store.remove(dialog.entry.id));
+      } else if (dialog?.kind === "delete") write(() => removeSpreadsheet(dialog.entry.id));
     }
 
     function choose(next: Dialog): void {

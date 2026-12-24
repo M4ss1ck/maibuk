@@ -5,6 +5,7 @@ import {
   type HostRequestHandler,
   type PluginClient,
 } from "@/plugin-sdk";
+import { format, translate } from "./i18n";
 import { SPREADSHEET_PAGE_ID, createSpreadsheetPage } from "./spreadsheet-page";
 import { type SpreadsheetSession, createSession } from "./session";
 import { type Transfer, createTransfer } from "./transfer";
@@ -44,6 +45,8 @@ export interface SpreadsheetsRuntime {
   openSpreadsheet(id: string): Promise<LoadResult["status"]>;
   reopen(): Promise<void>;
   backToList(): Promise<void>;
+  saveOnLeave(left: SpreadsheetSession): Promise<void>;
+  removeSpreadsheet(id: string): Promise<void>;
 }
 
 export function startSpreadsheets(
@@ -71,6 +74,11 @@ export function startSpreadsheets(
   function begin(doc: Spreadsheet): void {
     session = createSession({ store, doc, language });
     transfer = createTransfer(client, session, () => language);
+  }
+
+  function end(): void {
+    session = null;
+    transfer = null;
   }
 
   const runtime: SpreadsheetsRuntime = {
@@ -110,10 +118,22 @@ export function startSpreadsheets(
     async backToList() {
       await session?.leave();
       if (session?.hasPending) return;
-      session = null;
-      transfer = null;
+      end();
       await client.storage.delete({ key: OPEN_KEY }).catch(() => {});
       await client.navigation.openPage({ pageId: SPREADSHEETS_PAGE_ID });
+    },
+
+    async saveOnLeave(left) {
+      await left.save();
+      const { save, title } = left.getState();
+      if (save !== "failed" || !left.hasPending) return;
+      const message = format(translate(language, "editor.leaveFailed"), { title });
+      await client.notifications.show({ variant: "error", message }).catch(() => {});
+    },
+
+    async removeSpreadsheet(id) {
+      await store.remove(id);
+      if (session?.id === id) end();
     },
   };
 
@@ -145,6 +165,7 @@ export function startSpreadsheets(
         client,
         store,
         openSpreadsheet: runtime.openSpreadsheet,
+        removeSpreadsheet: runtime.removeSpreadsheet,
       }),
       [SPREADSHEET_PAGE_ID]: createSpreadsheetPage({ client, runtime }),
     },

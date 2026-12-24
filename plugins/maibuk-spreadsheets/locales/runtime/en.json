@@ -34,6 +34,8 @@
   "editor.renameFailed": "The title could not be changed.",
   "editor.unreadable": "This Spreadsheet is damaged and cannot be opened. Nothing was changed.",
   "editor.stopped": "The Spreadsheet stopped working. Go back and open it again.",
+  "editor.deleted": "This Spreadsheet was deleted, so changes can no longer be saved.",
+  "editor.leaveFailed": "\"{{title}}\" could not be saved. Open it again to try once more.",
   "editor.none": "No Spreadsheet is open.",
   "editor.frameTitle": "Spreadsheet grid",
   "grid.emptyCell": "empty",

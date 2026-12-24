@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginFrame } from "@/plugin-sdk";
-import { AUTOSAVE_DELAY_MS } from "./autosave";
+import { AUTOSAVE_DELAY_MS, RETRY_FIRST_MS } from "./autosave";
 import { FLUSH_TIMEOUT_MS, REQUEST_TIMEOUT_MS, createSession } from "./session";
 import type { SpreadsheetStore } from "./spreadsheets";
 
@@ -16,7 +16,8 @@ const second = new Uint8Array([2]);
 
 function setup() {
   const save = vi.fn<SpreadsheetStore["save"]>().mockResolvedValue(undefined);
-  const store = { save } as unknown as SpreadsheetStore;
+  const rename = vi.fn<SpreadsheetStore["rename"]>();
+  const store = { save, rename } as unknown as SpreadsheetStore;
   const session = createSession({
     store,
     doc: { id: "s1", title: "Stats", bytes: first, charts: [] },
@@ -30,7 +31,7 @@ function setup() {
     return { toFrame, send: (data: unknown) => receive({ data }) };
   }
   const edit = (bytes: Uint8Array, id = "s1") => ({ kind: "changed", id, bytes, charts: [] });
-  return { session, save, mount, edit };
+  return { session, save, rename, mount, edit };
 }
 
 describe("Spreadsheet session", () => {
@@ -109,12 +110,39 @@ describe("Spreadsheet session", () => {
     expect(session.getState().save).toBe("saved");
   });
 
-  it("drops the edits of a Spreadsheet that was deleted", async () => {
+  it("says a Spreadsheet was deleted, never that it is saved", async () => {
     const { session, save, mount, edit } = setup();
-    save.mockRejectedValueOnce(new Error("not-found"));
+    save.mockRejectedValue(new Error("not-found"));
+    const said: string[] = [];
+    session.subscribe(() => said.push(session.getState().save));
+    const frame = mount();
+    frame.send({ kind: "ready" });
+    frame.send(edit(second));
+    await session.save();
+    expect(session.getState().failure).toBe("deleted");
+    expect(said).not.toContain("saved");
+    expect(session.hasPending).toBe(false);
+
+    frame.send(edit(first));
+    await session.leave();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("says it was deleted when a rename does not find it", async () => {
+    const { session, rename } = setup();
+    rename.mockRejectedValue(new Error("not-found"));
+    await expect(session.rename("New")).rejects.toThrow("not-found");
+    expect(session.getState().failure).toBe("deleted");
+  });
+
+  it("tries a failed save again by itself and then says saved", async () => {
+    const { session, save, mount, edit } = setup();
+    save.mockRejectedValueOnce(new Error("full"));
     mount().send(edit(second));
     await session.save();
-    expect(session.hasPending).toBe(false);
+    expect(session.getState().save).toBe("failed");
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS);
+    expect(session.getState().save).toBe("saved");
   });
 });
 

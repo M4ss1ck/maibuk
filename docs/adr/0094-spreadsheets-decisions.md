@@ -30,6 +30,8 @@ Governs: `plugins/maibuk-spreadsheets/frame/engine.ts`
 
 The engine does not move defined names when rows or columns change (ironcalc/ironcalc#1834), and it knows nothing of Charts, so both are remapped here after each structural edit.
 
+When rows or columns move and both their old and new places lie inside a range, the range of a Named value or Chart stays as it is, because it still covers the same cells. IronCalc's own formulas shrink in that case, so a formula and a Named value over the same cells can differ after such a move until the engine is fixed.
+
 Governs: `plugins/maibuk-spreadsheets/frame/engine.ts`, `plugins/maibuk-spreadsheets/frame/refs.ts`
 
 ### A fill from a single label counts up
@@ -67,6 +69,18 @@ Governs: `plugins/maibuk-spreadsheets/frame/chart-layer.ts`, `plugins/maibuk-spr
 A CSV file is outside data. A value that the engine would read as a formula is stored as text.
 
 Governs: `plugins/maibuk-spreadsheets/frame/engine.ts`
+
+### A CSV file's decimal separator comes from the file
+
+The engine reads `1,250` as 1250 or 1.25 depending on the Spreadsheet's locale, which says nothing about a file. The import counts the values that can only be read one way and takes the majority; with no proof or a tie, a semicolon file has a decimal comma and any other a decimal point. Numbers are then rewritten for the Spreadsheet's locale, and a numeric-looking value that does not fit the file's format is kept as text rather than guessed. An export uses semicolons when the locale has a decimal comma, and ends a one-column line with one so that the file still shows its delimiter.
+
+Governs: `plugins/maibuk-spreadsheets/csv.ts`, `plugins/maibuk-spreadsheets/frame/engine.ts`, `plugins/maibuk-spreadsheets/frame/transfer.ts`
+
+### Hidden rows and columns are not inserted
+
+A hidden row or column has size 0 in the engine. Inserted tables leave it out so that nothing the author hid is published; a CSV export keeps every cell.
+
+Governs: `plugins/maibuk-spreadsheets/frame/transfer.ts`
 
 ### An insert is retried when there is no target
 

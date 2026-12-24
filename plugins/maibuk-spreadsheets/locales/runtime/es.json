@@ -34,6 +34,8 @@
   "editor.renameFailed": "No se pudo cambiar el título.",
   "editor.unreadable": "Esta hoja de cálculo está dañada y no se puede abrir. No se cambió nada.",
   "editor.stopped": "La hoja de cálculo dejó de funcionar. Vuelve atrás y ábrela de nuevo.",
+  "editor.deleted": "Esta hoja de cálculo se eliminó, así que ya no se pueden guardar cambios.",
+  "editor.leaveFailed": "No se pudo guardar «{{title}}». Ábrela de nuevo para reintentarlo.",
   "editor.none": "No hay ninguna hoja de cálculo abierta.",
   "editor.frameTitle": "Cuadrícula de la hoja de cálculo",
   "grid.emptyCell": "vacía",
