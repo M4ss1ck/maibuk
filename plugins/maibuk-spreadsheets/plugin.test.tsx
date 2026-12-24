@@ -98,7 +98,7 @@ describe("Spreadsheets page", () => {
     const dialog = await screen.findByRole("dialog", { name: en["create.title"] });
     expect(await within(dialog).findByRole("textbox", { name: en["create.name"] })).toHaveFocus();
     await user.keyboard("Levels");
-    await press(user, within(dialog).getByRole("button", { name: en["create.submit"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["create.submit"] }));
     await waitFor(() => expect(titles(storage)).toEqual(["Levels"]));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -155,7 +155,7 @@ describe("Spreadsheets page", () => {
     const field = await within(dialog).findByRole("textbox", { name: en["create.name"] });
     await waitFor(() => expect(field).toHaveFocus());
     await user.keyboard("{Control>}a{/Control}Currencies");
-    await press(user, within(dialog).getByRole("button", { name: en["rename.submit"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["rename.submit"] }));
     await waitFor(() => expect(titles(storage)).toEqual(["Currencies"]));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -164,7 +164,7 @@ describe("Spreadsheets page", () => {
 
     await chooseAction(user, "Currencies (copy)", en["list.delete"]);
     const confirm = await screen.findByRole("alertdialog");
-    await press(user, within(confirm).getByRole("button", { name: en["delete.confirm"] }));
+    await press(user, await within(confirm).findByRole("button", { name: en["delete.confirm"] }));
     await waitFor(() => expect(titles(storage)).toEqual(["Currencies"]));
     await page.unmount();
   });
@@ -385,7 +385,10 @@ describe("Spreadsheet page", () => {
     const { user, frame, button, dialog, field, page } = await openChartForm();
     const range = await field(en["chartForm.range"]);
     expect(range).toHaveValue("A1:B3");
-    await press(user, within(dialog).getByRole("button", { name: en["chartForm.addThreshold"] }));
+    await press(
+      user,
+      await within(dialog).findByRole("button", { name: en["chartForm.addThreshold"] })
+    );
     const label = await field(format(en["chartForm.label"], { number: 1 }));
     await waitFor(() => expect(label).toHaveFocus());
     await user.keyboard("Max");
@@ -393,7 +396,7 @@ describe("Spreadsheet page", () => {
     await user.keyboard("2.5");
     expect(sent(frame, "chart-put")).toHaveLength(0);
 
-    await press(user, within(dialog).getByRole("button", { name: en["chartForm.add"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["chartForm.add"] }));
     await waitFor(() => expect(sent(frame, "chart-put")).toHaveLength(1));
     expect(sent(frame, "chart-put")[0].chart).toMatchObject({
       range: draft.range,
@@ -412,7 +415,7 @@ describe("Spreadsheet page", () => {
     await user.tab();
     await within(dialog).findByText(en["chartForm.rangeInvalid"]);
 
-    await press(user, within(dialog).getByRole("button", { name: en["chartForm.add"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["chartForm.add"] }));
     await waitFor(async () => expect(await field(en["chartForm.range"])).toHaveFocus());
     expect(sent(frame, "chart-put")).toHaveLength(0);
 
@@ -429,11 +432,11 @@ describe("Spreadsheet page", () => {
     frame.send(view);
     frame.send({ kind: "chart-edit", id: "s1", chartId: "c1" });
     const dialog = await screen.findByRole("dialog", { name: en["chartForm.editTitle"] });
-    within(dialog).getByText(en["chartForm.rangeDeleted"]);
+    await within(dialog).findByText(en["chartForm.rangeDeleted"]);
     expect(await within(dialog).findByRole("textbox", { name: en["chartForm.range"] })).toHaveValue(
       ""
     );
-    await press(user, within(dialog).getByRole("button", { name: en["chartForm.delete"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["chartForm.delete"] }));
     await waitFor(() =>
       expect(frame.messages).toContainEqual({ kind: "chart-remove", chartId: "c1" })
     );
@@ -564,7 +567,7 @@ describe("CSV, PNG and inserting", () => {
   }
 
   async function submit(user: User, dialog: HTMLElement) {
-    await press(user, within(dialog).getByRole("button", { name: en["insert.submit"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["insert.submit"] }));
   }
 
   it("inserts the selected cells into a Chapter by keyboard", async () => {
@@ -612,7 +615,7 @@ describe("CSV, PNG and inserting", () => {
   it("inserts a Chart picked by title as a PNG image", async () => {
     const { insert, page, frame, user } = await openEditor(withChart());
     const dialog = await openInsert(user);
-    const what = within(dialog).getByLabelText(en["insert.what"]);
+    const what = await within(dialog).findByLabelText(en["insert.what"]);
     await tabTo(user, what);
     await user.keyboard("{Enter}");
     await screen.findByRole("listbox");
@@ -631,7 +634,7 @@ describe("CSV, PNG and inserting", () => {
     const { save, page, frame, user } = await openEditor(withChart());
     frame.send({ kind: "chart-edit", id: "s1", chartId: "c9" });
     const dialog = await screen.findByRole("dialog", { name: en["chartForm.editTitle"] });
-    await press(user, within(dialog).getByRole("button", { name: en["insert.savePng"] }));
+    await press(user, await within(dialog).findByRole("button", { name: en["insert.savePng"] }));
     await answer(frame, "chart-png", { bytes: new Uint8Array([1, 2, 3]) });
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({
@@ -679,7 +682,7 @@ describe("coming back after the Worker stopped", () => {
     const user = userEvent.setup({ delay: null });
     await chooseAction(user, "Stats", en["list.delete"]);
     const confirm = await screen.findByRole("alertdialog");
-    await press(user, within(confirm).getByRole("button", { name: en["delete.confirm"] }));
+    await press(user, await within(confirm).findByRole("button", { name: en["delete.confirm"] }));
     await waitFor(() => expect(storage.has(OPEN_KEY)).toBe(false));
     await waitFor(() => expect(runtime.currentId).toBeNull());
     await page.unmount();
