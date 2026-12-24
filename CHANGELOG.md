@@ -5,6 +5,38 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-24
+
+### Added
+- Export a Canvas from its card or header to a file, and import it from the Gallery to restore it
+- Canvas exports wait for pending edits and refuse a file that would not import again
+- Canvas cards now show the size of each Canvas
+- Symbols now includes 19 new emoji, and saved emoji are updated to the newer form
+- Spreadsheets Plugin: create and edit spreadsheets with automatic saving, undo and series fill
+- Spreadsheets Plugin: add line, bar and radar charts, import and export CSV, and insert tables and charts into a Chapter
+- Plugin API: Plugins can now run WebAssembly code, letting them offer richer tools inside Maibuk
+
+### Changed
+- Find and Replace now shows only the find row until you expand it, and remembers that choice
+- Note cards now stack their tags and date on separate rows
+- On a Canvas, selected items and their Connections now draw above other items, and Fit view leaves a slightly different margin
+- The Canvas now follows the system light or dark theme by default
+- A small pointer movement on a Canvas now counts as a click rather than a pan
+- Search now ranks whole-word matches above partial matches
+- Plugin API: Plugins can use backtick imports; their components now take text as strings and refuse children, ref, key or raw HTML
+
+### Fixed
+- A Sync Conflict now opens above the Sync panel and can always be answered
+- Exporting to EPUB no longer fails
+- Task items in Notes keep their drag handle, and Task checkboxes line up with their text
+- Opening a temporary note in a browser no longer crashes the app
+- Books and maps now block more unsafe content when opened
+- Tab now stays on a Canvas card's delete confirmation
+
+### Removed
+- Support for Safari versions before 16.4 has been removed
+- Plugin API: Plugin manifests no longer accept icon names that were removed from the icon set
+
 ## [0.31.1] - 2026-12-20
 
 ### Fixed
