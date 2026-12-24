@@ -9,7 +9,6 @@ const tab = (name: string, isSelected: boolean) => `
     <button type="button" class="ic-sheet-tab-menu-button" aria-label="Open menu"></button>
   </div>`;
 
-const settle = () => new Promise((resolve) => setTimeout(resolve));
 const query = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector) as T;
 const names = () => [...document.querySelectorAll<HTMLElement>(".ic-sheet-tab-name")];
 
@@ -37,8 +36,7 @@ describe("installGridAccess", () => {
     expect(button).toHaveAttribute("aria-haspopup", "menu");
     expect(button).toHaveAttribute("aria-expanded", "false");
     anchor.setAttribute("aria-expanded", "true");
-    await settle();
-    expect(anchor).not.toHaveAttribute("aria-expanded");
+    await vi.waitFor(() => expect(anchor).not.toHaveAttribute("aria-expanded"));
     expect(button).toHaveAttribute("aria-expanded", "true");
   });
 
@@ -81,8 +79,9 @@ describe("installGridAccess", () => {
     second.setAttribute("tabindex", "0");
     query(".ic-sheet-tab-bar-sheet-inner").insertAdjacentHTML("beforeend", tab("Sheet3", false));
     first.innerHTML = '<div class="ic-sheet-tab-name">Renamed</div>';
-    await settle();
-    expect(names().map((name) => name.getAttribute("aria-current"))).toEqual([null, "true", null]);
+    await vi.waitFor(() =>
+      expect(names().map((name) => name.getAttribute("aria-current"))).toEqual([null, "true", null])
+    );
     expect(names().every((name) => name.tabIndex === 0)).toBe(true);
     expect(document.querySelectorAll("[role=tab], .ic-sheet-tab[tabindex]")).toHaveLength(0);
   });
