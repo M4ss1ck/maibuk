@@ -23,7 +23,7 @@ function file(path: string, source = ""): PluginFolderFile {
 describe("the Frame CSP", () => {
   it("is the D4 policy exactly", () => {
     expect(FRAME_CSP).toBe(
-      "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' blob: data:; img-src blob: data:; font-src blob: data:; media-src blob: data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
+      "default-src 'none'; script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline' blob: data:; img-src blob: data:; font-src blob: data:; media-src blob: data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'"
     );
   });
 

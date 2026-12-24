@@ -146,6 +146,7 @@ describe("buildBuiltInPlugins()", () => {
       "maibuk-reader",
       "maibuk-maps",
       "maibuk-clock",
+      "maibuk-spreadsheets",
     ]);
 
     await buildBuiltInPlugins({
@@ -162,6 +163,7 @@ describe("buildBuiltInPlugins()", () => {
       "maibuk-echoes",
       "maibuk-maps",
       "maibuk-reader",
+      "maibuk-spreadsheets",
     ]);
     expect(names).not.toContain("sample-builtin");
     expect(names).not.toContain("remote-ui");
@@ -170,6 +172,7 @@ describe("buildBuiltInPlugins()", () => {
       "maibuk-reader",
       "maibuk-maps",
       "maibuk-clock",
+      "maibuk-spreadsheets",
     ]);
   });
 });
@@ -228,6 +231,30 @@ describe("a Built-in Plugin with a Frame entry (#940)", () => {
     expect(bundle).not.toMatch(/from\s*["']preact["']/u);
     expect(bundle).toContain("frame-builtin");
     expect(bundle).toMatch(/_diff|__k|createElement/u);
+  });
+
+  it("inlines the WASM an entry imports once, not again for the glue's default URL", async () => {
+    const root = tempOutRoot();
+    const wasm = randomBytes(6000);
+    const manifestPath = join(root, "manifest.json");
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({ entry: "index.js", frameEntry: { source: "frame.ts", bundle: "frame.js" } })
+    );
+    writeFileSync(join(root, "engine.wasm"), wasm);
+    writeFileSync(
+      join(root, "glue.js"),
+      "export function start(input = new URL('engine.wasm', import.meta.url)) { return input; }"
+    );
+    writeFileSync(
+      join(root, "frame.ts"),
+      'import url from "./engine.wasm?url";\nimport { start } from "./glue.js";\nconsole.log(start(url), start());\n'
+    );
+
+    await buildPluginFrameEntry({ sourceDir: root, manifestPath });
+
+    const bundle = readFileSync(join(root, "frame.js"), "utf8");
+    expect(bundle.split(wasm.toString("base64"))).toHaveLength(2);
   });
 });
 

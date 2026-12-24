@@ -46,7 +46,8 @@ export type PluginSeed =
   | "maibuk-mcp"
   | "maibuk-reader"
   | "maibuk-maps"
-  | "maibuk-clock";
+  | "maibuk-clock"
+  | "maibuk-spreadsheets";
 
 export interface PluginSeedEntry {
   name: string;
@@ -93,6 +94,7 @@ const BUILT_PLUGIN_SEEDS: ReadonlySet<PluginSeed> = new Set([
   "maibuk-reader",
   "maibuk-maps",
   "maibuk-clock",
+  "maibuk-spreadsheets",
 ]);
 
 const BLANK_PATH = "/__e2e__/blank";

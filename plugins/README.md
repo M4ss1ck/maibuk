@@ -32,6 +32,8 @@ plugins/<id>/
 Echoes (`maibuk-echoes`) is the first Built-in Plugin. MCP Server (`maibuk-mcp`)
 is the second: a desktop-only Built-in that answers the Plugin Endpoint, so an
 outside AI tool reads and changes the Library over the Model Context Protocol.
+Spreadsheets (`maibuk-spreadsheets`) keeps the numbers behind a story, with
+formulas and Charts, on web and desktop (ADR 0094).
 Fixture Plugins under `e2e/` or `src/test/` are never bundled; the build only
 reads this list.
 

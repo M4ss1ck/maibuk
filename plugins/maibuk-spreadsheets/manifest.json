@@ -1,0 +1,70 @@
+{
+  "manifestVersion": 1,
+  "id": "maibuk-spreadsheets",
+  "name": "Spreadsheets",
+  "description": "Keep your story's numbers in spreadsheets with formulas and charts.",
+  "author": "Maibuk",
+  "version": "0.1.0",
+  "apiVersion": "^0.1.28",
+  "entry": "index.js",
+  "platforms": ["web", "desktop"],
+  "lifecycle": "on-demand",
+  "warmStart": "intent",
+  "customUi": true,
+  "dataVersion": 1,
+  "defaultLanguage": "en",
+  "frameEntry": { "source": "frame/entry.tsx", "bundle": "assets/ui/spreadsheet.js" },
+  "permissions": {
+    "required": ["library:read", "editor:write", "files:pick", "files:save"],
+    "optional": []
+  },
+  "contributes": {
+    "commands": [
+      {
+        "id": "openSpreadsheets",
+        "label": "Open Spreadsheets",
+        "contexts": ["global"],
+        "navigates": true
+      },
+      {
+        "id": "openSpreadsheet",
+        "label": "Open Spreadsheet",
+        "contexts": ["spreadsheets"],
+        "navigates": true
+      },
+      {
+        "id": "undo",
+        "label": "Undo",
+        "contexts": ["spreadsheet"],
+        "defaults": [["Mod+z"]]
+      },
+      {
+        "id": "redo",
+        "label": "Redo",
+        "contexts": ["spreadsheet"],
+        "defaults": [["Mod+Shift+z"], ["Mod+y"]]
+      },
+      { "id": "insertChart", "label": "Insert chart", "contexts": ["spreadsheet"] },
+      { "id": "importCsv", "label": "Import CSV", "contexts": ["spreadsheet"] },
+      { "id": "exportCsv", "label": "Export CSV", "contexts": ["spreadsheet"] },
+      { "id": "insertIntoChapter", "label": "Insert into Chapter", "contexts": ["spreadsheet"] },
+      { "id": "saveChartPng", "label": "Save Chart as PNG", "contexts": ["spreadsheet"] }
+    ],
+    "pages": [
+      {
+        "id": "spreadsheets",
+        "title": "Spreadsheets",
+        "command": "openSpreadsheets",
+        "hideTitle": true
+      },
+      {
+        "id": "spreadsheet",
+        "title": "Spreadsheet",
+        "command": "openSpreadsheet",
+        "hideTitle": true,
+        "hideBack": true
+      }
+    ],
+    "sidebarEntries": [{ "page": "spreadsheets", "icon": "table-2" }]
+  }
+}

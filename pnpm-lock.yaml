@@ -321,6 +321,12 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.11
         version: 2.6.11
+      '@ironcalc/wasm':
+        specifier: 0.9.1
+        version: 0.9.1
+      '@ironcalc/workbook':
+        specifier: 0.9.1
+        version: 0.9.1(i18next@27.2.16(typescript@7.1.2))(lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@18.0.4(@types/react@19.3.4)(i18next@27.2.16(typescript@7.1.2))(react@19.3.1)(typescript@7.1.2))(react@19.3.1)
       '@modelcontextprotocol/server':
         specifier: 2.6.0
         version: 2.6.0
@@ -378,6 +384,12 @@ importers:
       axe-core:
         specifier: 4.14.1
         version: 4.14.1
+      chart.js:
+        specifier: 4.6.2
+        version: 4.6.2
+      chartjs-plugin-annotation:
+        specifier: 3.1.0
+        version: 3.1.0(chart.js@4.6.2)
       core-js:
         specifier: 3.52.0
         version: 3.52.0
@@ -1128,6 +1140,18 @@ packages:
   '@internationalized/string@3.2.10':
     resolution: {integrity: sha512-PDx6//vHSpRnHfxqMqto11zQvhsaU74O3mKv2F/0eicGZcl9NLjQmGlbHz/LsJh5tLKp4A4L7ZVTzN1/MmMTvA==}
 
+  '@ironcalc/wasm@0.9.1':
+    resolution: {integrity: sha512-PYNQ9hhXhZddhrJsaqf3KEL2nE/hJbQtvPN6t+C3RxGDIu/bWAICpHf/p3wL/9uiffPCNYaCTyZ/Mj3UMQvT4A==}
+
+  '@ironcalc/workbook@0.9.1':
+    resolution: {integrity: sha512-9EFjUHFDgAtinJaarl8x6z2z/oMuEGGYBOxP18qAjtveKbrhJb3KLIFFz4Vh+k/QOb1Pgf/VKdfHb1Hkw85GFg==}
+    peerDependencies:
+      i18next: ^26.4.2
+      lucide-react: ^1.49.0
+      react: ^18 || ^19
+      react-dom: ^18 || ^19
+      react-i18next: ^17.0.15
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -1146,6 +1170,9 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@kurkle/color@0.6.6':
+    resolution: {integrity: sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg==}
 
   '@lezer/common@1.5.7':
     resolution: {integrity: sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==}
@@ -2385,6 +2412,15 @@ packages:
     resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
 
+  chart.js@4.6.2:
+    resolution: {integrity: sha512-xachB+pPHjp0syJi7llUBA1w3kMYl6NF3o7eVrvjnWCT+IB2zMaF2pX5UYDiwbbfsioFEIRnAjreNOMsGj5TIA==}
+    engines: {pnpm: '>=12'}
+
+  chartjs-plugin-annotation@3.1.0:
+    resolution: {integrity: sha512-EkAed6/ycXD/7n0ShrlT1T2Hm3acnbFhgkIEJLa0X+M6S16x0zwj1Fv4suv/2bwayCT3jGPdAtI9uLcAMToaQQ==}
+    peerDependencies:
+      chart.js: '>=4.0.0'
+
   classcat@5.0.5:
     resolution: {integrity: sha512-JhZUT7JFcQy/EzW605k/ktHtncoo9vnyW/2GspNYwFlN1C/WmjuV/xtS04e9SOkL2sTdw0VAZ2UGCcQ9lR6p6w==}
 
@@ -3438,6 +3474,12 @@ packages:
       '@types/react':
         optional: true
 
+  react-colorful@5.9.0:
+    resolution: {integrity: sha512-EAAw6DWt6ZbF+s2xZThTOce1KFvr6tKHoQ7UA1WmJmlfISWYPtOnwqteYRYxY1p8gEb11ieM40/mqArDSk8SPQ==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
   react-compiler-runtime@1.0.0:
     resolution: {integrity: sha512-rRfjYv66HlG8896yPUDONgKzG5BxZD1nV9U6rkm+7VCuvQc903C4MjcoZR4zPw53IKSOX9wMQVpA1IAbRtzQ7w==}
     peerDependencies:
@@ -4419,6 +4461,18 @@ snapshots:
     dependencies:
       '@swc/helpers': 0.5.24
 
+  '@ironcalc/wasm@0.9.1': {}
+
+  '@ironcalc/workbook@0.9.1(i18next@27.2.16(typescript@7.1.2))(lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@18.0.4(@types/react@19.3.4)(i18next@27.2.16(typescript@7.1.2))(react@19.3.1)(typescript@7.1.2))(react@19.3.1)':
+    dependencies:
+      '@ironcalc/wasm': 0.9.1
+      i18next: 27.2.16(typescript@7.1.2)
+      lucide-react: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+      react: 19.3.1
+      react-colorful: 5.9.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react-dom: 19.3.1(react@19.3.1)
+      react-i18next: 18.0.4(@types/react@19.3.4)(i18next@27.2.16(typescript@7.1.2))(react@19.3.1)(typescript@7.1.2)
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -4439,6 +4493,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
+
+  '@kurkle/color@0.6.6': {}
 
   '@lezer/common@1.5.7': {}
 
@@ -5604,6 +5660,14 @@ snapshots:
 
   chalk@5.6.2: {}
 
+  chart.js@4.6.2:
+    dependencies:
+      '@kurkle/color': 0.6.6
+
+  chartjs-plugin-annotation@3.1.0(chart.js@4.6.2):
+    dependencies:
+      chart.js: 4.6.2
+
   classcat@5.0.5: {}
 
   client-only@0.0.1: {}
@@ -6480,6 +6544,11 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.4
+
+  react-colorful@5.9.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   react-compiler-runtime@1.0.0(react@19.3.1):
     dependencies:

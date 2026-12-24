@@ -48,6 +48,7 @@ vendor/
 
 # Built Frame scripts, generated from each Plugin's `frameEntry.source` (plugins/README.md)
 plugins/maibuk-reader/assets/ui/reader.js
+plugins/maibuk-spreadsheets/assets/ui/spreadsheet.js
 
 # Dictation Interpreter bench output (pnpm bench:dictation)
 .bench/

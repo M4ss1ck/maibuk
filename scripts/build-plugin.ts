@@ -11,6 +11,15 @@ const PUBLISHED_BUNDLE = {
   output: { codeSplitting: false },
 };
 
+const skipDefaultWasmUrl = {
+  name: "skip-default-wasm-url",
+  enforce: "pre" as const,
+  transform(code: string) {
+    const next = code.replace(/new URL\((['"])[^'"]+\.wasm\1,\s*import\.meta\.url\)/g, "undefined");
+    return next === code ? null : { code: next, map: null };
+  },
+};
+
 function resolveEntry(sourceDir: string): string {
   for (const name of ["index.tsx", "index.ts"]) {
     const candidate = join(sourceDir, name);
@@ -59,6 +68,7 @@ async function buildFrameEntry(options: {
     configFile: false,
     logLevel: "warn",
     publicDir: false,
+    plugins: [skipDefaultWasmUrl],
     define: { "process.env.NODE_ENV": JSON.stringify("production"), ...define },
     resolve: {
       alias: [{ find: "@", replacement: join(REPO_ROOT, "src") }, ...(alias ?? [])],

@@ -31,6 +31,7 @@ export const FRAME_BUNDLE_HEADROOM_BYTES = 150 * 1024;
 
 export const FRAME_BUNDLE_BASELINE_BYTES: Readonly<Record<string, number>> = {
   "maibuk-reader": 15_343,
+  "maibuk-spreadsheets": 1_317_583,
 };
 
 export interface BuildBuiltInPluginsOptions {

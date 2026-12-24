@@ -1,0 +1,15 @@
+{
+  "name": "Spreadsheets",
+  "description": "Keep your story's numbers in spreadsheets with formulas and charts.",
+  "commands.openSpreadsheets.label": "Open Spreadsheets",
+  "commands.openSpreadsheet.label": "Open Spreadsheet",
+  "commands.undo.label": "Undo",
+  "commands.redo.label": "Redo",
+  "commands.insertChart.label": "Insert chart",
+  "pages.spreadsheets.title": "Spreadsheets",
+  "pages.spreadsheet.title": "Spreadsheet",
+  "commands.importCsv.label": "Import CSV",
+  "commands.exportCsv.label": "Export CSV",
+  "commands.insertIntoChapter.label": "Insert into Chapter",
+  "commands.saveChartPng.label": "Save Chart as PNG"
+}

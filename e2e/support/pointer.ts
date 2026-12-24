@@ -45,6 +45,10 @@ export async function clickBox(page: Page, box: ScreenBox): Promise<void> {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+export async function rightClickBox(page: Page, box: ScreenBox): Promise<void> {
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+}
+
 export async function dblclickBox(page: Page, box: ScreenBox): Promise<void> {
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
 }
