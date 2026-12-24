@@ -8,7 +8,13 @@ import {
 import { SPREADSHEET_PAGE_ID, createSpreadsheetPage } from "./spreadsheet-page";
 import { type SpreadsheetSession, createSession } from "./session";
 import { type Transfer, createTransfer } from "./transfer";
-import { createSpreadsheetStore, migrateData, type LoadResult } from "./spreadsheets";
+import {
+  OPEN_KEY,
+  createSpreadsheetStore,
+  migrateData,
+  type LoadResult,
+  type Spreadsheet,
+} from "./spreadsheets";
 import { SPREADSHEETS_PAGE_ID, createSpreadsheetsPage } from "./spreadsheets-page";
 
 export { SPREADSHEETS_PAGE_ID, SPREADSHEET_PAGE_ID };
@@ -36,6 +42,7 @@ export interface SpreadsheetsRuntime {
   readonly session: SpreadsheetSession | null;
   readonly transfer: Transfer | null;
   openSpreadsheet(id: string): Promise<LoadResult["status"]>;
+  reopen(): Promise<void>;
   backToList(): Promise<void>;
 }
 
@@ -61,6 +68,11 @@ export function startSpreadsheets(
 
   client.onFrame((frame) => session?.attach(frame));
 
+  function begin(doc: Spreadsheet): void {
+    session = createSession({ store, doc, language });
+    transfer = createTransfer(client, session, () => language);
+  }
+
   const runtime: SpreadsheetsRuntime = {
     get currentId() {
       return session?.id ?? null;
@@ -81,11 +93,18 @@ export function startSpreadsheets(
       } else {
         const result = await store.load(id);
         if (result.status !== "ok") return result.status;
-        session = createSession({ store, doc: result.doc, language });
-        transfer = createTransfer(client, session, () => language);
+        begin(result.doc);
       }
+      await client.storage.set({ key: OPEN_KEY, value: id }).catch(() => {});
       await client.navigation.openPage({ pageId: SPREADSHEET_PAGE_ID });
       return "ok";
+    },
+
+    async reopen() {
+      const id = await client.storage.get({ key: OPEN_KEY });
+      if (session !== null || typeof id !== "string") return;
+      const result = await store.load(id);
+      if (result.status === "ok" && session === null) begin(result.doc);
     },
 
     async backToList() {
@@ -93,6 +112,7 @@ export function startSpreadsheets(
       if (session?.hasPending) return;
       session = null;
       transfer = null;
+      await client.storage.delete({ key: OPEN_KEY }).catch(() => {});
       await client.navigation.openPage({ pageId: SPREADSHEETS_PAGE_ID });
     },
   };

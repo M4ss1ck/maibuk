@@ -64,6 +64,12 @@ const FIXTURE_PLUGINS: readonly FixturePlugin[] = [
     output: "maibuk-clock",
   },
   {
+    source: "plugins/maibuk-spreadsheets",
+    repoSource: true,
+    manifest: "manifest.json",
+    output: "maibuk-spreadsheets",
+  },
+  {
     source: "plugins/maibuk-mcp",
     repoSource: true,
     manifest: "manifest.json",

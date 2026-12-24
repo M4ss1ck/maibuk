@@ -24,7 +24,6 @@ export interface SessionState {
   failure: FrameFailure | null;
   view: SpreadsheetView | null;
   chartForm: { chart: Chart; isNew: boolean } | null;
-  /** The open Insert dialog; choice is "range" or a Chart id. */
   insertForm: { choice: string } | null;
   chartFailed: boolean;
 }
@@ -40,7 +39,6 @@ export interface SpreadsheetSession {
   rename(title: string): Promise<void>;
   save(): Promise<void>;
   leave(): Promise<void>;
-  /** A Chart draft made from the Frame's selection; nothing is added yet. */
   requestChart(): Promise<Chart>;
   chartPng(chartId: string): Promise<Uint8Array | null>;
   insertChart(): Promise<void>;

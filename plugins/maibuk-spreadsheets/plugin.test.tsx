@@ -21,7 +21,7 @@ import {
   startSpreadsheets,
 } from "./runtime";
 import { SPREADSHEET_FRAME_SRC } from "./spreadsheet-page";
-import { INDEX_KEY, documentKey, type SpreadsheetIndexEntry } from "./spreadsheets";
+import { INDEX_KEY, OPEN_KEY, documentKey, type SpreadsheetIndexEntry } from "./spreadsheets";
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -51,7 +51,6 @@ function hostFor(storage: Map<string, unknown>) {
   hosts.push(host);
   const client = createPluginClient(host.port);
   const insert = vi.spyOn(client.editor, "insert").mockResolvedValue({ status: "applied" });
-  // jsdom cannot pass file bytes through a MessagePort, so the save stops at the SDK.
   const save = vi.spyOn(client.files, "save").mockResolvedValue({ status: "saved" });
   const runtime = startSpreadsheets(client, servePluginUi);
   return { host, runtime, insert, save };
@@ -328,7 +327,6 @@ describe("Spreadsheet page", () => {
     );
 
   async function openChartForm() {
-    // The Plugin Worker is not a secure context, so it has no randomUUID.
     vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
       throw new TypeError("crypto.randomUUID is not a function");
     });
@@ -603,6 +601,65 @@ describe("CSV, PNG and inserting", () => {
         bytes: expect.anything(),
       })
     );
+    await page.unmount();
+  });
+});
+
+describe("coming back after the Worker stopped", () => {
+  async function openedThenRestarted(storage: Map<string, unknown>) {
+    const first = hostFor(storage);
+    await first.runtime.openSpreadsheet("s1");
+    return hostFor(storage);
+  }
+
+  it("reopens the Spreadsheet that was open", async () => {
+    const storage = seeded();
+    const { host, runtime } = await openedThenRestarted(storage);
+    const page = await host.renderPage(SPREADSHEET_PAGE_ID);
+    expect(await screen.findByRole("textbox", { name: en["editor.name"] })).toHaveValue("Stats");
+    expect(runtime.currentId).toBe("s1");
+    await page.unmount();
+  });
+
+  it("forgets it after Back to the list", async () => {
+    const storage = seeded();
+    const { host, runtime } = hostFor(storage);
+    await runtime.openSpreadsheet("s1");
+    await runtime.backToList();
+    expect(storage.has(OPEN_KEY)).toBe(false);
+    const page = await host.renderPage(SPREADSHEET_PAGE_ID);
+    await screen.findByText(en["editor.none"]);
+    await page.unmount();
+  });
+
+  it("forgets it when it is deleted", async () => {
+    const storage = seeded();
+    const { host, runtime } = hostFor(storage);
+    await runtime.openSpreadsheet("s1");
+    const page = await host.renderPage(SPREADSHEETS_PAGE_ID);
+    const user = userEvent.setup({ delay: null });
+    await chooseAction(user, "Stats", en["list.delete"]);
+    const confirm = await screen.findByRole("alertdialog");
+    await press(user, within(confirm).getByRole("button", { name: en["delete.confirm"] }));
+    await waitFor(() => expect(storage.has(OPEN_KEY)).toBe(false));
+    await page.unmount();
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["damaged", { id: "s1" }],
+  ])("offers the list when the remembered Spreadsheet is %s", async (_, envelope) => {
+    const storage = seeded();
+    storage.set(OPEN_KEY, "s1");
+    if (envelope === undefined) storage.delete(documentKey("s1"));
+    else storage.set(documentKey("s1"), envelope);
+    const { host } = hostFor(storage);
+    const page = await host.renderPage(SPREADSHEET_PAGE_ID);
+    const back = await screen.findByRole("button", { name: en["editor.back"] });
+    expect(screen.getByText(en["editor.none"])).toBeInTheDocument();
+    const user = userEvent.setup({ delay: null });
+    await press(user, back);
+    await waitFor(() => expect(host.pageNavigations).not.toHaveLength(0));
     await page.unmount();
   });
 });

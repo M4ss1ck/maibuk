@@ -98,7 +98,6 @@ describe("Spreadsheet store", () => {
   it("loads the old or the new document after a crash at any step of a save", async () => {
     const before = bytesOf(10, 1);
     const after = bytesOf(13, 2);
-    // 4 chunk writes, the envelope, 3 old chunk deletes, the index: 9 writes, then none.
     for (let step = 0; step <= 9; step++) {
       const host = memory();
       const store = createSpreadsheetStore(host.storage, { chunkBytes: 4 });

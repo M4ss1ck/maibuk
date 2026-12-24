@@ -45,7 +45,6 @@ export interface Chart extends SheetChart {
   thresholds: Threshold[];
 }
 
-/** `crypto.randomUUID` is missing in the Plugin Worker and Frame, which are not secure contexts. */
 export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");

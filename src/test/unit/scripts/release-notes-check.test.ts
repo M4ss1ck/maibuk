@@ -100,7 +100,14 @@ describe("loadContext", () => {
   it("reads Built-in Plugin names in builtins.json order and the banned terms", () => {
     const ctx = loadContext(ROOT);
 
-    expect(ctx.plugins).toEqual(["Echoes", "MCP Server", "Reader", "Maps", "Clock"]);
+    expect(ctx.plugins).toEqual([
+      "Echoes",
+      "MCP Server",
+      "Reader",
+      "Maps",
+      "Clock",
+      "Spreadsheets",
+    ]);
     expect(ctx.banned).toEqual(expect.arrayContaining(["worker", "context menu"]));
     for (const plain of ["arrow", "download", "grid", "notifications", "work", "document"]) {
       expect(ctx.banned, plain).not.toContain(plain);

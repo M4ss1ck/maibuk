@@ -10,7 +10,6 @@ export interface SheetName {
 export type RangeResult =
   { ok: true; range: SheetRange } | { ok: false; reason: "empty" | "invalid" | "no-sheet" };
 
-/** Reads `A1:C10` or `Sheet!A1:C10`; a range without a Sheet belongs to `homeSheetId`. */
 export function parseRange(
   text: string,
   sheets: readonly SheetName[],
@@ -59,7 +58,6 @@ export function formatValue(
   return formatRange(cell, sheets, homeSheetId);
 }
 
-/** A number in the author's language, or a single cell; null when it is neither. */
 export function parseValue(
   text: string,
   language: string,

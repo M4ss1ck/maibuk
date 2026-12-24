@@ -4,7 +4,6 @@ export const MAX_SHEET_COLUMNS = 16_384;
 
 const DELIMITERS = [",", ";", "\t"] as const;
 
-/** The delimiter used most outside quotes in the first record. */
 function detectDelimiter(text: string): string {
   const counts = DELIMITERS.map(() => 0);
   let quoted = false;

@@ -3,6 +3,7 @@ import { newId as randomId } from "./charts";
 export const DATA_VERSION = 1;
 
 export const INDEX_KEY = "index";
+export const OPEN_KEY = "open";
 
 export const ENGINE_VERSION = "0.9.1";
 
@@ -293,6 +294,7 @@ export function createSpreadsheetStore(
         await storage.set({ key: INDEX_KEY, value: index.filter((row) => row.id !== id) });
         await storage.delete({ key: documentKey(id) });
         await deleteChunks(id, new Set());
+        if ((await storage.get({ key: OPEN_KEY })) === id) await storage.delete({ key: OPEN_KEY });
       });
     },
   };

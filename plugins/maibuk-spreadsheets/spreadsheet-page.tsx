@@ -37,6 +37,7 @@ export interface SpreadsheetPageDeps {
     readonly session: SpreadsheetSession | null;
     readonly transfer: Transfer | null;
     backToList(): Promise<void>;
+    reopen(): Promise<void>;
   };
 }
 
@@ -193,7 +194,16 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
 
   return function SpreadsheetPage() {
     const language = useLanguage(client);
+    const [isReopening, setIsReopening] = useState(runtime.session === null);
+    useEffect(() => {
+      if (!isReopening) return;
+      void runtime
+        .reopen()
+        .catch(() => {})
+        .finally(() => setIsReopening(false));
+    }, [isReopening]);
     const { session, transfer } = runtime;
+    if (isReopening && session === null) return <ui.View direction="column" gap="none" />;
     if (session !== null && transfer !== null) {
       return <Editor key={session.id} session={session} transfer={transfer} />;
     }

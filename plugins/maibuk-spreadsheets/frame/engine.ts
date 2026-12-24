@@ -19,7 +19,6 @@ export interface Engine {
   onChange(listener: () => void): () => void;
   onView(listener: () => void): () => void;
   snapshot(): { bytes: Uint8Array; charts: Charts };
-  /** Adds one selected Sheet of typed values, never formulas, as one undo step. */
   importSheet(name: string, rows: readonly (readonly string[])[]): void;
 }
 
@@ -42,7 +41,6 @@ const MAX_FORKS = 50;
 const MAX_FORK_BYTES = 8_000_000;
 const SHEET_NAME_LENGTH = 31;
 const FALLBACK_SHEET_NAME = "CSV";
-/** Text that typing would turn into a formula or a rounded number. */
 const KEPT_AS_TEXT = /^(?:=|[+-]?0\d|\d{16,}$)/;
 const NOT_WRAPPED = /^(?:constructor|free|__.*)$/;
 const READS = /^(?:evaluate|(?:get|can|is|to|copy|flush|cycle|resolve)[A-Z].*)$/;

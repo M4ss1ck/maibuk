@@ -57,7 +57,6 @@ export function ChartForm(props: ChartFormProps) {
     }))
   );
   const [errors, setErrors] = useState<Record<string, SpreadsheetsKey | undefined>>({});
-  // A field takes focus by mounting again: the Worker cannot focus a host element.
   const [focus, setFocus] = useState<Record<string, number>>({});
   const hasThresholds = draft.type !== "radar";
 

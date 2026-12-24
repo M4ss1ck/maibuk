@@ -75,9 +75,7 @@ export interface Transfer {
   importCsv(): Promise<void>;
   exportCsv(): Promise<void>;
   savePng(chartId: string): Promise<void>;
-  /** choice is "range" or a Chart id. */
   insert(choice: string, target: PlaceTarget): Promise<void>;
-  /** Saves the only Chart, or asks which one in the Insert dialog. */
   savePngCommand(): Promise<void>;
 }
 
@@ -136,7 +134,6 @@ export function createTransfer(
     return html.length > MAX_IMAGE_HTML_CHARS ? "insert.imageTooLarge" : html;
   }
 
-  /** A reopened editor can remount after navigation resolves; "no-target" applied nothing. */
   async function insertWhenReady(html: string) {
     let outcome = await client.editor.insert({ content: { html } });
     for (let attempt = 1; outcome.status === "no-target" && attempt < INSERT_ATTEMPTS; attempt++) {
