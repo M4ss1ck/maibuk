@@ -30,6 +30,7 @@ export function ConflictDialog({ conflict, onResolve }: ConflictDialogProps) {
       title={deleted ? t("sync.deletedConflictTitle") : t("sync.conflictTitle")}
       role="alertdialog"
       isDismissable={false}
+      abovePopovers
       footer={
         <div className="flex gap-2">
           <Button variant="primary" onClick={() => onResolve("push")}>

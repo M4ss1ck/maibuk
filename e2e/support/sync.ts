@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Locator, Page, Route } from "@playwright/test";
-import { pressUntilFocused, tabTo } from "./keyboard";
+import { isFocusWithin, pressUntilFocused, tabTo } from "./keyboard";
 import { type LibrarySeed, prepareDevice, seedSettings } from "./storage";
 import { expect, launchOnFreshProfile, makeHermetic, test as base } from "./test";
 
@@ -262,7 +262,8 @@ export async function chooseSyncOption(
   option: string
 ): Promise<void> {
   const trigger = syncSection(page).getByRole("button", { name: new RegExp(`${select}$`) });
-  await tabTo(page, trigger, { max: 80 });
+  const backwards = await isFocusWithin(syncButton(page));
+  await tabTo(page, trigger, { max: 80, backwards });
   await page.keyboard.press("Enter");
   const target = page.getByRole("option", { name: option, exact: true });
   await pressUntilFocused(page, "ArrowDown", target, { max: 8 }).catch(async () => {

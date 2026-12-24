@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
+import { capture } from "../../support/capture";
 import { expectFocusWithin, expectTabContained, tabTo } from "../../support/keyboard";
+import { clickBox } from "../../support/pointer";
 import { SEED_BOOK, SEED_CHAPTERS } from "../../support/seed/names";
 import {
   appendAndSave,
@@ -23,7 +25,7 @@ const A_EDIT = " Device A saw the lamp go out.";
 const B_EDIT = " Device B relit it before dawn.";
 const conflictDialog = (page: Page) => page.getByRole("alertdialog", { name: "Sync Conflict" });
 
-async function makeConflict(
+async function divergeDevices(
   page: Page,
   syncUrl: string,
   account: SyncAccount,
@@ -40,7 +42,16 @@ async function makeConflict(
 
   await openSettings(page);
   await syncFromSettings(page, { until: `Pushed book ${SEED_BOOK.title}` });
+  return deviceB;
+}
 
+async function makeConflict(
+  page: Page,
+  syncUrl: string,
+  account: SyncAccount,
+  openDevice: () => Promise<Page>
+): Promise<Page> {
+  const deviceB = await divergeDevices(page, syncUrl, account, openDevice);
   await openSettings(deviceB);
   await tabTo(deviceB, syncButton(deviceB), { max: 80 });
   await deviceB.keyboard.press("Enter");
@@ -107,5 +118,37 @@ test.describe("Resolve a Sync Conflict @wf:sync-conflict", () => {
     await syncFromSettings(page, { until: `Skipped unchanged book ${SEED_BOOK.title}` });
     await openFirstBook(page, SEED_BOOK.title, A_EDIT.trim());
     await expect(chapterText(page)).not.toContainText(B_EDIT.trim());
+  });
+
+  test("a conflict raised from the Sync status panel is answered by mouse @pointer", async ({
+    page,
+    syncUrl,
+    account,
+    openDevice,
+  }) => {
+    const deviceB = await divergeDevices(page, syncUrl, account, openDevice);
+    await deviceB.keyboard.press("Escape");
+    const status = deviceB.getByRole("button", { name: "Sync status" });
+    await tabTo(deviceB, status, { max: 80, backwards: true });
+    await deviceB.keyboard.press("Enter");
+    const panel = deviceB.getByRole("dialog", { name: "Sync status" });
+    await tabTo(deviceB, panel.getByRole("button", { name: "Sync", exact: true }), { max: 10 });
+    await deviceB.keyboard.press("Enter");
+
+    const title = deviceB.getByText("Sync Conflict", { exact: true });
+    await expect(title).toBeVisible();
+    await capture(deviceB, "sync-conflict-over-panel");
+    const useRemote = deviceB.getByText("Use Remote & Pull", { exact: true });
+    const box = await useRemote.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) await clickBox(deviceB, box);
+
+    await expect(title).toBeHidden();
+    await expect(logEntries(panel).filter({ hasText: /^Pulled book/ })).toHaveCount(1);
+    await expectFocusWithin(panel);
+    await deviceB.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(status).toBeFocused();
+    await expect(chapterText(deviceB)).toContainText(A_EDIT.trim());
   });
 });

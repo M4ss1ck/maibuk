@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
+import { Button, Dialog, DialogTrigger, Popover } from "react-aria-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncConflict } from "@/features/sync/types";
 
@@ -72,5 +73,46 @@ describe("SyncConflictHost", () => {
 
     await expect(pending).resolves.toBe("push");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("answers a conflict by keyboard over an open popover, then hands the popover back", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <SyncConflictHost />
+        <DialogTrigger>
+          <Button>Open panel</Button>
+          <Popover>
+            <Dialog aria-label="Panel">
+              <button type="button">Start sync</button>
+            </Dialog>
+          </Popover>
+        </DialogTrigger>
+      </>
+    );
+    await user.tab();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Start sync" })).toHaveFocus();
+
+    act(() => {
+      pending = useConflictStore.getState().requestConflict(conflict);
+    });
+
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    expect(screen.queryByRole("dialog", { name: "Panel" })).not.toBeInTheDocument();
+
+    const useRemote = screen.getByRole("button", { name: "sync.useRemote" });
+    for (let i = 0; i < 5 && document.activeElement !== useRemote; i++) await user.tab();
+    expect(useRemote).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    await expect(pending).resolves.toBe("pull");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start sync" })).toHaveFocus());
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByText("Start sync")).not.toBeInTheDocument());
   });
 });
