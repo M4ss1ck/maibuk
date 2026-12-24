@@ -1,0 +1,8 @@
+{
+  "name": "Spreadsheets",
+  "description": "Keep your story's numbers in spreadsheets with formulas and charts.",
+  "commands.openSpreadsheets.label": "Open Spreadsheets",
+  "commands.openSpreadsheet.label": "Open Spreadsheet",
+  "pages.spreadsheets.title": "Spreadsheets",
+  "pages.spreadsheet.title": "Spreadsheet"
+}
