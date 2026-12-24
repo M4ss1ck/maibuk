@@ -27,6 +27,7 @@ export type FrameInbound =
 
 export interface SpreadsheetView {
   sheet: string;
+  sheets: { id: number; name: string }[];
   selection: string;
   canUndo: boolean;
   canRedo: boolean;
@@ -48,6 +49,15 @@ function isBytes(value: unknown): value is Uint8Array {
 
 function isChartList(value: unknown): value is SheetChart[] {
   return Array.isArray(value) && value.every(isSheetChart);
+}
+
+function isSheetList(value: unknown): value is SpreadsheetView["sheets"] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (sheet) => isRecord(sheet) && Number.isSafeInteger(sheet.id) && typeof sheet.name === "string"
+    )
+  );
 }
 
 function isOneOf<T extends string>(options: readonly T[], value: unknown): value is T {
@@ -109,6 +119,7 @@ export function readFrameOutbound(value: unknown): FrameOutbound | null {
       valid =
         typeof value.id === "string" &&
         typeof value.sheet === "string" &&
+        isSheetList(value.sheets) &&
         typeof value.selection === "string" &&
         typeof value.canUndo === "boolean" &&
         typeof value.canRedo === "boolean";

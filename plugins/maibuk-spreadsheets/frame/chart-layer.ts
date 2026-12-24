@@ -1,5 +1,5 @@
 import type { Model } from "@ironcalc/wasm";
-import { type Chart, isChart, MIN_CHART_HEIGHT, MIN_CHART_WIDTH } from "../charts";
+import { type Chart, isChart, MIN_CHART_HEIGHT, MIN_CHART_WIDTH, newId } from "../charts";
 import { baseLanguage, format, translate } from "../i18n";
 import { type ChartData, dataRegion, detectHeaders, readChartData } from "./chart-data";
 import { chartPng, type Drawing, drawChart, prefersMotion, readTheme } from "./chart-draw";
@@ -59,11 +59,6 @@ export interface ChartLayer {
   commit(): void;
   setLanguage(language: string): void;
   destroy(): void;
-}
-
-function newId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function overlaps(a: Bounds, b: Bounds): boolean {

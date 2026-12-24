@@ -1,6 +1,6 @@
 import type { PluginFrame } from "@/plugin-sdk";
 import { createAutosave } from "./autosave";
-import type { SheetChart } from "./charts";
+import { type Chart, isChart, newId, type SheetChart } from "./charts";
 import {
   type FrameCommand,
   type FrameFailure,
@@ -11,6 +11,7 @@ import {
 import type { Spreadsheet, SpreadsheetContent, SpreadsheetStore } from "./spreadsheets";
 
 export const FLUSH_TIMEOUT_MS = 2000;
+export const REQUEST_TIMEOUT_MS = 5000;
 
 export type SaveStatus = "saved" | "saving" | "failed";
 
@@ -19,6 +20,8 @@ export interface SessionState {
   save: SaveStatus;
   failure: FrameFailure | null;
   view: SpreadsheetView | null;
+  chartForm: { chart: Chart; isNew: boolean } | null;
+  chartFailed: boolean;
 }
 
 export interface SpreadsheetSession {
@@ -32,6 +35,13 @@ export interface SpreadsheetSession {
   rename(title: string): Promise<void>;
   save(): Promise<void>;
   leave(): Promise<void>;
+  /** A Chart draft made from the Frame's selection; nothing is added yet. */
+  requestChart(): Promise<Chart>;
+  chartPng(chartId: string): Promise<Uint8Array | null>;
+  insertChart(): Promise<void>;
+  putChart(chart: Chart): void;
+  removeChart(chartId: string): void;
+  closeChartForm(): void;
 }
 
 export interface SessionOptions {
@@ -47,7 +57,16 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
   let port: MessagePort | null = null;
   let isLive = false;
   let onFlushed: (() => void) | null = null;
-  let state: SessionState = { title: doc.title, save: "saved", failure: null, view: null };
+  const pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void }>();
+  let isInserting = false;
+  let state: SessionState = {
+    title: doc.title,
+    save: "saved",
+    failure: null,
+    view: null,
+    chartForm: null,
+    chartFailed: false,
+  };
 
   function update(patch: Partial<SessionState>): void {
     state = { ...state, ...patch };
@@ -55,6 +74,36 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
   }
 
   const send = (message: FrameInbound) => port?.postMessage(message);
+
+  function request<T>(message: (requestId: string) => FrameInbound): Promise<T> {
+    if (!isLive) return Promise.reject(new Error("no-frame"));
+    const requestId = newId();
+    return new Promise<T>((resolve, reject) => {
+      const settle = () => {
+        clearTimeout(timer);
+        pending.delete(requestId);
+      };
+      const timer = setTimeout(() => {
+        settle();
+        reject(new Error("timeout"));
+      }, REQUEST_TIMEOUT_MS);
+      pending.set(requestId, {
+        resolve: (value) => {
+          settle();
+          resolve(value as T);
+        },
+        reject: (error) => {
+          settle();
+          reject(error);
+        },
+      });
+      send(message(requestId));
+    });
+  }
+
+  function cancelRequests(): void {
+    for (const waiting of [...pending.values()]) waiting.reject(new Error("frame-gone"));
+  }
 
   const autosave = createAutosave<SpreadsheetContent>({
     async save(next) {
@@ -88,10 +137,18 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
       update({ save: "saving" });
     } else if (message.kind === "view") {
       const { sheet, selection, canUndo, canRedo } = message;
-      update({ view: { sheet, selection, canUndo, canRedo } });
+      update({ view: { sheet, sheets: message.sheets, selection, canUndo, canRedo } });
     } else if (message.kind === "failed") {
       isLive = false;
-      update({ failure: message.reason });
+      cancelRequests();
+      update({ failure: message.reason, chartForm: null });
+    } else if (message.kind === "chart-edit") {
+      const chart = content.charts.find((one) => one.id === message.chartId);
+      if (isChart(chart)) update({ chartForm: { chart, isNew: false }, chartFailed: false });
+    } else if (message.kind === "chart-png") {
+      pending.get(message.requestId)?.resolve(message.bytes);
+    } else if (message.kind === "suggest-chart") {
+      pending.get(message.requestId)?.resolve(message.chart);
     }
   }
 
@@ -109,8 +166,38 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     });
   }
 
+  const requestChart = () => request<Chart>((requestId) => ({ kind: "suggest-chart", requestId }));
+
   return {
     id,
+    requestChart,
+    chartPng: (chartId) =>
+      request<Uint8Array | null>((requestId) => ({ kind: "chart-png", chartId, requestId })),
+    async insertChart() {
+      if (isInserting || state.chartForm !== null) return;
+      isInserting = true;
+      update({ chartFailed: false });
+      try {
+        const chart = await requestChart();
+        update({ chartForm: { chart, isNew: true } });
+      } catch (error) {
+        const wasLeft = error instanceof Error && error.message === "frame-gone";
+        if (!wasLeft) update({ chartFailed: true });
+      } finally {
+        isInserting = false;
+      }
+    },
+    putChart(chart) {
+      send({ kind: "chart-put", chart });
+      update({ chartForm: null });
+    },
+    removeChart(chartId) {
+      send({ kind: "chart-remove", chartId });
+      update({ chartForm: null });
+    },
+    closeChartForm() {
+      if (state.chartForm !== null) update({ chartForm: null });
+    },
     get hasPending() {
       return autosave.hasPending;
     },
@@ -123,6 +210,8 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     },
     attach(frame) {
       isLive = false;
+      cancelRequests();
+      if (state.chartForm !== null) update({ chartForm: null });
       port = frame.port;
       port.onmessage = (event) => receive(event.data);
       port.start();
@@ -141,6 +230,8 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
       await autosave.flush();
     },
     async leave() {
+      cancelRequests();
+      if (state.chartForm !== null) update({ chartForm: null });
       await collect();
       await autosave.flush();
     },

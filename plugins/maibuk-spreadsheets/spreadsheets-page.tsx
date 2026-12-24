@@ -15,7 +15,7 @@ export interface SpreadsheetsPageDeps {
 const LIST_CSS = `
 ul { display: flex; flex-direction: column; gap: 0.5rem; }
 li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; border: 1px solid var(--color-border); border-radius: 0.375rem; padding: 0.25rem; }
-li > button { flex: 1; min-width: 0; height: auto; justify-content: flex-start; text-align: start; white-space: normal; font-weight: inherit; cursor: pointer; }
+li > button:first-child { flex: 1; min-width: 0; height: auto; justify-content: flex-start; text-align: start; white-space: normal; font-weight: inherit; cursor: pointer; }
 li > button > div { gap: 0.125rem; min-width: 0; }
 li > button p { overflow-wrap: anywhere; white-space: normal; }
 `;

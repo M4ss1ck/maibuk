@@ -2,15 +2,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import { createTestHost } from "@/features/plugins/test-kit";
 import type { TestHost } from "@/features/plugins/types";
 import { PLUGIN_COMMAND_RUN_REQUEST, createPluginClient } from "@/plugin-sdk";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
 import en from "./locales/runtime/en.json";
+import type { Chart } from "./charts";
 import { format } from "./i18n";
 import {
+  INSERT_CHART,
   REDO,
   SPREADSHEETS_PAGE_ID,
   SPREADSHEET_PAGE_ID,
@@ -24,6 +26,7 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const hosts: TestHost[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const host of hosts.splice(0)) await host.stop();
 });
 
@@ -274,6 +277,122 @@ describe("Spreadsheet page", () => {
     await waitFor(() =>
       expect(host.pageNavigations.at(-1)).toMatchObject({ pageId: SPREADSHEETS_PAGE_ID })
     );
+    await page.unmount();
+  });
+
+  const draft = {
+    id: "c1",
+    sheetId: 1,
+    range: { sheetId: 1, r1: 1, c1: 1, r2: 3, c2: 2 },
+    type: "line",
+    title: "",
+    x: 0,
+    y: 0,
+    w: 300,
+    h: 200,
+    headerRow: true,
+    headerColumn: true,
+    orientation: "columns",
+    horizontal: false,
+    stacked: false,
+    thresholds: [],
+  };
+  const view = {
+    kind: "view",
+    id: "s1",
+    sheet: "Sheet1",
+    sheets: [{ id: 1, name: "Sheet1" }],
+    selection: "A1",
+    canUndo: false,
+    canRedo: false,
+  };
+  const sent = (frame: { messages: unknown[] }, kind: string) =>
+    (frame.messages as { kind: string; requestId: string; chart: Chart }[]).filter(
+      (message) => message.kind === kind
+    );
+
+  async function openChartForm() {
+    // The Plugin Worker is not a secure context, so it has no randomUUID.
+    vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
+      throw new TypeError("crypto.randomUUID is not a function");
+    });
+    const editor = await openEditor(seeded());
+    editor.frame.send(view);
+    const button = screen.getByRole("button", { name: en["editor.chart"] });
+    await waitFor(() => expect(button).toBeEnabled());
+    await press(editor.user, button);
+    await waitFor(() => expect(sent(editor.frame, "suggest-chart")).toHaveLength(1));
+    const { requestId } = sent(editor.frame, "suggest-chart")[0];
+    editor.frame.send({ kind: "suggest-chart", id: "s1", requestId, chart: draft });
+    const dialog = await screen.findByRole("dialog", { name: en["chartForm.insertTitle"] });
+    const field = (name: string) => within(dialog).findByRole("textbox", { name });
+    return { ...editor, button, dialog, field };
+  }
+
+  it("adds a Chart with a Threshold by keyboard, only on confirm", async () => {
+    const { user, frame, button, dialog, field, page } = await openChartForm();
+    const range = await field(en["chartForm.range"]);
+    expect(range).toHaveValue("A1:B3");
+    await press(user, within(dialog).getByRole("button", { name: en["chartForm.addThreshold"] }));
+    const label = await field(format(en["chartForm.label"], { number: 1 }));
+    await waitFor(() => expect(label).toHaveFocus());
+    await user.keyboard("Max");
+    await user.tab();
+    await user.keyboard("2.5");
+    expect(sent(frame, "chart-put")).toHaveLength(0);
+
+    await press(user, within(dialog).getByRole("button", { name: en["chartForm.add"] }));
+    await waitFor(() => expect(sent(frame, "chart-put")).toHaveLength(1));
+    expect(sent(frame, "chart-put")[0].chart).toMatchObject({
+      range: draft.range,
+      thresholds: [{ label: "Max", value: 2.5 }],
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(button).toHaveFocus());
+    await page.unmount();
+  });
+
+  it("shows errors and moves focus to the first bad field", async () => {
+    const { user, frame, dialog, field, page } = await openChartForm();
+    const range = await field(en["chartForm.range"]);
+    await tabTo(user, range);
+    await user.keyboard("{Control>}a{/Control}nope");
+    await user.tab();
+    await within(dialog).findByText(en["chartForm.rangeInvalid"]);
+
+    await press(user, within(dialog).getByRole("button", { name: en["chartForm.add"] }));
+    await waitFor(async () => expect(await field(en["chartForm.range"])).toHaveFocus());
+    expect(sent(frame, "chart-put")).toHaveLength(0);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await page.unmount();
+  });
+
+  it("explains a deleted range and deletes the Chart from the edit form", async () => {
+    const storage = seeded();
+    const stored = storage.get(documentKey("s1")) as { charts: unknown[] };
+    stored.charts = [{ ...draft, range: null }];
+    const { user, frame, page } = await openEditor(storage);
+    frame.send(view);
+    frame.send({ kind: "chart-edit", id: "s1", chartId: "c1" });
+    const dialog = await screen.findByRole("dialog", { name: en["chartForm.editTitle"] });
+    within(dialog).getByText(en["chartForm.rangeDeleted"]);
+    expect(await within(dialog).findByRole("textbox", { name: en["chartForm.range"] })).toHaveValue(
+      ""
+    );
+    await press(user, within(dialog).getByRole("button", { name: en["chartForm.delete"] }));
+    await waitFor(() =>
+      expect(frame.messages).toContainEqual({ kind: "chart-remove", chartId: "c1" })
+    );
+    await page.unmount();
+  });
+
+  it("opens the form from the Insert chart Command", async () => {
+    const { host, frame, page } = await openEditor(seeded());
+    frame.send(view);
+    await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: INSERT_CHART });
+    await waitFor(() => expect(sent(frame, "suggest-chart")).toHaveLength(1));
     await page.unmount();
   });
 });

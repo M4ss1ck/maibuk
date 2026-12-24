@@ -5,6 +5,7 @@
   "commands.openSpreadsheet.label": "Abrir hoja de cálculo",
   "commands.undo.label": "Deshacer",
   "commands.redo.label": "Rehacer",
+  "commands.insertChart.label": "Insertar gráfico",
   "pages.spreadsheets.title": "Hojas de cálculo",
   "pages.spreadsheet.title": "Hoja de cálculo"
 }

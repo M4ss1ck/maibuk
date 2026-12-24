@@ -109,11 +109,13 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
 
     function describe(): void {
       live.textContent = announcement(model, translate(language, "grid.emptyCell"));
-      const { name } = model.getWorksheetsProperties()[model.getSelectedSheet()];
+      const sheets = model.getWorksheetsProperties();
+      const { name } = sheets[model.getSelectedSheet()];
       post({
         kind: "view",
         id,
         sheet: name,
+        sheets: sheets.map((sheet) => ({ id: sheet.sheet_id, name: sheet.name })),
         selection: selectionText(model),
         canUndo: model.canUndo(),
         canRedo: model.canRedo(),

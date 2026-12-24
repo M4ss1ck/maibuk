@@ -33,6 +33,7 @@ const view = {
   selection: "A1",
   canUndo: true,
   canRedo: false,
+  sheets: [{ id: 1, name: "Sheet1" }],
 };
 
 describe("Frame protocol", () => {

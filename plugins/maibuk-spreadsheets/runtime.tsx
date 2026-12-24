@@ -16,6 +16,7 @@ export const OPEN_SPREADSHEETS = "openSpreadsheets";
 export const OPEN_SPREADSHEET = "openSpreadsheet";
 export const UNDO = "undo";
 export const REDO = "redo";
+export const INSERT_CHART = "insertChart";
 
 export type SpreadsheetsServe = (
   client: Pick<PluginClient, "onHostRequest">,
@@ -91,6 +92,8 @@ export function startSpreadsheets(
       await client.navigation.openPage({ pageId: SPREADSHEET_PAGE_ID });
     } else if (id === UNDO || id === REDO) {
       session?.run(id);
+    } else if (id === INSERT_CHART) {
+      void session?.insertChart();
     }
     return null;
   }

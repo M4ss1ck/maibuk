@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginFrame } from "@/plugin-sdk";
 import { AUTOSAVE_DELAY_MS } from "./autosave";
-import { FLUSH_TIMEOUT_MS, createSession } from "./session";
+import { FLUSH_TIMEOUT_MS, REQUEST_TIMEOUT_MS, createSession } from "./session";
 import type { SpreadsheetStore } from "./spreadsheets";
 
 beforeEach(() => {
@@ -115,5 +115,36 @@ describe("Spreadsheet session", () => {
     mount().send(edit(second));
     await session.save();
     expect(session.hasPending).toBe(false);
+  });
+});
+
+describe("Spreadsheet session requests", () => {
+  const png = new Uint8Array([9]);
+
+  it("answers a PNG request and rejects one the Frame leaves unanswered", async () => {
+    const { session, mount } = setup();
+    const frame = mount();
+    frame.send({ kind: "ready" });
+    const picture = session.chartPng("c1");
+    const { requestId } = (frame.toFrame.mock.lastCall ?? [{}])[0] as { requestId: string };
+    frame.send({ kind: "chart-png", id: "s1", requestId, bytes: png });
+    await expect(picture).resolves.toBe(png);
+
+    const silent = expect(session.chartPng("c1")).rejects.toThrow("timeout");
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await silent;
+  });
+
+  it("rejects a waiting request when the Frame changes or the page is left", async () => {
+    const { session, mount } = setup();
+    mount().send({ kind: "ready" });
+    const replaced = expect(session.requestChart()).rejects.toThrow("frame-gone");
+    mount().send({ kind: "ready" });
+    await replaced;
+
+    const left = expect(session.requestChart()).rejects.toThrow("frame-gone");
+    const leaving = session.leave();
+    await vi.advanceTimersByTimeAsync(FLUSH_TIMEOUT_MS);
+    await Promise.all([left, leaving]);
   });
 });

@@ -43,7 +43,8 @@
         "label": "Redo",
         "contexts": ["spreadsheet"],
         "defaults": [["Mod+Shift+z"], ["Mod+y"]]
-      }
+      },
+      { "id": "insertChart", "label": "Insert chart", "contexts": ["spreadsheet"] }
     ],
     "pages": [
       {

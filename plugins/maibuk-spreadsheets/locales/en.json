@@ -5,6 +5,7 @@
   "commands.openSpreadsheet.label": "Open Spreadsheet",
   "commands.undo.label": "Undo",
   "commands.redo.label": "Redo",
+  "commands.insertChart.label": "Insert chart",
   "pages.spreadsheets.title": "Spreadsheets",
   "pages.spreadsheet.title": "Spreadsheet"
 }

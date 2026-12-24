@@ -1,6 +1,7 @@
 // biome-ignore-all lint/correctness/noComponentHookFactories: the factory builds each component once, never during a render.
 import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
 import { ui, type PluginClient } from "@/plugin-sdk";
+import { ChartForm } from "./chart-form";
 import type { FrameFailure } from "./frame-protocol";
 import { type SpreadsheetsKey, translate, useLanguage } from "./i18n";
 import type { SaveStatus, SpreadsheetSession } from "./session";
@@ -43,7 +44,13 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
     const [title, setTitle] = useState(state.title);
     const [renameFailed, setRenameFailed] = useState(false);
 
-    useEffect(() => () => void session.save(), [session]);
+    useEffect(
+      () => () => {
+        session.closeChartForm();
+        void session.save();
+      },
+      [session]
+    );
 
     function rename(): void {
       const next = title.trim().slice(0, MAX_NAME_LENGTH);
@@ -87,6 +94,18 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
               <ui.Text tone="muted">{t(SAVE_KEYS[state.save])}</ui.Text>
             )}
             {renameFailed ? <ui.Status tone="danger">{t("editor.renameFailed")}</ui.Status> : null}
+            {state.chartFailed ? (
+              <ui.Status tone="danger">{t("editor.chartFailed")}</ui.Status>
+            ) : null}
+            <ui.Button
+              variant="secondary"
+              size="sm"
+              icon="chart-column"
+              isDisabled={state.view === null || state.failure !== null}
+              onPress={() => void session.insertChart()}
+            >
+              {t("editor.chart")}
+            </ui.Button>
           </ui.View>
         </ui.Surface>
         {state.failure === null ? (
@@ -94,6 +113,28 @@ export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType 
         ) : (
           <ui.Status tone="danger">{t(FAILURE_KEYS[state.failure])}</ui.Status>
         )}
+        <ui.Modal
+          title={t(
+            state.chartForm?.isNew === false ? "chartForm.editTitle" : "chartForm.insertTitle"
+          )}
+          isOpen={state.chartForm !== null}
+          onOpenChange={(event) => {
+            if (!event.detail) session.closeChartForm();
+          }}
+        >
+          {state.chartForm === null ? null : (
+            <ChartForm
+              key={state.chartForm.chart.id}
+              language={language}
+              chart={state.chartForm.chart}
+              isNew={state.chartForm.isNew}
+              sheets={state.view?.sheets ?? []}
+              onSubmit={session.putChart}
+              onDelete={() => session.removeChart(state.chartForm?.chart.id ?? "")}
+              onCancel={session.closeChartForm}
+            />
+          )}
+        </ui.Modal>
       </ui.View>
     );
   }
