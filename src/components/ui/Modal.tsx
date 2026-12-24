@@ -31,6 +31,8 @@ function FocusFirstIfOutside({ containerRef }: { containerRef: RefObject<HTMLEle
   return null;
 }
 
+const REACT_ARIA_POPOVER_Z_INDEX = 100000;
+
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -49,6 +51,7 @@ interface ModalProps {
   placement?: "center" | "top";
   role?: "dialog" | "alertdialog";
   isDismissable?: boolean;
+  abovePopovers?: boolean;
 }
 
 export function Modal({
@@ -69,6 +72,7 @@ export function Modal({
   placement = "center",
   role = "dialog",
   isDismissable = true,
+  abovePopovers = false,
 }: ModalProps) {
   const { t } = useTranslation();
   const sizeClass = {
@@ -145,6 +149,8 @@ export function Modal({
       <FocusScope contain autoFocus>
         <div
           {...underlayProps}
+          data-react-aria-top-layer={abovePopovers || undefined}
+          style={abovePopovers ? { zIndex: REACT_ARIA_POPOVER_Z_INDEX } : undefined}
           className={
             placement === "top"
               ? "fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[env(safe-area-inset-top)] modal-backdrop-enter"

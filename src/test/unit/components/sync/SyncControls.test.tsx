@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncControls } from "@/components/sync/SyncControls";
@@ -64,6 +64,25 @@ describe("SyncControls", () => {
     await user.click(screen.getByRole("button", { name: /sync.logTitle/ }));
 
     expect(screen.getByText("Pulled note")).toBeInTheDocument();
+  });
+
+  it("keeps focus on Sync while syncing and ignores a second press", async () => {
+    const user = userEvent.setup();
+    const onSync = vi.fn(async () => {
+      useSyncStore.setState({ syncStatus: "syncing" });
+    });
+    render(<SyncControls onSync={onSync} />);
+
+    const sync = screen.getByRole("button", { name: "sync.syncAll" });
+    act(() => sync.focus());
+    await user.keyboard("{Enter}");
+
+    expect(sync).toHaveAccessibleName("sync.syncing");
+    expect(sync).toHaveAttribute("aria-disabled", "true");
+    expect(sync).not.toHaveAttribute("disabled");
+    expect(sync).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onSync).toHaveBeenCalledTimes(1);
   });
 
   it("marks each log level with its own icon", () => {

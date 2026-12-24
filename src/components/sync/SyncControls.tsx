@@ -86,7 +86,10 @@ export function SyncControls({
         ? "sync.confirmLocalDeletions"
         : "sync.confirmRemoteDeletions";
 
+  const isSyncing = syncStatus === "syncing";
+
   const handleSync = async () => {
+    if (isSyncing) return;
     try {
       await onSync({ scope, direction });
     } catch {}
@@ -102,12 +105,12 @@ export function SyncControls({
     <Button
       variant="primary"
       size="sm"
-      className={isSettingsLayout ? "w-full sm:w-auto sm:min-w-36" : "w-full"}
+      className={`aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${isSettingsLayout ? "w-full sm:w-auto sm:min-w-36" : "w-full"}`}
       onClick={handleSync}
-      disabled={syncStatus === "syncing"}
+      aria-disabled={isSyncing || undefined}
     >
-      <RefreshCw className={`w-4 h-4 ${syncStatus === "syncing" ? "animate-spin" : ""}`} />
-      {syncStatus === "syncing" ? t("sync.syncing") : t("sync.syncAll")}
+      <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} />
+      {isSyncing ? t("sync.syncing") : t("sync.syncAll")}
     </Button>
   );
 
