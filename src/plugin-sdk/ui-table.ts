@@ -1339,7 +1339,8 @@ export const PLUGIN_UI_TABLE: readonly PluginUiElement[] = [
       css: {
         kind: "string",
         maxLength: 200_000,
-        description: "CSS scoped to this surface; it cannot reach Maibuk or another Plugin.",
+        description:
+          "CSS scoped to this surface; it cannot reach Maibuk or another Plugin. Select a table part by its role, not its tag name: a data table is a grid of `div`s.",
       },
       padding: { kind: "enum", values: ["none", "sm", "md", "lg"] },
       children: { kind: "node" },

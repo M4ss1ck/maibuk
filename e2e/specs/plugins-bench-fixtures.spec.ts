@@ -70,6 +70,8 @@ test.describe("bench fixture: the echo page @sandbox", () => {
     await expect(page.getByText("echo:abc")).toBeVisible();
 
     await expect(page.getByText("Row 1", { exact: true })).toBeVisible();
+    await tabTo(page, page.getByRole("table", { name: "Bench rows" }));
+    await page.keyboard.press("End");
     await expect(page.getByText("Row 1000", { exact: true })).toBeVisible();
   });
 });

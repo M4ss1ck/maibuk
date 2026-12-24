@@ -125,7 +125,11 @@ export function LinkClickHandler({ editor }: LinkClickDialogProps) {
       if (!isModKey(event) || event.key !== "Enter") return;
       const { from, to } = editor.state.selection;
       if (from !== to) return;
-      const href = editor.getAttributes("link").href as string | undefined;
+      const { $from } = editor.state.selection;
+      const link =
+        $from.marks().find((mark) => mark.type.name === "link") ??
+        $from.nodeBefore?.marks.find((mark) => mark.type.name === "link");
+      const href = link?.attrs.href as string | undefined;
       if (!href) return;
       event.preventDefault();
       event.stopPropagation();

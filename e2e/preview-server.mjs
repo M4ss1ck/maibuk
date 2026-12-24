@@ -116,6 +116,7 @@ export async function startPreview(root, runDir, outDir = "e2e/.output/web-dist"
       "--port",
       String(port),
       "--strictPort",
+      "--bypass-lock",
     ],
     {
       cwd: root,

@@ -100,8 +100,11 @@ test.describe("MCP Server activity table @wf:plugins-mcp-activity-table @chromiu
     await page.keyboard.press("Enter");
     const dialog = filtersDialog(page);
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("textbox", { name: "Filter by Time", exact: true })).toHaveCount(
+      0
+    );
     await expect(
-      dialog.getByRole("textbox", { name: "Filter by Time", exact: true })
+      dialog.getByRole("textbox", { name: "Filter by Agent", exact: true })
     ).toBeFocused();
     const field = resultFilter(page);
     await tabTo(page, field, { max: 10 });

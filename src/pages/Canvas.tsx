@@ -1150,9 +1150,9 @@ function CanvasEditor() {
             />
           )}
           {!fullscreenOpen && (
-            <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end @max-[640px]:top-auto @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:right-0 @max-[640px]:max-h-full @max-[640px]:pb-16">
+            <div className="absolute inset-y-4 right-4 z-20 flex flex-col items-end @max-[640px]:pointer-events-none @max-[640px]:top-auto @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:right-0 @max-[640px]:max-h-full @max-[640px]:pb-16">
               <div className="min-h-24 flex-1 overflow-y-auto @max-[640px]:min-h-0">
-                <div className="flex flex-col items-end gap-2">
+                <div className="flex flex-col items-end gap-2 *:pointer-events-auto">
                   <div className="@max-[640px]:absolute @max-[640px]:right-0 @max-[640px]:bottom-0 @max-[640px]:left-0 @max-[640px]:z-20">
                     <CanvasToolPanel
                       onPlaceAtCenter={placeAtViewportCenter}
@@ -1168,7 +1168,7 @@ function CanvasEditor() {
                 </div>
               </div>
               {selectedEdge && (
-                <div className="mt-2 min-h-0 overflow-y-auto">
+                <div className="pointer-events-auto mt-2 min-h-0 overflow-y-auto">
                   <EdgeInspectorCard
                     edge={selectedEdge}
                     labelDraft={edgeLabelDraft}
@@ -1183,7 +1183,7 @@ function CanvasEditor() {
                 </div>
               )}
               {selectedNode?.kind === "label" && !editorReadOnly && (
-                <div className="mt-2 min-h-0 overflow-y-auto">
+                <div className="pointer-events-auto mt-2 min-h-0 overflow-y-auto">
                   <LabelInspectorCard
                     label={selectedNode}
                     onStyleChange={(patch) => updateLabel(selectedNode.id, patch)}
@@ -1192,7 +1192,7 @@ function CanvasEditor() {
                   />
                 </div>
               )}
-              <DictationBar className="mt-2 shrink-0" />
+              <DictationBar className="pointer-events-auto mt-2 shrink-0" />
             </div>
           )}
         </main>

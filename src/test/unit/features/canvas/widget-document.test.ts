@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildWidgetDocument } from "@/features/canvas/widgetDocument";
+import { buildWidgetSandbox } from "@/features/canvas/widgetSandbox";
 import { widgetShim } from "@/features/canvas/widgetShim";
 
 const CSP = "default-src 'none'";
@@ -88,5 +89,49 @@ describe("buildWidgetDocument()", () => {
     const at = result.indexOf(injection());
     expect(at).toBeGreaterThanOrEqual(0);
     expect(result.slice(0, at) + result.slice(at + injection().length)).toBe(html);
+  });
+});
+
+describe("author scripts on WebKit, which mutes an inline script's errors", () => {
+  const WEBKIT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const CHROMIUM = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0 Safari/537.36";
+  const NONE = { network: false, forms: false, modals: false, popups: false, downloads: false };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function build(userAgent: string, html: string): string {
+    vi.stubGlobal("navigator", { userAgent });
+    return buildWidgetDocument(html, CSP, TOKENS).replace(injection(), "");
+  }
+
+  const dataSrc = (code: string) =>
+    `crossorigin="anonymous" src="data:text/javascript;charset=utf-8,${encodeURIComponent(code)}"`;
+
+  it("loads each inline script with CORS from a data: URL, keeping its code and order", () => {
+    const html = '<script>a("#%")</script><p></p><script type="text/javascript" defer>b()</script>';
+    expect(build(WEBKIT, html)).toBe(
+      `<script ${dataSrc('a("#%")')}></script><p></p><script type="text/javascript" ${dataSrc("b()")}></script>`
+    );
+    expect(build(WEBKIT, "<script async>c()</script>")).toBe(`<script ${dataSrc("c()")}></script>`);
+  });
+
+  it("leaves modules, data blocks, external scripts and commented-out scripts as written", () => {
+    const html =
+      '<script type="module">e()</script><script type="application/json">{}</script><script src="https://x.test/a.js"></script><!--<script>d()</script>-->';
+    expect(build(WEBKIT, html)).toBe(html);
+  });
+
+  it("changes nothing on Chromium", () => {
+    const html = "<script>a()</script>";
+    expect(build(CHROMIUM, html)).toBe(html);
+    expect(buildWidgetSandbox(NONE).csp).not.toMatch(/script-src[^;]*data:/);
+  });
+
+  it("allows data: scripts in the WebKit sandbox's policy, with or without network", () => {
+    vi.stubGlobal("navigator", { userAgent: WEBKIT });
+    expect(buildWidgetSandbox(NONE).csp).toMatch(/script-src[^;]*data:/);
+    expect(buildWidgetSandbox({ ...NONE, network: true }).csp).toMatch(/script-src[^;]*data:/);
   });
 });

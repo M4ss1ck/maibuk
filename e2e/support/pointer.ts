@@ -102,7 +102,22 @@ export async function pictureBox(page: Page): Promise<ScreenBox> {
 }
 
 export async function labelInkBox(page: Page, text: string): Promise<ScreenBox> {
-  return boxOf(coverStage(page).locator("[data-layer-id] text").filter({ hasText: text }).first());
+  const drawn = coverStage(page).locator("[data-layer-id] text").filter({ hasText: text }).first();
+  const box = await boxOf(drawn);
+  const ink = await drawn.evaluate((node) => {
+    const element = node as SVGTextElement;
+    const context = document.createElement("canvas").getContext("2d");
+    const matrix = element.getScreenCTM();
+    if (context === null || matrix === null) throw new Error("the Label cannot be measured");
+    const style = getComputedStyle(element);
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const metrics = context.measureText(element.textContent ?? "");
+    const baseline = element.getStartPositionOfChar(0).y;
+    const top = matrix.f + matrix.d * (baseline - metrics.actualBoundingBoxAscent);
+    const bottom = matrix.f + matrix.d * (baseline + metrics.actualBoundingBoxDescent);
+    return { top, height: bottom - top };
+  });
+  return { x: box.x, y: ink.top, width: box.width, height: ink.height };
 }
 
 export async function pageFill(page: Page): Promise<string> {

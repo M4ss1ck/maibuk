@@ -66,7 +66,8 @@ const POMODORO_LENGTH = "25:00";
 
 const SHORT_BREAK_LENGTH = "5:00";
 
-const POMODOROS_TODAY = "Pomodoros today: 0";
+const POMODOROS_TODAY_NONE = "Pomodoros today: 0";
+const POMODOROS_TODAY = "Pomodoros today: 1";
 
 const POMODORO_SECONDS = 25 * 60;
 
@@ -350,7 +351,7 @@ test.describe("Clock Pomodoro @wf:plugins-clock-pomodoro @chromium-only", () => 
     await expect(currentPhase(page)).toHaveText("Pomodoro");
     await expect(clockFrame(page).getByText(POMODORO_OF_CYCLE, { exact: true })).toBeVisible();
     await expect(pomodoroTime(page)).toHaveText(POMODORO_LENGTH);
-    await expect(clockFrame(page).getByText(POMODOROS_TODAY, { exact: true })).toBeVisible();
+    await expect(clockFrame(page).getByText(POMODOROS_TODAY_NONE, { exact: true })).toBeVisible();
     await expect(
       clockFrame(page).getByRole("button", { name: "Start", exact: true })
     ).toBeVisible();

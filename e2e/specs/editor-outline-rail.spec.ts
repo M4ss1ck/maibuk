@@ -3,10 +3,11 @@ import { capture } from "../support/capture";
 import { expectFocusWithin, isFocusWithin, pressUntilFocused } from "../support/keyboard";
 import { scrollTopAround } from "../support/layout";
 import { runPaletteCommand } from "../support/palette";
+import { OUTLINE_HEADINGS } from "../support/seed/names";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
-test.use({ library: "oneBookThreeChapters" });
+test.use({ library: "oneBookThreeHeadings" });
 
 const editorText = (page: Page) => page.getByRole("textbox", { name: /^Text of / });
 const chapterList = (page: Page) => page.getByRole("complementary", { name: "Chapter list" });
@@ -38,27 +39,7 @@ async function openEditor(page: Page) {
     page.getByRole("heading", { name: "The Lighthouse Keeper", level: 1 })
   ).toBeVisible();
   await expect(editorText(page)).toBeFocused();
-  await expect(editorText(page)).toContainText("The storm came in from the west without warning.");
-}
-
-const PARAGRAPH =
-  "The keeper watched the storm roll in across the water and wrote a long paragraph about the light, the gulls, and every small change in the weather that the day had brought.";
-
-async function writeThreeHeadings(page: Page) {
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("Delete");
-  for (const [name, level, key] of [
-    ["Alpha Section", 1, "Control+Alt+1"],
-    ["Beta Section", 2, "Control+Alt+2"],
-    ["Gamma Section", 3, "Control+Alt+3"],
-  ] as const) {
-    await page.keyboard.type(name);
-    await page.keyboard.press(key);
-    await page.keyboard.press("Enter");
-    for (let i = 0; i < 8; i++) {
-      await page.keyboard.type(PARAGRAPH);
-      await page.keyboard.press("Enter");
-    }
+  for (const { name, level } of OUTLINE_HEADINGS) {
     await expect(editorText(page).getByRole("heading", { level })).toHaveText(name);
   }
 }
@@ -69,7 +50,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
     await page.keyboard.press("Control+Home");
 
     await capture(page, "outline-rail-page", { around: [scrollBox(page)] });
@@ -91,7 +71,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   test("the current line follows the viewport as the text scrolls", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
     await page.keyboard.press("Control+Home");
     await expect(railButton(page, "Alpha Section")).toHaveAttribute("aria-current", "location");
 
@@ -110,7 +89,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   test("focus opens every label and leaving the rail hides them again", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
 
     for (const name of ["Alpha Section", "Beta Section", "Gamma Section"]) {
       await expect(label(page, name)).toBeHidden();
@@ -129,7 +107,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   test("arrows and Enter jump the caret, and Escape closes the labels", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
 
     await focusRail(page);
     await expect(label(page, "Alpha Section")).toBeVisible();
@@ -154,7 +131,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
     await page.keyboard.press("Control+Home");
     await expect(railButton(page, "Alpha Section")).toHaveAttribute("aria-current", "location");
 
@@ -188,7 +164,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   test("a narrow window hides the rail or keeps it beside the text", async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
 
     if ((await rail(page).count()) > 0) {
       const railBox = await rail(page).boundingBox();
@@ -204,7 +179,6 @@ test.describe("outline rail @wf:editor-outline-rail", () => {
   }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEditor(page);
-    await writeThreeHeadings(page);
     await expect(rail(page)).toBeVisible();
 
     await runPaletteCommand(page, "Toggle outline rail");

@@ -8,6 +8,7 @@ import {
   pressUntilFocused,
   tabTo,
 } from "../support/keyboard";
+import { leaveNoteText } from "../support/notes";
 import { SEED_BOOK, SEED_NOTES, SEED_NOTE_TAGS } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
@@ -33,6 +34,11 @@ async function openNote(page: Page, title: string) {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes\/.+/);
   await expect(noteText(page)).toBeVisible();
+}
+
+async function openNoteOutsideText(page: Page, title: string) {
+  await openNote(page, title);
+  await leaveNoteText(page);
 }
 
 async function focusNoteEditor(page: Page) {
@@ -177,14 +183,14 @@ test.describe("Notes creation @wf:notes-create", () => {
   test("creates a Note from the Notes list, names it and persists title and body", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await tabTo(page, page.getByRole("button", { name: "New note" }), { max: 60 });
     await page.keyboard.press("Enter");
 
     const created = notesListRow(page, "Untitled note");
     await expect(created).toBeVisible();
 
-    await tabTo(page, created, { max: 60 });
+    await focusNotesListRow(page, "Untitled note");
     await chooseFromItemMenu(page, "Rename");
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.type("Fresh Thoughts");
@@ -197,7 +203,7 @@ test.describe("Notes creation @wf:notes-create", () => {
 
     await page.goto("/notes");
     await expect(galleryCard(page, "Fresh Thoughts")).toBeVisible();
-    await openNote(page, "Fresh Thoughts");
+    await openNoteOutsideText(page, "Fresh Thoughts");
     await expect(noteText(page)).toContainText("Tide, wind and a new line.");
   });
 
@@ -335,7 +341,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   test("excluding a Tag in the Popover hides its Notes and Escape returns to the trigger", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     const header = [
       page.getByPlaceholder("Search notes..."),
       page.getByRole("button", { name: /^Sort notes/ }),
@@ -373,7 +379,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   });
 
   test("a Tag excluded in the sidebar stays excluded in the Gallery", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
     await excludeTag(page, SEED_NOTE_TAGS.harbor);
     await page.keyboard.press("Escape");
@@ -392,7 +398,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   test("excluding every Tagged Note shows the no-matches state, whose Clear filters restores them @sc:notes.clearFilters", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
 
     await excludeTag(page, SEED_NOTE_TAGS.research);
@@ -416,7 +422,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   test("the include list opened on arrival closes with Escape or Tab, never the Popover first", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
     const fields = page.getByRole("dialog", { name: "Filters" });
     const tagFilter = page.getByPlaceholder("Any tag");
@@ -448,7 +454,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   });
 
   test("each uppercase field label centers its icons on its capital letters", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
     await page.keyboard.press("Escape");
     const fields = page.getByRole("dialog", { name: "Filters" });
@@ -469,7 +475,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   test("the exclude help Tooltip paints above the Popover, and the count badge above the header", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
 
     const help = page.getByRole("button", { name: "Hides notes that have any of these tags" });
@@ -490,7 +496,7 @@ test.describe("Notes list filter @wf:notes-list-filter", () => {
   });
 
   test("Escape in the From calendar closes only the calendar", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await openSidebarFilters(page);
 
     await tabTo(page, page.getByRole("button", { name: "Updated from", exact: true }), {
@@ -533,7 +539,7 @@ test.describe("Notes list grouping, view and sort @wf:notes-list-group-sort", ()
   });
 
   test("the list/tree view and group mode persist across a reload", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
 
     const tree = page.getByRole("button", { name: "Tree", exact: true });
     await tabTo(page, tree, { max: 60 });
@@ -566,7 +572,7 @@ test.describe("Notes list grouping, view and sort @wf:notes-list-group-sort", ()
   });
 
   test("tree view: arrows move between Notes and Enter opens the focused one", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await tabTo(page, page.getByRole("button", { name: "Tree", exact: true }), { max: 60 });
     await page.keyboard.press("Enter");
 

@@ -593,7 +593,7 @@ export interface PluginUiElementProps {
   };
   /** A themed region whose CSS is isolated to it. */
   "maibuk-surface": {
-    /** CSS scoped to this surface; it cannot reach Maibuk or another Plugin. */
+    /** CSS scoped to this surface; it cannot reach Maibuk or another Plugin. Select a table part by its role, not its tag name: a data table is a grid of `div`s. */
     css?: string;
     padding?: "none" | "sm" | "md" | "lg";
     children?: ReactNode;

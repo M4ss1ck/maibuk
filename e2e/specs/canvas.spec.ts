@@ -869,6 +869,7 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
 
   test("the HTML tab locks the CSS body, and the JS tab creates, formats and saves a script", async ({
     page,
+    browserName,
   }) => {
     const { panel, iframe } = await openCodePanel(page, "HTML");
     await expect(panel.locator(".cm-locked-part")).toHaveText("CSS · edit in the CSS tab");
@@ -888,7 +889,14 @@ test.describe("Widget code view @wf:canvas-widget-code @sc:canvasNode.editWidget
     await page.keyboard.press("Enter");
     await expect(editor).toHaveText("var e2eTab = 42;");
     await page.keyboard.press("Control+s");
-    await expect(iframe).toHaveAttribute("srcdoc", /<script>var e2eTab = 42;\n<\/script><\/body>/);
+    const saved = "var e2eTab = 42;\n";
+    const element =
+      browserName === "webkit"
+        ? `<script crossorigin="anonymous" src="data:text/javascript;charset=utf-8,${encodeURIComponent(saved)}"></script>`
+        : `<script>${saved}</script>`;
+    await expect
+      .poll(async () => await iframe.getAttribute("srcdoc"))
+      .toContain(`${element}</body>`);
   });
 
   test("a throwing widget shows an error dot, and the console strip lists its errors and, when switched on, its logs", async ({

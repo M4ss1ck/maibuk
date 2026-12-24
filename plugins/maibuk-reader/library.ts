@@ -62,6 +62,20 @@ function errorCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
+const THROTTLE_RETRY_MS = 250;
+const THROTTLE_ATTEMPTS = 40;
+
+export async function whenAllowed<T>(call: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      if (errorCode(error) !== "rate-limited" || attempt === THROTTLE_ATTEMPTS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, THROTTLE_RETRY_MS));
+    }
+  }
+}
+
 async function storedArray(client: ReaderClient, key: string): Promise<unknown[]> {
   try {
     const value = await client.storage.get({ key });
@@ -104,7 +118,7 @@ export async function releaseGrant(
   grant: string
 ): Promise<void> {
   try {
-    await client.files.release({ grant });
+    await whenAllowed(() => client.files.release({ grant }));
   } catch (error) {
     if (errorCode(error) !== "file-missing") throw error;
   }

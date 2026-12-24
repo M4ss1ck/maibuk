@@ -100,6 +100,33 @@ describe("releaseUnlessHeld()", () => {
     await expect(releaseUnlessHeld(client, shelfWithout, "g1")).resolves.toBeUndefined();
   });
 
+  it("asks again when the host throttles the release, as after cancelling a large Import", async () => {
+    const released: string[] = [];
+    let refusals = 2;
+    const client = clientReleasing(async ({ grant }) => {
+      if (refusals > 0) {
+        refusals -= 1;
+        throw Object.assign(new Error("Too many calls"), { code: "rate-limited" });
+      }
+      released.push(grant);
+      return null;
+    });
+    let reads = 1;
+    const shelf = {
+      loadShelf: async () => {
+        if (reads > 0) {
+          reads -= 1;
+          throw Object.assign(new Error("Too many calls"), { code: "rate-limited" });
+        }
+        return [];
+      },
+    };
+
+    await releaseUnlessHeld(client, shelf, "g1");
+
+    expect(released).toEqual(["g1"]);
+  });
+
   it("rethrows a release failure with any other code", async () => {
     const failure = Object.assign(new Error("denied"), { code: "permission-denied" });
     const client = clientReleasing(async () => {
@@ -128,6 +155,44 @@ describe("releaseUnlessHeld()", () => {
 });
 
 describe("release failures", () => {
+  it("files a collected folder before releasing, which can spend the call allowance", async () => {
+    const { host, client, library, pickFolder } = setup();
+    try {
+      const grants = await pickFolder([
+        { name: "A.pdf", bytes: pdfBytes("a") },
+        { name: "B.pdf", bytes: pdfBytes("a") },
+      ]);
+      const calls: string[] = [];
+      const watched = {
+        ...client,
+        files: {
+          ...client.files,
+          release: async (input: { grant: string }) => {
+            calls.push("release");
+            return client.files.release(input);
+          },
+        },
+      } as ReaderClient;
+      const filing = {
+        ...library,
+        fileInCollection: async (name: string, ids: readonly string[]) => {
+          calls.push("file");
+          return library.fileInCollection(name, ids);
+        },
+      };
+
+      await runImport({ client: watched, library: filing }, grants, {
+        kind: "folder",
+        name: "Library",
+        collect: true,
+      });
+
+      expect(calls).toEqual(["file", "release"]);
+    } finally {
+      await host.stop();
+    }
+  });
+
   it("rejects the import instead of folding a release failure into an unreadable file", async () => {
     const { host, storage, client, library, pickFiles } = setup();
     try {

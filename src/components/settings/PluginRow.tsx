@@ -37,7 +37,7 @@ const ISSUE_BADGE_CLASS =
   "inline-flex items-center rounded-full border border-destructive/40 px-2 py-0.5 text-xs text-destructive";
 
 export const PLUGIN_DISCLOSURE_PANEL_CLASS =
-  "h-(--disclosure-panel-height) overflow-clip opacity-100 transition-[height,opacity] duration-200 ease-out motion-reduce:transition-none aria-hidden:opacity-0 [&[hidden=until-found]]:invisible [&[hidden=until-found]]:[content-visibility:visible]";
+  "flow-root h-(--disclosure-panel-height) overflow-clip opacity-100 transition-[height,opacity] duration-200 ease-out motion-reduce:transition-none aria-hidden:opacity-0 [&[hidden=until-found]]:invisible [&[hidden=until-found]]:[content-visibility:visible]";
 
 interface PluginRowProps {
   entry: PluginManagementEntry;

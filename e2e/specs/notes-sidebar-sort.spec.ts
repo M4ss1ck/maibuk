@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { pressUntilFocused, tabTo } from "../support/keyboard";
+import { leaveNoteText } from "../support/notes";
 import { SEED_NOTES } from "../support/seed/names";
 import { expect, test } from "../support/test";
 
@@ -31,6 +32,11 @@ async function openNote(page: Page, title: string) {
   await expect(page.getByRole("textbox", { name: "Text", exact: true })).toBeVisible();
 }
 
+async function openNoteOutsideText(page: Page, title: string) {
+  await openNote(page, title);
+  await leaveNoteText(page);
+}
+
 async function pickSort(page: Page, label: string) {
   await tabTo(page, sortButton(page), { max: 60 });
   await page.keyboard.press("Enter");
@@ -44,7 +50,7 @@ async function pickSort(page: Page, label: string) {
 
 test.describe("Notes sidebar Sort @wf:notes-sidebar-sort", () => {
   test("a keyboard Sort reorders each section and survives a reload", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await capture(page, "notes-sidebar-sort");
     await expect(sortButton(page)).toHaveAccessibleName("Sort notes: Custom");
     await expect(noteRows(page)).toHaveText(
@@ -69,7 +75,7 @@ test.describe("Notes sidebar Sort @wf:notes-sidebar-sort", () => {
   test("a drag while sorted keeps the shown order with the move and turns the Sort to Custom", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await pickSort(page, "Title (A–Z)");
 
     await tabTo(page, notesListRow(page, SEED_NOTES.keeperLog), { max: 60 });
@@ -102,7 +108,7 @@ test.describe("Notes sidebar Sort @wf:notes-sidebar-sort", () => {
   });
 
   test("the list and tree views keep their own Sort", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await pickSort(page, "Title (Z–A)");
 
     const tree = page.getByRole("button", { name: "Tree", exact: true });
