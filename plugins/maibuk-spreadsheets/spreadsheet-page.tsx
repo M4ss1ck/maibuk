@@ -1,48 +1,113 @@
 // biome-ignore-all lint/correctness/noComponentHookFactories: the factory builds each component once, never during a render.
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, useSyncExternalStore, type ComponentType } from "react";
 import { ui, type PluginClient } from "@/plugin-sdk";
-import { translate, useLanguage } from "./i18n";
-import type { SpreadsheetStore } from "./spreadsheets";
+import type { FrameFailure } from "./frame-protocol";
+import { type SpreadsheetsKey, translate, useLanguage } from "./i18n";
+import type { SaveStatus, SpreadsheetSession } from "./session";
+import { MAX_NAME_LENGTH } from "./spreadsheets";
 
 export const SPREADSHEET_PAGE_ID = "spreadsheet";
+export const SPREADSHEET_FRAME_SRC = "assets/ui/spreadsheet.html";
+
+const SAVE_KEYS: Readonly<Record<SaveStatus, SpreadsheetsKey>> = {
+  saved: "editor.saved",
+  saving: "editor.saving",
+  failed: "editor.saveFailed",
+};
+
+const FAILURE_KEYS: Readonly<Record<FrameFailure, SpreadsheetsKey>> = {
+  unreadable: "editor.unreadable",
+  engine: "editor.stopped",
+};
+
+const BAR_CSS = `
+div:has(> div > label) { padding-bottom: 0.5rem; }
+div:has(> label) { width: auto; flex: 0 1 20rem; min-width: 8rem; margin-inline-end: auto; }
+label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+input { border-color: transparent; background: transparent; font-weight: 600; text-overflow: ellipsis; }
+input:hover, input:focus { border-color: var(--color-border); }
+`;
 
 export interface SpreadsheetPageDeps {
   client: PluginClient;
-  store: SpreadsheetStore;
-  runtime: { readonly currentId: string | null; backToList(): Promise<void> };
+  runtime: { readonly session: SpreadsheetSession | null; backToList(): Promise<void> };
 }
 
 export function createSpreadsheetPage(deps: SpreadsheetPageDeps): ComponentType {
-  const { client, store, runtime } = deps;
+  const { client, runtime } = deps;
+
+  function Editor({ session }: { session: SpreadsheetSession }) {
+    const language = useLanguage(client);
+    const t = (key: SpreadsheetsKey) => translate(language, key);
+    const state = useSyncExternalStore(session.subscribe, session.getState);
+    const [title, setTitle] = useState(state.title);
+    const [renameFailed, setRenameFailed] = useState(false);
+
+    useEffect(() => () => void session.save(), [session]);
+
+    function rename(): void {
+      const next = title.trim().slice(0, MAX_NAME_LENGTH);
+      if (next === "" || next === state.title) {
+        setTitle(state.title);
+        return;
+      }
+      setTitle(next);
+      session.rename(next).then(
+        () => setRenameFailed(false),
+        () => {
+          setTitle(state.title);
+          setRenameFailed(true);
+        }
+      );
+    }
+
+    return (
+      <ui.View direction="column" gap="none">
+        <ui.Surface css={BAR_CSS}>
+          <ui.View direction="row" gap="sm" align="center">
+            <ui.IconButton
+              label={t("editor.back")}
+              icon="arrow-left"
+              onPress={() => void runtime.backToList()}
+            />
+            <ui.TextField
+              label={t("editor.name")}
+              value={title}
+              onInput={(event) => setTitle(event.detail)}
+              onChange={rename}
+            />
+            {state.save === "failed" ? (
+              <>
+                <ui.Status tone="danger">{t("editor.saveFailed")}</ui.Status>
+                <ui.Button variant="secondary" size="sm" onPress={() => void session.save()}>
+                  {t("editor.retry")}
+                </ui.Button>
+              </>
+            ) : (
+              <ui.Text tone="muted">{t(SAVE_KEYS[state.save])}</ui.Text>
+            )}
+            {renameFailed ? <ui.Status tone="danger">{t("editor.renameFailed")}</ui.Status> : null}
+          </ui.View>
+        </ui.Surface>
+        {state.failure === null ? (
+          <ui.Frame src={SPREADSHEET_FRAME_SRC} title={t("editor.frameTitle")} fill />
+        ) : (
+          <ui.Status tone="danger">{t(FAILURE_KEYS[state.failure])}</ui.Status>
+        )}
+      </ui.View>
+    );
+  }
 
   return function SpreadsheetPage() {
     const language = useLanguage(client);
-    const [title, setTitle] = useState("");
-
-    useEffect(() => {
-      let active = true;
-      void store
-        .list()
-        .then((entries) => {
-          const entry = entries.find((candidate) => candidate.id === runtime.currentId);
-          if (active && entry !== undefined) setTitle(entry.title);
-        })
-        .catch(() => {});
-      return () => {
-        active = false;
-      };
-    }, []);
-
+    const { session } = runtime;
+    if (session !== null) return <Editor key={session.id} session={session} />;
     return (
-      <ui.View direction="column" gap="md">
-        <ui.View direction="row" gap="sm" align="center">
-          <ui.IconButton
-            label={translate(language, "editor.back")}
-            icon="arrow-left"
-            onPress={() => void runtime.backToList()}
-          />
-          <ui.Heading>{title}</ui.Heading>
-        </ui.View>
+      <ui.View direction="column" gap="md" align="start">
+        <ui.Text>{translate(language, "editor.none")}</ui.Text>
+        <ui.Button onPress={() => void runtime.backToList()}>
+          {translate(language, "editor.back")}
+        </ui.Button>
       </ui.View>
     );
   };

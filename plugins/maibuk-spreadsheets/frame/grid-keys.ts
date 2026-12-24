@@ -1,0 +1,99 @@
+const TOOLBAR = ".ic-toolbar-wrapper";
+const TOOLBAR_CONTROL = `${TOOLBAR} :is(button, input, [tabindex="0"]):not(:disabled)`;
+const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [class*="picker"]';
+const SHEET = ".ic-worksheet-sheet-container";
+const CELL_EDITOR = ".ic-worksheet-wrapper textarea";
+
+export interface GridKeys {
+  commitEdit(): void;
+  remove(): void;
+}
+
+export function installGridKeys(grid: HTMLElement): GridKeys {
+  const focusGrid = () => HTMLElement.prototype.focus.call(grid, { preventScroll: true });
+  let hasCutRange = false;
+  let isPointing = false;
+  let isRedrawing = false;
+
+  grid.tabIndex = -1;
+  grid.focus = () => {
+    if (document.hasFocus()) focusGrid();
+  };
+
+  const onCut = () => {
+    hasCutRange = true;
+  };
+  const onPaste = () => {
+    hasCutRange = false;
+  };
+
+  const onPointerDown = () => {
+    isPointing = true;
+    setTimeout(() => {
+      isPointing = false;
+    });
+  };
+  const onEnter = () => {
+    if (isPointing || document.activeElement !== document.body) return;
+    setTimeout(focusGrid);
+  };
+
+  function isCancelling(): boolean {
+    const cursor = grid.querySelector<HTMLElement>(SHEET)?.style.cursor ?? "";
+    return hasCutRange || (cursor !== "" && cursor !== "auto");
+  }
+
+  function redraw(): void {
+    isRedrawing = true;
+    grid.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+    );
+    isRedrawing = false;
+  }
+
+  function onKeyDown(event: KeyboardEvent): void {
+    if (isRedrawing) return;
+    if (event.target === grid && event.altKey && /^Arrow(Up|Down)$/.test(event.key)) {
+      setTimeout(redraw);
+      return;
+    }
+    if (event.key !== "Escape" || event.isComposing) return;
+    if (event.target === grid) {
+      const isLeaving = !isCancelling();
+      hasCutRange = false;
+      if (isLeaving) {
+        setTimeout(() => grid.querySelector<HTMLElement>(TOOLBAR_CONTROL)?.focus());
+      }
+    } else if (
+      event.target instanceof Element &&
+      event.target.closest(TOOLBAR) !== null &&
+      document.querySelector(POPUP) === null
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      focusGrid();
+    }
+  }
+
+  document.addEventListener("cut", onCut, true);
+  document.addEventListener("paste", onPaste, true);
+  document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("pointerdown", onPointerDown, true);
+  window.addEventListener("focus", onEnter);
+
+  return {
+    commitEdit() {
+      const editor = grid.querySelector<HTMLTextAreaElement>(CELL_EDITOR);
+      editor?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+      );
+    },
+    remove() {
+      document.removeEventListener("cut", onCut, true);
+      document.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("focus", onEnter);
+    },
+  };
+}

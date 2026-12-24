@@ -6,11 +6,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@/features/plugins/manifest-validate";
 import { createTestHost } from "@/features/plugins/test-kit";
 import type { TestHost } from "@/features/plugins/types";
-import { createPluginClient } from "@/plugin-sdk";
+import { PLUGIN_COMMAND_RUN_REQUEST, createPluginClient } from "@/plugin-sdk";
 import { servePluginUi } from "@/plugin-sdk/ui-serve";
 import en from "./locales/runtime/en.json";
 import { format } from "./i18n";
-import { SPREADSHEETS_PAGE_ID, SPREADSHEET_PAGE_ID, startSpreadsheets } from "./runtime";
+import {
+  REDO,
+  SPREADSHEETS_PAGE_ID,
+  SPREADSHEET_PAGE_ID,
+  UNDO,
+  startSpreadsheets,
+} from "./runtime";
+import { SPREADSHEET_FRAME_SRC } from "./spreadsheet-page";
 import { INDEX_KEY, documentKey, type SpreadsheetIndexEntry } from "./spreadsheets";
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -87,7 +94,7 @@ describe("Spreadsheets page", () => {
     await list.unmount();
 
     const editor = await host.renderPage(SPREADSHEET_PAGE_ID);
-    await screen.findByRole("heading", { name: "Levels" });
+    expect(await screen.findByRole("textbox", { name: en["editor.name"] })).toHaveValue("Levels");
     await press(user, screen.getByRole("button", { name: en["editor.back"] }));
     await waitFor(() => expect(runtime.currentId).toBeNull());
     await editor.unmount();
@@ -165,6 +172,108 @@ describe("Spreadsheets page", () => {
 
     await screen.findByText(en["list.loadFailed"]);
     expect(screen.queryByText(en["list.emptyTitle"])).toBeNull();
+    await page.unmount();
+  });
+});
+
+describe("Spreadsheet page", () => {
+  const edit = { kind: "changed", id: "s1", bytes: new Uint8Array([7]), charts: [] };
+
+  async function openEditor(storage: Map<string, unknown>) {
+    const { host, runtime } = hostFor(storage);
+    await runtime.openSpreadsheet("s1");
+    const page = await host.renderPage(SPREADSHEET_PAGE_ID);
+    const frame = host.mountFrame(SPREADSHEET_FRAME_SRC);
+    frame.send({ kind: "ready" });
+    await waitFor(() =>
+      expect(frame.messages).toContainEqual(expect.objectContaining({ kind: "load", id: "s1" }))
+    );
+    return { host, runtime, page, frame, user: userEvent.setup({ delay: null }) };
+  }
+
+  function savedChunks(storage: Map<string, unknown>): string[] {
+    return [...storage.keys()].filter((key) => key.startsWith(`${documentKey("s1")}:`));
+  }
+
+  it("renames in place by keyboard, and keeps the title when it is empty", async () => {
+    const storage = seeded();
+    const { user, page } = await openEditor(storage);
+    const field = await screen.findByRole("textbox", { name: en["editor.name"] });
+    await tabTo(user, field);
+    await user.keyboard("{Control>}a{/Control}Currencies{Enter}");
+    await waitFor(() => expect(titles(storage)).toEqual(["Currencies"]));
+
+    const steadyUser = userEvent.setup({ delay: 20 });
+    await steadyUser.keyboard("{Control>}a{/Control}{Backspace}{Enter}");
+    await waitFor(() => expect(field).toHaveValue("Currencies"));
+    expect(titles(storage)).toEqual(["Currencies"]);
+    await page.unmount();
+  });
+
+  it("saves a waiting edit when the page closes", async () => {
+    const storage = seeded();
+    const { page, frame } = await openEditor(storage);
+    frame.send(edit);
+    await screen.findByText(en["editor.saving"]);
+    await page.unmount();
+    await waitFor(() => expect(savedChunks(storage)).toHaveLength(1), { timeout: 400 });
+  });
+
+  it("says a save failed, keeps the edit, and saves it on a retry", async () => {
+    const storage = seeded();
+    const { host, page, frame, user } = await openEditor(storage);
+    const write = storage.set.bind(storage);
+    storage.set = () => {
+      throw new Error("full");
+    };
+    const pagesOpened = host.pageNavigations.length;
+    frame.send(edit);
+    await screen.findByText(en["editor.saveFailed"], {}, { timeout: 3000 });
+
+    storage.set = write;
+    await press(user, screen.getByRole("button", { name: en["editor.retry"] }));
+    await screen.findByText(en["editor.saved"]);
+    expect(savedChunks(storage)).toHaveLength(1);
+    expect(host.pageNavigations).toHaveLength(pagesOpened);
+    await page.unmount();
+  });
+
+  it("runs undo and redo as Commands on the Frame, once each", async () => {
+    const { host, page, frame } = await openEditor(seeded());
+    await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: UNDO });
+    await host.broker.request(PLUGIN_COMMAND_RUN_REQUEST, { id: REDO });
+    await waitFor(() =>
+      expect(frame.messages.slice(-2)).toEqual([
+        { kind: "command", command: "undo" },
+        { kind: "command", command: "redo" },
+      ])
+    );
+    await page.unmount();
+  });
+
+  it("says a document the engine cannot read is damaged and leaves it as it is", async () => {
+    const storage = seeded();
+    const before = structuredClone(storage.get(documentKey("s1")));
+    const { page, frame } = await openEditor(storage);
+    frame.send({ kind: "failed", id: "s1", reason: "unreadable" });
+    await screen.findByText(en["editor.unreadable"]);
+    frame.send(edit);
+    await page.unmount();
+    expect(storage.get(documentKey("s1"))).toEqual(before);
+    expect(savedChunks(storage)).toEqual([]);
+  });
+
+  it("offers the list when no Spreadsheet is open", async () => {
+    const { host } = hostFor(seeded());
+    const page = await host.renderPage(SPREADSHEET_PAGE_ID);
+    await screen.findByText(en["editor.none"]);
+    await press(
+      userEvent.setup({ delay: null }),
+      screen.getByRole("button", { name: en["editor.back"] })
+    );
+    await waitFor(() =>
+      expect(host.pageNavigations.at(-1)).toMatchObject({ pageId: SPREADSHEETS_PAGE_ID })
+    );
     await page.unmount();
   });
 });

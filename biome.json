@@ -15,6 +15,7 @@
       "!!plugins/*/vendor",
       "!!plugins/*/assets/ui/lib",
       "!!plugins/maibuk-reader/assets/ui/reader.js",
+      "!!plugins/maibuk-spreadsheets/assets/ui/spreadsheet.js",
       "!!templates",
       "!!src/features/canvas/templates"
     ]

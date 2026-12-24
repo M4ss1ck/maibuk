@@ -1,0 +1,208 @@
+:root {
+  color-scheme: var(--maibuk-color-scheme, light dark);
+}
+
+html,
+body,
+#grid,
+#grid > div {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--maibuk-color-background);
+  color: var(--maibuk-color-foreground);
+}
+
+body.ic-root {
+  --typography-font-family: var(--maibuk-font-sans);
+  --typography-font-size: 12px;
+  --palette-common-black: var(--maibuk-color-foreground);
+  --palette-common-white: var(--maibuk-color-background);
+  --palette-primary-main: var(--maibuk-color-primary);
+  --palette-primary-light: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 75%,
+    var(--maibuk-color-background)
+  );
+  --palette-primary-dark: var(--maibuk-color-primary-hover);
+  --palette-primary-contrast-text: var(--maibuk-color-primary-foreground);
+  --palette-secondary-main: var(--maibuk-color-primary);
+  --palette-secondary-light: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 75%,
+    var(--maibuk-color-background)
+  );
+  --palette-secondary-dark: var(--maibuk-color-primary-hover);
+  --palette-secondary-contrast-text: var(--maibuk-color-primary-foreground);
+  --palette-error-main: var(--maibuk-color-destructive);
+  --palette-error-light: color-mix(
+    in srgb,
+    var(--maibuk-color-destructive) 75%,
+    var(--maibuk-color-background)
+  );
+  --palette-error-dark: var(--maibuk-color-destructive-hover);
+  --palette-error-contrast-text: var(--maibuk-color-background);
+  --palette-success-main: var(--maibuk-color-success);
+  --palette-success-light: color-mix(
+    in srgb,
+    var(--maibuk-color-success) 75%,
+    var(--maibuk-color-background)
+  );
+  --palette-success-dark: color-mix(
+    in srgb,
+    var(--maibuk-color-success) 80%,
+    var(--maibuk-color-foreground)
+  );
+  --palette-success-contrast-text: var(--maibuk-color-background);
+  --palette-info-main: var(--maibuk-color-muted-foreground);
+  --palette-info-light: color-mix(
+    in srgb,
+    var(--maibuk-color-muted-foreground) 75%,
+    var(--maibuk-color-background)
+  );
+  --palette-info-dark: color-mix(
+    in srgb,
+    var(--maibuk-color-muted-foreground) 80%,
+    var(--maibuk-color-foreground)
+  );
+  --palette-info-contrast-text: var(--maibuk-color-background);
+  --palette-warning-main: var(--maibuk-color-warning-text);
+  --palette-warning-light: color-mix(
+    in srgb,
+    var(--maibuk-color-warning-text) 75%,
+    var(--maibuk-color-background)
+  );
+  --palette-warning-dark: color-mix(
+    in srgb,
+    var(--maibuk-color-warning-text) 80%,
+    var(--maibuk-color-foreground)
+  );
+  --palette-warning-contrast-text: var(--maibuk-color-background);
+  --palette-grey-50: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 4%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-100: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 6%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-200: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 9%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-300: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 16%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-400: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 30%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-500: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 45%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-600: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 60%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-700: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 72%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-800: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 84%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-900: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 94%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-a100: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 6%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-a200: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 9%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-a400: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 30%,
+    var(--maibuk-color-background)
+  );
+  --palette-grey-a700: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 72%,
+    var(--maibuk-color-background)
+  );
+  --palette-surface-elevated: var(--maibuk-color-card);
+  --palette-surface-elevated-border: var(--maibuk-color-border);
+  --palette-input-background: var(--maibuk-color-background);
+  --palette-input-border: var(--maibuk-color-border);
+  --palette-sheet-header-corner-background: var(--maibuk-color-muted);
+  --palette-sheet-header-text-color: var(--maibuk-color-muted-foreground);
+  --palette-sheet-header-background: var(--maibuk-color-muted);
+  --palette-sheet-header-global-selector-color: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 12%,
+    var(--maibuk-color-background)
+  );
+  --palette-sheet-header-selected-background: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 14%,
+    var(--maibuk-color-background)
+  );
+  --palette-sheet-header-full-selected-background: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 28%,
+    var(--maibuk-color-background)
+  );
+  --palette-sheet-header-selected-color: var(--maibuk-color-foreground);
+  --palette-sheet-header-border-color: var(--maibuk-color-border);
+  --palette-sheet-grid-color: var(--maibuk-color-border);
+  --palette-sheet-grid-separator-color: color-mix(
+    in srgb,
+    var(--maibuk-color-foreground) 30%,
+    var(--maibuk-color-background)
+  );
+  --palette-sheet-default-text-color: var(--maibuk-color-foreground);
+  --palette-sheet-outline-color: var(--maibuk-color-primary);
+  --palette-sheet-outline-editing-color: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 30%,
+    var(--maibuk-color-background)
+  );
+  --palette-sheet-outline-background-color: color-mix(
+    in srgb,
+    var(--maibuk-color-primary) 12%,
+    transparent
+  );
+  --palette-sheet-default-cell-font-family: var(--maibuk-font-sans);
+  --palette-sheet-header-font: bold 12px var(--maibuk-font-sans);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

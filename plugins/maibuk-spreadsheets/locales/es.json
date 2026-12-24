@@ -3,6 +3,8 @@
   "description": "Lleva los números de tu historia en hojas de cálculo con fórmulas y gráficos.",
   "commands.openSpreadsheets.label": "Abrir Hojas de cálculo",
   "commands.openSpreadsheet.label": "Abrir hoja de cálculo",
+  "commands.undo.label": "Deshacer",
+  "commands.redo.label": "Rehacer",
   "pages.spreadsheets.title": "Hojas de cálculo",
   "pages.spreadsheet.title": "Hoja de cálculo"
 }

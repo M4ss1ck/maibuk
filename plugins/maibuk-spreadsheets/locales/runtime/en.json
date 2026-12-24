@@ -25,5 +25,17 @@
   "delete.title": "Delete {{title}}?",
   "delete.description": "The Spreadsheet and its charts are removed. This cannot be undone.",
   "delete.confirm": "Delete",
-  "editor.back": "Back to Spreadsheets"
+  "editor.back": "Back to Spreadsheets",
+  "editor.name": "Title",
+  "editor.saved": "Saved",
+  "editor.saving": "Saving…",
+  "editor.saveFailed": "Not saved. Your changes are kept here until they can be saved.",
+  "editor.retry": "Try again",
+  "editor.renameFailed": "The title could not be changed.",
+  "editor.unreadable": "This Spreadsheet is damaged and cannot be opened. Nothing was changed.",
+  "editor.stopped": "The Spreadsheet stopped working. Go back and open it again.",
+  "editor.none": "No Spreadsheet is open.",
+  "editor.frameTitle": "Spreadsheet grid",
+  "grid.emptyCell": "empty",
+  "grid.keys": "Press Escape to go from the cells to the toolbar, then Shift+Tab to leave the grid. Press Escape in the toolbar to go back to the cells."
 }

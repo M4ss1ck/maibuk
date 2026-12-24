@@ -1,0 +1,199 @@
+/** @jsxImportSource react */
+import { IronCalc, type IronCalcHandle, Model, init } from "@ironcalc/workbook";
+import { createRoot, type Root } from "react-dom/client";
+import { flushSync } from "react-dom";
+import {
+  type FrameCommand,
+  type FrameFailure,
+  type FrameOutbound,
+  type LoadMessage,
+  readFrameInbound,
+} from "../frame-protocol";
+import { baseLanguage, translate } from "../i18n";
+import { announcement, selectionText } from "./cell-text";
+import { type Engine, createEngine } from "./engine";
+import { installGridKeys } from "./grid-keys";
+import { createSender } from "./sender";
+
+const GRID = ".ic-workbook-container";
+const UNDO_KEYS: Readonly<Record<FrameCommand, string>> = { undo: "z", redo: "y" };
+
+export interface FrameOptions {
+  port: MessagePort;
+  wasm: BufferSource;
+  mount: HTMLElement;
+  live: HTMLElement;
+}
+
+function localTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+function newModel(language: string): Model {
+  try {
+    return new Model("Spreadsheet", "en", localTimeZone(), language);
+  } catch {
+    return new Model("Spreadsheet", "en", "UTC", language);
+  }
+}
+
+function isEditingText(): boolean {
+  return document.hasFocus() && document.activeElement?.matches("input, textarea") === true;
+}
+
+export async function startFrame({ port, wasm, mount, live }: FrameOptions): Promise<void> {
+  const post = (message: FrameOutbound) => port.postMessage(message);
+  let close: (() => void) | null = null;
+  let command: (name: FrameCommand) => void = () => {};
+  let setLanguage: (language: string) => void = () => {};
+  let sendPending: () => void = () => {};
+  let commitEdit: () => void = () => {};
+
+  function finish(): void {
+    commitEdit();
+    sendPending();
+  }
+
+  function reset(): void {
+    close?.();
+    close = null;
+    command = () => {};
+    setLanguage = () => {};
+    sendPending = () => {};
+    commitEdit = () => {};
+    live.textContent = "";
+  }
+
+  function open(message: LoadMessage): void {
+    reset();
+    const { id } = message;
+    let engine: Engine;
+    try {
+      const language = baseLanguage(message.language) === "es" ? "es" : "en";
+      const model =
+        message.bytes === null ? newModel(language) : Model.fromBytes(message.bytes, language);
+      engine = createEngine(model, message.charts);
+    } catch {
+      post({ kind: "failed", id, reason: "unreadable" });
+      return;
+    }
+    show(engine, message);
+  }
+
+  function show({ model, ...engine }: Engine, message: LoadMessage): void {
+    const { id, readOnly } = message;
+    let language = message.language;
+    let handle: IronCalcHandle | null = null;
+
+    function fail(reason: FrameFailure): void {
+      reset();
+      post({ kind: "failed", id, reason });
+    }
+
+    const sender = createSender({
+      snapshot: engine.snapshot,
+      post: ({ bytes, charts }) => post({ kind: "changed", id, bytes, charts: [...charts] }),
+      onError: () => fail("engine"),
+    });
+
+    function describe(): void {
+      live.textContent = announcement(model, translate(language, "grid.emptyCell"));
+      const { name } = model.getWorksheetsProperties()[model.getSelectedSheet()];
+      post({
+        kind: "view",
+        id,
+        sheet: name,
+        selection: selectionText(model),
+        canUndo: model.canUndo(),
+        canRedo: model.canRedo(),
+      });
+    }
+
+    const surface = document.createElement("div");
+    mount.replaceChildren(surface);
+    const root: Root = createRoot(surface, { onUncaughtError: () => fail("engine") });
+    flushSync(() => {
+      root.render(
+        <IronCalc
+          model={model}
+          canEdit={!readOnly}
+          ref={(next) => {
+            handle = next;
+          }}
+        />
+      );
+    });
+    const grid = surface.querySelector<HTMLElement>(GRID);
+    if (grid === null) return;
+
+    function applyLanguage(next: string): void {
+      language = next;
+      handle?.setLanguage(baseLanguage(next) === "es" ? "es-ES" : "en-US");
+      document.documentElement.lang = baseLanguage(next);
+      grid?.setAttribute("aria-label", translate(next, "editor.frameTitle"));
+      grid?.setAttribute("aria-description", translate(next, "grid.keys"));
+      describe();
+    }
+
+    const keys = installGridKeys(grid);
+    const offChange = engine.onChange(() => {
+      sender.changed();
+      describe();
+    });
+    const offView = engine.onView(describe);
+
+    grid.setAttribute("role", "application");
+    applyLanguage(language);
+
+    setLanguage = applyLanguage;
+    command = (name) => {
+      if (isEditingText()) return;
+      grid.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: UNDO_KEYS[name],
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    };
+    sendPending = sender.flush;
+    commitEdit = keys.commitEdit;
+    close = () => {
+      sender.stop();
+      offChange();
+      offView();
+      keys.remove();
+      surface.remove();
+      queueMicrotask(() => root.unmount());
+    };
+  }
+
+  port.onmessage = (event: MessageEvent) => {
+    const message = readFrameInbound(event.data);
+    switch (message?.kind) {
+      case "load":
+        open(message);
+        break;
+      case "language":
+        setLanguage(message.language);
+        break;
+      case "command":
+        command(message.command);
+        break;
+      case "flush":
+        finish();
+        post({ kind: "flushed" });
+    }
+  };
+  window.addEventListener("blur", () => sendPending());
+  window.addEventListener("pagehide", finish);
+  new MutationObserver(() => window.dispatchEvent(new Event("resize"))).observe(
+    document.documentElement,
+    { attributes: true, attributeFilter: ["style"] }
+  );
+
+  await init({ module_or_path: wasm });
+  port.start();
+  post({ kind: "ready" });
+}

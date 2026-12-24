@@ -25,5 +25,17 @@
   "delete.title": "¿Eliminar {{title}}?",
   "delete.description": "Se eliminan la hoja de cálculo y sus gráficos. No se puede deshacer.",
   "delete.confirm": "Eliminar",
-  "editor.back": "Volver a Hojas de cálculo"
+  "editor.back": "Volver a Hojas de cálculo",
+  "editor.name": "Título",
+  "editor.saved": "Guardado",
+  "editor.saving": "Guardando…",
+  "editor.saveFailed": "No se guardó. Tus cambios se conservan aquí hasta que se puedan guardar.",
+  "editor.retry": "Reintentar",
+  "editor.renameFailed": "No se pudo cambiar el título.",
+  "editor.unreadable": "Esta hoja de cálculo está dañada y no se puede abrir. No se cambió nada.",
+  "editor.stopped": "La hoja de cálculo dejó de funcionar. Vuelve atrás y ábrela de nuevo.",
+  "editor.none": "No hay ninguna hoja de cálculo abierta.",
+  "editor.frameTitle": "Cuadrícula de la hoja de cálculo",
+  "grid.emptyCell": "vacía",
+  "grid.keys": "Pulsa Escape para pasar de las celdas a la barra de herramientas y luego Mayús+Tab para salir de la cuadrícula. Pulsa Escape en la barra de herramientas para volver a las celdas."
 }

@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PluginFrame } from "@/plugin-sdk";
+import { AUTOSAVE_DELAY_MS } from "./autosave";
+import { FLUSH_TIMEOUT_MS, createSession } from "./session";
+import type { SpreadsheetStore } from "./spreadsheets";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const first = new Uint8Array([1]);
+const second = new Uint8Array([2]);
+
+function setup() {
+  const save = vi.fn<SpreadsheetStore["save"]>().mockResolvedValue(undefined);
+  const store = { save } as unknown as SpreadsheetStore;
+  const session = createSession({
+    store,
+    doc: { id: "s1", title: "Stats", bytes: first, charts: [] },
+    language: "en",
+  });
+  function mount() {
+    const toFrame = vi.fn();
+    const port = { onmessage: null, start: () => {}, postMessage: toFrame };
+    session.attach({ port } as unknown as PluginFrame);
+    const receive = port.onmessage as unknown as (event: { data: unknown }) => void;
+    return { toFrame, send: (data: unknown) => receive({ data }) };
+  }
+  const edit = (bytes: Uint8Array, id = "s1") => ({ kind: "changed", id, bytes, charts: [] });
+  return { session, save, mount, edit };
+}
+
+describe("Spreadsheet session", () => {
+  it("loads the stored document when the Frame is ready, and the latest one after a remount", () => {
+    const { mount, edit } = setup();
+    const frame = mount();
+    expect(frame.toFrame).not.toHaveBeenCalled();
+    frame.send({ kind: "ready" });
+    expect(frame.toFrame).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "load", id: "s1", bytes: first })
+    );
+    frame.send(edit(second));
+
+    const next = mount();
+    next.send({ kind: "ready" });
+    expect(next.toFrame).toHaveBeenCalledWith(expect.objectContaining({ bytes: second }));
+  });
+
+  it("saves edits after a pause and says so", async () => {
+    const { session, save, mount, edit } = setup();
+    mount().send(edit(second));
+    expect(session.getState().save).toBe("saving");
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(save).toHaveBeenCalledExactlyOnceWith("s1", { bytes: second, charts: [] });
+    expect(session.getState().save).toBe("saved");
+  });
+
+  it("never saves after the Frame reports the document unreadable", async () => {
+    const { session, save, mount, edit } = setup();
+    const frame = mount();
+    frame.send({ kind: "ready" });
+    frame.send({ kind: "failed", id: "s1", reason: "unreadable" });
+    frame.send(edit(second));
+    await session.leave();
+    expect(session.getState().failure).toBe("unreadable");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("ignores a document that belongs to another Spreadsheet", async () => {
+    const { session, save, mount, edit } = setup();
+    mount().send(edit(second, "s2"));
+    await session.save();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("collects the Frame's last edit before it leaves", async () => {
+    const { session, save, mount, edit } = setup();
+    const frame = mount();
+    frame.send({ kind: "ready" });
+    const left = session.leave();
+    expect(frame.toFrame).toHaveBeenLastCalledWith({ kind: "flush" });
+    frame.send(edit(second));
+    frame.send({ kind: "flushed" });
+    await left;
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("leaves after a moment when the Frame does not answer", async () => {
+    const { session, mount } = setup();
+    mount().send({ kind: "ready" });
+    const left = session.leave();
+    await vi.advanceTimersByTimeAsync(FLUSH_TIMEOUT_MS);
+    await expect(left).resolves.toBeUndefined();
+  });
+
+  it("keeps a document that could not be saved and saves it on the next try", async () => {
+    const { session, save, mount, edit } = setup();
+    save.mockRejectedValueOnce(new Error("full"));
+    mount().send(edit(second));
+    await session.save();
+    expect(session.getState().save).toBe("failed");
+    expect(session.hasPending).toBe(true);
+
+    await session.save();
+    expect(save).toHaveBeenLastCalledWith("s1", { bytes: second, charts: [] });
+    expect(session.getState().save).toBe("saved");
+  });
+
+  it("drops the edits of a Spreadsheet that was deleted", async () => {
+    const { session, save, mount, edit } = setup();
+    save.mockRejectedValueOnce(new Error("not-found"));
+    mount().send(edit(second));
+    await session.save();
+    expect(session.hasPending).toBe(false);
+  });
+});

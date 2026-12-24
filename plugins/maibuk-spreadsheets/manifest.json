@@ -31,6 +31,18 @@
         "label": "Open Spreadsheet",
         "contexts": ["spreadsheets"],
         "navigates": true
+      },
+      {
+        "id": "undo",
+        "label": "Undo",
+        "contexts": ["spreadsheet"],
+        "defaults": [["Mod+z"]]
+      },
+      {
+        "id": "redo",
+        "label": "Redo",
+        "contexts": ["spreadsheet"],
+        "defaults": [["Mod+Shift+z"], ["Mod+y"]]
       }
     ],
     "pages": [

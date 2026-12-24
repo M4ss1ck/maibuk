@@ -6,6 +6,7 @@ import {
   type PluginClient,
 } from "@/plugin-sdk";
 import { SPREADSHEET_PAGE_ID, createSpreadsheetPage } from "./spreadsheet-page";
+import { type SpreadsheetSession, createSession } from "./session";
 import { createSpreadsheetStore, migrateData, type LoadResult } from "./spreadsheets";
 import { SPREADSHEETS_PAGE_ID, createSpreadsheetsPage } from "./spreadsheets-page";
 
@@ -13,6 +14,8 @@ export { SPREADSHEETS_PAGE_ID, SPREADSHEET_PAGE_ID };
 
 export const OPEN_SPREADSHEETS = "openSpreadsheets";
 export const OPEN_SPREADSHEET = "openSpreadsheet";
+export const UNDO = "undo";
+export const REDO = "redo";
 
 export type SpreadsheetsServe = (
   client: Pick<PluginClient, "onHostRequest">,
@@ -23,7 +26,8 @@ export type SpreadsheetsServe = (
 ) => void;
 
 export interface SpreadsheetsRuntime {
-  currentId: string | null;
+  readonly currentId: string | null;
+  readonly session: SpreadsheetSession | null;
   openSpreadsheet(id: string): Promise<LoadResult["status"]>;
   backToList(): Promise<void>;
 }
@@ -33,20 +37,48 @@ export function startSpreadsheets(
   serve: SpreadsheetsServe
 ): SpreadsheetsRuntime {
   const store = createSpreadsheetStore(client.storage);
+  let session: SpreadsheetSession | null = null;
+  let language = "en";
+
+  function applyLanguage(next: string): void {
+    language = next;
+    session?.setLanguage(next);
+  }
+
+  void client.language
+    .get()
+    .then((value) => applyLanguage(value.language))
+    .catch(() => {});
+  void client.on("language.changed", (payload) => applyLanguage(payload.language)).catch(() => {});
+
+  client.onFrame((frame) => session?.attach(frame));
 
   const runtime: SpreadsheetsRuntime = {
-    currentId: null,
+    get currentId() {
+      return session?.id ?? null;
+    },
+
+    get session() {
+      return session;
+    },
 
     async openSpreadsheet(id) {
-      const { status } = await store.load(id);
-      if (status !== "ok") return status;
-      runtime.currentId = id;
+      await session?.save();
+      if (session?.hasPending) {
+        if (session.id !== id) throw new Error("unsaved");
+      } else {
+        const result = await store.load(id);
+        if (result.status !== "ok") return result.status;
+        session = createSession({ store, doc: result.doc, language });
+      }
       await client.navigation.openPage({ pageId: SPREADSHEET_PAGE_ID });
-      return status;
+      return "ok";
     },
 
     async backToList() {
-      runtime.currentId = null;
+      await session?.leave();
+      if (session?.hasPending) return;
+      session = null;
       await client.navigation.openPage({ pageId: SPREADSHEETS_PAGE_ID });
     },
   };
@@ -57,6 +89,8 @@ export function startSpreadsheets(
       await client.navigation.openPage({ pageId: SPREADSHEETS_PAGE_ID });
     } else if (id === OPEN_SPREADSHEET) {
       await client.navigation.openPage({ pageId: SPREADSHEET_PAGE_ID });
+    } else if (id === UNDO || id === REDO) {
+      session?.run(id);
     }
     return null;
   }
@@ -68,7 +102,7 @@ export function startSpreadsheets(
         store,
         openSpreadsheet: runtime.openSpreadsheet,
       }),
-      [SPREADSHEET_PAGE_ID]: createSpreadsheetPage({ client, store, runtime }),
+      [SPREADSHEET_PAGE_ID]: createSpreadsheetPage({ client, runtime }),
     },
     onHostRequest: async (method, params) => {
       if (method === "health.check") return "pong";
