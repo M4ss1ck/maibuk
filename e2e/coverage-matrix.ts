@@ -3379,6 +3379,75 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "plugins-spreadsheets-list",
+    area: "plugins",
+    workflow:
+      "Spreadsheets, the Built-in Plugin for stats and tables (#693): on its page, create a Spreadsheet, rename, duplicate and delete it by keyboard, then reload and open it; asserts: dialog focus entry, Tab containment, Escape and focus return, the rows listed, the title in the editor; persists: yes (Plugin storage)",
+    edges: ["Create, rename, duplicate, and delete a Spreadsheet by keyboard alone"],
+    terms: [],
+    shortcuts: [
+      "plugin.maibuk-spreadsheets.openSpreadsheets",
+      "plugin.maibuk-spreadsheets.openSpreadsheet",
+    ],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
+    id: "plugins-spreadsheets-editor",
+    area: "plugins",
+    workflow:
+      "Edit a Spreadsheet in the grid (#693): type values and a formula, undo and redo, leave the cells with Escape and come back, reload; fill a series by mouse; asserts: the Frame's spoken cell (address, value, formula), focus, Spanish toolbar and grid menu, no axe violations in the host page; persists: yes (the workbook bytes)",
+    edges: [
+      "Undo and redo once per press, Escape out of the cells and back, and the values survive a reload",
+      "A cell click after editing the title focuses the grid; the fill handle continues Level 1 to Level 4; Ctrl+Home goes to A1",
+      "The toolbar and a grid menu are in Spanish",
+      "The editor bar around the grid has no axe violations",
+    ],
+    terms: [],
+    shortcuts: ["plugin.maibuk-spreadsheets.undo", "plugin.maibuk-spreadsheets.redo"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox", "pointer"],
+    status: "accepted",
+  },
+  {
+    id: "plugins-spreadsheets-charts",
+    area: "plugins",
+    workflow:
+      "Charts over the grid (#693): insert a Chart with a Threshold from the form, reach it with F8, move it, edit it, delete it and undo; asserts: the Chart's accessible name and summary, its position, focus; persists: yes (Chart settings beside the workbook)",
+    edges: ["Insert, move, edit, delete, and undo a Chart by keyboard alone"],
+    terms: [],
+    shortcuts: ["plugin.maibuk-spreadsheets.insertChart"],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "empty",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
+    id: "plugins-spreadsheets-transfer",
+    area: "plugins",
+    workflow:
+      "Move data in and out of a Spreadsheet (#693): import a CSV and undo it, export CSV, save a Chart as PNG, insert a range and a Chart into a Chapter, go Back and find the Spreadsheet still open; asserts: the spoken cells, the downloaded bytes, the Chapter content; persists: yes",
+    edges: [
+      "Import a CSV, undo it, and export the Sheet as CSV bytes",
+      "Save a Chart as a PNG",
+      "Insert a range and a Chart into a Chapter; Back returns to the open Spreadsheet",
+    ],
+    terms: [],
+    shortcuts: [
+      "plugin.maibuk-spreadsheets.importCsv",
+      "plugin.maibuk-spreadsheets.exportCsv",
+      "plugin.maibuk-spreadsheets.saveChartPng",
+      "plugin.maibuk-spreadsheets.insertIntoChapter",
+    ],
+    routes: ["/plugin/:pluginId/:pageId"],
+    fixture: "bookShelf",
+    tags: ["sandbox"],
+    status: "accepted",
+  },
+  {
     id: "plugins-maps-list",
     area: "plugins",
     workflow:

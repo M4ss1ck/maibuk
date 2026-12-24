@@ -583,6 +583,41 @@ describe("the Remote UI kit, part 2", () => {
       await waitFor(() => expect(document.activeElement).toBe(trigger));
     });
 
+    it("returns focus to the Popover trigger when a dialog its action opened closes", async () => {
+      harness = renderRemoteUi();
+      function Plugin() {
+        const [menu, setMenu] = useState(false);
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            <ui.Popover label="Actions" isOpen={menu} onOpenChange={(e) => setMenu(e.detail)}>
+              <ui.Button
+                onPress={() => {
+                  setMenu(false);
+                  setOpen(true);
+                }}
+              >
+                Rename
+              </ui.Button>
+            </ui.Popover>
+            <ui.Modal title="Rename it" isOpen={open} onOpenChange={(e) => setOpen(e.detail)}>
+              <ui.Text>Modal body</ui.Text>
+            </ui.Modal>
+          </>
+        );
+      }
+      await harness.mount(<Plugin />);
+      await userEvent.tab();
+      await userEvent.keyboard("{Enter}");
+      await tabToButton("Rename");
+      await userEvent.keyboard("{Enter}");
+      await screen.findByRole("dialog", { name: "Rename it" });
+
+      await userEvent.keyboard("{Escape}");
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus());
+    });
+
     it("opens an icon-only popover from the keyboard and shows its label as a tooltip @ui-kbd:maibuk-popover", async () => {
       harness = renderRemoteUi();
       await harness.mount(

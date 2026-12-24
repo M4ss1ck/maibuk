@@ -1918,11 +1918,16 @@ interface ModalHostProps {
   onOpenChange?: (open: boolean) => void;
 }
 
+function popoverTriggerOfFocus(): HTMLElement | null {
+  const id = document.activeElement?.closest('[role="dialog"]')?.id;
+  return id ? document.querySelector<HTMLElement>(`[aria-controls="${id}"]`) : null;
+}
+
 function ModalHost({ title, isOpen, openSeq, children, onOpenChange }: ModalHostProps) {
   const [open, setOpen] = useMirroredOpen(isOpen, onOpenChange, openSeq);
   const close = useCallback(() => setOpen(false), [setOpen]);
   return (
-    <Modal isOpen={open} onClose={close} title={title}>
+    <Modal isOpen={open} onClose={close} title={title} restoreFocusTarget={popoverTriggerOfFocus}>
       {children}
     </Modal>
   );
@@ -1960,6 +1965,7 @@ function ConfirmDialogHost({
       onClose={close}
       title={title}
       role="alertdialog"
+      restoreFocusTarget={popoverTriggerOfFocus}
       footer={
         <>
           <Button variant="secondary" onClick={close}>
