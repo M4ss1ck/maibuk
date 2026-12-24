@@ -324,3 +324,12 @@ body.ic-root {
   z-index: 1;
   opacity: 1;
 }
+
+.ic-sheet-tab-name {
+  margin-right: 0;
+}
+
+.ic-sheet-tab-menu-button {
+  width: 24px;
+  height: 24px;
+}

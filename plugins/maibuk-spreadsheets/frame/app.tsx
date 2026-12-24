@@ -15,6 +15,7 @@ import { baseLanguage, translate } from "../i18n";
 import { announcement, selectionText } from "./cell-text";
 import { type ChartLayer, createChartLayer } from "./chart-layer";
 import { type Engine, createEngine } from "./engine";
+import { installGridAccess } from "./grid-access";
 import { installGridKeys } from "./grid-keys";
 import { createSender } from "./sender";
 import { rangeTable, sheetCsv } from "./transfer";
@@ -154,9 +155,11 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       grid?.setAttribute("aria-description", translate(next, "grid.keys"));
       describe();
       layer?.setLanguage(next);
+      access.setLanguage(next);
     }
 
     const keys = installGridKeys(grid);
+    const access = installGridAccess(grid, language);
     const offChange = engine.onChange(() => {
       sender.changed();
       describe();
@@ -204,6 +207,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       offChange();
       offView();
       keys.remove();
+      access.remove();
       surface.remove();
       queueMicrotask(() => root.unmount());
     };

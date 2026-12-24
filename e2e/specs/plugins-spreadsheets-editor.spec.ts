@@ -20,6 +20,10 @@ import { expect, test } from "../support/test";
 
 test.use(SPREADSHEETS_PLUGIN);
 
+const SCROLLED_BY_ARROW_KEYS = [
+  { id: "scrollable-region-focusable", target: ".ic-worksheet-wrapper" },
+];
+
 const saved = (page: Page) => page.getByText("Saved", { exact: true });
 
 async function start(page: Page): Promise<void> {
@@ -84,9 +88,40 @@ test.describe("Spreadsheet grid @wf:plugins-spreadsheets-editor @sc:plugin.maibu
     await expect(spoken(page)).toHaveText("A3, 42, =A1+A2");
   });
 
-  test("the editor bar around the grid has no axe violations", async ({ page }) => {
+  test("the editor bar and the grid have no axe violations", async ({ page }) => {
     await start(page);
     await expectNoAxeViolations(page.mainFrame());
+    const frame = await (await sheetIframe(page).elementHandle())?.contentFrame();
+    if (!frame) throw new Error("the grid has no Frame");
+    await expectNoAxeViolations(frame, SCROLLED_BY_ARROW_KEYS);
+  });
+
+  test("adds a Sheet and opens another from its tab by keyboard", async ({ page }) => {
+    await start(page);
+    await enterCells(page);
+    const frame = sheetFrame(page);
+    const [first, second] = ["Sheet1", "Sheet2"].map((name) =>
+      frame.getByRole("button", { name, exact: true })
+    );
+    await page.keyboard.press("F9");
+    await expect(first).toBeFocused();
+    await tabTo(page, frame.getByRole("button", { name: "Add sheet" }), {
+      max: 4,
+      backwards: true,
+    });
+    await page.keyboard.press("Enter");
+    await expect(second).toHaveAttribute("aria-current", "true");
+    await expect(cells(page)).toBeFocused();
+    await page.keyboard.press("F9");
+    await expect(second).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(cells(page)).toBeFocused();
+    await page.keyboard.press("F9");
+    await tabTo(page, first, { max: 4, backwards: true });
+    await page.keyboard.press("Enter");
+    await expect(first).toHaveAttribute("aria-current", "true");
+    await expect(second).not.toHaveAttribute("aria-current");
+    await expect(cells(page)).toBeFocused();
   });
 });
 

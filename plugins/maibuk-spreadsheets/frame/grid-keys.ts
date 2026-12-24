@@ -1,5 +1,9 @@
 const TOOLBAR = ".ic-toolbar-wrapper";
 const TOOLBAR_CONTROL = `${TOOLBAR} :is(button, input, [tabindex="0"]):not(:disabled)`;
+const SHEET_BAR = ".ic-sheet-tab-bar-container";
+const CURRENT_SHEET = `${SHEET_BAR} [aria-current="true"]`;
+const SHEET_NAME_FIELD = ".ic-sheet-tab-input";
+const TO_SHEETS = "F9";
 const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [class*="picker"]';
 export const SHEET = ".ic-worksheet-sheet-container";
 export const CHART = ".chart";
@@ -65,6 +69,12 @@ export function installGridKeys(grid: HTMLElement): GridKeys {
       setTimeout(redraw);
       return;
     }
+    if (event.key === TO_SHEETS && event.target === grid) {
+      event.preventDefault();
+      event.stopPropagation();
+      grid.querySelector<HTMLElement>(CURRENT_SHEET)?.focus();
+      return;
+    }
     if (event.key !== "Escape" || event.isComposing) return;
     if (event.target === grid) {
       const isLeaving = !isCancelling();
@@ -74,7 +84,8 @@ export function installGridKeys(grid: HTMLElement): GridKeys {
       }
     } else if (
       event.target instanceof Element &&
-      event.target.closest(TOOLBAR) !== null &&
+      event.target.closest(`${TOOLBAR}, ${SHEET_BAR}`) !== null &&
+      !event.target.matches(SHEET_NAME_FIELD) &&
       document.querySelector(POPUP) === null
     ) {
       event.preventDefault();

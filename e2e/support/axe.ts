@@ -71,7 +71,22 @@ function formatViolations(violations: AxeViolation[]): string {
     .join("\n\n");
 }
 
-export async function expectNoAxeViolations(frame: Frame): Promise<void> {
-  const violations = await axeViolations(frame);
+export interface AcceptedAxeNode {
+  id: string;
+  target: string;
+}
+
+export async function expectNoAxeViolations(
+  frame: Frame,
+  accepted: readonly AcceptedAxeNode[] = []
+): Promise<void> {
+  const isAccepted = (id: string, node: AxeNode) =>
+    accepted.some((entry) => entry.id === id && entry.target === node.target.join(" "));
+  const violations = (await axeViolations(frame))
+    .map((found) => ({
+      ...found,
+      nodes: found.nodes.filter((node) => !isAccepted(found.id, node)),
+    }))
+    .filter((found) => found.nodes.length > 0);
   expect(violations, `axe violations in the Frame:\n${formatViolations(violations)}`).toEqual([]);
 }

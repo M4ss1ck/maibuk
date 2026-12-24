@@ -58,9 +58,9 @@ The sandboxed Frame has an opaque origin where reading sessionStorage throws, an
 
 Governs: `plugins/maibuk-spreadsheets/frame/session-storage.ts`
 
-### F8 reaches the Charts and Escape leaves the cells
+### F8 reaches the Charts, F9 the sheet tabs, and Escape leaves the cells
 
-The grid takes Tab and the arrow keys, so F8 moves focus to the Charts and Escape moves it from the cells to the toolbar.
+The grid takes Tab and the arrow keys, so F8 moves focus to the Charts, F9 to the sheet tabs, and Escape from the cells to the toolbar. Without F9 the bar under the grid cannot be reached by keyboard. Escape in the toolbar or in that bar returns to the cells.
 
 Governs: `plugins/maibuk-spreadsheets/frame/chart-layer.ts`, `plugins/maibuk-spreadsheets/frame/grid-keys.ts`
 
