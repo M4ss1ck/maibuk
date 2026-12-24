@@ -5,6 +5,38 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-24
+
+### Added
+- Exportar un Canvas desde su tarjeta o encabezado a un archivo, e importarlo desde la Galería para restaurarlo
+- Las exportaciones de Canvas esperan a las ediciones pendientes y rechazan un archivo que no se podría volver a importar
+- Las tarjetas de Canvas ahora muestran el tamaño de cada Canvas
+- Símbolos ahora incluye 19 emojis nuevos, y los emojis guardados se actualizan a la forma más reciente
+- Plugin Spreadsheets: crear y editar hojas de cálculo con guardado automático, deshacer y relleno de series
+- Plugin Spreadsheets: añadir gráficos de líneas, de barras y de radar, importar y exportar CSV, e insertar tablas y gráficos en un Capítulo
+- API de Plugin: Los Plugin ahora pueden ejecutar código WebAssembly, lo que les permite ofrecer herramientas más completas dentro de Maibuk
+
+### Changed
+- Buscar y Reemplazar ahora muestra solo la fila de búsqueda hasta que la amplías, y recuerda esa elección
+- Las tarjetas de nota ahora apilan sus etiquetas y fecha en filas separadas
+- En un Canvas, los elementos seleccionados y sus Conexiones ahora se dibujan por encima de otros elementos, y Ajustar vista deja un margen ligeramente distinto
+- El Canvas ahora sigue el tema claro u oscuro del sistema de forma predeterminada
+- Un pequeño movimiento del puntero en un Canvas ahora cuenta como un clic en lugar de un desplazamiento
+- Buscar ahora clasifica las coincidencias de palabra completa por encima de las coincidencias parciales
+- API de Plugin: Los Plugin pueden usar importaciones con comillas invertidas; sus componentes ahora aceptan texto como cadenas y rechazan children, ref, key o HTML sin procesar
+
+### Fixed
+- Un Conflicto de sincronización ahora se abre por encima del panel de sincronización y siempre se puede responder
+- Exportar a EPUB ya no falla
+- Los elementos de tarea en Notas conservan su asa de arrastre, y las casillas de tarea se alinean con su texto
+- Abrir una nota temporal en un navegador ya no provoca que la aplicación se cierre inesperadamente
+- Libros y mapas ahora bloquean más contenido no seguro al abrirse
+- Tabulador ahora se mantiene en la confirmación de eliminación de la tarjeta de un Canvas
+
+### Removed
+- Se ha eliminado la compatibilidad con versiones de Safari anteriores a la 16.4
+- API de Plugin: Los manifiestos de Plugin ya no aceptan nombres de icono que se eliminaron del conjunto de iconos
+
 ## [0.31.1] - 2026-12-20
 
 ### Fixed
