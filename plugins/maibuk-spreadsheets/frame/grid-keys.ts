@@ -1,11 +1,14 @@
 const TOOLBAR = ".ic-toolbar-wrapper";
 const TOOLBAR_CONTROL = `${TOOLBAR} :is(button, input, [tabindex="0"]):not(:disabled)`;
 const POPUP = '[role="menu"], [role="listbox"], [role="dialog"], [class*="picker"]';
-const SHEET = ".ic-worksheet-sheet-container";
+export const SHEET = ".ic-worksheet-sheet-container";
+export const CHART = ".chart";
 const CELL_EDITOR = ".ic-worksheet-wrapper textarea";
 
 export interface GridKeys {
   commitEdit(): void;
+  focusGrid(): void;
+  redraw(): void;
   remove(): void;
 }
 
@@ -17,7 +20,7 @@ export function installGridKeys(grid: HTMLElement): GridKeys {
 
   grid.tabIndex = -1;
   grid.focus = () => {
-    if (document.hasFocus()) focusGrid();
+    if (document.hasFocus() && !document.activeElement?.closest(CHART)) focusGrid();
   };
 
   const onCut = () => {
@@ -82,6 +85,8 @@ export function installGridKeys(grid: HTMLElement): GridKeys {
   window.addEventListener("focus", onEnter);
 
   return {
+    focusGrid,
+    redraw,
     commitEdit() {
       const editor = grid.querySelector<HTMLTextAreaElement>(CELL_EDITOR);
       editor?.dispatchEvent(

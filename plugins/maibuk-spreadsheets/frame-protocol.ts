@@ -1,4 +1,4 @@
-import type { SheetChart } from "./frame/engine";
+import { type Chart, isChart, isRecord, isSheetChart, type SheetChart } from "./charts";
 
 export const FRAME_COMMANDS = ["undo", "redo"] as const;
 export type FrameCommand = (typeof FRAME_COMMANDS)[number];
@@ -19,7 +19,11 @@ export type FrameInbound =
   | LoadMessage
   | { kind: "language"; language: string }
   | { kind: "command"; command: FrameCommand }
-  | { kind: "flush" };
+  | { kind: "flush" }
+  | { kind: "chart-put"; chart: Chart }
+  | { kind: "chart-remove"; chartId: string }
+  | { kind: "chart-png"; chartId: string; requestId: string }
+  | { kind: "suggest-chart"; requestId: string };
 
 export interface SpreadsheetView {
   sheet: string;
@@ -33,29 +37,17 @@ export type FrameOutbound =
   | { kind: "changed"; id: string; bytes: Uint8Array; charts: SheetChart[] }
   | ({ kind: "view"; id: string } & SpreadsheetView)
   | { kind: "failed"; id: string; reason: FrameFailure }
-  | { kind: "flushed" };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+  | { kind: "flushed" }
+  | { kind: "chart-edit"; id: string; chartId: string }
+  | { kind: "chart-png"; id: string; requestId: string; bytes: Uint8Array | null }
+  | { kind: "suggest-chart"; id: string; requestId: string; chart: Chart };
 
 function isBytes(value: unknown): value is Uint8Array {
   return Object.prototype.toString.call(value) === "[object Uint8Array]";
 }
 
-function isChart(value: unknown): value is SheetChart {
-  if (!isRecord(value)) return false;
-  if (typeof value.id !== "string" || !Number.isSafeInteger(value.sheetId)) return false;
-  const { range } = value;
-  if (range === null) return true;
-  return (
-    isRecord(range) &&
-    ["sheetId", "r1", "c1", "r2", "c2"].every((key) => Number.isSafeInteger(range[key]))
-  );
-}
-
 function isChartList(value: unknown): value is SheetChart[] {
-  return Array.isArray(value) && value.every(isChart);
+  return Array.isArray(value) && value.every(isSheetChart);
 }
 
 function isOneOf<T extends string>(options: readonly T[], value: unknown): value is T {
@@ -82,6 +74,18 @@ export function readFrameInbound(value: unknown): FrameInbound | null {
       break;
     case "flush":
       valid = true;
+      break;
+    case "chart-put":
+      valid = isChart(value.chart);
+      break;
+    case "chart-remove":
+      valid = typeof value.chartId === "string";
+      break;
+    case "chart-png":
+      valid = typeof value.chartId === "string" && typeof value.requestId === "string";
+      break;
+    case "suggest-chart":
+      valid = typeof value.requestId === "string";
   }
   return valid ? (value as unknown as FrameInbound) : null;
 }
@@ -111,6 +115,19 @@ export function readFrameOutbound(value: unknown): FrameOutbound | null {
       break;
     case "failed":
       valid = typeof value.id === "string" && isOneOf(FRAME_FAILURES, value.reason);
+      break;
+    case "chart-edit":
+      valid = typeof value.id === "string" && typeof value.chartId === "string";
+      break;
+    case "chart-png":
+      valid =
+        typeof value.id === "string" &&
+        typeof value.requestId === "string" &&
+        (value.bytes === null || isBytes(value.bytes));
+      break;
+    case "suggest-chart":
+      valid =
+        typeof value.id === "string" && typeof value.requestId === "string" && isChart(value.chart);
   }
   return valid ? (value as unknown as FrameOutbound) : null;
 }

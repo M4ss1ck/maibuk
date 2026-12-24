@@ -206,3 +206,121 @@ body.ic-root {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.charts {
+  position: absolute;
+  inset: 28px 0 0 30px;
+  z-index: 10;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.chart {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--maibuk-color-card);
+  color: var(--maibuk-color-muted-foreground);
+  font: 13px / 1.4 var(--maibuk-font-sans);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: move;
+}
+
+.chart::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--maibuk-color-border);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
+.chart:focus {
+  outline: none;
+}
+
+.chart:focus::after {
+  border: 2px solid var(--maibuk-color-primary);
+}
+
+.chart[data-away] {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.chart canvas {
+  display: block;
+}
+
+.chart canvas[hidden],
+.chart p[hidden] {
+  display: none;
+}
+
+.chart p {
+  display: grid;
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  place-content: center;
+  text-align: center;
+}
+
+.chart-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+
+.chart-handle::after {
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--maibuk-color-background);
+  border-radius: 2px;
+  background: var(--maibuk-color-primary);
+  content: "";
+}
+
+.chart-handle[data-edge*="n"] {
+  top: 0;
+}
+
+.chart-handle[data-edge*="s"] {
+  bottom: 0;
+}
+
+.chart-handle[data-edge*="w"] {
+  left: 0;
+}
+
+.chart-handle[data-edge*="e"] {
+  right: 0;
+}
+
+.chart-handle:is([data-edge="n"], [data-edge="s"]) {
+  left: calc(50% - 7px);
+  cursor: ns-resize;
+}
+
+.chart-handle:is([data-edge="e"], [data-edge="w"]) {
+  top: calc(50% - 7px);
+  cursor: ew-resize;
+}
+
+.chart-handle:is([data-edge="nw"], [data-edge="se"]) {
+  cursor: nwse-resize;
+}
+
+.chart-handle:is([data-edge="ne"], [data-edge="sw"]) {
+  cursor: nesw-resize;
+}
+
+.chart:is(:focus, :hover) .chart-handle {
+  z-index: 1;
+  opacity: 1;
+}

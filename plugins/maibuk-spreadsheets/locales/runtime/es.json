@@ -37,5 +37,16 @@
   "editor.none": "No hay ninguna hoja de cálculo abierta.",
   "editor.frameTitle": "Cuadrícula de la hoja de cálculo",
   "grid.emptyCell": "vacía",
-  "grid.keys": "Pulsa Escape para pasar de las celdas a la barra de herramientas y luego Mayús+Tab para salir de la cuadrícula. Pulsa Escape en la barra de herramientas para volver a las celdas."
+  "grid.keys": "Pulsa Escape para pasar de las celdas a la barra de herramientas y luego Mayús+Tab para salir de la cuadrícula. Pulsa Escape en la barra de herramientas para volver a las celdas. Pulsa F8 para pasar de las celdas a los gráficos.",
+  "chart.line": "de líneas",
+  "chart.bar": "de barras",
+  "chart.radar": "de radar",
+  "chart.name": "{{title}}, gráfico {{type}}",
+  "chart.untitled": "Sin título",
+  "chart.summary": "{{points}} puntos por serie.",
+  "chart.series": "{{name}}: de {{first}} a {{last}}, mínimo {{low}}, máximo {{high}}.",
+  "chart.threshold": "Umbral {{label}}: {{value}}.",
+  "chart.keys": "Las flechas mueven el gráfico, Mayús y las flechas cambian su tamaño, Intro lo edita, Suprimir lo elimina y Escape vuelve a las celdas.",
+  "chart.noRange": "Se eliminaron las celdas de este gráfico. Edita el gráfico para elegir otras.",
+  "chart.noNumbers": "No hay números en las celdas de este gráfico."
 }

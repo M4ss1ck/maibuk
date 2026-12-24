@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import init, { type Area, BorderType, type CfRuleInput, Model } from "@ironcalc/wasm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { type Charts, createEngine, type SheetChart } from "./engine";
+import type { SheetChart } from "../charts";
+import { type Charts, createEngine } from "./engine";
 
 beforeAll(async () => {
   const path = createRequire(import.meta.url).resolve("@ironcalc/wasm/wasm_bg.wasm");
@@ -464,6 +465,24 @@ describe("charts", () => {
     expect(engine.getCharts()).toEqual([{ ...placedElsewhere, range: null }]);
     engine.model.undo();
     expect(engine.getCharts()).toEqual([chart("a", 1, 3), placedElsewhere]);
+  });
+
+  it("keep a Threshold on the cell it reads, and undo restores it", () => {
+    const at = (row: number) => ({
+      thresholds: [
+        { id: "t", label: "Cap", value: { sheetId: 1, row, column: 1 } },
+        { id: "n", label: "Fixed", value: 7 },
+      ],
+    });
+    const engine = seeded();
+    engine.setCharts([{ ...chart("a", 1, 3), ...at(2) }]);
+    engine.model.insertRows(0, 1, 2);
+    expect(engine.getCharts()[0]).toMatchObject(at(4));
+    engine.model.deleteRows(0, 4, 1);
+    expect(engine.getCharts()[0].thresholds).toMatchObject([{ value: null }, { value: 7 }]);
+    engine.model.undo();
+    engine.model.undo();
+    expect(engine.getCharts()[0]).toMatchObject(at(2));
   });
 
   it("are part of the snapshot", () => {

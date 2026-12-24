@@ -1,6 +1,6 @@
 import type { PluginFrame } from "@/plugin-sdk";
 import { createAutosave } from "./autosave";
-import type { SheetChart } from "./frame/engine";
+import type { SheetChart } from "./charts";
 import {
   type FrameCommand,
   type FrameFailure,
@@ -89,7 +89,7 @@ export function createSession({ store, doc, language }: SessionOptions): Spreads
     } else if (message.kind === "view") {
       const { sheet, selection, canUndo, canRedo } = message;
       update({ view: { sheet, selection, canUndo, canRedo } });
-    } else {
+    } else if (message.kind === "failed") {
       isLive = false;
       update({ failure: message.reason });
     }

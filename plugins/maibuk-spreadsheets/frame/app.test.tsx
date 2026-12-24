@@ -38,6 +38,7 @@ vi.mock("@ironcalc/workbook", async () => {
           <button type="button">Bold</button>
         </div>
         <div className="ic-worksheet-wrapper">
+          <div className="ic-worksheet-sheet-container" />
           <textarea aria-label="cell" />
         </div>
       </div>
@@ -45,6 +46,13 @@ vi.mock("@ironcalc/workbook", async () => {
   }
   return { IronCalc, Model: wasm.Model, init: wasm.default };
 });
+
+vi.mock("./chart-draw", () => ({
+  drawChart: () => ({ resize: () => {}, destroy: () => {} }),
+  chartPng: async () => new Uint8Array([137]),
+  prefersMotion: () => false,
+  readTheme: () => ({}),
+}));
 
 const wasm = readFileSync(createRequire(import.meta.url).resolve("@ironcalc/wasm/wasm_bg.wasm"));
 
@@ -174,5 +182,45 @@ describe("Spreadsheet Frame", () => {
 
     await user.keyboard("{Escape}{Shift}{Shift}");
     expect(container()).toHaveFocus();
+  });
+
+  it("answers the page's Chart requests and sends the Charts with the document", async () => {
+    await open();
+    await type(1, "5");
+    await type(2, "8");
+    await tell({ kind: "suggest-chart", requestId: "r1" });
+    const answer = sent.find((message) => message.kind === "suggest-chart");
+    expect(answer).toMatchObject({ id: "s1", requestId: "r1", chart: { range: { r1: 1, r2: 2 } } });
+    if (answer?.kind !== "suggest-chart") return;
+    const { chart } = answer;
+
+    await tell({ kind: "chart-put", chart });
+    await tell({ kind: "flush" });
+    expect(changes().at(-1)).toMatchObject({ charts: [chart] });
+
+    await tell({ kind: "chart-png", chartId: chart.id, requestId: "r2" });
+    await tell({ kind: "chart-png", chartId: "gone", requestId: "r3" });
+    expect(sent.filter((message) => message.kind === "chart-png")).toEqual([
+      { kind: "chart-png", id: "s1", requestId: "r2", bytes: new Uint8Array([137]) },
+      { kind: "chart-png", id: "s1", requestId: "r3", bytes: null },
+    ]);
+
+    await tell({ kind: "chart-remove", chartId: chart.id });
+    await tell({ kind: "command", command: "undo" });
+    await tell({ kind: "flush" });
+    expect(changes().at(-1)).toMatchObject({ charts: [chart] });
+  });
+
+  it("asks the page to edit a Chart on Enter", async () => {
+    const user = userEvent.setup();
+    await open();
+    await tell({ kind: "suggest-chart", requestId: "r" });
+    const answer = sent.find((message) => message.kind === "suggest-chart");
+    if (answer?.kind !== "suggest-chart") return expect.fail("no suggestion");
+    const { chart } = answer;
+    await tell({ kind: "chart-put", chart });
+    document.querySelector<HTMLElement>(".chart")?.focus();
+    await user.keyboard("{Enter}");
+    expect(sent.at(-1)).toEqual({ kind: "chart-edit", id: "s1", chartId: chart.id });
   });
 });

@@ -1,4 +1,5 @@
 import { type Area, Model } from "@ironcalc/wasm";
+import { remapChart, type SheetChart } from "../charts";
 import {
   type AxisEdit,
   type CellRange,
@@ -8,13 +9,6 @@ import {
   sameRange,
 } from "./refs";
 import { labelAt } from "./series";
-
-export interface SheetChart {
-  id: string;
-  sheetId: number;
-  range: (CellRange & { sheetId: number }) | null;
-  [field: string]: unknown;
-}
 
 export type Charts = readonly SheetChart[];
 
@@ -205,11 +199,7 @@ export function createEngine(
   }
 
   function retarget(sheet: Sheet, remap: (range: CellRange) => CellRange | null) {
-    charts = charts.map((chart) => {
-      if (chart.range?.sheetId !== sheet.id) return chart;
-      const range = remap(chart.range);
-      return { ...chart, range: range && { ...range, sheetId: sheet.id } };
-    });
+    charts = charts.map((chart) => remapChart(chart, sheet.id, remap));
     for (const { name, scope = null, formula } of live.getDefinedNameList()) {
       const target = parseTarget(formula);
       if (target?.sheet.toLowerCase() !== sheet.name.toLowerCase()) continue;

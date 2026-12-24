@@ -37,5 +37,16 @@
   "editor.none": "No Spreadsheet is open.",
   "editor.frameTitle": "Spreadsheet grid",
   "grid.emptyCell": "empty",
-  "grid.keys": "Press Escape to go from the cells to the toolbar, then Shift+Tab to leave the grid. Press Escape in the toolbar to go back to the cells."
+  "grid.keys": "Press Escape to go from the cells to the toolbar, then Shift+Tab to leave the grid. Press Escape in the toolbar to go back to the cells. Press F8 to go from the cells to the Charts.",
+  "chart.line": "line",
+  "chart.bar": "bar",
+  "chart.radar": "radar",
+  "chart.name": "{{title}}, {{type}} Chart",
+  "chart.untitled": "Untitled",
+  "chart.summary": "{{points}} points per series.",
+  "chart.series": "{{name}}: {{first}} to {{last}}, lowest {{low}}, highest {{high}}.",
+  "chart.threshold": "Threshold {{label}}: {{value}}.",
+  "chart.keys": "Arrow keys move the Chart, Shift and arrow keys resize it, Enter edits it, Delete removes it, Escape goes back to the cells.",
+  "chart.noRange": "The cells of this Chart were deleted. Edit the Chart to choose other cells.",
+  "chart.noNumbers": "There are no numbers in the cells of this Chart."
 }

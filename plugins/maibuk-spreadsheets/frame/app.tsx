@@ -11,6 +11,7 @@ import {
 } from "../frame-protocol";
 import { baseLanguage, translate } from "../i18n";
 import { announcement, selectionText } from "./cell-text";
+import { type ChartLayer, createChartLayer } from "./chart-layer";
 import { type Engine, createEngine } from "./engine";
 import { installGridKeys } from "./grid-keys";
 import { createSender } from "./sender";
@@ -48,10 +49,18 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
   let setLanguage: (language: string) => void = () => {};
   let sendPending: () => void = () => {};
   let commitEdit: () => void = () => {};
+  let charts: ChartLayer | null = null;
+  let openId = "";
 
   function finish(): void {
     commitEdit();
     sendPending();
+  }
+
+  async function sendPng(chartId: string, requestId: string): Promise<void> {
+    const id = openId;
+    const bytes = (await charts?.toPng(chartId).catch(() => null)) ?? null;
+    post({ kind: "chart-png", id, requestId, bytes });
   }
 
   function reset(): void {
@@ -61,6 +70,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
     setLanguage = () => {};
     sendPending = () => {};
     commitEdit = () => {};
+    charts = null;
     live.textContent = "";
   }
 
@@ -84,6 +94,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
     const { id, readOnly } = message;
     let language = message.language;
     let handle: IronCalcHandle | null = null;
+    let layer: ChartLayer | null = null;
 
     function fail(reason: FrameFailure): void {
       reset();
@@ -133,6 +144,7 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       grid?.setAttribute("aria-label", translate(next, "editor.frameTitle"));
       grid?.setAttribute("aria-description", translate(next, "grid.keys"));
       describe();
+      layer?.setLanguage(next);
     }
 
     const keys = installGridKeys(grid);
@@ -144,10 +156,23 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
 
     grid.setAttribute("role", "application");
     applyLanguage(language);
+    layer = createChartLayer({
+      grid,
+      model,
+      engine,
+      keys,
+      language,
+      readOnly,
+      onEdit: (chartId) => post({ kind: "chart-edit", id, chartId }),
+      onError: () => fail("engine"),
+    });
+    charts = layer;
+    openId = id;
 
     setLanguage = applyLanguage;
     command = (name) => {
       if (isEditingText()) return;
+      layer?.commit();
       grid.dispatchEvent(
         new KeyboardEvent("keydown", {
           key: UNDO_KEYS[name],
@@ -158,9 +183,13 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       );
     };
     sendPending = sender.flush;
-    commitEdit = keys.commitEdit;
+    commitEdit = () => {
+      keys.commitEdit();
+      layer?.commit();
+    };
     close = () => {
       sender.stop();
+      layer?.destroy();
       offChange();
       offView();
       keys.remove();
@@ -184,6 +213,23 @@ export async function startFrame({ port, wasm, mount, live }: FrameOptions): Pro
       case "flush":
         finish();
         post({ kind: "flushed" });
+        break;
+      case "chart-put":
+        commitEdit();
+        charts?.put(message.chart);
+        break;
+      case "chart-remove":
+        charts?.remove(message.chartId);
+        break;
+      case "chart-png":
+        void sendPng(message.chartId, message.requestId);
+        break;
+      case "suggest-chart":
+        commitEdit();
+        if (charts !== null) {
+          const { requestId } = message;
+          post({ kind: "suggest-chart", id: openId, requestId, chart: charts.suggest() });
+        }
     }
   };
   window.addEventListener("blur", () => sendPending());
