@@ -1,6 +1,9 @@
 import { type Area, Model } from "@ironcalc/wasm";
 import { remapChart, type SheetChart } from "../charts";
+import { usedRange } from "./chart-data";
 import {
+  LAST_COLUMN,
+  LAST_ROW,
   type AxisEdit,
   type CellRange,
   formatTarget,
@@ -303,6 +306,24 @@ export function createEngine(
         retarget(sheet, () => null);
       }
     );
+  };
+
+  function lastUsedCell(sheet: number): [row: number, column: number] {
+    const { row, column } = live.getSelectedView();
+    const start = { r1: 1, c1: 1, r2: LAST_ROW, c2: LAST_COLUMN };
+    const used = usedRange(live, sheet, start);
+    return used ? [used.r2, used.c2] : [row, column];
+  }
+
+  model.onNavigateToEdgeInDirection = (direction) => {
+    if (direction !== "Home" && direction !== "End") {
+      live.onNavigateToEdgeInDirection(direction);
+    } else {
+      const [row, column] = direction === "Home" ? [1, 1] : lastUsedCell(live.getSelectedSheet());
+      live.setSelectedCell(row, column);
+      if (direction === "Home") live.setTopLeftVisibleCell(1, 1);
+    }
+    notify(false);
   };
 
   model.canUndo = () => past.length > 0;

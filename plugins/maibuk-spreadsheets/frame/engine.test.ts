@@ -311,6 +311,29 @@ describe("undo and redo", () => {
   });
 });
 
+describe("jumping to the ends of a Sheet", () => {
+  it("goes to the first cell and to the last used one without changing the document", () => {
+    const model = new Model("Test", "en", "UTC", "en");
+    model.setUserInput(0, 7, 2, "low");
+    model.setUserInput(0, 3, 4, "right");
+    const engine = createEngine(model);
+    const changed = vi.fn();
+    engine.onChange(changed);
+    model.onNavigateToEdgeInDirection("End");
+    expect([...model.getSelectedCell()]).toEqual([0, 7, 4]);
+    model.onNavigateToEdgeInDirection("Home");
+    expect([...model.getSelectedCell()]).toEqual([0, 1, 1]);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("stays put on an empty Sheet", () => {
+    const { model } = createEngine(new Model("Test", "en", "UTC", "en"));
+    model.setSelectedCell(4, 3);
+    model.onNavigateToEdgeInDirection("End");
+    expect([...model.getSelectedCell()]).toEqual([0, 4, 3]);
+  });
+});
+
 describe("events", () => {
   it("reports selection, Sheet and scroll as view changes only", () => {
     const engine = seeded();

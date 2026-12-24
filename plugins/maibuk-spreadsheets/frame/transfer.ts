@@ -2,10 +2,8 @@ import type { Model } from "@ironcalc/wasm";
 import { toCsv } from "../csv";
 import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, type TableResult } from "../frame-protocol";
 import { usedRange } from "./chart-data";
-import type { CellRange } from "./refs";
+import { type CellRange, LAST_COLUMN, LAST_ROW } from "./refs";
 
-const LAST_ROW = 1_048_576;
-const LAST_COLUMN = 16_384;
 const ALIGNMENTS = new Set(["left", "center", "right", "justify"]);
 
 export function sheetCsv(model: Model): string {

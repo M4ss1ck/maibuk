@@ -20,7 +20,7 @@ export function installGridKeys(grid: HTMLElement): GridKeys {
 
   grid.tabIndex = -1;
   grid.focus = () => {
-    if (document.hasFocus() && !document.activeElement?.closest(CHART)) focusGrid();
+    if ((isPointing || document.hasFocus()) && !document.activeElement?.closest(CHART)) focusGrid();
   };
 
   const onCut = () => {
@@ -30,10 +30,15 @@ export function installGridKeys(grid: HTMLElement): GridKeys {
     hasCutRange = false;
   };
 
-  const onPointerDown = () => {
+  const onPointerDown = (event: PointerEvent) => {
     isPointing = true;
+    const isEnteringCells =
+      !document.hasFocus() &&
+      event.target instanceof Element &&
+      event.target.closest(SHEET) !== null;
     setTimeout(() => {
       isPointing = false;
+      if (isEnteringCells && !document.hasFocus()) focusGrid();
     });
   };
   const onEnter = () => {
