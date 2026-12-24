@@ -60,6 +60,7 @@ test.describe("Spreadsheet Charts @wf:plugins-spreadsheets-charts @sc:plugin.mai
     await page.keyboard.type("Boss");
     await tabTo(page, form.getByRole("textbox", { name: "Value or cell 1" }), { max: 10 });
     await page.keyboard.type("30");
+    await capture(page, "spreadsheets-chart-form");
     await tabTo(page, form.getByRole("button", { name: "Add Chart" }), { max: 30 });
     await page.keyboard.press("Enter");
     await expect(form).toBeHidden();
