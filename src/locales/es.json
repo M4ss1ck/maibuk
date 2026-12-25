@@ -369,7 +369,8 @@
       "note": "Notas",
       "book": "Libros",
       "chapter": "Capítulos",
-      "canvas": "Lienzos"
+      "canvas": "Lienzos",
+      "presentation": "Presentación"
     },
     "referenceSearchPlaceholder": "Buscar…",
     "referenceEmpty": "No hay nada que mostrar",

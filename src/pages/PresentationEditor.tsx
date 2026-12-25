@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Download, Play } from "lucide-react";
 import { DesignWorkspace } from "@/components/design/DesignWorkspace";
@@ -85,6 +85,7 @@ export function PresentationEditor() {
 function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo;
   const names = useSlideNames();
   const snapshot = useSyncExternalStore(deck.subscribe, deck.getSnapshot);
   const { doc, slideId } = snapshot;
@@ -162,7 +163,7 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
             editor={deck.design}
             readOnly={false}
             title={title}
-            onBack={() => navigate("/presentations")}
+            onBack={() => navigate(returnTo ?? "/presentations")}
             testIdPrefix="slide"
             subject="slide"
             controls={

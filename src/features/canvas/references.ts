@@ -8,6 +8,7 @@ import { canvasReferenceSource } from "@/features/canvas/canvasReferenceSource";
 import { chapterReferenceSource } from "@/features/canvas/chapterReferenceSource";
 import { noteReferenceSource } from "@/features/canvas/noteReferenceSource";
 import { pluginReferenceSource } from "@/features/canvas/pluginReferenceSource";
+import { presentationReferenceSource } from "@/features/canvas/presentationReferenceSource";
 import type { CanvasNode } from "@/features/canvas/types";
 import {
   type PluginCanvasReferenceSourceDef,
@@ -80,6 +81,7 @@ export const CANVAS_REFERENCE_SOURCES: readonly CanvasReferenceSource[] = [
   bookReferenceSource,
   chapterReferenceSource,
   canvasReferenceSource,
+  presentationReferenceSource,
 ];
 
 let cachedPluginDefs: readonly PluginCanvasReferenceSourceDef[] | null = null;

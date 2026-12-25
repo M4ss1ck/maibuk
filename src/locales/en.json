@@ -369,7 +369,8 @@
       "note": "Notes",
       "book": "Books",
       "chapter": "Chapters",
-      "canvas": "Canvases"
+      "canvas": "Canvases",
+      "presentation": "Presentation"
     },
     "referenceSearchPlaceholder": "Search…",
     "referenceEmpty": "Nothing to show",

@@ -62,6 +62,7 @@ describe("Slide editor", () => {
       [
         { path: "/presentations/:presentationId", element: <PresentationEditor /> },
         { path: "/presentations", element: <p>Gallery</p> },
+        { path: "/canvas/:id", element: <p>Canvas</p> },
       ],
       { initialEntries: [path] }
     );
@@ -159,5 +160,15 @@ describe("Slide editor", () => {
     );
     expect(mockExport.mock.calls[0][1]).toBe("pdf");
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it("goes back to the Canvas that opened it", async () => {
+    const { router } = await openEditor();
+    await router.navigate(`/presentations/${id}`, { state: { returnTo: "/canvas/c" } });
+    await screen.findByRole("grid", { name: "Slides" });
+
+    await user.click(screen.getAllByRole("button", { name: /back/i })[0]);
+
+    expect(router.state.location.pathname).toBe("/canvas/c");
   });
 });

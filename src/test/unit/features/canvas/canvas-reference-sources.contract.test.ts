@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBookStore } from "@/features/books/store";
 import type { Book } from "@/features/books/types";
 import { type Note, useNoteStore } from "@/features/notes";
+import { usePresentationStore } from "@/features/presentations/store";
 import { useCanvasStore } from "@/features/canvas/store";
 import { type Canvas, createDefaultCanvasDoc } from "@/features/canvas/types";
 import {
@@ -146,6 +147,23 @@ const HOST_SOURCE_FIXTURES: Record<string, HostSourceFixture> = {
       });
     },
   },
+  presentation: {
+    presentId: "presentation-alpha",
+    otherId: "presentation-beta",
+    missingId: "presentation-gone",
+    query: "alpha",
+    path: "/presentations",
+    seed() {
+      usePresentationStore.setState({
+        presentations: [
+          presentationRow("presentation-alpha", "Alpha harbor"),
+          presentationRow("presentation-beta", "Beta"),
+        ],
+        error: null,
+        loadPresentations: vi.fn().mockResolvedValue(undefined),
+      });
+    },
+  },
   canvas: {
     presentId: "canvas-alpha",
     otherId: "canvas-beta",
@@ -161,6 +179,16 @@ const HOST_SOURCE_FIXTURES: Record<string, HostSourceFixture> = {
     },
   },
 };
+
+function presentationRow(id: string, title: string) {
+  return {
+    id,
+    title,
+    bookId: null,
+    pinned: false,
+    updatedAt: new Date(0),
+  } as unknown as ReturnType<typeof usePresentationStore.getState>["presentations"][number];
+}
 
 const fakeRows = [
   { id: "fake-alpha", title: "Alpha harbor" },
@@ -267,6 +295,7 @@ describe("canvas reference sources registry", () => {
       "canvas",
       "chapter",
       "note",
+      "presentation",
     ]);
     expect(getCanvasReferenceSource("book")).toBe(bookReferenceSource);
     expect(getCanvasReferenceSource("canvas")).toBe(canvasReferenceSource);

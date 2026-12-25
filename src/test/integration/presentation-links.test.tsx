@@ -13,6 +13,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   getDatabase: mockGetDatabase,
 }));
 
+const { getCanvasReferenceSource } = await import("@/features/canvas/references");
 const { LinkDialog } = await import("@/components/editor/LinkDialog");
 const { formatLinkUri, parseLinkUri } = await import("@/features/links/link-uri");
 const { resolveLinkTarget } = await import("@/features/links/resolve-target");
@@ -95,5 +96,42 @@ describe("links to Presentations", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(insertContent).toHaveBeenCalledWith(`<a href="${href}">Talk</a>`));
+  });
+});
+
+describe("Presentations as a Canvas Reference source", () => {
+  let db: DatabaseAdapter;
+
+  beforeEach(async () => {
+    db = await createTestDatabase();
+    mockGetDatabase.mockResolvedValue(db);
+  });
+
+  afterEach(async () => {
+    await db.close();
+  });
+
+  it("lists, resolves and opens a Presentation, and reports a missing one", async () => {
+    const id = await insertPresentation({
+      title: "Pitch",
+      bookId: null,
+      doc: createPresentationDoc("paper", "16:9", [
+        createSlide("blank", "paper", "16:9", slideNames, {}),
+      ]),
+    });
+    const source = getCanvasReferenceSource("presentation");
+    const navigate = vi.fn();
+    const context = { canvasId: "c", canvasTitle: "C", navigate };
+
+    await expect(source?.list("pit", context)).resolves.toEqual([{ id, title: "Pitch" }]);
+    await expect(source?.resolve([id, "gone"])).resolves.toMatchObject({
+      [id]: { status: "present", title: "Pitch" },
+      gone: { status: "missing" },
+    });
+    await expect(source?.open(id, context)).resolves.toBe("opened");
+    expect(navigate).toHaveBeenCalledWith(`/presentations/${id}`, {
+      state: { returnTo: "/canvas/c", returnLabel: "C" },
+    });
+    await expect(source?.open("gone", context)).resolves.toBe("missing");
   });
 });
