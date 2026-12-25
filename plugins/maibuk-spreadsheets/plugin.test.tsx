@@ -585,15 +585,15 @@ describe("CSV, PNG and inserting", () => {
     await page.unmount();
   });
 
-  it("inserts once when the reopened editor is not ready at first", async () => {
+  it("says the insert failed when no editor takes it", async () => {
     const { host, insert, page, frame, user } = await openEditor();
     insert.mockResolvedValueOnce({ status: "no-target" });
     await submit(user, await openInsert(user));
     await answer(frame, "read-range", { table: { status: "ok", html: "<table></table>" } });
     await waitFor(() =>
-      expect(host.notifications).toContainEqual(expect.objectContaining({ variant: "success" }))
+      expect(host.notifications).toContainEqual({ variant: "error", message: en["insert.failed"] })
     );
-    expect(insert).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenCalledTimes(1);
     await page.unmount();
   });
 
