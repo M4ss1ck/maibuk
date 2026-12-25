@@ -6,6 +6,7 @@ export interface SqlExportTable {
 }
 
 export const CANVASES_SECTION_TITLE = "Canvases";
+export const PRESENTATIONS_SECTION_TITLE = "Presentations";
 
 const PLUGIN_STORAGE_SECTION_TITLE = "Plugin Storage";
 const PLUGIN_DATA_VERSIONS_SECTION_TITLE = "Plugin Data Versions";
@@ -20,6 +21,8 @@ export const SQL_EXPORT_TABLES: SqlExportTable[] = [
   { name: "book_versions", comment: "-- Book Versions" },
   { name: "notes", comment: "-- Notes" },
   { name: "canvases", comment: `-- ${CANVASES_SECTION_TITLE}` },
+  { name: "presentations", comment: `-- ${PRESENTATIONS_SECTION_TITLE}` },
+  { name: "presentation_images", comment: "-- Presentation Images" },
   { name: "sync_tombstones", comment: "-- Sync Tombstones" },
   { name: "cover_templates", comment: "-- Cover Templates" },
   { name: "settings", comment: "-- Settings" },

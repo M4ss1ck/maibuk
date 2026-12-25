@@ -9,6 +9,7 @@ import { getDatabase } from "@/lib/db";
 import { parseSqlLineComments, parseSqlStatements } from "@/lib/db/sql-parser";
 import {
   CANVASES_SECTION_TITLE,
+  PRESENTATIONS_SECTION_TITLE,
   SQL_DUMP_FORMAT,
   sqlDumpFormat,
   PLUGIN_SECTION_TITLES,
@@ -18,6 +19,7 @@ import { useBookStore } from "@/features/books/store";
 import { useChapterStore } from "@/features/chapters/store";
 import { useNoteStore } from "@/features/notes/store";
 import { useCanvasStore } from "@/features/canvas/store";
+import { usePresentationStore } from "@/features/presentations/store";
 import { parseCanvasDoc, serializeCanvasDoc } from "@/features/canvas/serialization";
 import { withVersionWrites } from "@/features/versions/content-store";
 import { generateSqlDump } from "@/features/backup/generate-sql-dump";
@@ -51,6 +53,8 @@ function buildFilename(trigger: BackupEntry["trigger"]): string {
 const PROTECTED_TRIGGERS = new Set<BackupEntry["trigger"]>(["pre-sync", "pre-restore"]);
 const MIN_PROTECTED = 2;
 
+const PRESENTATION_TABLES = ["presentations", "presentation_images"];
+
 const RESTORE_INSERT_TABLES = [
   "books",
   "chapters",
@@ -60,6 +64,7 @@ const RESTORE_INSERT_TABLES = [
   "book_version_assets",
   "notes",
   "canvases",
+  ...PRESENTATION_TABLES,
   "sync_tombstones",
   ...PLUGIN_TABLES,
 ];
@@ -165,6 +170,15 @@ function backupCoversCanvases(sql: string, statements: string[]): boolean {
   return backupCovers(sql, statements, [CANVASES_SECTION_TITLE], CANVAS_INSERT_PATTERN);
 }
 
+const PRESENTATION_INSERT_PATTERN = new RegExp(
+  `^INSERT\\s+(OR\\s+REPLACE\\s+)?INTO\\s+"?(${PRESENTATION_TABLES.join("|")})"?\\s`,
+  "i"
+);
+
+function backupCoversPresentations(sql: string, statements: string[]): boolean {
+  return backupCovers(sql, statements, [PRESENTATIONS_SECTION_TITLE], PRESENTATION_INSERT_PATTERN);
+}
+
 const PLUGIN_INSERT_PATTERN = new RegExp(
   `^INSERT\\s+(OR\\s+REPLACE\\s+)?INTO\\s+"?(${PLUGIN_TABLES.join("|")})"?\\s`,
   "i"
@@ -183,6 +197,7 @@ export const RESTORE_DELETE_TABLES: readonly string[] = [
   "books",
   "notes",
   "canvases",
+  ...PRESENTATION_TABLES,
   ...PLUGIN_TABLES,
   "sync_tombstones",
   "sync_state",
@@ -190,12 +205,14 @@ export const RESTORE_DELETE_TABLES: readonly string[] = [
 
 interface RestoreScope {
   canvases: boolean;
+  presentations: boolean;
   pluginData: boolean;
 }
 
 function restoreDeletes(scope: RestoreScope): string[] {
   const skipped = new Set<string>();
   if (!scope.canvases) skipped.add("canvases");
+  if (!scope.presentations) for (const table of PRESENTATION_TABLES) skipped.add(table);
   if (!scope.pluginData) for (const table of PLUGIN_TABLES) skipped.add(table);
   return RESTORE_DELETE_TABLES.filter((table) => !skipped.has(table)).map(
     (table) => `DELETE FROM ${table}`
@@ -326,6 +343,7 @@ export class BackupService {
 
     const scope: RestoreScope = {
       canvases: backupCoversCanvases(sql, statements),
+      presentations: backupCoversPresentations(sql, statements),
       pluginData: backupCoversPluginData(sql, statements),
     };
     const db = await getDatabase();
@@ -349,6 +367,7 @@ export class BackupService {
       await useBookStore.getState().loadBooks();
       await useNoteStore.getState().loadNotes();
       await useCanvasStore.getState().loadCanvases();
+      await usePresentationStore.getState().loadPresentations();
       const previousBookId = useChapterStore.getState().currentBookId;
       const restoredBooks = useBookStore.getState().books;
       const currentBookStillExists = previousBookId

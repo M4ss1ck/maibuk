@@ -320,6 +320,8 @@ describe("src/lib/db/index.ts", () => {
         "DELETE FROM cover_templates",
         "DELETE FROM notes",
         "DELETE FROM canvases",
+        "DELETE FROM presentation_images",
+        "DELETE FROM presentations",
         "DELETE FROM links",
         "DELETE FROM sync_tombstones",
         "DELETE FROM sync_state",

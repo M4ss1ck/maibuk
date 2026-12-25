@@ -300,6 +300,7 @@ export function bookDependentDeletes(id: string): AtomicStatement[] {
       "book_versions",
       "chapters",
     ].map((table) => ({ sql: `DELETE FROM ${table} WHERE book_id = ?`, params: [id] })),
+    { sql: "UPDATE presentations SET book_id = NULL WHERE book_id = ?", params: [id] },
     deleteSearchItemStatement("book", id),
   ];
 }
