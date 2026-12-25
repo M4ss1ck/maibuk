@@ -5,6 +5,17 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.2] - 2026-12-25
+
+### Added
+- Los menús de las diapositivas ahora permiten reordenar las diapositivas arrastrándolas y cambiar el color o el estilo de la diapositiva que se está presentando
+- El editor de diapositivas recuerda qué paneles tenías abiertos
+- Ahora es más fácil acceder a la Vista del orador durante una presentación
+
+### Fixed
+- Un menú de Diapositiva ahora se abre junto a la diapositiva a la que pertenece
+- En escritorio, pulsar Escape una vez ahora permite salir de una presentación
+
 ## [0.33.0] - 2026-12-25
 
 ### Added
