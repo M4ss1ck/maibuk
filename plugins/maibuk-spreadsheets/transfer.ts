@@ -12,8 +12,6 @@ import {
 import { type SpreadsheetsKey, format, translate } from "./i18n";
 import { RANGE_CHOICE, type SpreadsheetSession } from "./session";
 
-const INSERT_ATTEMPTS = 10;
-const INSERT_RETRY_MS = 200;
 const READ_CHUNK_BYTES = 1024 * 1024;
 const MAX_IMAGE_HTML_CHARS = PLUGIN_MESSAGE_MAX_BYTES - 64 * 1024;
 
@@ -138,15 +136,6 @@ export function createTransfer(
     return html.length > MAX_IMAGE_HTML_CHARS ? "insert.imageTooLarge" : html;
   }
 
-  async function insertWhenReady(html: string) {
-    let outcome = await client.editor.insert({ content: { html } });
-    for (let attempt = 1; outcome.status === "no-target" && attempt < INSERT_ATTEMPTS; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, INSERT_RETRY_MS));
-      outcome = await client.editor.insert({ content: { html } });
-    }
-    return outcome;
-  }
-
   return {
     async importCsv() {
       try {
@@ -201,7 +190,7 @@ export function createTransfer(
         const html = await content(choice);
         if (!html.startsWith("<")) return await fail(html as SpreadsheetsKey);
         await client.navigation.openEntity({ entity: { kind: target.kind, id: target.id } });
-        const outcome = await insertWhenReady(html);
+        const outcome = await client.editor.insert({ content: { html } });
         if (outcome.status !== "applied") return await fail("insert.failed");
         await notify("success", format(t("insert.done"), { target: target.label }));
       } catch {

@@ -82,12 +82,6 @@ A hidden row or column has size 0 in the engine. Inserted tables leave it out so
 
 Governs: `plugins/maibuk-spreadsheets/frame/transfer.ts`
 
-### An insert is retried when there is no target
-
-After navigation to a Chapter or Note resolves, its editor may still be remounting. "no-target" means nothing was applied, so the insert is tried again a bounded number of times.
-
-Governs: `plugins/maibuk-spreadsheets/transfer.ts`
-
 ### The open Spreadsheet's id is kept in Plugin storage
 
 The on-demand Worker stops while the author is elsewhere, so a session held only in memory is lost. The id is stored on open, removed by Back to the list and on delete, and the page reopens it when it mounts without a session. The WASM engine is inlined once: the Frame build drops the glue's unused default URL, which Vite would inline as a second copy.

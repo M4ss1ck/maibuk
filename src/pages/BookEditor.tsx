@@ -473,21 +473,26 @@ export function BookEditor() {
 
   const { guardPdfText, pdfTextWarning } = usePdfTextWarning();
 
+  const [openedBookId, setOpenedBookId] = useState<string | null>(null);
+  const isOpening = openedBookId !== bookId;
+
   useEffect(() => {
     if (bookId) {
       loadBook(bookId);
       loadChapters(bookId);
+      setOpenedBookId(bookId);
     }
   }, [bookId, loadBook, loadChapters]);
 
   useEffect(() => {
+    if (isOpening) return;
     if (chapters.length > 0 && !currentChapter && currentBook && currentBook.id === bookId) {
       const lastEditedChapter = currentBook.lastChapterId
         ? chapters.find((c) => c.id === currentBook.lastChapterId)
         : null;
       setCurrentChapter(lastEditedChapter ?? chapters[chapters.length - 1]);
     }
-  }, [chapters, currentChapter, currentBook, bookId, setCurrentChapter]);
+  }, [isOpening, chapters, currentChapter, currentBook, bookId, setCurrentChapter]);
 
   const [returnTarget, setReturnTarget] = useState<{ to: string; label: string } | null>(null);
   useEffect(() => {
@@ -510,7 +515,8 @@ export function BookEditor() {
       searchHandoff?: SearchHandoff;
       reveal?: PluginRevealRange;
     } | null;
-    if (!state?.openChapterId || chapters.length === 0 || currentBookId !== bookId) return;
+    if (isOpening || !state?.openChapterId || chapters.length === 0 || currentBookId !== bookId)
+      return;
 
     const target = chapters.find((c) => c.id === state.openChapterId);
     if (target) {
@@ -539,7 +545,7 @@ export function BookEditor() {
       }
     }
     navigate(location.pathname, { replace: true, state: null });
-  }, [chapters, currentBookId, bookId, location, navigate, setCurrentChapter]);
+  }, [isOpening, chapters, currentBookId, bookId, location, navigate, setCurrentChapter]);
 
   const handleHandoffApplied = useCallback(() => setFindHandoff(null), []);
   useEffect(() => {
@@ -949,7 +955,10 @@ export function BookEditor() {
 
   const isBookPreparing = isBookLoading || !currentBook || currentBook.id !== bookId;
   const isChapterPreparing =
-    areChaptersLoading || currentBookId !== bookId || (chapters.length > 0 && !currentChapter);
+    isOpening ||
+    areChaptersLoading ||
+    currentBookId !== bookId ||
+    (chapters.length > 0 && !currentChapter);
 
   if (isBookPreparing) {
     return (
@@ -1382,7 +1391,7 @@ export function BookEditor() {
           tabIndex={-1}
           aria-label={t("panes.editorMain")}
         >
-          {currentChapter ? (
+          {currentChapter && !isOpening ? (
             <Editor
               ref={editorHandleRef}
               key={currentChapter.id}
