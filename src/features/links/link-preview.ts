@@ -9,6 +9,7 @@ import type {
   LinkPreviewSnippet,
   ParsedLink,
 } from "@/features/links/types";
+import { parsePresentationDoc } from "@/features/presentations/write";
 import { onChange } from "@/features/sync/change-feed";
 import { getDatabase } from "@/lib/db";
 
@@ -264,6 +265,17 @@ async function readTarget(parsed: ParsedLink): Promise<LinkPreviewData> {
         bookTitle,
         chapterTitle,
         heading: extractHeadingPreview(content, parsed.headingId),
+      };
+    }
+    case "presentation": {
+      const rows = await db.select<Row[]>("SELECT title, doc FROM presentations WHERE id = ?", [
+        parsed.targetId,
+      ]);
+      if (rows.length === 0) return { kind: "missing" };
+      return {
+        kind: "presentation",
+        title: rows[0].title as string,
+        slideCount: parsePresentationDoc(rows[0].doc as string).slides.length,
       };
     }
     case "book": {

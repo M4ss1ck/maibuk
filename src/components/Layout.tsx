@@ -4,7 +4,15 @@ import { Dialog, RouterProvider } from "react-aria-components";
 import { ListBox, ListBoxItem, ListBoxSection } from "react-aria-components/ListBox";
 import { Outlet, useHref, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BarChart3, ChevronRight, Feather, Menu, NotebookPen, Workflow } from "lucide-react";
+import {
+  BarChart3,
+  ChevronRight,
+  Feather,
+  Menu,
+  NotebookPen,
+  Workflow,
+  Presentation as PresentationIcon,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CommandPaletteButton } from "@/components/command-palette/CommandPaletteButton";
 import { ReleaseBadge } from "@/components/releases/ReleaseBadge";
@@ -362,6 +370,12 @@ export function Layout() {
       label: t("common.canvas"),
       icon: <Workflow className="w-5 h-5 shrink-0" />,
       shortcut: "global.gotoCanvas",
+    },
+    {
+      id: "/presentations",
+      label: t("common.presentations"),
+      icon: <PresentationIcon className="w-5 h-5 shrink-0" />,
+      shortcut: "global.gotoPresentations",
     },
     {
       id: "/ephemeral",

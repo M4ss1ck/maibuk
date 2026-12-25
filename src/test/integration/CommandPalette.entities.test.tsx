@@ -157,6 +157,7 @@ describe("Command Palette entities and pages", () => {
       "Go to Book…",
       "Open Note…",
       "Open Canvas…",
+      "Open Presentation…",
     ]);
     const search = paletteSearch(dialog);
     await user.keyboard("Open ");
@@ -293,6 +294,7 @@ describe("Command Palette entities and pages", () => {
       "Go to Book…",
       "Open Note…",
       "Open Canvas…",
+      "Open Presentation…",
     ]);
 
     await user.keyboard("{ArrowDown}");

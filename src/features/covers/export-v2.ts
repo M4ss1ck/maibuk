@@ -1,7 +1,11 @@
-import { dataUrlToBytes, pxToPoints } from "@/features/covers/export";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import { type CoverMeasure, coverSceneSvg, rasterizeCoverSvg } from "@/features/covers/scene/svg";
-import type { CoverSceneV2 } from "@/features/covers/scene/v2";
+import { dataUrlToBytes, pxToPoints } from "@/features/design/units";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import {
+  type DesignMeasure,
+  designSceneSvg,
+  rasterizeDesignSvg,
+} from "@/features/design/scene/svg";
+import type { DesignScene } from "@/features/design/scene/model";
 
 export const MIN_EXPORT_DPI = 72;
 export const MAX_EXPORT_DPI = 1200;
@@ -11,14 +15,17 @@ export const MAX_CANVAS_AREA_PX = 268_435_456;
 
 export type CoverExportFormat = "png" | "jpeg" | "pdf" | "svg";
 
-export function coverExportSize(doc: CoverDoc, dpi: number): { widthPx: number; heightPx: number } {
+export function coverExportSize(
+  doc: DesignDoc,
+  dpi: number
+): { widthPx: number; heightPx: number } {
   return {
     widthPx: Math.round((doc.width * dpi) / doc.dpi),
     heightPx: Math.round((doc.height * dpi) / doc.dpi),
   };
 }
 
-export function maxCoverDpi(doc: CoverDoc): number {
+export function maxCoverDpi(doc: DesignDoc): number {
   const widthIn = doc.width / doc.dpi;
   const heightIn = doc.height / doc.dpi;
   const limit = Math.min(
@@ -29,19 +36,19 @@ export function maxCoverDpi(doc: CoverDoc): number {
   return Math.min(MAX_EXPORT_DPI, Math.max(1, Math.floor(limit)));
 }
 
-export function clampCoverDpi(doc: CoverDoc, dpi: number): number {
+export function clampCoverDpi(doc: DesignDoc, dpi: number): number {
   if (Number.isNaN(dpi)) return MIN_EXPORT_DPI;
   return Math.min(Math.max(Math.round(dpi), MIN_EXPORT_DPI), maxCoverDpi(doc));
 }
 
-export function coverExportSvg(scene: CoverSceneV2, measure: CoverMeasure): string {
-  return coverSceneSvg(scene, measure);
+export function coverExportSvg(scene: DesignScene, measure: DesignMeasure): string {
+  return designSceneSvg(scene, measure);
 }
 
 export async function exportCover(
-  scene: CoverSceneV2,
+  scene: DesignScene,
   opts: { format: CoverExportFormat; dpi: number },
-  measure: CoverMeasure
+  measure: DesignMeasure
 ): Promise<{ bytes: Uint8Array; mimeType: string; ext: string }> {
   const dpi = clampCoverDpi(scene.doc, opts.dpi);
   const size = coverExportSize(scene.doc, dpi);
@@ -56,7 +63,7 @@ export async function exportCover(
       opts.format === "jpeg"
         ? { type: "image/jpeg" as const, quality: 0.92 }
         : { type: "image/png" as const };
-    const dataUrl = await rasterizeCoverSvg(svg, size.widthPx, size.heightPx, options);
+    const dataUrl = await rasterizeDesignSvg(svg, size.widthPx, size.heightPx, options);
     return {
       bytes: dataUrlToBytes(dataUrl),
       mimeType: opts.format === "png" ? "image/png" : "image/jpeg",
@@ -65,7 +72,7 @@ export async function exportCover(
   }
 
   const { PDFDocument } = await import("pdf-lib");
-  const pngDataUrl = await rasterizeCoverSvg(svg, size.widthPx, size.heightPx, {
+  const pngDataUrl = await rasterizeDesignSvg(svg, size.widthPx, size.heightPx, {
     type: "image/png",
   });
   const pngBytes = dataUrlToBytes(pngDataUrl);

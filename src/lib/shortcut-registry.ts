@@ -16,6 +16,9 @@ export const CORE_CONTEXTS = [
   "export",
   "notes",
   "canvas",
+  "presentations",
+  "presentationEditor",
+  "presenting",
   "ephemeral",
   "editor",
   "noteItem",
@@ -128,6 +131,12 @@ export const COMMANDS = {
     labelKey: "shortcuts.gotoCanvas",
     contexts: ["global"],
     defaults: [["g", "c"]],
+    navigates: true,
+  },
+  "global.gotoPresentations": {
+    labelKey: "shortcuts.gotoPresentations",
+    contexts: ["global"],
+    defaults: [["g", "p"]],
     navigates: true,
   },
   "global.gotoEphemeral": {
@@ -432,13 +441,13 @@ export const COMMANDS = {
 
   "common.save": {
     labelKey: "shortcuts.save",
-    contexts: ["bookEditor", "notes", "coverDesigner", "canvas"],
+    contexts: ["bookEditor", "notes", "coverDesigner", "canvas", "presentationEditor"],
     defaults: [["Mod+s"]],
     voice: { phrases: { en: ["save now"], es: ["guardar ahora"] } },
   },
   "common.undo": {
     labelKey: "editor.undo",
-    contexts: ["editor", "coverDesigner", "canvas"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
     source: "editor-keymap",
     defaults: [],
     fixed: [["Mod+z"]],
@@ -447,7 +456,7 @@ export const COMMANDS = {
   },
   "common.redo": {
     labelKey: "editor.redo",
-    contexts: ["editor", "coverDesigner", "canvas"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
     source: "editor-keymap",
     defaults: [["Mod+y"]],
     fixed: [["Mod+Shift+z"]],
@@ -456,19 +465,19 @@ export const COMMANDS = {
   },
   "common.zoomIn": {
     labelKey: "shortcuts.zoomIn",
-    contexts: ["editor", "coverDesigner", "canvas"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
     defaults: [["Mod++"], ["Mod+="]],
     voice: { phrases: { en: ["zoom in"], es: ["acercar vista"] } },
   },
   "common.zoomOut": {
     labelKey: "shortcuts.zoomOut",
-    contexts: ["editor", "coverDesigner", "canvas"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
     defaults: [["Mod+-"]],
     voice: { phrases: { en: ["zoom out"], es: ["alejar vista"] } },
   },
   "common.delete": {
     labelKey: "shortcuts.deleteSelection",
-    contexts: ["coverDesigner", "canvas"],
+    contexts: ["coverDesigner", "canvas", "presentationEditor"],
     defaults: [["Delete"], ["Backspace"]],
   },
   "common.back": {
@@ -1404,6 +1413,107 @@ export const COMMANDS = {
     defaults: [["Alt+ArrowLeft"]],
     navigates: true,
   },
+  "presentations.newPresentation": {
+    labelKey: "presentations.newPresentation",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentationEditor.addSlide": {
+    labelKey: "presentations.editor.addSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+m"]],
+  },
+  "presentationEditor.duplicateSlide": {
+    labelKey: "presentations.editor.duplicateSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+Shift+d"]],
+  },
+  "presentationEditor.deleteSlide": {
+    labelKey: "presentations.editor.deleteSlide",
+    contexts: ["presentationEditor"],
+    defaults: [],
+  },
+  "presentationEditor.moveSlideUp": {
+    labelKey: "presentations.editor.moveSlideUp",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+PageUp"]],
+  },
+  "presentationEditor.moveSlideDown": {
+    labelKey: "presentations.editor.moveSlideDown",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+PageDown"]],
+  },
+  "presentationEditor.previousSlide": {
+    labelKey: "presentations.editor.previousSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["PageUp"]],
+  },
+  "presentationEditor.nextSlide": {
+    labelKey: "presentations.editor.nextSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["PageDown"]],
+  },
+  "presentationEditor.present": {
+    labelKey: "presentations.editor.present",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+Enter"]],
+    voice: { phrases: { en: ["start presenting"], es: ["iniciar presentación"] } },
+  },
+  "presentationEditor.export": {
+    labelKey: "presentations.editor.export",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+Shift+e"]],
+  },
+  "presenting.next": {
+    labelKey: "presentations.presenting.next",
+    contexts: ["presenting"],
+    defaults: [["PageDown"]],
+    fixed: [["ArrowRight"], ["Space"], ["ArrowDown"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.previous": {
+    labelKey: "presentations.presenting.previous",
+    contexts: ["presenting"],
+    defaults: [["PageUp"], ["Backspace"]],
+    fixed: [["ArrowLeft"], ["ArrowUp"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.first": {
+    labelKey: "presentations.presenting.first",
+    contexts: ["presenting"],
+    defaults: [],
+    fixed: [["Home"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.last": {
+    labelKey: "presentations.presenting.last",
+    contexts: ["presenting"],
+    defaults: [],
+    fixed: [["End"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.speakerView": {
+    labelKey: "presentations.presenting.speakerView",
+    contexts: ["presenting"],
+    defaults: [["s"]],
+  },
+  "presenting.notes": {
+    labelKey: "presentations.presenting.notes",
+    contexts: ["presenting"],
+    defaults: [["n"]],
+  },
+  "presenting.fullscreen": {
+    labelKey: "presentations.presenting.fullscreen",
+    contexts: ["presenting"],
+    defaults: [["f"]],
+  },
+  "presenting.exit": {
+    labelKey: "presentations.presenting.exit",
+    contexts: ["presenting"],
+    defaults: [],
+    fixed: [["Escape"]],
+    fixedReasonKey: FIXED_ESCAPE,
+  },
   "canvas.newCanvas": {
     labelKey: "canvas.newCanvas",
     contexts: ["canvas"],
@@ -1441,23 +1551,23 @@ export const COMMANDS = {
   },
   "coverDesigner.duplicate": {
     labelKey: "cover.duplicate",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["Mod+d"]],
     voice: { phrases: { en: ["duplicate object"], es: ["duplicar objeto"] } },
   },
   "coverDesigner.sendBackward": {
     labelKey: "shortcuts.sendBackward",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["["]],
   },
   "coverDesigner.bringForward": {
     labelKey: "shortcuts.bringForward",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["]"]],
   },
   "coverDesigner.clearSelection": {
     labelKey: "shortcuts.clearSelection",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["Escape"]],
     fixedReasonKey: FIXED_ESCAPE,
@@ -1465,56 +1575,56 @@ export const COMMANDS = {
   },
   "coverDesigner.nudgeUp": {
     labelKey: "shortcuts.nudgeUp",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["ArrowUp"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeDown": {
     labelKey: "shortcuts.nudgeDown",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["ArrowDown"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeLeft": {
     labelKey: "shortcuts.nudgeLeft",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["ArrowLeft"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeRight": {
     labelKey: "shortcuts.nudgeRight",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["ArrowRight"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeUpFar": {
     labelKey: "shortcuts.nudgeUpFar",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["Shift+ArrowUp"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeDownFar": {
     labelKey: "shortcuts.nudgeDownFar",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["Shift+ArrowDown"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeLeftFar": {
     labelKey: "shortcuts.nudgeLeftFar",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["Shift+ArrowLeft"]],
     fixedReasonKey: FIXED_NAVIGATION,
   },
   "coverDesigner.nudgeRightFar": {
     labelKey: "shortcuts.nudgeRightFar",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     fixed: [["Shift+ArrowRight"]],
     fixedReasonKey: FIXED_NAVIGATION,
@@ -1522,13 +1632,13 @@ export const COMMANDS = {
 
   "coverDesigner.zoomFit": {
     labelKey: "cover.zoomFit",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["Mod+0"]],
     voice: { phrases: { en: ["fit cover in view"], es: ["ajustar portada a la vista"] } },
   },
   "coverDesigner.panLeft": {
     labelKey: "cover.panLeft",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["Alt+ArrowLeft"]],
     voice: {
       phrases: {
@@ -1539,7 +1649,7 @@ export const COMMANDS = {
   },
   "coverDesigner.panRight": {
     labelKey: "cover.panRight",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["Alt+ArrowRight"]],
     voice: {
       phrases: {
@@ -1550,19 +1660,19 @@ export const COMMANDS = {
   },
   "coverDesigner.panUp": {
     labelKey: "cover.panUp",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["Alt+ArrowUp"]],
     voice: { phrases: { en: ["pan cover up"], es: ["desplazar portada arriba"] } },
   },
   "coverDesigner.panDown": {
     labelKey: "cover.panDown",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["Alt+ArrowDown"]],
     voice: { phrases: { en: ["pan cover down"], es: ["desplazar portada abajo"] } },
   },
   "coverDesigner.turnLeft": {
     labelKey: "cover.turnLeft",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [[","]],
     voice: {
       phrases: {
@@ -1573,7 +1683,7 @@ export const COMMANDS = {
   },
   "coverDesigner.turnRight": {
     labelKey: "cover.turnRight",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["."]],
     voice: {
       phrases: {
@@ -1584,7 +1694,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolSelect": {
     labelKey: "cover.toolSelect",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["v"]],
     voice: {
       phrases: { en: ["cover select tool"], es: ["herramienta de selección de portada"] },
@@ -1592,13 +1702,13 @@ export const COMMANDS = {
   },
   "coverDesigner.toolHand": {
     labelKey: "cover.toolHand",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["h"]],
     voice: { phrases: { en: ["hand tool"], es: ["herramienta de mano"] } },
   },
   "coverDesigner.toolText": {
     labelKey: "cover.toolText",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["t"]],
     voice: {
       phrases: { en: ["cover text tool"], es: ["herramienta de texto de portada"] },
@@ -1606,7 +1716,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolPencil": {
     labelKey: "cover.toolPencil",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["p"]],
     voice: {
       phrases: { en: ["cover pencil tool"], es: ["herramienta de lápiz de portada"] },
@@ -1614,7 +1724,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolPen": {
     labelKey: "cover.toolPen",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["n"]],
     voice: {
       phrases: { en: ["cover pen tool"], es: ["herramienta de pluma de portada"] },
@@ -1622,7 +1732,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolEllipse": {
     labelKey: "cover.toolEllipse",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["o"]],
     voice: {
       phrases: { en: ["cover ellipse tool"], es: ["herramienta de elipse de portada"] },
@@ -1630,7 +1740,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolRectangle": {
     labelKey: "cover.toolRectangle",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["r"]],
     voice: {
       phrases: { en: ["cover rectangle tool"], es: ["herramienta de rectángulo de portada"] },
@@ -1638,7 +1748,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolPolygon": {
     labelKey: "cover.toolPolygon",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["s"]],
     voice: {
       phrases: { en: ["cover polygon tool"], es: ["herramienta de polígono de portada"] },
@@ -1646,7 +1756,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolEraser": {
     labelKey: "cover.toolEraser",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["e"]],
     voice: {
       phrases: { en: ["cover eraser tool"], es: ["herramienta de borrador de portada"] },
@@ -1654,7 +1764,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolBucket": {
     labelKey: "cover.toolBucket",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["b"]],
     voice: {
       phrases: { en: ["cover bucket tool"], es: ["herramienta de cubo de portada"] },
@@ -1662,7 +1772,7 @@ export const COMMANDS = {
   },
   "coverDesigner.toolInsert": {
     labelKey: "cover.toolInsert",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [["i"]],
     voice: {
       phrases: { en: ["cover insert tool"], es: ["herramienta de insertar de portada"] },
@@ -1671,34 +1781,34 @@ export const COMMANDS = {
 
   "coverDesigner.alignLeft": {
     labelKey: "cover.align.left",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     voice: { phrases: { en: ["align object left"], es: ["alinear objeto a la izquierda"] } },
   },
   "coverDesigner.alignHCenter": {
     labelKey: "cover.align.hcenter",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
   },
   "coverDesigner.alignRight": {
     labelKey: "cover.align.right",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
     voice: { phrases: { en: ["align object right"], es: ["alinear objeto a la derecha"] } },
   },
   "coverDesigner.alignTop": {
     labelKey: "cover.align.top",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
   },
   "coverDesigner.alignVCenter": {
     labelKey: "cover.align.vcenter",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
   },
   "coverDesigner.alignBottom": {
     labelKey: "cover.align.bottom",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
     defaults: [],
   },
   "coverDesigner.export": {
@@ -2206,6 +2316,9 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "commandPalette",
   ],
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
+  "/presentations": ["presentations", "commandPalette"],
+  "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
+  "/presentations/:presentationId/present": ["presenting", "commandPalette"],
 };
 
 export const SHORTCUT_SECTIONS = [
@@ -2220,7 +2333,12 @@ export const SHORTCUT_SECTIONS = [
   {
     id: "coverDesigner",
     labelKey: "shortcuts.sections.coverDesigner",
-    contexts: ["coverDesigner"],
+    contexts: ["coverDesigner", "presentationEditor"],
+  },
+  {
+    id: "presentations",
+    labelKey: "shortcuts.sections.presentations",
+    contexts: ["presentations", "presentationEditor", "presenting"],
   },
   { id: "export", labelKey: "shortcuts.sections.export", contexts: ["export"] },
   { id: "notes", labelKey: "shortcuts.sections.notes", contexts: ["notes", "noteItem"] },
@@ -2252,12 +2370,14 @@ export function commandSection(id: CommandId): ShortcutSectionId {
   if (isPluginCommandId(id)) return "plugins";
   if (id.startsWith("focus.")) return "focus";
   const contexts: readonly ShortcutContext[] = COMMANDS[id].contexts;
-  if (contexts.length > 1) return "common";
   const section = SHORTCUT_SECTIONS.find((candidate) =>
-    (candidate.contexts as readonly ShortcutContext[]).includes(contexts[0])
+    contexts.every((context) =>
+      (candidate.contexts as readonly ShortcutContext[]).includes(context)
+    )
   );
-  if (!section) throw new Error(`No shortcut section shows context ${contexts[0]}`);
-  return section.id;
+  if (section) return section.id;
+  if (contexts.length > 1) return "common";
+  throw new Error(`No shortcut section shows context ${contexts[0]}`);
 }
 
 export const COMMAND_RENAMES: Readonly<Record<string, CommandId>> = {

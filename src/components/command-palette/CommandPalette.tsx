@@ -26,7 +26,15 @@ import {
   ToggleButton,
   Virtualizer,
 } from "react-aria-components";
-import { NotebookPen, Workflow, X, CaseSensitive, Regex, WholeWord } from "lucide-react";
+import {
+  NotebookPen,
+  Workflow,
+  X,
+  CaseSensitive,
+  Regex,
+  WholeWord,
+  Presentation,
+} from "lucide-react";
 import { ChapterIcon, ProjectsIcon, SettingsIcon } from "@/components/icons";
 import { Modal } from "@/components/ui/Modal";
 import { KeyboardShortcut } from "@/components/ui/KeyboardShortcut";
@@ -195,6 +203,7 @@ function OpenCommandPalette() {
             chapters: entities.chapters,
             notes: entities.notes,
             canvases: entities.canvases,
+            presentations: entities.presentations,
             t: translate,
           })
         : [],
@@ -538,6 +547,10 @@ function OpenCommandPalette() {
           else navigate(`/notes/${item.id}`);
           return;
         }
+        if (item.kind === "presentation") {
+          navigate(`/presentations/${item.id}`);
+          return;
+        }
         if (item.kind === "canvas") {
           if (handoff && item.cardId) {
             navigate(`/canvas/${item.id}`, { state: { focusCardId: item.cardId } });
@@ -757,6 +770,7 @@ const KIND_ICONS: Partial<Record<PaletteItemKind, ComponentType<{ className?: st
   chapter: ChapterIcon,
   note: NotebookPen,
   canvas: Workflow,
+  presentation: Presentation,
   settingsRow: SettingsIcon,
 };
 

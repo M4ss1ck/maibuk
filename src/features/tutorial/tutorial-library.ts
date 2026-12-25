@@ -1,4 +1,5 @@
 import { initializeSchema } from "@/lib/db";
+import { usePresentationStore } from "@/features/presentations/store";
 import { metricsService } from "@/lib/metrics/MetricsService";
 import { countWords } from "@/features/metrics/word-count";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
@@ -57,6 +58,13 @@ export const LIBRARY_VIEWS: readonly { name: string; reload: () => Promise<void>
       useCanvasStore.getState().closeCanvas();
       useCanvasStore.setState({ canvases: [], galleryLoaded: false, galleryError: null });
       await useCanvasStore.getState().refreshCanvases();
+    },
+  },
+  {
+    name: "presentations",
+    reload: async () => {
+      usePresentationStore.setState({ presentations: [], error: null });
+      await usePresentationStore.getState().loadPresentations();
     },
   },
   {

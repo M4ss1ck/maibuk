@@ -13,14 +13,14 @@ import {
   shapeOutline,
   transformBox,
   type TransformBox,
-} from "@/features/covers/editor/geometry";
+} from "@/features/design/editor/geometry";
 import {
   DEFAULT_POLYGON_SIDES,
   MIN_SHAPE_SIZE_MM,
   type MapLineElement,
   type MapPoint,
   type MapShape,
-} from "@/features/covers/editor/map-types";
+} from "@/features/design/editor/map-types";
 
 function distance(a: MapPoint, b: MapPoint): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);

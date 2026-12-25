@@ -175,6 +175,7 @@ describe("entering the Tutorial Library", () => {
       "chapters",
       "notes",
       "canvases",
+      "presentations",
       "versions",
       "linkPreviews",
     ]);

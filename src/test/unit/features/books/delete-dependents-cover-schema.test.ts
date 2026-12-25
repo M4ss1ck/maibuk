@@ -8,6 +8,7 @@ const BOOK_ID_TABLES_THAT_SURVIVE: Record<string, string> = {
   books: "the Book itself: it has no book_id, and its own row goes last",
   version_tombstones: "pending remote Version deletes must survive the Book",
   notes: "a Note outlives its Book",
+  presentations: "a Presentation outlives its Book: the delete detaches it",
   links: "deleted through its source_id subquery (its column is source_book_id, not book_id)",
 };
 

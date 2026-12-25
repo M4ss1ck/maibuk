@@ -1,9 +1,9 @@
 import { isStoredV2, loadSceneV2 } from "@/features/covers/scene/migrate-v2";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import { type CoverMeasure, coverLabelLayout } from "@/features/covers/scene/svg";
-import type { CoverLabel, CoverSceneV2 } from "@/features/covers/scene/v2";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import { type DesignMeasure, designLabelLayout } from "@/features/design/scene/svg";
+import type { DesignLabel, DesignScene } from "@/features/design/scene/model";
 
-function fittedLabel(label: CoverLabel, measure: CoverMeasure): CoverLabel | null {
+function fittedLabel(label: DesignLabel, measure: DesignMeasure): DesignLabel | null {
   if (
     label.sizing !== "fixed" ||
     label.rotation !== 0 ||
@@ -12,9 +12,9 @@ function fittedLabel(label: CoverLabel, measure: CoverMeasure): CoverLabel | nul
   ) {
     return null;
   }
-  const fixed = coverLabelLayout(label, measure(label));
+  const fixed = designLabelLayout(label, measure(label));
   const autoLabel = { ...label, sizing: "auto" as const };
-  const auto = coverLabelLayout(autoLabel, measure(autoLabel));
+  const auto = designLabelLayout(autoLabel, measure(autoLabel));
   if (
     fixed.lines.length !== auto.lines.length ||
     fixed.lines.some((line, index) => line !== auto.lines[index])
@@ -31,7 +31,7 @@ function fittedLabel(label: CoverLabel, measure: CoverMeasure): CoverLabel | nul
   return { ...label, sizing: "auto", width, height: auto.height, x };
 }
 
-export function fitLabelsToText(scene: CoverSceneV2, measure: CoverMeasure): CoverSceneV2 {
+export function fitLabelsToText(scene: DesignScene, measure: DesignMeasure): DesignScene {
   let changed = false;
   const layers = scene.layers.map((layer) => {
     if (layer.kind !== "label") return layer;
@@ -45,9 +45,9 @@ export function fitLabelsToText(scene: CoverSceneV2, measure: CoverMeasure): Cov
 
 export function openCoverScene(
   raw: string | null | undefined,
-  fallbackDoc: CoverDoc,
-  measure: CoverMeasure
-): CoverSceneV2 {
+  fallbackDoc: DesignDoc,
+  measure: DesignMeasure
+): DesignScene {
   const scene = loadSceneV2(raw, fallbackDoc);
   return isStoredV2(raw) ? scene : fitLabelsToText(scene, measure);
 }

@@ -109,6 +109,14 @@ export function GlobalShortcuts() {
       },
     },
     {
+      id: "global.gotoPresentations",
+      onTrigger: () => {
+        if (location.pathname !== "/presentations") {
+          navigate("/presentations");
+        }
+      },
+    },
+    {
       id: "global.gotoEphemeral",
       onTrigger: () => {
         if (location.pathname !== "/ephemeral") {

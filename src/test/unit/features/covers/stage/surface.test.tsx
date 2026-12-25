@@ -3,17 +3,17 @@ import {
   type TransformGesture as GeometryGesture,
   transformBox as geometryTransformBox,
   type TransformBox,
-} from "@/features/covers/editor/geometry";
+} from "@/features/design/editor/geometry";
 import type {
   ElementTransformBox,
   FrameToControllerMessage,
   StagePort,
-} from "@/features/covers/stage/frame-protocol";
+} from "@/features/design/stage/frame-protocol";
 import {
   createStageSurface,
   STAGE_CSS,
   type TransformGesture,
-} from "@/features/covers/stage/surface";
+} from "@/features/design/stage/surface";
 
 class FakePort implements StagePort {
   onmessage: ((event: { data: unknown }) => void) | null = null;

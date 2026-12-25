@@ -1,6 +1,7 @@
 export interface WikilinkData {
   notes: { id: string; title: string }[];
   books: { id: string; title: string }[];
+  presentations?: { id: string; title: string }[];
   chapters: { id: string; bookId: string; title: string }[];
   headings: { chapterId: string; id: string; text: string }[];
 }
@@ -8,6 +9,7 @@ export interface WikilinkData {
 export type WikilinkCandidate =
   | { kind: "note"; id: string; label: string }
   | { kind: "book"; id: string; label: string }
+  | { kind: "presentation"; id: string; label: string }
   | { kind: "chapter"; id: string; label: string }
   | { kind: "heading"; chapterId: string; id: string; label: string }
   | { kind: "createNote"; label: string };
@@ -24,6 +26,9 @@ export function buildWikilinkCandidates(query: string, data: WikilinkData): Wiki
   }
   for (const b of data.books.filter((b) => match(b.title)).slice(0, MAX_PER_KIND)) {
     out.push({ kind: "book", id: b.id, label: b.title });
+  }
+  for (const p of (data.presentations ?? []).filter((p) => match(p.title)).slice(0, MAX_PER_KIND)) {
+    out.push({ kind: "presentation", id: p.id, label: p.title });
   }
   for (const c of data.chapters.filter((c) => match(c.title)).slice(0, MAX_PER_KIND)) {
     out.push({ kind: "chapter", id: c.id, label: c.title });

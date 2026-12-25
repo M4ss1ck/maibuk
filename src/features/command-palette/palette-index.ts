@@ -3,8 +3,8 @@ import type { Prepared, Result as FuzzysortResult } from "fuzzysort";
 import type { KeyTranslate } from "@/lib/locale-keys";
 
 export type PaletteItemKind =
-  "command" | "page" | "book" | "chapter" | "note" | "canvas" | "settingsRow";
-export type PalettePage = "root" | "chapters" | "books" | "notes" | "canvases";
+  "command" | "page" | "book" | "chapter" | "note" | "canvas" | "presentation" | "settingsRow";
+export type PalettePage = "root" | "chapters" | "books" | "notes" | "canvases" | "presentations";
 export type PaletteMode = "commands" | "library";
 export type PaletteSectionId =
   | "recent"
@@ -15,6 +15,7 @@ export type PaletteSectionId =
   | "notes"
   | "books"
   | "canvases"
+  | "presentations"
   | "settings"
   | "text";
 
@@ -27,6 +28,7 @@ export const PALETTE_SECTION_ORDER: readonly PaletteSectionId[] = [
   "notes",
   "books",
   "canvases",
+  "presentations",
   "settings",
   "text",
 ];
@@ -49,7 +51,7 @@ export function paletteQueryText(input: string): string {
 
 const MODE_KINDS: Readonly<Record<PaletteMode, ReadonlySet<PaletteItemKind>>> = {
   commands: new Set<PaletteItemKind>(["command", "settingsRow"]),
-  library: new Set<PaletteItemKind>(["page", "book", "chapter", "note", "canvas"]),
+  library: new Set<PaletteItemKind>(["page", "book", "chapter", "note", "canvas", "presentation"]),
 };
 
 function modeKeeps(item: PaletteItem, mode: PaletteMode): boolean {
@@ -60,6 +62,7 @@ export const PALETTE_SUGGESTED_COMMAND_KEYS: readonly string[] = [
   "command:bookList.newBook",
   "command:notes.newNote",
   "command:canvas.newCanvas",
+  "command:presentations.newPresentation",
   "command:global.syncNow",
   "command:global.toggleTheme",
   "command:global.gotoSettings",
@@ -73,6 +76,7 @@ export const PALETTE_SUGGESTED_PAGE_KEYS: readonly string[] = [
   "page:books",
   "page:notes",
   "page:canvases",
+  "page:presentations",
 ];
 
 export type PaletteTranslate = KeyTranslate;
@@ -152,6 +156,8 @@ function sectionOf(item: PaletteItem): PaletteSectionId {
       return "books";
     case "canvas":
       return "canvases";
+    case "presentation":
+      return "presentations";
     case "settingsRow":
       return "settings";
   }
@@ -167,6 +173,8 @@ function pageKeeps(item: PaletteItem, query: PaletteQuery): boolean {
       return item.kind === "note";
     case "canvases":
       return item.kind === "canvas";
+    case "presentations":
+      return item.kind === "presentation";
     case "chapters":
       return (
         item.kind === "chapter" && (query.openBookId == null || item.bookId === query.openBookId)

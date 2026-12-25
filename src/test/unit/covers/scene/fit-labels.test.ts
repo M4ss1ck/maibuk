@@ -3,16 +3,16 @@ import { createDefaultScene, createTextLayer } from "@/features/covers/scene/def
 import { fitLabelsToText, openCoverScene } from "@/features/covers/scene/fit-labels";
 import { isStoredV2, sceneToV2 } from "@/features/covers/scene/migrate-v2";
 import {
-  type CoverMeasure,
-  coverLayerSvg,
+  type DesignMeasure,
+  designLayerSvg,
   FABRIC_LINE_HEIGHT_FACTOR,
-} from "@/features/covers/scene/svg";
-import type { CoverLabel, CoverLayer, CoverSceneV2 } from "@/features/covers/scene/v2";
+} from "@/features/design/scene/svg";
+import type { DesignLabel, DesignLayer, DesignScene } from "@/features/design/scene/model";
 
-const measure: CoverMeasure = () => (line) => line.length * 10;
+const measure: DesignMeasure = () => (line) => line.length * 10;
 const fallbackDoc = createDefaultScene("6x9").doc;
 
-function label(overrides: Partial<CoverLabel> = {}): CoverLabel {
+function label(overrides: Partial<DesignLabel> = {}): DesignLabel {
   return {
     id: "label-1",
     name: "Label",
@@ -40,7 +40,7 @@ function label(overrides: Partial<CoverLabel> = {}): CoverLabel {
   };
 }
 
-function sceneWith(layers: CoverLayer[]): CoverSceneV2 {
+function sceneWith(layers: DesignLayer[]): DesignScene {
   return {
     schemaVersion: 2,
     doc: { ...fallbackDoc },
@@ -50,15 +50,15 @@ function sceneWith(layers: CoverLayer[]): CoverSceneV2 {
   };
 }
 
-function drawnXs(layer: CoverLayer): string[] {
-  const svg = coverLayerSvg(layer, measure);
+function drawnXs(layer: DesignLayer): string[] {
+  const svg = designLayerSvg(layer, measure);
   return [...svg.matchAll(/<(?:text|tspan)\b[^>]*\bx="([^"]*)"/g)].map((match) => match[1]);
 }
 
 describe("fitLabelsToText()", () => {
   it("fits a centred Label without moving its drawn text", () => {
     const original = label();
-    const untouched: CoverLayer = {
+    const untouched: DesignLayer = {
       id: "shape-1",
       name: "Shape",
       opacity: 1,
@@ -123,7 +123,7 @@ describe("fitLabelsToText()", () => {
     });
 
     const after = fitLabelsToText(sceneWith([original]), measure).layers[0];
-    const { x, y, width, height, sizing } = after as CoverLabel;
+    const { x, y, width, height, sizing } = after as DesignLabel;
 
     expect({ sizing, x, y, width }).toEqual({
       sizing: "auto",

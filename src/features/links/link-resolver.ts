@@ -4,6 +4,7 @@ import { parseLinkUri } from "@/features/links/link-uri";
 export interface ResolverData {
   notes: { id: string; title: string }[];
   books: { id: string; title: string }[];
+  presentations?: { id: string; title: string }[];
   chapters: { id: string; bookId: string; title: string }[];
   headings: { id: string; chapterId: string; text: string }[];
   noteHeadings?: { id: string; noteId: string; text: string }[];
@@ -36,6 +37,10 @@ function resolveById(
     case "book": {
       const book = data.books.find((b) => b.id === id);
       return book ? { type, id, title: book.title, exists: true } : null;
+    }
+    case "presentation": {
+      const presentation = data.presentations?.find((p) => p.id === id);
+      return presentation ? { type, id, title: presentation.title, exists: true } : null;
     }
     case "chapter": {
       const ch = data.chapters.find((c) => c.id === id);

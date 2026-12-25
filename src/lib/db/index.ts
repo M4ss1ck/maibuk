@@ -317,6 +317,27 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
   `);
 
   await db.execute(`
+    CREATE TABLE IF NOT EXISTS presentations (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      book_id TEXT,
+      doc TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS presentation_images (
+      presentation_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data TEXT NOT NULL,
+      PRIMARY KEY (presentation_id, id)
+    )
+  `);
+
+  await db.execute(`
     CREATE TABLE IF NOT EXISTS links (
       id TEXT PRIMARY KEY,
       source_type TEXT NOT NULL,
@@ -504,6 +525,8 @@ export const RESET_LIBRARY_TABLES = [
   "cover_templates",
   "notes",
   "canvases",
+  "presentation_images",
+  "presentations",
   "links",
   "sync_tombstones",
   "sync_state",

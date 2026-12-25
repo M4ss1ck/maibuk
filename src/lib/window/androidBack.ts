@@ -17,7 +17,9 @@ export function parentRouteOf(path: string): string | null {
   const cover = path.match(/^(\/book\/[^/]+)\/cover$/);
   if (cover) return cover[1];
   if (/^\/book\/[^/]+$/.test(path)) return "/";
-  const child = path.match(/^(\/(?:notes|canvas))\/[^/]+$/);
+  const presenting = path.match(/^(\/presentations\/[^/]+)\/present$/);
+  if (presenting) return presenting[1];
+  const child = path.match(/^(\/(?:notes|canvas|presentations))\/[^/]+$/);
   if (child) return child[1];
   return null;
 }

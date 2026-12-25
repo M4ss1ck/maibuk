@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPoint, closesAt, finish, type PenDraft } from "@/features/covers/editor/pen";
+import { addPoint, closesAt, finish, type PenDraft } from "@/features/design/editor/pen";
 
 const draft = (...entries: readonly [number, number][]): PenDraft => {
   const [first, ...rest] = entries;

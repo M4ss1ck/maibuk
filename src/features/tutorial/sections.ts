@@ -303,6 +303,14 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
     "appears only while text is selected, and a Tutorial run keeps the app inert, so no step can select text to show it",
   Watermark:
     "decorative: painted behind a Canvas and never an outcome the author acts on, so no step can point at it",
+  Presentation: "Presentations have no Tutorial Section in v1",
+  Slide: "Presentations have no Tutorial Section in v1",
+  "Slide Layout": "Presentations have no Tutorial Section in v1",
+  "Presentation Template": "Presentations have no Tutorial Section in v1",
+  "Presentation Theme": "Presentations have no Tutorial Section in v1",
+  "Speaker Notes": "Presentations have no Tutorial Section in v1",
+  Build: "Presentations have no Tutorial Section in v1",
+  "Speaker View": "Presentations have no Tutorial Section in v1",
 };
 
 export const TUTORIAL_SETTINGS_ROW_STEP = "settings.tutorial";

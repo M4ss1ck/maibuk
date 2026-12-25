@@ -104,6 +104,7 @@ describe("findConflicts", () => {
       "global.gotoProjects",
       "global.gotoNotes",
       "global.gotoCanvas",
+      "global.gotoPresentations",
       "global.gotoEphemeral",
       "global.gotoMetrics",
       "global.gotoSettings",

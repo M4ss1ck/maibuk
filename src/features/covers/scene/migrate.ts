@@ -1,17 +1,12 @@
-import {
-  COVER_SCHEMA_VERSION,
-  type Background,
-  type CoverDoc,
-  type CoverScene,
-  type Layer,
-} from "@/features/covers/scene/schema";
+import { type Background, type DesignDoc } from "@/features/design/scene/paint-types";
+import { COVER_SCHEMA_VERSION, type CoverScene, type Layer } from "@/features/covers/scene/schema";
 import { DEFAULT_BACKGROUND_COLOR } from "@/features/covers/scene/defaults";
 
 function genId(): string {
   return crypto.randomUUID();
 }
 
-function freshScene(doc: CoverDoc): CoverScene {
+function freshScene(doc: DesignDoc): CoverScene {
   return {
     schemaVersion: COVER_SCHEMA_VERSION,
     doc,
@@ -114,7 +109,7 @@ function toLayer(o: LegacyObject): Layer | null {
   return null;
 }
 
-function migrateLegacy(parsed: Record<string, unknown>, doc: CoverDoc): CoverScene {
+function migrateLegacy(parsed: Record<string, unknown>, doc: DesignDoc): CoverScene {
   const bgColor =
     typeof parsed.background === "string" ? parsed.background : DEFAULT_BACKGROUND_COLOR;
   const background: Background = { type: "solid", color: bgColor };
@@ -128,7 +123,7 @@ function migrateLegacy(parsed: Record<string, unknown>, doc: CoverDoc): CoverSce
   };
 }
 
-export function loadScene(raw: string | null | undefined, fallbackDoc: CoverDoc): CoverScene {
+export function loadScene(raw: string | null | undefined, fallbackDoc: DesignDoc): CoverScene {
   if (!raw) return freshScene(fallbackDoc);
 
   let parsed: unknown;

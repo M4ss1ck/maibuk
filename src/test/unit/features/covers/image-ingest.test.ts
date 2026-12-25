@@ -2,14 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_IMAGE_JPEG_QUALITY } from "@/features/canvas/imageEncoding";
 import {
   addToImagePool,
-  coverImageCap,
-  ingestCoverImage,
+  designImageCap,
+  ingestDesignImage,
   pruneImages,
-} from "@/features/covers/image-ingest";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import type { CoverPicture, CoverSceneV2 } from "@/features/covers/scene/v2";
+} from "@/features/design/image-ingest";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import type { DesignPicture, DesignScene } from "@/features/design/scene/model";
 
-const DOC: CoverDoc = { width: 1800, height: 2700, dpi: 300, bleed: 0, safeMargin: 24 };
+const DOC: DesignDoc = { width: 1800, height: 2700, dpi: 300, bleed: 0, safeMargin: 24 };
 const PASSTHROUGH_SRC = "data:image/jpeg;base64,SGk=";
 
 type CanvasStub = {
@@ -85,18 +85,18 @@ afterEach(() => {
   URL.revokeObjectURL = revokeObjectURL;
 });
 
-describe("coverImageCap", () => {
+describe("designImageCap", () => {
   it("uses the Cover's long edge in px", () => {
-    expect(coverImageCap(DOC)).toBe(2700);
-    expect(coverImageCap({ ...DOC, width: 2700, height: 1800 })).toBe(2700);
+    expect(designImageCap(DOC)).toBe(2700);
+    expect(designImageCap({ ...DOC, width: 2700, height: 1800 })).toBe(2700);
   });
 });
 
-describe("ingestCoverImage", () => {
+describe("ingestDesignImage", () => {
   it("passes a Cover Picture at the cap through untouched", async () => {
     const source = new Blob(["jpeg"], { type: "image/jpeg" });
 
-    const result = await ingestCoverImage(source, DOC);
+    const result = await ingestDesignImage(source, DOC);
 
     expect(result).toEqual({ src: PASSTHROUGH_SRC, width: 1800, height: 2700 });
     expect(canvas).toBeUndefined();
@@ -106,7 +106,7 @@ describe("ingestCoverImage", () => {
     natural = { width: 4000, height: 6000 };
     const source = new Blob(["jpeg"], { type: "image/jpeg" });
 
-    const result = await ingestCoverImage(source, DOC);
+    const result = await ingestDesignImage(source, DOC);
 
     expect(canvas).toMatchObject({ width: 1800, height: 2700 });
     expect(rasterArgs).toEqual({ mimeType: "image/jpeg", quality: CANVAS_IMAGE_JPEG_QUALITY });
@@ -117,7 +117,7 @@ describe("ingestCoverImage", () => {
 });
 
 describe("pruneImages", () => {
-  function picture(image: string): CoverPicture {
+  function picture(image: string): DesignPicture {
     return {
       id: `picture-${image}`,
       name: "Picture",
@@ -136,9 +136,9 @@ describe("pruneImages", () => {
 
   function sceneOf(
     images: Record<string, string>,
-    layers: CoverPicture[],
-    background: CoverSceneV2["background"] = { type: "solid", color: "#1a1a2e" }
-  ): CoverSceneV2 {
+    layers: DesignPicture[],
+    background: DesignScene["background"] = { type: "solid", color: "#1a1a2e" }
+  ): DesignScene {
     return { schemaVersion: 2, doc: DOC, images, background, layers };
   }
 

@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CoverExportDialog } from "@/components/cover-designer/CoverExportDialog";
 import { maxCoverDpi } from "@/features/covers/export-v2";
-import type { CoverDoc } from "@/features/covers/scene/schema";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -16,7 +16,7 @@ vi.mock("react-i18next", () => ({
 
 type DialogProps = ComponentProps<typeof CoverExportDialog>;
 
-const DOC: CoverDoc = { width: 1800, height: 2700, dpi: 300, bleed: 0, safeMargin: 40 };
+const DOC: DesignDoc = { width: 1800, height: 2700, dpi: 300, bleed: 0, safeMargin: 40 };
 
 function mount(overrides: Partial<DialogProps> = {}) {
   const onClose = vi.fn();

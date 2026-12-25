@@ -115,6 +115,7 @@ describe("the merged Canvas Reference registry", () => {
       "book",
       "chapter",
       "canvas",
+      "presentation",
       "plugin.acme.one",
       "plugin.zeta.two",
     ]);
@@ -158,6 +159,7 @@ describe("the merged Canvas Reference registry", () => {
       "book",
       "chapter",
       "canvas",
+      "presentation",
     ]);
   });
 });

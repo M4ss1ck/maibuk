@@ -13,6 +13,7 @@ const t = (key: string) => {
     "commandPalette.pages.books": "Go to Book…",
     "commandPalette.pages.notes": "Open Note…",
     "commandPalette.pages.canvases": "Open Canvas…",
+    "commandPalette.pages.presentations": "Open Presentation…",
   };
   if (key in labels) return labels[key];
   return key;
@@ -47,6 +48,7 @@ describe("buildEntityItems()", () => {
       chapters: [chapter("c1", "b1", "Arrival")],
       notes: [buildNote("n1", "Idea", null)],
       canvases: [buildCanvas("v1", "Map")],
+      presentations: [{ id: "p1", title: "Talk" }],
       t,
     });
 
@@ -55,8 +57,9 @@ describe("buildEntityItems()", () => {
       "chapter:c1",
       "note:n1",
       "canvas:v1",
+      "presentation:p1",
     ]);
-    expect(items.map((item) => item.label)).toEqual(["The Sea", "Arrival", "Idea", "Map"]);
+    expect(items.map((item) => item.label)).toEqual(["The Sea", "Arrival", "Idea", "Map", "Talk"]);
     for (const item of items) {
       expect(item.state).toBe("runnable");
       expect(item.terms).toEqual([]);
@@ -69,6 +72,7 @@ describe("buildEntityItems()", () => {
       chapters: [chapter("c1", "b2", "Climb")],
       notes: [],
       canvases: [],
+      presentations: [],
       t,
     });
 
@@ -83,6 +87,7 @@ describe("buildEntityItems()", () => {
       chapters: [],
       notes: [buildNote("n1", "In the Book", "b1"), buildNote("n2", "Loose", null)],
       canvases: [],
+      presentations: [],
       t,
     });
 
@@ -96,6 +101,7 @@ describe("buildEntityItems()", () => {
       chapters: [chapter("c1", "missing", "Climb")],
       notes: [],
       canvases: [],
+      presentations: [],
       t,
     });
 
@@ -109,6 +115,7 @@ describe("buildEntityItems()", () => {
       chapters: [],
       notes: [buildNote("n1", "  ", null)],
       canvases: [buildCanvas("v1", "")],
+      presentations: [],
       t,
     });
 
@@ -122,7 +129,7 @@ describe("buildPageItems()", () => {
   it("offers the four nested pages, Chapters first", () => {
     const pages = buildPageItems({ t }).map((item) => item.targetPage);
 
-    expect(pages).toEqual(["chapters", "books", "notes", "canvases"]);
+    expect(pages).toEqual(["chapters", "books", "notes", "canvases", "presentations"]);
   });
 
   it("labels each page and carries its target", () => {
@@ -133,12 +140,14 @@ describe("buildPageItems()", () => {
       "page:books",
       "page:notes",
       "page:canvases",
+      "page:presentations",
     ]);
     expect(items.map((item) => item.label)).toEqual([
       "Open Chapter…",
       "Go to Book…",
       "Open Note…",
       "Open Canvas…",
+      "Open Presentation…",
     ]);
     expect(items.every((item) => item.kind === "page")).toBe(true);
     expect(items.every((item) => item.state === "runnable")).toBe(true);

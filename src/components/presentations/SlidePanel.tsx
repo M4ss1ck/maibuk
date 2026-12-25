@@ -1,0 +1,185 @@
+import { COMPACT_SCREEN } from "@/features/design/units";
+import { useState } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
+import { liveBuilds } from "@/features/presentations/builds";
+import {
+  TRANSITIONS,
+  type Build,
+  type BuildEffect,
+  type Slide,
+  type Transition,
+} from "@/features/presentations/types";
+
+export interface SlidePanelProps {
+  slide: Slide;
+  onNotes: (notes: string) => void;
+  onTransition: (transition: Transition) => void;
+  onBuilds: (builds: Build[]) => void;
+}
+
+const TAB_CLASS =
+  "cursor-pointer rounded-lg px-3 py-1.5 text-sm outline-none data-focus-visible:ring-2 data-focus-visible:ring-primary data-selected:bg-muted data-selected:font-medium";
+
+export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePanelProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(() => !window.matchMedia?.(COMPACT_SCREEN).matches);
+  const builds = liveBuilds(slide);
+  const layerOf = (id: string) => slide.scene.layers.find((layer) => layer.id === id);
+  const layerName = (id: string) => {
+    const layer = layerOf(id);
+    if (!layer) return id;
+    return layer.kind === "label" && layer.text.trim() !== ""
+      ? layer.text.split("\n")[0]
+      : layer.name;
+  };
+  const unused = slide.scene.layers.filter(
+    (layer) => !layer.hidden && !builds.some((build) => build.layerId === layer.id)
+  );
+
+  const patch = (index: number, change: Partial<Build>) =>
+    onBuilds(builds.map((build, at) => (at === index ? { ...build, ...change } : build)));
+  const move = (index: number, delta: number) => {
+    const next = builds.slice();
+    const [moved] = next.splice(index, 1);
+    next.splice(index + delta, 0, moved);
+    onBuilds(next);
+  };
+
+  const effects: { value: BuildEffect; label: string }[] = [
+    { value: "appear", label: t("presentations.effects.appear") },
+    { value: "fade", label: t("presentations.effects.fade") },
+  ];
+
+  return (
+    <section
+      aria-label={t("presentations.editor.slidePanel")}
+      className="shrink-0 border-t border-border bg-card"
+    >
+      <Tabs className="flex flex-col">
+        <div className="flex items-center justify-between px-2 py-1">
+          <TabList aria-label={t("presentations.editor.slidePanel")} className="flex gap-1">
+            <Tab id="notes" className={TAB_CLASS}>
+              {t("presentations.editor.notes")}
+            </Tab>
+            <Tab id="builds" className={TAB_CLASS}>
+              {t("presentations.editor.animation")}
+            </Tab>
+          </TabList>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t(
+              open ? "presentations.editor.hidePanel" : "presentations.editor.showPanel"
+            )}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? (
+              <ChevronDown className="size-4" aria-hidden="true" />
+            ) : (
+              <ChevronUp className="size-4" aria-hidden="true" />
+            )}
+          </Button>
+        </div>
+        <TabPanel id="notes" className={open ? "h-32 px-2 pb-2" : "hidden"}>
+          <textarea
+            aria-label={t("presentations.editor.notes")}
+            placeholder={t("presentations.editor.notesPlaceholder")}
+            value={slide.notes}
+            onChange={(event) => onNotes(event.target.value)}
+            className="h-full w-full resize-none rounded-lg border border-border bg-background p-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          />
+        </TabPanel>
+        <TabPanel id="builds" className={open ? "h-32 overflow-auto px-2 pb-2" : "hidden"}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              variant="chip-inline"
+              ariaLabel={t("presentations.editor.transition")}
+              value={slide.transition}
+              onChange={onTransition}
+              options={TRANSITIONS.map((value) => ({
+                value,
+                label: t("presentations.editor.transitionValue", {
+                  value: t(`presentations.transitions.${value}`),
+                }),
+              }))}
+            />
+            <Select
+              variant="chip-inline"
+              ariaLabel={t("presentations.editor.addBuild")}
+              value=""
+              isDisabled={unused.length === 0}
+              onChange={(layerId) => {
+                if (layerId !== "") {
+                  onBuilds([...builds, { layerId, effect: "appear", byItem: false }]);
+                }
+              }}
+              options={[
+                { value: "", label: t("presentations.editor.addBuild") },
+                ...unused.map((layer) => ({ value: layer.id, label: layerName(layer.id) })),
+              ]}
+            />
+          </div>
+          <ol aria-label={t("presentations.editor.builds")} className="mt-2 flex flex-col gap-1">
+            {builds.map((build, index) => {
+              const layer = layerOf(build.layerId);
+              const name = layerName(build.layerId);
+              const isList = layer?.kind === "label" && layer.list !== undefined;
+              return (
+                <li key={build.layerId} className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="w-5 text-muted-foreground tabular-nums">{index + 1}</span>
+                  <span className="min-w-0 max-w-48 truncate">{name}</span>
+                  <Select
+                    variant="chip-inline"
+                    ariaLabel={t("presentations.editor.effectFor", { name })}
+                    value={build.effect}
+                    onChange={(effect) => patch(index, { effect })}
+                    options={effects}
+                  />
+                  {isList && (
+                    <Switch
+                      label={t("presentations.editor.byItem")}
+                      checked={build.byItem}
+                      onChange={(byItem) => patch(index, { byItem })}
+                    />
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("presentations.editor.buildEarlier", { name })}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp className="size-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("presentations.editor.buildLater", { name })}
+                    disabled={index === builds.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown className="size-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("presentations.editor.removeBuild", { name })}
+                    onClick={() => onBuilds(builds.filter((_, at) => at !== index))}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ol>
+        </TabPanel>
+      </Tabs>
+    </section>
+  );
+}

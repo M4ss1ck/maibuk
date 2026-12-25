@@ -1,24 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import { type CoverEditor, createCoverEditor } from "@/features/covers/editor/cover-editor";
+import { type DesignEditor, createDesignEditor } from "@/features/design/editor/design-editor";
 import {
-  createCoverController,
-  type CoverController,
+  createDesignController,
+  type DesignController,
   type CoverControllerOptions,
   type CoverLayerNames,
-} from "@/features/covers/stage/cover-controller";
+} from "@/features/design/stage/design-controller";
 import type {
-  CoverFill,
-  CoverLabel,
-  CoverLayer,
-  CoverLine,
-  CoverLineShape,
-  CoverPicture,
-  CoverSceneV2,
-} from "@/features/covers/scene/v2";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import type { StagePoint } from "@/features/covers/stage/frame-protocol";
+  DesignFill,
+  DesignLabel,
+  DesignLayer,
+  DesignLine,
+  DesignLineShape,
+  DesignPicture,
+  DesignScene,
+} from "@/features/design/scene/model";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import type { StagePoint } from "@/features/design/stage/frame-protocol";
 
-const DOC: CoverDoc = { width: 600, height: 900, dpi: 300, bleed: 0, safeMargin: 50 };
+const DOC: DesignDoc = { width: 600, height: 900, dpi: 300, bleed: 0, safeMargin: 50 };
 const MM_PER_INCH = 25.4;
 const PX_PER_MM = DOC.dpi / MM_PER_INCH;
 const STROKE_COLOR = "#123456";
@@ -49,7 +49,7 @@ function point(xPx: number, yPx: number): StagePoint {
   return [mm(xPx), mm(yPx)];
 }
 
-function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
+function sceneOf(...layers: DesignLayer[]): DesignScene {
   return {
     schemaVersion: 2,
     doc: DOC,
@@ -59,7 +59,7 @@ function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
   };
 }
 
-function label(over: Partial<CoverLabel> = {}): CoverLabel {
+function label(over: Partial<DesignLabel> = {}): DesignLabel {
   return {
     id: "title",
     name: "Title",
@@ -87,7 +87,7 @@ function label(over: Partial<CoverLabel> = {}): CoverLabel {
   };
 }
 
-function picture(over: Partial<CoverPicture> = {}): CoverPicture {
+function picture(over: Partial<DesignPicture> = {}): DesignPicture {
   return {
     id: "pic",
     name: "Picture",
@@ -105,7 +105,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
   };
 }
 
-function ring(over: Partial<CoverLine> = {}): CoverLine {
+function ring(over: Partial<DesignLine> = {}): DesignLine {
   return {
     id: "ring",
     name: "Ring",
@@ -126,9 +126,9 @@ function ring(over: Partial<CoverLine> = {}): CoverLine {
   };
 }
 
-function setup(...layers: CoverLayer[]): { editor: CoverEditor; controller: CoverController } {
-  const editor = createCoverEditor(sceneOf(...layers));
-  const controller = createCoverController(editor, controllerOptions());
+function setup(...layers: DesignLayer[]): { editor: DesignEditor; controller: DesignController } {
+  const editor = createDesignEditor(sceneOf(...layers));
+  const controller = createDesignController(editor, controllerOptions());
   return { editor, controller };
 }
 
@@ -136,11 +136,11 @@ function close(actual: number, expected: number): void {
   expect(actual).toBeCloseTo(expected, 5);
 }
 
-describe("createCoverController() editor subscription", () => {
+describe("createDesignController() editor subscription", () => {
   it("listens to the editor only while it has listeners of its own", () => {
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     const subscribe = vi.spyOn(editor, "subscribe");
-    const controller = createCoverController(editor, controllerOptions());
+    const controller = createDesignController(editor, controllerOptions());
     expect(subscribe).not.toHaveBeenCalled();
 
     const listener = vi.fn();
@@ -165,7 +165,7 @@ describe("createCoverController() editor subscription", () => {
   });
 });
 
-describe("createCoverController()", () => {
+describe("createDesignController()", () => {
   it("selects a Layer, clears the selection, and ignores an unknown id", () => {
     const { editor, controller } = setup(label());
     controller.handle({ kind: "select", id: "title" });
@@ -185,7 +185,7 @@ describe("createCoverController()", () => {
   it("moves by a millimetre offset converted once to px", () => {
     const { editor, controller } = setup(label());
     controller.handle({ kind: "move", id: "title", dx: mm(30), dy: mm(-10) });
-    const layer = editor.scene.layers[0] as CoverLabel;
+    const layer = editor.scene.layers[0] as DesignLabel;
     close(layer.x, 130);
     close(layer.y, 190);
 
@@ -207,7 +207,7 @@ describe("createCoverController()", () => {
         rotation: 30,
       },
     });
-    const layer = editor.scene.layers[0] as CoverPicture;
+    const layer = editor.scene.layers[0] as DesignPicture;
     close(layer.x, 120);
     close(layer.y, 260);
     close(layer.width, 160);
@@ -223,7 +223,7 @@ describe("createCoverController()", () => {
       box: { x: mm(100), y: mm(200), width: mm(180), height: mm(80), rotation: 10 },
       size: mm(64),
     });
-    let layer = editor.scene.layers[0] as CoverLabel;
+    let layer = editor.scene.layers[0] as DesignLabel;
     close(layer.size, 64);
     close(layer.width, 180);
     close(layer.x, 10);
@@ -236,7 +236,7 @@ describe("createCoverController()", () => {
       id: "title",
       box: { x: mm(100), y: mm(200), width: mm(90), height: mm(40), rotation: 10 },
     });
-    layer = editor.scene.layers[0] as CoverLabel;
+    layer = editor.scene.layers[0] as DesignLabel;
     close(layer.size, 64);
     close(layer.width, 90);
     expect(layer.sizing).toBe("fixed");
@@ -250,14 +250,14 @@ describe("createCoverController()", () => {
       box: { x: mm(160), y: mm(220), width: mm(120), height: mm(40), rotation: 45 },
       size: mm(32),
     });
-    const layer = editor.scene.layers[0] as CoverLabel;
+    const layer = editor.scene.layers[0] as DesignLabel;
     expect(layer.rotation).toBe(45);
     expect(layer.sizing).toBe("auto");
     expect(layer.width).toBe(120);
   });
 
   it("writes a Shape line's geometry from a transform box, recomputing its outline", () => {
-    const shape: CoverLineShape = {
+    const shape: DesignLineShape = {
       kind: "rectangle",
       cx: 60,
       cy: 60,
@@ -279,7 +279,7 @@ describe("createCoverController()", () => {
         rotation: 45,
       },
     });
-    const layer = editor.scene.layers[0] as CoverLine;
+    const layer = editor.scene.layers[0] as DesignLine;
     expect(layer.shape).toBeDefined();
     close(layer.shape?.cx ?? 0, 80);
     close(layer.shape?.cy ?? 0, 90);
@@ -292,7 +292,7 @@ describe("createCoverController()", () => {
   it("bends a Label in px, ignoring ids that are not Labels", () => {
     const { editor, controller } = setup(label(), picture());
     controller.handle({ kind: "bendLabel", id: "title", bend: mm(12) });
-    close((editor.scene.layers[0] as CoverLabel).bend, 12);
+    close((editor.scene.layers[0] as DesignLabel).bend, 12);
 
     const scene = editor.scene;
     controller.handle({ kind: "bendLabel", id: "pic", bend: mm(2) });
@@ -305,7 +305,7 @@ describe("createCoverController()", () => {
     controller.setTool("text");
     controller.handle({ kind: "insert", point: point(300, 400) });
     expect(editor.scene.layers).toHaveLength(1);
-    const layer = editor.scene.layers[0] as CoverLabel;
+    const layer = editor.scene.layers[0] as DesignLabel;
     expect(layer.kind).toBe("label");
     expect(layer.text).toBe("");
     close(layer.x, 300 - layer.width / 2);
@@ -329,8 +329,8 @@ describe("createCoverController()", () => {
       rectangle: "Rectángulo",
       polygon: "Polígono",
     };
-    const editor = createCoverEditor(sceneOf());
-    const controller = createCoverController(
+    const editor = createDesignEditor(sceneOf());
+    const controller = createDesignController(
       editor,
       controllerOptions({
         layerNames: () => names,
@@ -341,7 +341,7 @@ describe("createCoverController()", () => {
     );
     controller.setTool("pencil");
     controller.handle({ kind: "stroke", points: [point(0, 0), point(30, 10)] });
-    const line = editor.scene.layers[0] as CoverLine;
+    const line = editor.scene.layers[0] as DesignLine;
     expect(line.name).toBe("Línea 1");
     expect(line.stroke).toEqual({ color: "#abcdef", width: 7 });
 
@@ -357,7 +357,7 @@ describe("createCoverController()", () => {
 
     controller.setTool("text");
     controller.handle({ kind: "insert", point: point(100, 100) });
-    const label = editor.scene.layers[2] as CoverLabel;
+    const label = editor.scene.layers[2] as DesignLabel;
     expect(label.name).toBe("Etiqueta");
     expect(label.fill).toEqual({ type: "solid", color: "#fedcba" });
   });
@@ -368,14 +368,14 @@ describe("createCoverController()", () => {
     expect(controller.view().editLabel).toBe("title");
 
     controller.handle({ kind: "labelText", id: "title", text: "   " });
-    const kept = editor.scene.layers[0] as CoverLabel;
+    const kept = editor.scene.layers[0] as DesignLabel;
     expect(kept.kind).toBe("label");
     expect(kept.text).toBe("");
     expect(controller.view().editLabel).toBeNull();
 
     controller.handle({ kind: "editLabel", id: "title" });
     controller.handle({ kind: "labelText", id: "title", text: "Hello\r\nWorld" });
-    expect((editor.scene.layers[0] as CoverLabel).text).toBe("Hello\nWorld");
+    expect((editor.scene.layers[0] as DesignLabel).text).toBe("Hello\nWorld");
     expect(controller.view().editLabel).toBeNull();
 
     const scene = editor.scene;
@@ -427,14 +427,14 @@ describe("createCoverController()", () => {
   it("places a keyboard Label at the view centre, pulled onto the page", () => {
     const { editor, controller } = setup();
     controller.insertAtViewCentre();
-    const placed = editor.scene.layers[0] as CoverLabel;
+    const placed = editor.scene.layers[0] as DesignLabel;
     close(placed.x + placed.width / 2, DOC.width / 2);
     expect(controller.view().editLabel).toBe(placed.id);
     expect(controller.view().selectedId).toBe(placed.id);
 
     controller.panBy(1000, 0);
     controller.insertAtViewCentre();
-    const clamped = editor.scene.layers[1] as CoverLabel;
+    const clamped = editor.scene.layers[1] as DesignLabel;
     close(clamped.x + clamped.width / 2, DOC.width);
   });
 
@@ -444,7 +444,7 @@ describe("createCoverController()", () => {
       kind: "stroke",
       points: [point(0, 0), point(50, 40), point(100, 0)],
     });
-    const layer = editor.scene.layers[0] as CoverLine;
+    const layer = editor.scene.layers[0] as DesignLine;
     expect(layer.kind).toBe("line");
     expect(layer.points).toHaveLength(3);
     close(layer.points[0][0], 0);
@@ -463,7 +463,7 @@ describe("createCoverController()", () => {
       curves: [false, true],
       closed: true,
     });
-    const layer = editor.scene.layers[0] as CoverLine;
+    const layer = editor.scene.layers[0] as DesignLine;
     expect(layer.points).toHaveLength(3);
     close(layer.points[2][1], 60);
     expect(layer.curves).toEqual([false, true, false]);
@@ -505,7 +505,7 @@ describe("createCoverController()", () => {
       end: point(100, 50),
       constrain: false,
     });
-    const layer = editor.scene.layers[0] as CoverLine;
+    const layer = editor.scene.layers[0] as DesignLine;
     expect(layer.kind).toBe("line");
     expect(layer.closed).toBe(true);
     expect(layer.shape?.kind).toBe("rectangle");
@@ -529,7 +529,7 @@ describe("createCoverController()", () => {
       })
     );
     controller.handle({ kind: "erase", points: [point(100, 50)], radiusMm: mm(5) });
-    const pieces = editor.scene.layers as CoverLine[];
+    const pieces = editor.scene.layers as DesignLine[];
     expect(pieces).toHaveLength(2);
     close(pieces[0].points[1][0], 95);
     close(pieces[1].points[0][0], 105);
@@ -539,7 +539,7 @@ describe("createCoverController()", () => {
     const inside = setup(ring());
     inside.controller.handle({ kind: "pour", point: point(60, 60) });
     const fills = inside.editor.scene.layers.filter(
-      (layer): layer is CoverFill => layer.kind === "fill"
+      (layer): layer is DesignFill => layer.kind === "fill"
     );
     expect(fills).toHaveLength(1);
     expect(fills[0].color).toBe(FILL_COLOR);

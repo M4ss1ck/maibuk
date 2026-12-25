@@ -15,6 +15,26 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
   await adapter.execute("PRAGMA foreign_keys = ON");
 
   await adapter.execute(`
+    CREATE TABLE IF NOT EXISTS presentations (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      book_id TEXT,
+      doc TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )
+  `);
+  await adapter.execute(`
+    CREATE TABLE IF NOT EXISTS presentation_images (
+      presentation_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data TEXT NOT NULL,
+      PRIMARY KEY (presentation_id, id)
+    )
+  `);
+
+  await adapter.execute(`
     CREATE TABLE IF NOT EXISTS books (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,

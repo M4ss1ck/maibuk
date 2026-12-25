@@ -2,21 +2,21 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CoverStage } from "@/components/cover-designer/CoverStage";
-import { createCoverEditor, type CoverEditor } from "@/features/covers/editor/cover-editor";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import type { CoverLayer } from "@/features/covers/scene/v2";
+import { DesignStage } from "@/components/design/DesignStage";
+import { createDesignEditor, type DesignEditor } from "@/features/design/editor/design-editor";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import type { DesignLayer } from "@/features/design/scene/model";
 import {
-  createCoverController,
-  type CoverController,
-} from "@/features/covers/stage/cover-controller";
-import type { CoverStageStrings } from "@/features/covers/stage/cover-frame-scene";
-import type { StagePort } from "@/features/covers/stage/frame-protocol";
-import { STAGE_CSS } from "@/features/covers/stage/surface";
+  createDesignController,
+  type DesignController,
+} from "@/features/design/stage/design-controller";
+import type { DesignStageStrings } from "@/features/design/stage/frame-scene";
+import type { StagePort } from "@/features/design/stage/frame-protocol";
+import { STAGE_CSS } from "@/features/design/stage/surface";
 
 const { capturedPort, capturedStrings } = vi.hoisted(() => ({
   capturedPort: { current: null as StagePort | null },
-  capturedStrings: { current: null as CoverStageStrings | null },
+  capturedStrings: { current: null as DesignStageStrings | null },
 }));
 
 vi.mock("react-i18next", () => ({
@@ -27,19 +27,19 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-vi.mock("@/features/covers/stage/cover-frame-scene", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/covers/stage/cover-frame-scene")>();
+vi.mock("@/features/design/stage/frame-scene", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/design/stage/frame-scene")>();
   return {
     ...actual,
-    coverFrameScene: (...args: Parameters<typeof actual.coverFrameScene>) => {
+    designFrameScene: (...args: Parameters<typeof actual.designFrameScene>) => {
       capturedStrings.current = args[2];
-      return actual.coverFrameScene(...args);
+      return actual.designFrameScene(...args);
     },
   };
 });
 
-vi.mock("@/features/covers/stage/surface", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/covers/stage/surface")>();
+vi.mock("@/features/design/stage/surface", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/design/stage/surface")>();
   return {
     ...actual,
     createStageSurface: (
@@ -53,9 +53,9 @@ vi.mock("@/features/covers/stage/surface", async (importOriginal) => {
   };
 });
 
-const DOC: CoverDoc = { width: 400, height: 600, dpi: 300, bleed: 0, safeMargin: 40 };
+const DOC: DesignDoc = { width: 400, height: 600, dpi: 300, bleed: 0, safeMargin: 40 };
 
-function shape(id: string): CoverLayer {
+function shape(id: string): DesignLayer {
   return {
     id,
     name: id,
@@ -74,15 +74,15 @@ function shape(id: string): CoverLayer {
   };
 }
 
-function setup(): { editor: CoverEditor; controller: CoverController } {
-  const editor = createCoverEditor({
+function setup(): { editor: DesignEditor; controller: DesignController } {
+  const editor = createDesignEditor({
     schemaVersion: 2,
     doc: DOC,
     background: { type: "solid", color: "#ffffff" },
     images: {},
     layers: [shape("a")],
   });
-  const controller = createCoverController(editor, {
+  const controller = createDesignController(editor, {
     strokeColor: () => "#000000",
     fillColor: () => "#4a6fa5",
     strokeWidth: () => 4,
@@ -98,12 +98,12 @@ function setup(): { editor: CoverEditor; controller: CoverController } {
 }
 
 function mount(
-  props: { editor: CoverEditor; controller: CoverController; readOnly?: boolean } = setup()
+  props: { editor: DesignEditor; controller: DesignController; readOnly?: boolean } = setup()
 ) {
   return {
     ...props,
     ...render(
-      <CoverStage
+      <DesignStage
         editor={props.editor}
         controller={props.controller}
         readOnly={props.readOnly ?? false}
@@ -125,7 +125,7 @@ afterEach(() => {
   document.head.innerHTML = "";
 });
 
-describe("CoverStage", () => {
+describe("DesignStage", () => {
   it("mounts one surface and paints the page once the first scene arrives", async () => {
     mount();
     const stage = screen.getByRole("application", { name: "cover.svg.stageLabel" });
@@ -277,7 +277,7 @@ describe("CoverStage", () => {
     const { editor, controller } = setup();
     render(
       <StrictMode>
-        <CoverStage editor={editor} controller={controller} readOnly={false} />
+        <DesignStage editor={editor} controller={controller} readOnly={false} />
       </StrictMode>
     );
     await firstScene();

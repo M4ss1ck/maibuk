@@ -196,6 +196,26 @@ export const canvases = sqliteTable("canvases", {
   contentUpdatedAt: integer("content_updated_at").notNull(),
 });
 
+export const presentations = sqliteTable("presentations", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  bookId: text("book_id"),
+  doc: text("doc").notNull(),
+  pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+export const presentationImages = sqliteTable(
+  "presentation_images",
+  {
+    presentationId: text("presentation_id").notNull(),
+    id: text("id").notNull(),
+    data: text("data").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.presentationId, table.id] })]
+);
+
 export const links = sqliteTable("links", {
   id: text("id").primaryKey(),
   sourceType: text("source_type").notNull(),

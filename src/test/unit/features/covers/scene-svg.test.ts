@@ -1,36 +1,36 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { labelBendPath } from "@/lib/label-layout";
-import { coverFillFaces } from "@/features/covers/editor/map-bridge";
+import { designFillFaces } from "@/features/design/editor/map-bridge";
 import {
-  type CoverMeasure,
+  type DesignMeasure,
   FABRIC_BASELINE_FACTOR,
   FABRIC_LINE_HEIGHT_FACTOR,
-  browserCoverMeasure,
-  coverFontFallback,
-  coverFontFamilies,
-  coverLabelLayout,
-  coverLayerSvg,
-  coverSceneSvg,
-  rasterizeCoverSvg,
-} from "@/features/covers/scene/svg";
+  browserDesignMeasure,
+  designFontFallback,
+  designFontFamilies,
+  designLabelLayout,
+  designLayerSvg,
+  designSceneSvg,
+  rasterizeDesignSvg,
+} from "@/features/design/scene/svg";
 import type {
-  CoverFill,
-  CoverLabel,
-  CoverLayerBase,
-  CoverLine,
-  CoverPicture,
-  CoverSceneV2,
-  CoverShape,
-} from "@/features/covers/scene/v2";
+  DesignFill,
+  DesignLabel,
+  DesignLayerBase,
+  DesignLine,
+  DesignPicture,
+  DesignScene,
+  DesignShape,
+} from "@/features/design/scene/model";
 
 const { mockEnsureFontsLoaded } = vi.hoisted(() => ({ mockEnsureFontsLoaded: vi.fn() }));
-vi.mock("@/features/covers/scene/fonts", () => ({ ensureFontsLoaded: mockEnsureFontsLoaded }));
+vi.mock("@/features/design/scene/fonts", () => ({ ensureFontsLoaded: mockEnsureFontsLoaded }));
 
 const doc = { width: 1200, height: 1800, dpi: 300, bleed: 0, safeMargin: 0 };
 const images: Record<string, string> = { "img-1": "data:image/png;base64,AAA" };
 
-function base(overrides: Partial<CoverLayerBase> = {}): CoverLayerBase {
+function base(overrides: Partial<DesignLayerBase> = {}): DesignLayerBase {
   return {
     id: "layer-1",
     name: "Layer",
@@ -41,7 +41,7 @@ function base(overrides: Partial<CoverLayerBase> = {}): CoverLayerBase {
   };
 }
 
-function label(overrides: Partial<CoverLabel> = {}): CoverLabel {
+function label(overrides: Partial<DesignLabel> = {}): DesignLabel {
   return {
     ...base(),
     kind: "label",
@@ -65,7 +65,7 @@ function label(overrides: Partial<CoverLabel> = {}): CoverLabel {
   };
 }
 
-function picture(overrides: Partial<CoverPicture> = {}): CoverPicture {
+function picture(overrides: Partial<DesignPicture> = {}): DesignPicture {
   return {
     ...base(),
     kind: "picture",
@@ -79,7 +79,7 @@ function picture(overrides: Partial<CoverPicture> = {}): CoverPicture {
   };
 }
 
-function shape(overrides: Partial<CoverShape> = {}): CoverShape {
+function shape(overrides: Partial<DesignShape> = {}): DesignShape {
   return {
     ...base(),
     kind: "shape",
@@ -95,7 +95,7 @@ function shape(overrides: Partial<CoverShape> = {}): CoverShape {
   };
 }
 
-function line(overrides: Partial<CoverLine> = {}): CoverLine {
+function line(overrides: Partial<DesignLine> = {}): DesignLine {
   return {
     ...base(),
     kind: "line",
@@ -111,7 +111,7 @@ function line(overrides: Partial<CoverLine> = {}): CoverLine {
   };
 }
 
-function fill(overrides: Partial<CoverFill> = {}): CoverFill {
+function fill(overrides: Partial<DesignFill> = {}): DesignFill {
   return {
     ...base(),
     kind: "fill",
@@ -121,7 +121,7 @@ function fill(overrides: Partial<CoverFill> = {}): CoverFill {
   };
 }
 
-function scene(overrides: Partial<CoverSceneV2> = {}): CoverSceneV2 {
+function scene(overrides: Partial<DesignScene> = {}): DesignScene {
   return {
     schemaVersion: 2,
     doc: { ...doc },
@@ -132,7 +132,7 @@ function scene(overrides: Partial<CoverSceneV2> = {}): CoverSceneV2 {
   };
 }
 
-function ringScene(): CoverSceneV2 {
+function ringScene(): DesignScene {
   return scene({
     layers: [
       line({
@@ -162,7 +162,7 @@ function ringScene(): CoverSceneV2 {
   });
 }
 
-const measure: CoverMeasure = (item) => (text) =>
+const measure: DesignMeasure = (item) => (text) =>
   text.length * item.size * 0.5 + text.length * item.letterSpacing;
 
 function parseSvg(markup: string): Document {
@@ -181,10 +181,10 @@ function one(root: Document | Element, selector: string): Element {
   return found as Element;
 }
 
-describe("coverLabelLayout()", () => {
+describe("designLabelLayout()", () => {
   it("wraps a fixed label and uses Fabric's vertical metrics", () => {
     const item = label({ text: "aaa bbb ccc", width: 80, size: 40, lineHeight: 1.2 });
-    const result = coverLabelLayout(item, measure(item));
+    const result = designLabelLayout(item, measure(item));
     expect(result.lines).toEqual(["aaa", "bbb", "ccc"]);
     expect(result.width).toBe(80);
     expect(result.height).toBe(2 * (40 * 1.2) + FABRIC_LINE_HEIGHT_FACTOR * 40);
@@ -194,7 +194,7 @@ describe("coverLabelLayout()", () => {
 
   it("takes an auto label's width from the measure", () => {
     const item = label({ text: "Hi", sizing: "auto", width: 1 });
-    const result = coverLabelLayout(item, measure(item));
+    const result = designLabelLayout(item, measure(item));
     expect(result.lines).toEqual(["Hi"]);
     expect(result.width).toBe(40);
     expect(result.height).toBe(FABRIC_LINE_HEIGHT_FACTOR * 40);
@@ -202,16 +202,16 @@ describe("coverLabelLayout()", () => {
 
   it("keeps a bent one-line label on one line even in a narrow box", () => {
     const item = label({ text: "aaa bbb", width: 80, bend: 12 });
-    const result = coverLabelLayout(item, measure(item));
+    const result = designLabelLayout(item, measure(item));
     expect(result.lines).toEqual(["aaa bbb"]);
     expect(result.width).toBeGreaterThan(80);
   });
 });
 
-describe("coverLayerSvg() labels", () => {
+describe("designLayerSvg() labels", () => {
   it("draws one tspan per line at the Fabric baselines with the label's type style", () => {
     const item = label({ text: "one\ntwo", size: 40, lineHeight: 1.2, align: "center" });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const text = one(parsed, "text");
     expect(text.getAttribute("font-family")).toBe("'Georgia', serif");
     expect(text.getAttribute("font-size")).toBe("40");
@@ -244,8 +244,8 @@ describe("coverLayerSvg() labels", () => {
       ["Courier New", "monospace"],
     ] as const;
     for (const [font, fallback] of cases) {
-      expect(coverFontFallback(font)).toBe(fallback);
-      const text = one(parseFragment(coverLayerSvg(label({ font }), measure, images)), "text");
+      expect(designFontFallback(font)).toBe(fallback);
+      const text = one(parseFragment(designLayerSvg(label({ font }), measure, images)), "text");
       expect(text.getAttribute("font-family")).toBe(`'${font}', ${fallback}`);
     }
   });
@@ -262,7 +262,7 @@ describe("coverLayerSvg() labels", () => {
       .spyOn(HTMLCanvasElement.prototype, "getContext")
       .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
     onTestFinished(() => getContext.mockRestore());
-    const width = browserCoverMeasure(
+    const width = browserDesignMeasure(
       label({ font: "Trebuchet MS", weight: "bold", italic: true, size: 48, letterSpacing: 2 })
     )("Harbour");
     expect(fonts).toEqual([`italic bold 48px "Trebuchet MS", sans-serif`]);
@@ -276,7 +276,7 @@ describe("coverLayerSvg() labels", () => {
       ["right", 110, "end"],
     ] as const) {
       const item = label({ text: "ab", width: 100, align });
-      const text = one(parseFragment(coverLayerSvg(item, measure, images)), "text");
+      const text = one(parseFragment(designLayerSvg(item, measure, images)), "text");
       expect(text.getAttribute("text-anchor")).toBe(anchor);
       expect(Number(one(text, "tspan").getAttribute("x"))).toBe(x);
     }
@@ -284,17 +284,17 @@ describe("coverLayerSvg() labels", () => {
 
   it("aligns an auto Label within its laid-out width, not the stored one", () => {
     const item = label({ text: "ab", width: 100, sizing: "auto", align: "right" });
-    const text = one(parseFragment(coverLayerSvg(item, measure, images)), "text");
+    const text = one(parseFragment(designLayerSvg(item, measure, images)), "text");
     expect(Number(one(text, "tspan").getAttribute("x"))).toBe(50);
   });
 
   it("carries opacity and rotation about the box centre, and skips hidden layers", () => {
     const item = label({ rotation: 30, opacity: 0.5, width: 100, height: 60 });
-    const group = one(parseFragment(coverLayerSvg(item, measure, images)), "g");
+    const group = one(parseFragment(designLayerSvg(item, measure, images)), "g");
     expect(group.getAttribute("data-layer-id")).toBe("layer-1");
     expect(group.getAttribute("opacity")).toBe("0.5");
     expect(group.getAttribute("transform")).toBe("rotate(30 60 50)");
-    expect(coverLayerSvg(label({ hidden: true }), measure)).toBe("");
+    expect(designLayerSvg(label({ hidden: true }), measure)).toBe("");
   });
 
   it("writes an italic, bold label's font and letter spacing", () => {
@@ -304,7 +304,7 @@ describe("coverLayerSvg() labels", () => {
       italic: true,
       letterSpacing: 3,
     });
-    const text = one(parseFragment(coverLayerSvg(item, measure, images)), "text");
+    const text = one(parseFragment(designLayerSvg(item, measure, images)), "text");
     expect(text.getAttribute("font-weight")).toBe("bold");
     expect(text.getAttribute("font-style")).toBe("italic");
     expect(text.getAttribute("letter-spacing")).toBe("3");
@@ -321,7 +321,7 @@ describe("coverLayerSvg() labels", () => {
         ],
       },
     });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const gradient = one(parsed, "defs linearGradient");
     expect(gradient.getAttribute("gradientUnits")).toBe("objectBoundingBox");
     expect(Number(gradient.getAttribute("x1"))).toBeCloseTo(0.5);
@@ -347,7 +347,7 @@ describe("coverLayerSvg() labels", () => {
         ],
       },
     });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const gradient = one(parsed, "defs radialGradient");
     expect(gradient.getAttribute("gradientUnits")).toBe("objectBoundingBox");
     for (const [name, value] of [
@@ -370,7 +370,7 @@ describe("coverLayerSvg() labels", () => {
       stroke: { color: "#000000", width: 3 },
       shadow: { color: "rgba(0,0,0,0.4)", blur: 8, offsetX: 2, offsetY: 4 },
     });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const text = one(parsed, "text");
     expect(text.getAttribute("stroke")).toBe("#000000");
     expect(text.getAttribute("stroke-width")).toBe("3");
@@ -384,15 +384,15 @@ describe("coverLayerSvg() labels", () => {
 
   it("omits a zero-width stroke", () => {
     const item = label({ stroke: { color: "#000000", width: 0 } });
-    const text = one(parseFragment(coverLayerSvg(item, measure, images)), "text");
+    const text = one(parseFragment(designLayerSvg(item, measure, images)), "text");
     expect(text.hasAttribute("stroke")).toBe(false);
   });
 });
 
-describe("coverLayerSvg() bent labels", () => {
+describe("designLayerSvg() bent labels", () => {
   it("draws one textPath along a translated bend path", () => {
     const item = label({ text: "Curve", x: 5, y: 7, width: 200, size: 40, bend: 10 });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const path = one(parsed, "defs path");
     expect(path.getAttribute("d")).toBe(labelBendPath(200, 10, 10 + 0.35 * 40));
     expect(path.getAttribute("transform")).toBe("translate(5 7)");
@@ -408,10 +408,10 @@ describe("coverLayerSvg() bent labels", () => {
   });
 });
 
-describe("coverLayerSvg() pictures", () => {
+describe("designLayerSvg() pictures", () => {
   it("stretches the picture into the box and turns about the centre", () => {
     const item = picture({ rotation: 15 });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const image = one(parsed, "image");
     expect(image.getAttribute("href")).toBe(images[item.image]);
     expect(Number(image.getAttribute("x"))).toBe(10);
@@ -426,7 +426,7 @@ describe("coverLayerSvg() pictures", () => {
     const item = picture({
       filters: { brightness: 0.2, contrast: 0.5, saturation: -0.3, blur: 2 },
     });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const filter = one(parsed, "defs filter");
     const transfers = [...filter.querySelectorAll("feComponentTransfer")];
     expect(transfers.length).toBe(2);
@@ -452,21 +452,21 @@ describe("coverLayerSvg() pictures", () => {
     const noFilters = picture({
       filters: { brightness: 0, contrast: 0, saturation: 0, blur: 0 },
     });
-    const parsed = parseFragment(coverLayerSvg(noFilters, measure, images));
+    const parsed = parseFragment(designLayerSvg(noFilters, measure, images));
     expect(parsed.querySelector("defs filter")).toBeNull();
     expect(one(parsed, "image").hasAttribute("filter")).toBe(false);
-    expect(coverLayerSvg(picture({ image: "missing" }), measure, images)).toBe("");
+    expect(designLayerSvg(picture({ image: "missing" }), measure, images)).toBe("");
   });
 });
 
-describe("coverLayerSvg() shapes and lines", () => {
+describe("designLayerSvg() shapes and lines", () => {
   it("draws a rectangle with a rounded fill and stroke", () => {
     const item = shape({
       fill: { type: "solid", color: "#ff0000" },
       stroke: { color: "#000000", width: 4 },
       rotation: 10,
     });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const rect = one(parsed, "rect");
     expect(rect.getAttribute("rx")).toBe("8");
     expect(rect.getAttribute("ry")).toBe("8");
@@ -480,7 +480,7 @@ describe("coverLayerSvg() shapes and lines", () => {
 
   it("draws an ellipse centred in its box", () => {
     const item = shape({ shape: "ellipse" });
-    const ellipse = one(parseFragment(coverLayerSvg(item, measure, images)), "ellipse");
+    const ellipse = one(parseFragment(designLayerSvg(item, measure, images)), "ellipse");
     expect(Number(ellipse.getAttribute("cx"))).toBe(110);
     expect(Number(ellipse.getAttribute("cy"))).toBe(70);
     expect(Number(ellipse.getAttribute("rx"))).toBe(100);
@@ -489,7 +489,7 @@ describe("coverLayerSvg() shapes and lines", () => {
 
   it("draws a line path through every point without a box transform", () => {
     const item = line();
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     const path = one(parsed, "path");
     expect(path.getAttribute("d")).toBe("M 1 2 L 3 4 L 5 6");
     expect(path.getAttribute("fill")).toBe("none");
@@ -509,14 +509,14 @@ describe("coverLayerSvg() shapes and lines", () => {
       ],
       curves: [false, true, false],
     });
-    const path = one(parseFragment(coverLayerSvg(closed, measure, images)), "path");
+    const path = one(parseFragment(designLayerSvg(closed, measure, images)), "path");
     expect(path.getAttribute("d")).toMatch(/ Z$/);
     expect(path.getAttribute("d")).toContain(" C ");
   });
 
   it("draws a Fill's face and holes as one evenodd path in its colour", () => {
     const parsed = parseFragment(
-      coverLayerSvg(fill({ id: "f" }), measure, images, coverFillFaces(ringScene()))
+      designLayerSvg(fill({ id: "f" }), measure, images, designFillFaces(ringScene()))
     );
     const path = one(parsed, "path");
     expect(path.getAttribute("fill")).toBe("#ff0000");
@@ -527,16 +527,16 @@ describe("coverLayerSvg() shapes and lines", () => {
   });
 
   it("draws nothing for a Fill whose anchor lies outside every face", () => {
-    expect(coverLayerSvg(fill(), measure, images, new Map())).toBe("");
+    expect(designLayerSvg(fill(), measure, images, new Map())).toBe("");
     expect(
-      coverLayerSvg(fill({ id: "missing" }), measure, images, coverFillFaces(ringScene()))
+      designLayerSvg(fill({ id: "missing" }), measure, images, designFillFaces(ringScene()))
     ).toBe("");
   });
 });
 
-describe("coverBackgroundSvg() and coverSceneSvg()", () => {
+describe("designBackgroundSvg() and designSceneSvg()", () => {
   it("computes the faces once and draws each Fill in the scene", () => {
-    const parsed = parseSvg(coverSceneSvg(ringScene(), measure));
+    const parsed = parseSvg(designSceneSvg(ringScene(), measure));
     const paths = [...parsed.querySelectorAll('g[data-layer-id="f"] path')];
     expect(paths).toHaveLength(1);
     expect(paths[0].getAttribute("fill-rule")).toBe("evenodd");
@@ -544,7 +544,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
   });
 
   it("draws a solid background as a full-page rect", () => {
-    const rect = one(parseSvg(coverSceneSvg(scene(), measure)), "svg > rect");
+    const rect = one(parseSvg(designSceneSvg(scene(), measure)), "svg > rect");
     expect(rect.getAttribute("width")).toBe("1200");
     expect(rect.getAttribute("height")).toBe("1800");
     expect(rect.getAttribute("fill")).toBe("#111111");
@@ -552,7 +552,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
 
   it("sizes a linear background gradient to the document in user space", () => {
     const parsed = parseSvg(
-      coverSceneSvg(
+      designSceneSvg(
         scene({
           background: {
             type: "linear-gradient",
@@ -579,7 +579,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
 
   it("sizes a radial background gradient to the document in user space", () => {
     const parsed = parseSvg(
-      coverSceneSvg(
+      designSceneSvg(
         scene({
           background: {
             type: "radial-gradient",
@@ -612,7 +612,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
       ["stretch", "none"],
     ] as const) {
       const parsed = parseSvg(
-        coverSceneSvg(
+        designSceneSvg(
           scene({
             background: {
               type: "image",
@@ -638,7 +638,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
 
   it("applies background filters with the same builder pictures use", () => {
     const parsed = parseSvg(
-      coverSceneSvg(
+      designSceneSvg(
         scene({
           background: {
             type: "image",
@@ -663,7 +663,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
 
   it("falls back to the default rect when the background image id is missing", () => {
     const parsed = parseSvg(
-      coverSceneSvg(
+      designSceneSvg(
         scene({
           background: { type: "image", image: "missing", fit: "cover", opacity: 1 },
         }),
@@ -676,7 +676,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
 
   it("writes a standalone svg with the background then the layers in order", () => {
     const parsed = parseSvg(
-      coverSceneSvg(
+      designSceneSvg(
         scene({
           layers: [
             label({ id: "bottom" }),
@@ -708,7 +708,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
       width: 1000,
       fill: { type: "solid", color: "r&b" },
     });
-    const parsed = parseFragment(coverLayerSvg(item, measure, images));
+    const parsed = parseFragment(designLayerSvg(item, measure, images));
     expect(one(parsed, "g").getAttribute("data-layer-id")).toBe(`id-"&'`);
     expect(one(parsed, "tspan").textContent).toBe(special);
     expect(one(parsed, "text").getAttribute("fill")).toBe("r&b");
@@ -716,7 +716,7 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
 
   it("gives two layers' defs distinct ids", () => {
     const parsed = parseSvg(
-      coverSceneSvg(
+      designSceneSvg(
         scene({
           layers: [
             label({
@@ -738,10 +738,10 @@ describe("coverBackgroundSvg() and coverSceneSvg()", () => {
   });
 });
 
-describe("coverFontFamilies()", () => {
+describe("designFontFamilies()", () => {
   it("returns each v2 label font once, ignoring other layers", () => {
     expect(
-      coverFontFamilies(
+      designFontFamilies(
         scene({
           layers: [
             label({ id: "a", font: "Georgia" }),
@@ -775,7 +775,7 @@ class FakeImage {
   }
 }
 
-describe("rasterizeCoverSvg()", () => {
+describe("rasterizeDesignSvg()", () => {
   const drawImage = vi.fn();
   const toDataURL = vi.fn(() => "data:image/png;base64,OK");
   const canvas = { width: 0, height: 0, getContext: () => ({ drawImage }), toDataURL };
@@ -800,7 +800,7 @@ describe("rasterizeCoverSvg()", () => {
         : createElement(tagName)) as typeof document.createElement);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg"><text font-family="Georgia">Hi</text></svg>`;
 
-    await expect(rasterizeCoverSvg(svg, 120, 180)).resolves.toBe("data:image/png;base64,OK");
+    await expect(rasterizeDesignSvg(svg, 120, 180)).resolves.toBe("data:image/png;base64,OK");
     expect(mockEnsureFontsLoaded).toHaveBeenCalledWith(["Georgia"]);
     expect(create).toHaveBeenCalledTimes(1);
     expect((create.mock.calls[0] as unknown as [Blob])[0].type).toBe("image/svg+xml");
@@ -824,7 +824,7 @@ describe("rasterizeCoverSvg()", () => {
         : createElement(tagName)) as typeof document.createElement);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg"><text font-family="A &amp; B">Hi</text><text font-family="Georgia">Yo</text><text font-family="A &amp; B">Ho</text></svg>`;
 
-    await rasterizeCoverSvg(svg, 10, 10);
+    await rasterizeDesignSvg(svg, 10, 10);
     expect(mockEnsureFontsLoaded).toHaveBeenCalledWith(["A & B", "Georgia"]);
     expect(revoke).toHaveBeenCalledWith("blob:cover");
   });
@@ -840,7 +840,7 @@ describe("rasterizeCoverSvg()", () => {
         : createElement(tagName)) as typeof document.createElement);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg"><text font-family="'Courier New', monospace">Hi</text><text font-family="'A &amp; B', serif">Yo</text></svg>`;
 
-    await rasterizeCoverSvg(svg, 10, 10);
+    await rasterizeDesignSvg(svg, 10, 10);
     expect(mockEnsureFontsLoaded).toHaveBeenCalledWith(["Courier New", "A & B"]);
     expect(revoke).toHaveBeenCalledWith("blob:cover");
   });
@@ -855,7 +855,7 @@ describe("rasterizeCoverSvg()", () => {
         ? (canvas as unknown as HTMLCanvasElement)
         : createElement(tagName)) as typeof document.createElement);
 
-    await rasterizeCoverSvg("<svg/>", 10, 10, { type: "image/jpeg", quality: 0.92 });
+    await rasterizeDesignSvg("<svg/>", 10, 10, { type: "image/jpeg", quality: 0.92 });
     expect(toDataURL).toHaveBeenCalledWith("image/jpeg", 0.92);
   });
 
@@ -866,7 +866,7 @@ describe("rasterizeCoverSvg()", () => {
     const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     mockEnsureFontsLoaded.mockResolvedValue(undefined);
 
-    await expect(rasterizeCoverSvg("<svg/>", 10, 10)).rejects.toThrow(/Cover SVG/i);
+    await expect(rasterizeDesignSvg("<svg/>", 10, 10)).rejects.toThrow(/Cover SVG/i);
     expect(drawImage).not.toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith("blob:cover");
   });

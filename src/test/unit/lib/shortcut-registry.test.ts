@@ -70,6 +70,8 @@ describe("command registry", () => {
       else if (prefix === "focus") expect(definition.contexts).toEqual(["global"]);
       else if (prefix === "dictation") {
         for (const context of definition.contexts) expect(["global", "editor"]).toContain(context);
+      } else if (prefix === "coverDesigner") {
+        expect(definition.contexts.filter((c) => c !== "presentationEditor")).toEqual([prefix]);
       } else expect(definition.contexts).toEqual([prefix]);
     }
   );

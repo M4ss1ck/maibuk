@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataUrlToBytes, pxToPoints } from "@/features/covers/export";
+import { dataUrlToBytes, pxToPoints } from "@/features/design/units";
 
 describe("dataUrlToBytes", () => {
   it("decodes a base64 data url to bytes", () => {

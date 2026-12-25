@@ -66,6 +66,16 @@ export async function resolveParsedLink(parsed: ParsedLink): Promise<LinkOutcome
         }
         return { to: `/book/${parsed.targetId}` };
       }
+      case "presentation": {
+        const rows = await db.select<Record<string, unknown>[]>(
+          "SELECT id FROM presentations WHERE id = ?",
+          [parsed.targetId]
+        );
+        if (rows.length === 0) {
+          return { to: "/presentations", toastKey: "deepLink.resourceGone" };
+        }
+        return { to: `/presentations/${parsed.targetId}` };
+      }
       case "chapter": {
         const rows = await db.select<{ id: string; book_id: string }[]>(
           "SELECT id, book_id FROM chapters WHERE id = ?",

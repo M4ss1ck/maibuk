@@ -53,6 +53,7 @@ function iconFor(data: LinkPreviewData): LucideIcon | null {
     case "heading":
     case "noteHeading":
     case "book":
+    case "presentation":
       return null;
     case "web":
       return data.scheme === "web" ? Globe : data.scheme === "mail" ? Mail : LinkIcon;
@@ -108,6 +109,12 @@ export function describeLinkPreview(data: LinkPreviewData, t: TFunction): string
         t("editor.linkTargetBook"),
         `${data.title}, ${t("linkPreview.byAuthor", { author: data.author })}`,
         data.description ?? ""
+      );
+    case "presentation":
+      return announce(
+        t("editor.linkTargetPresentation"),
+        data.title,
+        t("linkPreview.slides", { count: data.slideCount })
       );
     case "web":
       return announce(t("linkPreview.address"), data.href, "");
@@ -249,6 +256,15 @@ function Body({ data }: { data: LinkPreviewData }) {
             )}
           </div>
         </div>
+      );
+    case "presentation":
+      return (
+        <>
+          <p className="text-sm font-medium">{data.title}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("linkPreview.slides", { count: data.slideCount })}
+          </p>
+        </>
       );
     case "web":
       return <Address data={data} />;

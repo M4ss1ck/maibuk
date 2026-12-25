@@ -115,6 +115,9 @@ async function insertWikilink(
     case "book":
       href = formatLinkUri({ targetType: "book", targetId: candidate.id });
       break;
+    case "presentation":
+      href = formatLinkUri({ targetType: "presentation", targetId: candidate.id });
+      break;
     case "chapter":
       href = formatLinkUri({ targetType: "chapter", targetId: candidate.id });
       break;

@@ -56,6 +56,15 @@ const Canvas = lazy(() => import("@/pages/Canvas").then((m) => ({ default: m.Can
 const CanvasGallery = lazy(() =>
   import("@/pages/CanvasGallery").then((m) => ({ default: m.CanvasGallery }))
 );
+const PresentationGallery = lazy(() =>
+  import("@/pages/PresentationGallery").then((m) => ({ default: m.PresentationGallery }))
+);
+const PresentationEditor = lazy(() =>
+  import("@/pages/PresentationEditor").then((m) => ({ default: m.PresentationEditor }))
+);
+const PresentationPresent = lazy(() =>
+  import("@/pages/PresentationPresent").then((m) => ({ default: m.PresentationPresent }))
+);
 const Ephemeral = lazy(() => import("@/pages/Ephemeral").then((m) => ({ default: m.Ephemeral })));
 const PluginPage = lazy(() =>
   import("@/pages/PluginPage").then((m) => ({ default: m.PluginPage }))
@@ -137,6 +146,7 @@ function App() {
                 <Route index element={<Home />} />
                 <Route path="notes" element={<NotesGallery />} />
                 <Route path="canvas" element={<CanvasGallery />} />
+                <Route path="presentations" element={<PresentationGallery />} />
                 <Route path="ephemeral" element={<Ephemeral />} />
                 <Route path="metrics" element={<Metrics />} />
                 <Route path="settings" element={<Settings />} />
@@ -145,6 +155,11 @@ function App() {
               <Route element={<FullPageScreen />}>
                 <Route path="notes/:noteId" element={<Notes />} />
                 <Route path="canvas/:canvasId" element={<Canvas />} />
+                <Route path="presentations/:presentationId" element={<PresentationEditor />} />
+                <Route
+                  path="presentations/:presentationId/present"
+                  element={<PresentationPresent />}
+                />
                 <Route path="book/:bookId" element={<BookEditor />} />
                 <Route path="book/:bookId/cover" element={<CoverDesigner />} />
               </Route>

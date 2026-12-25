@@ -5,9 +5,9 @@ import {
   findFaces,
   GAP_TOLERANCE_MM,
   nodeLines,
-} from "@/features/covers/editor/faces";
-import { shapeOutline } from "@/features/covers/editor/geometry";
-import type { MapLineElement, MapPoint, MapShape } from "@/features/covers/editor/map-types";
+} from "@/features/design/editor/faces";
+import { shapeOutline } from "@/features/design/editor/geometry";
+import type { MapLineElement, MapPoint, MapShape } from "@/features/design/editor/map-types";
 
 function line(
   id: string,

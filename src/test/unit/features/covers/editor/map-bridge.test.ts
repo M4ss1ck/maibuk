@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
-  coverFillFaces,
+  designFillFaces,
   coverShapeFromDrag,
-  eraseCoverLines,
-  pourCoverFill,
-  reconcileCoverFills,
+  eraseDesignLines,
+  pourDesignFill,
+  reconcileDesignFills,
   smoothCoverStroke,
-} from "@/features/covers/editor/map-bridge";
+} from "@/features/design/editor/map-bridge";
 import type {
-  CoverFill,
-  CoverLayerBase,
-  CoverLine,
-  CoverPicture,
-  CoverSceneV2,
-} from "@/features/covers/scene/v2";
+  DesignFill,
+  DesignLayerBase,
+  DesignLine,
+  DesignPicture,
+  DesignScene,
+} from "@/features/design/scene/model";
 
-function base(overrides: Partial<CoverLayerBase> = {}): CoverLayerBase {
+function base(overrides: Partial<DesignLayerBase> = {}): DesignLayerBase {
   return {
     id: "layer",
     name: "Layer",
@@ -29,8 +29,8 @@ function base(overrides: Partial<CoverLayerBase> = {}): CoverLayerBase {
 function line(
   id: string,
   points: [number, number][],
-  overrides: Partial<CoverLine> = {}
-): CoverLine {
+  overrides: Partial<DesignLine> = {}
+): DesignLine {
   return {
     ...base({ id, name: id }),
     kind: "line",
@@ -42,7 +42,7 @@ function line(
   };
 }
 
-function square(id: string, x0: number, y0: number, size: number): CoverLine {
+function square(id: string, x0: number, y0: number, size: number): DesignLine {
   return line(
     id,
     [
@@ -55,11 +55,11 @@ function square(id: string, x0: number, y0: number, size: number): CoverLine {
   );
 }
 
-function fill(id: string, anchor: [number, number], color: string): CoverFill {
+function fill(id: string, anchor: [number, number], color: string): DesignFill {
   return { ...base({ id, name: id }), kind: "fill", anchor, color };
 }
 
-function picture(id: string): CoverPicture {
+function picture(id: string): DesignPicture {
   return {
     ...base({ id, name: id }),
     kind: "picture",
@@ -72,7 +72,7 @@ function picture(id: string): CoverPicture {
   };
 }
 
-function scene(dpi: number, layers: CoverSceneV2["layers"]): CoverSceneV2 {
+function scene(dpi: number, layers: DesignScene["layers"]): DesignScene {
   return {
     schemaVersion: 2,
     doc: { width: 1200, height: 1800, dpi, bleed: 0, safeMargin: 0 },
@@ -87,12 +87,12 @@ function makeIds(): () => string {
   return () => `new-${++count}`;
 }
 
-function fillsOf(result: CoverSceneV2): CoverFill[] {
-  return result.layers.filter((layer): layer is CoverFill => layer.kind === "fill");
+function fillsOf(result: DesignScene): DesignFill[] {
+  return result.layers.filter((layer): layer is DesignFill => layer.kind === "fill");
 }
 
-function linesOf(result: CoverSceneV2): CoverLine[] {
-  return result.layers.filter((layer): layer is CoverLine => layer.kind === "line");
+function linesOf(result: DesignScene): DesignLine[] {
+  return result.layers.filter((layer): layer is DesignLine => layer.kind === "line");
 }
 
 function near(actual: number, expected: number, tolerance = 5): void {
@@ -103,11 +103,11 @@ function hasPoint(ring: [number, number][], x: number, y: number): boolean {
   return ring.some(([px, py]) => Math.abs(px - x) < 0.2 && Math.abs(py - y) < 0.2);
 }
 
-describe("pourCoverFill()", () => {
+describe("pourDesignFill()", () => {
   for (const dpi of [300, 72]) {
     it(`pours one Fill into a closed square at ${dpi} dpi`, () => {
       const before = scene(dpi, [square("ring", 0, 0, 120)]);
-      const poured = pourCoverFill(before, [60, 60], "#ff0000", makeIds());
+      const poured = pourDesignFill(before, [60, 60], "#ff0000", makeIds());
 
       const fills = fillsOf(poured);
       expect(fills).toHaveLength(1);
@@ -125,19 +125,19 @@ describe("pourCoverFill()", () => {
   }
 
   it("recolours a Fill already in the face and does nothing outside every face", () => {
-    const poured = pourCoverFill(
+    const poured = pourDesignFill(
       scene(300, [square("ring", 0, 0, 120)]),
       [60, 60],
       "#ff0000",
       makeIds()
     );
-    const recoloured = pourCoverFill(poured, [60, 60], "#0000ff", makeIds());
+    const recoloured = pourDesignFill(poured, [60, 60], "#0000ff", makeIds());
 
     expect(fillsOf(recoloured)).toHaveLength(1);
     expect(fillsOf(recoloured)[0].id).toBe("new-1");
     expect(fillsOf(recoloured)[0].color).toBe("#0000ff");
-    expect(pourCoverFill(recoloured, [60, 60], "#0000ff", makeIds())).toBe(recoloured);
-    expect(pourCoverFill(recoloured, [400, 400], "#00ff00", makeIds())).toBe(recoloured);
+    expect(pourDesignFill(recoloured, [60, 60], "#0000ff", makeIds())).toBe(recoloured);
+    expect(pourDesignFill(recoloured, [400, 400], "#00ff00", makeIds())).toBe(recoloured);
   });
 
   it("puts a new Fill just below the lowest line and leaves other layers in place", () => {
@@ -148,11 +148,11 @@ describe("pourCoverFill()", () => {
       square("bottom", 0, 200, 100),
     ]);
     const ids = makeIds();
-    const poured = pourCoverFill(before, [50, 250], "#123456", ids);
+    const poured = pourDesignFill(before, [50, 250], "#123456", ids);
 
     expect(poured.layers.map((layer) => layer.id)).toEqual(["pic", "new-1", "top", "bottom"]);
     expect(poured.layers[0]).toBe(pictureLayer);
-    const second = pourCoverFill(poured, [50, 50], "#abcdef", ids);
+    const second = pourDesignFill(poured, [50, 50], "#abcdef", ids);
     expect(second.layers.map((layer) => layer.id)).toEqual([
       "pic",
       "new-1",
@@ -160,18 +160,18 @@ describe("pourCoverFill()", () => {
       "top",
       "bottom",
     ]);
-    const recoloured = pourCoverFill(second, [50, 250], "#ffffff", ids);
+    const recoloured = pourDesignFill(second, [50, 250], "#ffffff", ids);
     expect(recoloured.layers.map((layer) => layer.id)).toEqual(second.layers.map((l) => l.id));
     expect(fillsOf(recoloured)[0].color).toBe("#ffffff");
     expect(fillsOf(recoloured)[1].color).toBe("#abcdef");
   });
 });
 
-describe("reconcileCoverFills()", () => {
+describe("reconcileDesignFills()", () => {
   it("returns edited itself when nothing moved", () => {
     const before = scene(300, [square("ring", 0, 0, 120), fill("f", [60, 60], "#ff0000")]);
     const edited = scene(300, [square("ring", 0, 0, 120), fill("f", [60, 60], "#ff0000")]);
-    expect(reconcileCoverFills(before, edited)).toBe(edited);
+    expect(reconcileDesignFills(before, edited)).toBe(edited);
   });
 
   for (const dpi of [300, 72]) {
@@ -181,18 +181,18 @@ describe("reconcileCoverFills()", () => {
       const before = scene(dpi, [square("ring", 0, 0, 120), carried]);
       const edited = scene(dpi, [square("ring", 200, 0, 120), fill("f", [60, 60], "#ff0000")]);
 
-      const reconciled = reconcileCoverFills(before, edited, [200, 0]);
+      const reconciled = reconcileDesignFills(before, edited, [200, 0]);
       const fills = fillsOf(reconciled);
       expect(fills).toHaveLength(1);
       near(fills[0].anchor[0], 260);
       near(fills[0].anchor[1], 60);
       expect(fills[0].opacity).toBe(0.5);
-      expect(fillsOf(reconcileCoverFills(before, edited))).toHaveLength(0);
+      expect(fillsOf(reconcileDesignFills(before, edited))).toHaveLength(0);
     });
   }
 });
 
-describe("eraseCoverLines()", () => {
+describe("eraseDesignLines()", () => {
   it("cuts an open line into two, keeping the first id and naming the second", () => {
     const before = scene(300, [
       line("cut", [
@@ -200,7 +200,7 @@ describe("eraseCoverLines()", () => {
         [200, 50],
       ]),
     ]);
-    const erased = eraseCoverLines(before, [[100, 50]], 5, makeIds());
+    const erased = eraseDesignLines(before, [[100, 50]], 5, makeIds());
     const lines = linesOf(erased);
 
     expect(lines.map((item) => item.id)).toEqual(["cut", "new-1"]);
@@ -238,7 +238,7 @@ describe("eraseCoverLines()", () => {
       ),
       fill("f", [100, 100], "#ff0000"),
     ]);
-    const erased = eraseCoverLines(before, [[100, 50]], 20, makeIds());
+    const erased = eraseDesignLines(before, [[100, 50]], 20, makeIds());
     const lines = linesOf(erased);
 
     expect(lines).toHaveLength(1);
@@ -274,7 +274,7 @@ describe("eraseCoverLines()", () => {
         [200, 50],
       ]),
     ]);
-    const erased = eraseCoverLines(before, [[100, 50]], 5, makeIds());
+    const erased = eraseDesignLines(before, [[100, 50]], 5, makeIds());
 
     expect(erased.layers[0]).toBe(locked);
     expect(erased.layers[1]).toBe(hidden);
@@ -282,7 +282,7 @@ describe("eraseCoverLines()", () => {
   });
 });
 
-describe("coverFillFaces()", () => {
+describe("designFillFaces()", () => {
   for (const dpi of [300, 72]) {
     it(`returns the ring face in doc px at ${dpi} dpi`, () => {
       const before = scene(dpi, [
@@ -290,7 +290,7 @@ describe("coverFillFaces()", () => {
         square("inner", 100, 100, 100),
         fill("f", [50, 50], "#ff0000"),
       ]);
-      const faces = coverFillFaces(before);
+      const faces = designFillFaces(before);
 
       expect([...faces.keys()]).toEqual(["f"]);
       const face = faces.get("f");
@@ -305,7 +305,7 @@ describe("coverFillFaces()", () => {
 
   it("omits Fills whose anchors lie outside every face", () => {
     const before = scene(300, [square("ring", 0, 0, 100), fill("out", [300, 300], "#ff0000")]);
-    expect(coverFillFaces(before).size).toBe(0);
+    expect(designFillFaces(before).size).toBe(0);
   });
 });
 

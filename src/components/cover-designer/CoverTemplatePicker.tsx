@@ -7,8 +7,8 @@ import { Select } from "@/components/ui/Select";
 import { PRESETS } from "@/features/covers/scene/defaults";
 import { fitLabelsToText } from "@/features/covers/scene/fit-labels";
 import { buildTemplateSceneV2, TEMPLATES } from "@/features/covers/scene/templates";
-import { browserCoverMeasure, coverSceneSvg } from "@/features/covers/scene/svg";
-import type { CoverSceneV2 } from "@/features/covers/scene/v2";
+import { browserDesignMeasure, designSceneSvg } from "@/features/design/scene/svg";
+import type { DesignScene } from "@/features/design/scene/model";
 
 interface CoverTemplatePickerProps {
   isOpen: boolean;
@@ -17,13 +17,13 @@ interface CoverTemplatePickerProps {
   title: string;
   author: string;
   hasLayers: boolean;
-  onApply(scene: CoverSceneV2): void;
+  onApply(scene: DesignScene): void;
 }
 
 function thumbnail(templateId: string, title: string, author: string, presetId: string): string {
-  const svg = coverSceneSvg(
+  const svg = designSceneSvg(
     buildTemplateSceneV2(templateId, { title, author, presetId }),
-    browserCoverMeasure
+    browserDesignMeasure
   );
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -40,7 +40,7 @@ export function CoverTemplatePicker({
   const { t } = useTranslation();
   const [chosenPreset, setChosenPreset] = useState(presetId);
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id);
-  const [pendingScene, setPendingScene] = useState<CoverSceneV2 | null>(null);
+  const [pendingScene, setPendingScene] = useState<DesignScene | null>(null);
 
   const previews = useMemo(
     () =>
@@ -61,7 +61,7 @@ export function CoverTemplatePicker({
   const apply = () => {
     const scene = fitLabelsToText(
       buildTemplateSceneV2(templateId, { title, author, presetId: chosenPreset }),
-      browserCoverMeasure
+      browserDesignMeasure
     );
     if (!hasLayers) {
       onApply(scene);

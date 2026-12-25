@@ -87,6 +87,7 @@ describe("Command Palette modes", () => {
       "Go to Book…",
       "Open Note…",
       "Open Canvas…",
+      "Open Presentation…",
     ]);
     await waitFor(() =>
       expect(within(dialog).getByRole("status")).toHaveTextContent(
@@ -150,6 +151,7 @@ describe("Command Palette modes", () => {
       "Go to Book…",
       "Open Note…",
       "Open Canvas…",
+      "Open Presentation…",
     ]);
     expect(within(dialog).queryByRole("group", { name: "Suggested" })).toBeNull();
   });
