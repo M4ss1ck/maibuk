@@ -488,7 +488,7 @@ export const COMMANDS = {
   },
   "common.find": {
     labelKey: "shortcuts.find",
-    contexts: ["editor", "notes"],
+    contexts: ["editor", "notes", "canvas"],
     defaults: [["Mod+f"]],
     voice: { phrases: { en: ["find text"], es: ["buscar texto"] } },
   },
@@ -1527,6 +1527,36 @@ export const COMMANDS = {
   },
   "canvas.exportCanvas": {
     labelKey: "canvas.exportCanvas",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.advancedFilters": {
+    labelKey: "canvas.filtersCommand",
+    contexts: ["canvas"],
+    defaults: [["Mod+Shift+f"]],
+  },
+  "canvas.clearFilters": {
+    labelKey: "canvas.clearFiltersCommand",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortTitleAsc": {
+    labelKey: "canvas.sortCommandTitleAsc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortTitleDesc": {
+    labelKey: "canvas.sortCommandTitleDesc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortDateNewest": {
+    labelKey: "canvas.sortCommandDateNewest",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortDateOldest": {
+    labelKey: "canvas.sortCommandDateOldest",
     contexts: ["canvas"],
     defaults: [],
   },

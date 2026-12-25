@@ -47,7 +47,7 @@ export function CanvasCardFace({ canvas, title, showMetadata = true }: CanvasCar
           <div className="mt-3 flex justify-between gap-3 text-xs text-muted-foreground">
             <span className="truncate">
               {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
-                new Date(canvas.updatedAt * 1000)
+                new Date(canvas.contentUpdatedAt * 1000)
               )}
             </span>
             <span className="shrink-0 tabular-nums">

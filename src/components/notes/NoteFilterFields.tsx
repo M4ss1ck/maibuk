@@ -30,7 +30,7 @@ interface NoteFilterFieldsProps {
 }
 
 export function NoteFilterFields({ filter, className, tagInputRef }: NoteFilterFieldsProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   return (
     <div className={className}>
@@ -65,38 +65,64 @@ export function NoteFilterFields({ filter, className, tagInputRef }: NoteFilterF
         />
       </div>
 
-      <div>
-        <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <CalendarDays className="h-3.5 w-3.5" />
-          <span className={LABEL_TEXT_CLASS}>{t("notes.dateFrom")}</span>
-        </span>
-        <DateFilter
-          value={filter.dateFrom}
-          onChange={filter.setDateFrom}
-          label={t("notes.dateFrom")}
-          language={i18n.language}
-          clearLabel={t("notes.clearDate")}
-          previousMonthLabel={t("notes.previousMonth")}
-          nextMonthLabel={t("notes.nextMonth")}
-        />
-      </div>
-
-      <div>
-        <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <CalendarDays className="h-3.5 w-3.5" />
-          <span className={LABEL_TEXT_CLASS}>{t("notes.dateTo")}</span>
-        </span>
-        <DateFilter
-          value={filter.dateTo}
-          onChange={filter.setDateTo}
-          label={t("notes.dateTo")}
-          language={i18n.language}
-          clearLabel={t("notes.clearDate")}
-          previousMonthLabel={t("notes.previousMonth")}
-          nextMonthLabel={t("notes.nextMonth")}
-        />
-      </div>
+      <DateRangeFilterFields
+        dateFrom={filter.dateFrom}
+        dateTo={filter.dateTo}
+        onDateFromChange={filter.setDateFrom}
+        onDateToChange={filter.setDateTo}
+        fromLabel={t("notes.dateFrom")}
+        toLabel={t("notes.dateTo")}
+      />
     </div>
+  );
+}
+
+interface DateRangeFilterFieldsProps {
+  dateFrom: string;
+  dateTo: string;
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
+  fromLabel: string;
+  toLabel: string;
+  fromRef?: Ref<HTMLButtonElement>;
+}
+
+export function DateRangeFilterFields({
+  dateFrom,
+  dateTo,
+  onDateFromChange,
+  onDateToChange,
+  fromLabel,
+  toLabel,
+  fromRef,
+}: DateRangeFilterFieldsProps) {
+  const { t, i18n } = useTranslation();
+  const fields = [
+    { id: "from", value: dateFrom, onChange: onDateFromChange, label: fromLabel, ref: fromRef },
+    { id: "to", value: dateTo, onChange: onDateToChange, label: toLabel, ref: undefined },
+  ];
+
+  return (
+    <>
+      {fields.map((field) => (
+        <div key={field.id}>
+          <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5" />
+            <span className={LABEL_TEXT_CLASS}>{field.label}</span>
+          </span>
+          <DateFilter
+            ref={field.ref}
+            value={field.value}
+            onChange={field.onChange}
+            label={field.label}
+            language={i18n.language}
+            clearLabel={t("notes.clearDate")}
+            previousMonthLabel={t("notes.previousMonth")}
+            nextMonthLabel={t("notes.nextMonth")}
+          />
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -115,6 +141,7 @@ function FilterHelp({ label }: { label: string }) {
 }
 
 interface DateFilterProps {
+  ref?: Ref<HTMLButtonElement>;
   value: string;
   onChange: (value: string) => void;
   label: string;
@@ -125,6 +152,7 @@ interface DateFilterProps {
 }
 
 function DateFilter({
+  ref,
   value,
   onChange,
   label,
@@ -183,6 +211,7 @@ function DateFilter({
       }}
     >
       <button
+        ref={ref}
         type="button"
         onClick={() => setIsOpen((current) => !current)}
         aria-expanded={isOpen}

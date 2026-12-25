@@ -36,6 +36,16 @@ function renderCard() {
 }
 
 describe("CanvasCard", () => {
+  it("dates the card by Last Edited, not by the last row write", () => {
+    const at = (month: number) => new Date(2026, month, 5, 12).getTime() / 1000;
+    render(
+      <CanvasCardFace
+        canvas={{ ...makeCanvas("Map"), contentUpdatedAt: at(0), updatedAt: at(5) }}
+      />
+    );
+    expect(screen.getByText("Jan 5, 2026")).toBeInTheDocument();
+  });
+
   it("keeps the rename input outside the open-canvas button", () => {
     renderCard();
     fireEvent.click(screen.getByRole("button", { name: "canvas.renameCanvas" }));

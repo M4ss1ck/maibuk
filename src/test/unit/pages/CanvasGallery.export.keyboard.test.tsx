@@ -15,8 +15,22 @@ const { mockNavigate, canvasState } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
   canvasState: {
     canvases: [
-      { id: "c1", title: "Alpha", pinned: false, doc: { nodes: [], edges: [] }, updatedAt: 0 },
-      { id: "c2", title: "Beta", pinned: false, doc: { nodes: [], edges: [] }, updatedAt: 0 },
+      {
+        id: "c1",
+        title: "Alpha",
+        pinned: false,
+        doc: { nodes: [], edges: [] },
+        updatedAt: 0,
+        contentUpdatedAt: 0,
+      },
+      {
+        id: "c2",
+        title: "Beta",
+        pinned: false,
+        doc: { nodes: [], edges: [] },
+        updatedAt: 0,
+        contentUpdatedAt: 0,
+      },
     ],
     loadCanvases: vi.fn(() => Promise.resolve()),
     createCanvas: vi.fn(() => Promise.resolve({ id: "c3" })),

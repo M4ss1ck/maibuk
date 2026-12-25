@@ -69,7 +69,10 @@ export function normalizeNotesFilters(value: unknown): NotesFilters {
 
 const TITLE_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-export function sortNotesBy<T extends NoteWithBook>(notes: T[], option: NotesSidebarSort): T[] {
+export function sortNotesBy<T extends Pick<Note, "title" | "order" | "contentUpdatedAt">>(
+  notes: T[],
+  option: NotesSidebarSort
+): T[] {
   const byCustomOrder = (a: T, b: T) => a.order - b.order;
   if (option === "custom") return [...notes].sort(byCustomOrder);
   const [field, direction] = option.split("-");
@@ -86,6 +89,10 @@ export function sortNotesBy<T extends NoteWithBook>(notes: T[], option: NotesSid
     }
     return (a.contentUpdatedAt - b.contentUpdatedAt) * sign || byCustomOrder(a, b);
   });
+}
+
+export function pinnedFirst<T extends { pinned: boolean }>(items: T[]): T[] {
+  return [...items.filter((item) => item.pinned), ...items.filter((item) => !item.pinned)];
 }
 
 export const NOTES_SORT_COMMANDS: readonly { id: CommandId; sort: NotesSidebarSort }[] = [
@@ -269,6 +276,15 @@ function parseDateBoundary(value: string | undefined, boundary: "start" | "end")
   return Number.isNaN(date.getTime()) ? null : date.getTime();
 }
 
+export function lastEditedInRange(dateFrom: string | undefined, dateTo: string | undefined) {
+  const from = parseDateBoundary(dateFrom, "start");
+  const to = parseDateBoundary(dateTo, "end");
+  return (contentUpdatedAt: number) => {
+    const time = contentUpdatedAt * 1000;
+    return (from === null || time >= from) && (to === null || time <= to);
+  };
+}
+
 function normalizeCriteria(criteria: string | NoteFilterCriteria): NoteFilterCriteria {
   return typeof criteria === "string" ? { query: criteria } : criteria;
 }
@@ -285,15 +301,14 @@ export function filterNotes(
   const excludeTags = (filters.excludeTags ?? [])
     .map((tag) => tag.trim().toLowerCase())
     .filter(Boolean);
-  const dateFrom = parseDateBoundary(filters.dateFrom, "start");
-  const dateTo = parseDateBoundary(filters.dateTo, "end");
+  const inRange = lastEditedInRange(filters.dateFrom, filters.dateTo);
 
   if (
     !query &&
     tags.length === 0 &&
     excludeTags.length === 0 &&
-    dateFrom === null &&
-    dateTo === null
+    !filters.dateFrom &&
+    !filters.dateTo
   )
     return notes;
 
@@ -309,11 +324,7 @@ export function filterNotes(
       if (excludeTags.some((tag) => noteTags.has(tag))) return false;
     }
 
-    const updatedTime = noteDate(note).getTime();
-    if (dateFrom !== null && updatedTime < dateFrom) return false;
-    if (dateTo !== null && updatedTime > dateTo) return false;
-
-    return true;
+    return inRange(note.contentUpdatedAt);
   });
 }
 

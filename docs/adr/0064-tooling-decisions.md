@@ -554,9 +554,9 @@ scripts/lint.mjs runs Biome lint, format, and assist checks and fails on any err
 
 Governs: `scripts/lint.mjs`
 
-### The Note Filter bench budget in scripts/notes-filter-bench-budget.mjs uses p99 because Vitest bench reports no p95
+### The Filter bench budget in scripts/notes-filter-bench-budget.mjs uses p99 because Vitest bench reports no p95
 
-scripts/notes-filter-bench-budget.mjs checks the Note Filter bench against the budget in BUDGETS_MS and exits non-zero when a p99 budget is missed or a budgeted benchmark did not run. Vitest bench reports no p95 field, so checkBudgets in the same file uses p99 instead. Reading a p95 field that the report never contains makes the budget check fail benchmarks it cannot measure.
+scripts/notes-filter-bench-budget.mjs checks the Filter bench against the budget in BUDGETS_MS and exits non-zero when a p99 budget is missed or a budgeted benchmark did not run. Vitest bench reports no p95 field, so checkBudgets in the same file uses p99 instead. Reading a p95 field that the report never contains makes the budget check fail benchmarks it cannot measure.
 
 Governs: `scripts/notes-filter-bench-budget.mjs`
 

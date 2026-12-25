@@ -531,11 +531,35 @@ test.describe("Notes list grouping, view and sort @wf:notes-list-group-sort", ()
 
     await expect(sortButton).toHaveAccessibleName("Sort notes: Title (A–Z)");
     await expect(sortButton).toContainText("Title (A–Z)");
-    await expect(galleryGrid(page).getByRole("row").first()).toHaveAccessibleName("Harbor Notes");
+    await expect(galleryGrid(page).getByRole("row").first()).toHaveAccessibleName(
+      SEED_NOTES.tideTables
+    );
 
     await page.reload();
     await expect(sortButton).toHaveAccessibleName("Sort notes: Title (A–Z)");
-    await expect(galleryGrid(page).getByRole("row").first()).toHaveAccessibleName("Harbor Notes");
+    await expect(galleryGrid(page).getByRole("row").first()).toHaveAccessibleName(
+      SEED_NOTES.tideTables
+    );
+  });
+
+  test("a pinned Note stays first under a title sort, ahead of the other titles @wf:notes-list-group-sort", async ({
+    page,
+  }) => {
+    await page.goto("/notes");
+    await expect(galleryGrid(page).getByRole("row").first()).toBeVisible();
+    const sortButton = page.getByRole("button", { name: /^Sort notes:/ });
+    await tabTo(page, sortButton, { max: 40 });
+    await page.keyboard.press("Enter");
+    const titleAsc = page.getByRole("option", { name: "Title (A–Z)" });
+    await pressUntilFocused(page, "ArrowUp", titleAsc);
+    await page.keyboard.press("Enter");
+
+    await expect(sortButton).toHaveAccessibleName("Sort notes: Title (A–Z)");
+    await capture(page, "notes-gallery-pinned-first");
+    const cards = galleryGrid(page).getByRole("row");
+    await expect(cards.nth(0)).toHaveAccessibleName(SEED_NOTES.tideTables);
+    await expect(cards.nth(1)).toHaveAccessibleName(SEED_NOTES.harborNotes);
+    await expect(cards.nth(2)).toHaveAccessibleName(SEED_NOTES.keeperLog);
   });
 
   test("the list/tree view and group mode persist across a reload", async ({ page }) => {

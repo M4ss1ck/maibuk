@@ -1,7 +1,7 @@
 import { memo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GridListItem } from "react-aria-components/GridList";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Pin } from "lucide-react";
 import type { Note } from "@/features/notes";
 import { notePreviewText } from "@/components/notes/notes-list-model";
 import { NoteTagsRow } from "@/components/notes/NoteTagsRow";
@@ -58,11 +58,10 @@ export const NoteCard = memo(function NoteCard({
         {...itemProps}
         className="flex h-full flex-col p-4 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
       >
-        <h2
-          className={`truncate font-medium text-foreground ${hasActions ? "pointer-coarse:pr-8" : ""}`}
-        >
-          {title}
-        </h2>
+        <div className={`flex items-center gap-2 ${hasActions ? "pointer-coarse:pr-8" : ""}`}>
+          <h2 className="truncate font-medium text-foreground">{title}</h2>
+          {note.pinned && <Pin className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+        </div>
 
         <p className="mt-1 line-clamp-2 min-h-8 text-sm text-muted-foreground">{preview}</p>
 

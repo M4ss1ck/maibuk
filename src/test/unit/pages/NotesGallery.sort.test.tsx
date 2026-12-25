@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
@@ -69,6 +69,25 @@ describe("NotesGallery Sort", () => {
 
   const titles = () =>
     screen.getAllByText(/^(Alpha|Beta|Gamma)$/).map((element) => element.textContent);
+
+  it("keeps Pinned Notes first under every Sort", async () => {
+    const original = noteState.notes;
+    noteState.notes = original.map((note) => (note.id === "n2" ? { ...note, pinned: true } : note));
+    render(<NotesGallery />);
+    expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+
+    for (const [id, expected] of [
+      ["notes.sortTitleAsc", ["Alpha", "Beta", "Gamma"]],
+      ["notes.sortTitleDesc", ["Alpha", "Gamma", "Beta"]],
+      ["notes.sortDateOldest", ["Alpha", "Gamma", "Beta"]],
+    ] as const) {
+      await act(async () => {
+        await runCommand(id, { source: "palette" });
+      });
+      expect(titles(), id).toEqual(expected);
+    }
+    noteState.notes = original;
+  });
 
   it("offers the four Sorts without Custom and reorders the cards by keyboard", async () => {
     const user = userEvent.setup();

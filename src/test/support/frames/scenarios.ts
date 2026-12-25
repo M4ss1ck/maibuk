@@ -164,7 +164,7 @@ export const FRAME_SCENARIOS: readonly FrameScenario[] = [
   },
   {
     id: "notes-filter-toggle",
-    title: "Note Filter toggle in the Notes list",
+    title: "Filter toggle in the Notes list",
     seed: "perfTaggedNotes",
     warmUp:
       "Open a Note from the Notes Gallery, Tab to the Notes list's Filters button, Enter to open the Popover, and Tab to the task checkbox in the exclude-Tags list.",

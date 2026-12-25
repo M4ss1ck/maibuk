@@ -4,7 +4,7 @@ status: accepted
 
 # Notes decisions
 
-Decisions in the Notes screens (src/components/notes/ and the Quick Note in src/components/book/): the virtualized Notes list and tree, its drag-and-drop, the Note Filter, and the Note editor, plus the Ephemeral buffer in src/features/ephemeral/. They were recovered from code comments under ADR 0045.
+Decisions in the Notes screens (src/components/notes/ and the Quick Note in src/components/book/): the virtualized Notes list and tree, its drag-and-drop, the Filter, and the Note editor, plus the Ephemeral buffer in src/features/ephemeral/. They were recovered from code comments under ADR 0045.
 
 ## Decisions
 
@@ -32,13 +32,13 @@ The Wikilink extension in src/components/notes/NoteEditor.tsx reads useNoteStore
 
 Governs: `src/components/notes/NoteEditor.tsx`
 
-### The Note Filter calendar stops Escape from reaching its Popover
+### The Filter calendar stops Escape from reaching its Popover
 
-The date field in src/components/notes/NoteFilterFields.tsx stops propagation of Escape while its calendar is open and closes only the calendar. In the sidebar the calendar nests inside the Note Filter Popover, and letting Escape bubble would close the whole Popover along with the calendar.
+The date field in src/components/notes/NoteFilterFields.tsx stops propagation of Escape while its calendar is open and closes only the calendar. In the sidebar the calendar nests inside the Filter Popover, and letting Escape bubble would close the whole Popover along with the calendar.
 
 Governs: `src/components/notes/NoteFilterFields.tsx`
 
-### Opening the Note Filter Popover focuses the include-Tags combobox
+### Opening the Filter Popover focuses the include-Tags combobox
 
 NoteFilterPopover in src/components/notes/NoteFilterPopover.tsx focuses tagInputRef in an effect when it opens. React Aria would otherwise focus the first focusable element, which is the remove control of the first Tag chip, so removing the effect lands keyboard users on a destructive control.
 
@@ -76,7 +76,7 @@ Governs: `src/components/notes/NotesList.tsx`
 
 ### Notes list drag-and-drop hooks are always passed and toggled with isDisabled
 
-NotesList in src/components/notes/NotesList.tsx always passes dragAndDropHooks to the GridList and disables them while a search or Note Filter hides Notes or a title is being renamed. Swapping the hooks in and out of a mounted GridList breaks React's hook order, and leaving drag on during a rename makes a mouse drag move the row instead of selecting the title text.
+NotesList in src/components/notes/NotesList.tsx always passes dragAndDropHooks to the GridList and disables them while a search or Filter hides Notes or a title is being renamed. Swapping the hooks in and out of a mounted GridList breaks React's hook order, and leaving drag on during a rename makes a mouse drag move the row instead of selecting the title text.
 
 Governs: `src/components/notes/NotesList.tsx`
 
