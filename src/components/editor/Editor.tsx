@@ -48,6 +48,7 @@ import { dictationHub } from "@/features/dictation/hub";
 import {
   commitPluginEditorTarget,
   flushPendingEditorReveal,
+  hasPluginReveal,
   registerPluginEditor,
   setPluginEditorLanguage,
 } from "@/features/plugins/editor-host";
@@ -488,11 +489,20 @@ export function Editor({
     editor.view.dom.setAttribute("aria-label", textLabel);
   }, [editor, textLabel]);
 
+  const isReadingPositionSuperseded = useCallback(
+    () =>
+      editor !== null &&
+      pluginEntityKind !== null &&
+      pluginEntityId !== null &&
+      hasPluginReveal(editor, { kind: pluginEntityKind, id: pluginEntityId }),
+    [editor, pluginEntityKind, pluginEntityId]
+  );
   useReadingPosition({
     editor,
     scrollEl: scrollContainerEl,
     storageKey: restoreKey,
     suppressRestore,
+    isSuperseded: isReadingPositionSuperseded,
   });
 
   const autoFocusIfUnfocused = autoFocus === "if-unfocused";

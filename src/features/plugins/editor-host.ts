@@ -89,6 +89,7 @@ interface EditorReadyWaiter {
 
 const editors = new Map<string, EditorEntry>();
 const pendingReveals = new Map<string, PendingReveal>();
+const revealedEntities = new WeakMap<Editor, string>();
 const editorReadyWaiters = new Set<EditorReadyWaiter>();
 const contentListeners = new Set<(entity: PluginEditorEntity) => void>();
 const focusListeners = new Set<(entity: PluginEditorEntity | null) => void>();
@@ -260,6 +261,11 @@ function applyReveal(entry: EditorEntry, range: PluginRevealRange): void {
   const map = plainTextMapFor(entry.editor.state.doc);
   const pos = plainOffsetToPm(map, range.from, "start");
   entry.editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
+  revealedEntities.set(entry.editor, entityKey(entry.entity));
+}
+
+export function hasPluginReveal(editor: Editor, entity: PluginEditorEntity): boolean {
+  return revealedEntities.get(editor) === entityKey(entity);
 }
 
 function isPendingRevealStale(pending: PendingReveal, now: number): boolean {
@@ -304,6 +310,7 @@ export function registerPluginEditor(input: PluginEditorRegistration): () => voi
   input.editor.on("selectionUpdate", onSelectionUpdate);
   input.editor.registerPlugin(plugin);
   editors.set(entry.id, entry);
+  if (!hasPluginReveal(entry.editor, entry.entity)) revealedEntities.delete(entry.editor);
   if (hadFocus || input.editor.isFocused) focusedId = entry.id;
   targetAnnouncementPending = true;
   notifyEditorReadyWaiters(entry);

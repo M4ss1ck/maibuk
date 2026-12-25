@@ -296,6 +296,24 @@ describe("useReadingPosition", () => {
     expect(editor.view.posAtCoords).not.toHaveBeenCalled();
   });
 
+  it("does not restore once a reveal has superseded the saved position", () => {
+    useReadingPositionStore.getState().savePosition("chapter:a", { caret: 30, top: 20 });
+    const editor = makeEditor(100);
+    const scrollEl = makeScrollEl();
+
+    renderHook(() =>
+      useReadingPosition({
+        editor: editor as never,
+        scrollEl,
+        storageKey: "chapter:a",
+        isSuperseded: () => true,
+      })
+    );
+
+    expect(editor.view.dispatch).not.toHaveBeenCalled();
+    expect(scrollEl.scrollTop).toBe(0);
+  });
+
   describe("while late layout settles", () => {
     let resize: (() => void) | undefined;
     let disconnect: Mock<() => void>;
@@ -349,6 +367,29 @@ describe("useReadingPosition", () => {
       resize?.();
 
       expect(scrollEl.scrollTop).toBe(400);
+      expect(disconnect).toHaveBeenCalled();
+    });
+
+    it("lets a later reveal win over the held position", () => {
+      useReadingPositionStore.getState().savePosition("chapter:a", { caret: 30, top: 20 });
+      let revealed = false;
+      const isSuperseded = () => revealed;
+      const scrollEl = makeScrollEl();
+      renderHook(() =>
+        useReadingPosition({
+          editor: makeEditor(100) as never,
+          scrollEl,
+          storageKey: "chapter:a",
+          isSuperseded,
+        })
+      );
+      expect(scrollEl.scrollTop).toBe(400);
+
+      revealed = true;
+      scrollEl.scrollTop = 50;
+      resize?.();
+
+      expect(scrollEl.scrollTop).toBe(50);
       expect(disconnect).toHaveBeenCalled();
     });
 
