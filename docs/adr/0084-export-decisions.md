@@ -4,7 +4,7 @@ status: accepted
 
 # Export decisions
 
-Decisions in the export feature (src/features/export/): its PDF styles, standard-font text support, and EPUB cover chapter. Most were recovered from test comments under ADR 0045; the EPUB cover decision comes from issue #1270 and keeps its explanation here because the comment ratchet allows no source comment.
+Decisions in the export feature (src/features/export/): its PDF styles, standard-font text support, and EPUB cover chapter. Most were recovered from test comments under ADR 0045; the EPUB cover decision comes from issue #1270 and the page number decision from issue #1277, and both keep their explanation here because the comment ratchet allows no source comment.
 
 ## Decisions
 
@@ -31,3 +31,11 @@ Governs: `src/features/export/pdf-styles.ts`
 In src/features/export/pdf-content-renderer.tsx, renderHtmlContent runs sanitizePdfText on the HTML string before DOMParser parses it, then sanitizeTextNodes applies sanitizePdfText to every parsed text node. In src/features/export/pdf-text-support.ts, processPdfHtml sanitizes before processChapterHtml for the same reason, and chapterText sanitizes the extracted body text. The pre-parse call keeps the HTML parser from turning C0 controls and lone surrogates into replacement glyphs that sanitizing could no longer remove; the post-parse call catches characters that only appear after entity decoding. Either call alone leaves one of those paths unsanitized.
 
 Governs: `src/features/export/pdf-content-renderer.tsx`, `src/features/export/pdf-text-support.ts`
+
+### PDF page numbers are stamped with pdf-lib after rendering, not drawn by a react-pdf render callback
+
+In src/features/export/pdf-generator.ts, stampPageNumbers draws each number with pdf-lib on the finished PDF. The react-pdf way, a fixed Text with a render callback, breaks when the Text or an ancestor sets lineHeight: the text comes out blank (diegomura/react-pdf#3044, #3566), or a long document crashes the export (#3416). All were open at 4.9.2 in December 2026.
+
+The content page sets no lineHeight, so a callback should work there today (read from the code, not run). It was still rejected: a later lineHeight could break exports, authors would see no difference, and Cover and Slides export need pdf-lib anyway. The price is a second load and save. An upstream fix alone is no reason to switch.
+
+Governs: `src/features/export/pdf-generator.ts` `stampPageNumbers`
