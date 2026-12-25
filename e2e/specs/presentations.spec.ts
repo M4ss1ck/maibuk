@@ -27,6 +27,7 @@ test.describe("Presentations", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByRole("grid", { name: "Books" })).toBeVisible();
+    await capture(page, "presentations-sidebar");
     await page.keyboard.press("g");
     await page.keyboard.press("p");
     await expect(page).toHaveURL(/\/presentations$/);
