@@ -49,7 +49,7 @@ function Panel() {
 }
 
 const GALLERY_CSS = `
-:is(th, caption) { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.08em }
+:is([role="columnheader"], caption) { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.08em }
 `;
 
 function Gallery() {

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
 import { useDataTableViewStore } from "@/features/data-table";
+import { expectNoAxeViolations } from "@/test/support/accessibility";
 import { mockVirtualizer } from "@/test/support/virtualizer-layout";
 
 vi.mock("react-i18next", () => ({
@@ -143,5 +144,32 @@ describe("DataTable readOnly", () => {
     expect(focused === null || !table.contains(focused)).toBe(true);
     await user.keyboard("{ArrowDown}{ArrowRight}{ArrowUp}{ArrowLeft}");
     expect(document.activeElement).toBe(focused);
+  });
+});
+
+describe("DataTable readOnly, taller than its viewport", () => {
+  it("takes one Tab stop on its scroll area, so the keyboard can scroll to the last row", async () => {
+    const rows = Array.from({ length: 100 }, (_, index) => ({
+      id: `${index}`,
+      words: `${index}`,
+      name: `Book ${index}`,
+    }));
+    render(
+      <DataTable
+        tableId={TABLE_ID}
+        label={LABEL}
+        columns={COLUMNS}
+        rows={rows}
+        getRowId={(row) => row.id}
+        readOnly
+      />
+    );
+    const table = await screen.findByRole("table", { name: LABEL });
+
+    const user = userEvent.setup();
+    await user.tab();
+
+    expect(table).toHaveFocus();
+    await expectNoAxeViolations(table);
   });
 });

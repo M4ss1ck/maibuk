@@ -1292,7 +1292,7 @@ Props:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `css` | `string` | no | At most 200000 characters. CSS scoped to this surface; it cannot reach Maibuk or another Plugin. |
+| `css` | `string` | no | At most 200000 characters. CSS scoped to this surface; it cannot reach Maibuk or another Plugin. Select a table part by its role, not its tag name: a data table is a grid of `div`s. |
 | `padding` | `"none" \| "sm" \| "md" \| "lg"` | no | One of `none`, `sm`, `md`, `lg`. |
 | `children` | `ReactNode` | no |  |
 

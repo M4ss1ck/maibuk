@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Download, Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { expectFocusWithin, isFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
+import { leaveNoteText } from "../support/notes";
 import { SEED_BOOK, SEED_NOTES } from "../support/seed/names";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
@@ -30,6 +31,11 @@ async function openNote(page: Page, title: string) {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes\/.+/);
   await expect(noteText(page)).toBeVisible();
+}
+
+async function openNoteOutsideText(page: Page, title: string) {
+  await openNote(page, title);
+  await leaveNoteText(page);
 }
 
 async function focusNoteEditor(page: Page) {
@@ -68,7 +74,7 @@ test.describe("Pinned Notes @wf:notes-pin-order", () => {
   test("pinning a Note moves it into the Pinned section and the order persists", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
 
     await expect(page.getByText("1 pinned")).toBeVisible();
     await tabTo(page, notesListRow(page, SEED_NOTES.keeperLog), { max: 60 });
@@ -172,7 +178,7 @@ test.describe("Notes list keyboard reorder @wf:notes-reorder-keyboard", () => {
   test("Enter lifts a Note, arrows pick the gap, Enter drops; a reload keeps the order", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await expect(noteRows(page)).toHaveText(
       inOrder(SEED_NOTES.tideTables, SEED_NOTES.keeperLog, SEED_NOTES.harborNotes)
     );
@@ -195,7 +201,7 @@ test.describe("Notes list keyboard reorder @wf:notes-reorder-keyboard", () => {
   test("dropping a Note among the Pinned Notes pins it, and a reload keeps it pinned", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await expect(page.getByText("1 pinned")).toBeVisible();
 
     await focusReorder(page, SEED_NOTES.harborNotes);
@@ -220,7 +226,7 @@ test.describe("Notes list keyboard reorder @wf:notes-reorder-keyboard", () => {
   test("Escape cancels the drag, leaves the order, and returns focus to Reorder", async ({
     page,
   }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     const handle = await focusReorder(page, SEED_NOTES.harborNotes);
     await page.keyboard.press("Enter");
     await pressUntilFocused(
@@ -241,7 +247,7 @@ test.describe("Notes list keyboard reorder @wf:notes-reorder-keyboard", () => {
 
 test.describe("Editing Note Tags @wf:notes-tags-edit", () => {
   test("adding a Tag saves it and the chip survives a reload", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await tabTo(page, addTag(page), { max: 60 });
     await page.keyboard.press("Enter");
     await page.keyboard.type("logbook");
@@ -258,7 +264,7 @@ test.describe("Editing Note Tags @wf:notes-tags-edit", () => {
   });
 
   test("removing a Tag saves the change", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await tabTo(page, addTag(page), { max: 60 });
     await page.keyboard.press("Enter");
     await tabTo(page, page.getByRole("button", { name: "Remove lamp" }), {
@@ -276,7 +282,7 @@ test.describe("Editing Note Tags @wf:notes-tags-edit", () => {
   });
 
   test("adding an already-present Tag does not duplicate the chip", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await tabTo(page, addTag(page), { max: 60 });
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: "Remove lamp" })).toHaveCount(1);
@@ -308,7 +314,7 @@ test.describe("Note Links and Backlinks @wf:notes-links-backlinks", () => {
   });
 
   test("deleting the linking Note removes the Backlink", async ({ page }) => {
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
     await expect(page.getByRole("button", { name: SEED_NOTES.harborNotes })).toBeVisible();
 
     await tabTo(page, notesListRow(page, SEED_NOTES.keeperLog), { max: 60 });
@@ -419,7 +425,7 @@ test.describe("Note Last Edited @wf:notes-last-edited", () => {
 test.describe("Note export @wf:notes-export", () => {
   test("Markdown, PDF and image exports carry the Note", async ({ page }) => {
     await seedSettings(page, { toolbarExpanded: true });
-    await openNote(page, SEED_NOTES.keeperLog);
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
 
     const markdown = await exportDownload(page, "Export as Markdown");
     expect(markdown.suggestedFilename()).toBe("keeper-s-log.md");

@@ -19,7 +19,10 @@ type Scan = {
   headCloseAt: number | null;
   htmlOpenEnd: number | null;
   bodyCloseAt: number | null;
+  inlineScripts: InlineScript[];
 };
+
+export type InlineScript = { open: number; body: PartRange };
 
 function matchHere(re: RegExp, doc: string, at: number): boolean {
   re.lastIndex = at;
@@ -45,6 +48,7 @@ function scan(doc: string): Scan {
     headCloseAt: null,
     htmlOpenEnd: null,
     bodyCloseAt: null,
+    inlineScripts: [],
   };
   let i = 0;
   while (i < doc.length) {
@@ -66,6 +70,7 @@ function scan(doc: string): Scan {
       const close = matchAfter(SCRIPT_CLOSE, doc, tagEnd);
       if (!SRC_ATTR.test(doc.slice(i, tagEnd))) {
         found.script = { from: tagEnd, to: close === null ? doc.length : close.index };
+        found.inlineScripts.push({ open: i, body: found.script });
       }
       i = close === null ? doc.length : close.index + close[0].length;
       continue;
@@ -93,6 +98,10 @@ function scan(doc: string): Scan {
     i++;
   }
   return found;
+}
+
+export function findInlineScripts(doc: string): InlineScript[] {
+  return scan(doc).inlineScripts;
 }
 
 export function findWidgetParts(doc: string): { css: PartRange | null; js: PartRange | null } {

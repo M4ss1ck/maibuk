@@ -51,9 +51,15 @@ export async function longPress(page: Page, target: Locator): Promise<void> {
 }
 
 export async function swipe(page: Page, from: Locator, to: Locator): Promise<void> {
+  await swipeBetween(page, await center(from), await center(to));
+}
+
+export async function swipeBetween(
+  page: Page,
+  start: { x: number; y: number },
+  end: { x: number; y: number }
+): Promise<void> {
   const session = await cdp(page);
-  const start = await center(from);
-  const end = await center(to);
   await session.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [point(start)],

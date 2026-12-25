@@ -715,6 +715,9 @@ test.describe("help lists this screen's shortcuts @wf:shell-help-bound-per-scree
     await tabTo(page, page.getByRole("button", { name: "Design Cover" }), { max: 80 });
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/cover$/);
+    await expect(page.getByRole("dialog", { name: "Templates" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Templates" })).toBeHidden();
     await expect(page.getByRole("heading", { name: "Cover Designer", level: 1 })).toBeVisible();
 
     const cover = await groupsOnThisScreen(page);

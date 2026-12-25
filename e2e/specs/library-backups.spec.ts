@@ -1,6 +1,13 @@
 import { capture } from "../support/capture";
 import type { Page } from "@playwright/test";
-import { expectTabContained, pressUntilFocused, tabTo } from "../support/keyboard";
+import {
+  backupRows,
+  focusGridCell,
+  openRowMenu,
+  restoreFromRowMenu,
+  selectPageCell,
+} from "../support/backups-grid";
+import { pressUntilFocused, tabTo } from "../support/keyboard";
 import { tamperBackupChecksums } from "../support/fault";
 import { BACKUPS_CANVAS } from "../support/seed/backups-present";
 import { seedSettings } from "../support/storage";
@@ -10,9 +17,10 @@ test.use({ library: "backupsPresent" });
 
 const daily = (page: Page) => page.getByRole("row").filter({ hasText: "Daily" });
 const manual = (page: Page) => page.getByRole("row").filter({ hasText: "Manual" });
-const rowCount = (page: Page) => page.locator("tbody tr");
+const rowCount = (page: Page) => backupRows(page);
 const createButton = (page: Page) => page.getByRole("button", { name: "Create Backup Now" });
-const statusText = (page: Page) => page.getByRole("status").filter({ hasText: "selected" });
+const selectionBar = (page: Page) => page.getByRole("region", { name: "Selection actions" });
+const statusText = (page: Page) => selectionBar(page).getByText(/selected$/);
 
 async function openBackups(page: Page): Promise<void> {
   await page.goto("/settings");
@@ -74,12 +82,15 @@ test.describe("Create and list a Backup @wf:backup-create-list", () => {
     await expect(manual(page)).toHaveCount(1);
     await expect(manual(page)).toContainText(/\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2} [AP]M/);
 
-    await tabTo(page, manual(page).getByRole("button", { name: "Restore" }), { max: 12 });
-
     await page.reload();
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await expect(manual(page)).toHaveCount(1);
     await expect(daily(page)).toHaveCount(1);
+
+    const menu = await openRowMenu(page, manual(page));
+    await expect(menu.getByRole("menuitem", { name: "Restore", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
   });
 });
 
@@ -94,19 +105,22 @@ test.describe("Select and delete Backups @wf:backup-select-delete", () => {
     await chooseOption(page, page.getByRole("button", { name: "Items per page" }), "5", "ArrowUp");
     await expect(rowCount(page)).toHaveCount(5);
 
-    const firstRowCheckbox = page.getByRole("checkbox", { name: /Select backup from/ }).first();
-    await tabTo(page, firstRowCheckbox, { max: 60, backwards: true });
+    const firstRowCheckbox = page
+      .getByRole("checkbox", { name: "Select row", exact: true })
+      .first();
+    await focusGridCell(page, backupRows(page).first().getByRole("gridcell").first(), {
+      backwards: true,
+    });
     await page.keyboard.press("Space");
     await expect(firstRowCheckbox).toBeChecked();
-    await expect(statusText(page)).toHaveText("1 item is selected");
+    await expect(statusText(page)).toHaveText("1 selected");
     await capture(page, "backup-row-checkboxes");
 
-    const selectAll = page.getByRole("checkbox", { name: "Select all backups on this page" });
-    await tabTo(page, selectAll, { max: 6, backwards: true });
+    await focusGridCell(page, selectPageCell(page), { backwards: true });
     await page.keyboard.press("Space");
-    await expect(statusText(page)).toHaveText("5 items are selected");
-    await expect(page.getByRole("checkbox", { name: /Select backup from/ })).toHaveCount(5);
-    for (const box of await page.getByRole("checkbox", { name: /Select backup from/ }).all()) {
+    await expect(statusText(page)).toHaveText("5 selected");
+    await expect(page.getByRole("checkbox", { name: "Select row", exact: true })).toHaveCount(5);
+    for (const box of await page.getByRole("checkbox", { name: "Select row", exact: true }).all()) {
       await expect(box).toBeChecked();
     }
   });
@@ -119,22 +133,21 @@ test.describe("Select and delete Backups @wf:backup-select-delete", () => {
     await createBackups(page, 6, new Date("2026-04-02T10:00:10Z"));
     await chooseOption(page, page.getByRole("button", { name: "Items per page" }), "5", "ArrowUp");
 
-    const selectAll = page.getByRole("checkbox", { name: "Select all backups on this page" });
-    await tabTo(page, selectAll, { max: 60, backwards: true });
+    await focusGridCell(page, selectPageCell(page), { backwards: true });
     await page.keyboard.press("Space");
-    await expect(statusText(page)).toHaveText("5 items are selected");
+    await expect(statusText(page)).toHaveText("5 selected");
 
-    const deleteSelected = page.getByRole("button", { name: "Delete", exact: true }).first();
+    const deleteSelected = selectionBar(page).getByRole("button", { name: "Delete", exact: true });
     await tabTo(page, deleteSelected, { max: 6, backwards: true });
     await page.keyboard.press("Enter");
 
-    const dialog = page.getByRole("dialog", { name: "Delete backups" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText("Delete 5 backups? This cannot be undone.")).toBeVisible();
-    await tabTo(page, dialog.getByRole("button", { name: "Delete", exact: true }), { max: 4 });
+    await expect(selectionBar(page).getByText("Delete 5 rows?")).toBeVisible();
+    await tabTo(page, selectionBar(page).getByRole("button", { name: "Confirm", exact: true }), {
+      max: 4,
+    });
     await page.keyboard.press("Enter");
 
-    await expect(dialog).toBeHidden();
+    await expect(selectionBar(page)).toBeHidden();
     await expect(page.getByRole("status").filter({ hasText: "5 backups deleted" })).toBeVisible();
 
     await page.reload();
@@ -143,7 +156,7 @@ test.describe("Select and delete Backups @wf:backup-select-delete", () => {
     await expect(daily(page)).toHaveCount(1);
   });
 
-  test("Cancel in the delete dialog keeps every row", async ({ page }) => {
+  test("Cancel in the bulk delete confirm keeps every row", async ({ page }) => {
     await seedSettings(page, { backupRetention: 50, backupListPageSize: 50 });
     await page.clock.setFixedTime(new Date("2026-04-03T10:00:00Z"));
     await openBackups(page);
@@ -152,23 +165,22 @@ test.describe("Select and delete Backups @wf:backup-select-delete", () => {
     await chooseOption(page, page.getByRole("button", { name: "Items per page" }), "5", "ArrowUp");
     await expect(rowCount(page)).toHaveCount(5);
 
-    await tabTo(page, page.getByRole("checkbox", { name: "Select all backups on this page" }), {
-      max: 60,
-      backwards: true,
-    });
+    await focusGridCell(page, selectPageCell(page), { backwards: true });
     await page.keyboard.press("Space");
-    await tabTo(page, page.getByRole("button", { name: "Delete", exact: true }).first(), {
+    await tabTo(page, selectionBar(page).getByRole("button", { name: "Delete", exact: true }), {
       max: 6,
       backwards: true,
     });
     await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Delete backups" });
-    await expect(dialog).toBeVisible();
-    await expectTabContained(page, dialog);
+    const confirm = selectionBar(page).getByText("Delete 5 rows?");
+    await expect(confirm).toBeVisible();
+    await expect(
+      selectionBar(page).getByRole("button", { name: "Confirm", exact: true })
+    ).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    await expect(confirm).toBeHidden();
     await expect(rowCount(page)).toHaveCount(5);
-    await expect(statusText(page)).toHaveText("5 items are selected");
+    await expect(statusText(page)).toHaveText("5 selected");
   });
 
   test("Page and Items per page move through the list by keyboard", async ({ page }) => {
@@ -186,11 +198,11 @@ test.describe("Select and delete Backups @wf:backup-select-delete", () => {
     await chooseOption(page, page.getByRole("button", { name: "Items per page" }), "5", "ArrowUp");
     await expect(rowCount(page)).toHaveCount(5);
 
-    await tabTo(page, page.getByRole("button", { name: "Next page" }), { max: 30 });
+    await tabTo(page, page.getByRole("button", { name: "Next", exact: true }), { max: 30 });
     await page.keyboard.press("Enter");
     await expect(rowCount(page)).toHaveCount(2);
 
-    await tabTo(page, page.getByRole("button", { name: "Previous page" }), {
+    await tabTo(page, page.getByRole("button", { name: "Previous", exact: true }), {
       max: 6,
       backwards: true,
     });
@@ -222,8 +234,7 @@ test.describe("Restore a Backup @wf:backup-restore", () => {
     await expect(card).toHaveCount(0);
 
     await openBackups(page);
-    await tabTo(page, manual(page).getByRole("button", { name: "Restore" }), { max: 40 });
-    await page.keyboard.press("Enter");
+    await restoreFromRowMenu(page, manual(page));
     const dialog = page.getByRole("dialog", { name: "Restore" });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText("This replaces all books");
@@ -253,8 +264,7 @@ test.describe("Restore a Backup @wf:backup-restore", () => {
     await createBackups(page, 1, new Date("2026-05-02T09:00:10Z"));
 
     await tamperBackupChecksums(page);
-    await tabTo(page, manual(page).getByRole("button", { name: "Restore" }), { max: 40 });
-    await page.keyboard.press("Enter");
+    await restoreFromRowMenu(page, manual(page));
     const dialog = page.getByRole("dialog", { name: "Restore" });
     await tabTo(page, dialog.getByRole("button", { name: "Restore", exact: true }), { max: 4 });
     await page.keyboard.press("Enter");

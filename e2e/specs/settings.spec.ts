@@ -259,7 +259,7 @@ test.describe("Settings editor defaults @wf:settings-editor-defaults", () => {
     await expect(autoClose).toHaveAttribute("aria-checked", "true");
 
     const hints = main.getByRole("switch", { name: "Toggle keyboard hints" });
-    await tabTo(page, hints, { max: 90 });
+    await tabTo(page, hints, { max: 4, backwards: true });
     await page.keyboard.press("Space");
     await expect(hints).toHaveAttribute("aria-checked", "true");
 

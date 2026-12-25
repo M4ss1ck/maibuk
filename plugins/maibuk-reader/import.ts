@@ -14,6 +14,7 @@ import {
   type ReaderClient,
   type ShelfService,
   type ShelvedFile,
+  whenAllowed,
 } from "./library";
 import {
   formatFromName,
@@ -261,10 +262,10 @@ export async function runImport(
     report.cancelled = true;
     for (const file of picked.slice(index)) letGo(file.grant);
   }
-  await releaseQueued(client, library, pendingReleases);
   if (source.kind === "folder" && source.collect === true) {
     recordFiling(report, source.name, await fileInFolderCollection(library, source.name, addedIds));
   }
+  await releaseQueued(client, library, pendingReleases);
   report.finishedAt = now();
   return report;
 }
@@ -407,7 +408,7 @@ export async function releaseUnlessHeld(
   grant: string
 ): Promise<void> {
   try {
-    const shelf = await library.loadShelf();
+    const shelf = await whenAllowed(() => library.loadShelf());
     if (shelf.some((entry) => entry.grant === grant)) return;
   } catch {
     return;

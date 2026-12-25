@@ -203,7 +203,11 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
     ).toBeVisible();
 
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("radio", { name: "Full" })).toBeFocused();
+    await expect(
+      page
+        .getByRole("radiogroup", { name: "Dictation bar size" })
+        .getByRole("radio", { name: "Full" })
+    ).toBeFocused();
     await page.keyboard.press("Tab");
     await openChapter(page);
     await expect(page.getByRole("button", { name: /Start dictation/ })).toBeVisible();

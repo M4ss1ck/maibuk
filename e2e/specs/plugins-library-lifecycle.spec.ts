@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { backupRows, restoreFromRowMenu } from "../support/backups-grid";
 import { tabTo } from "../support/keyboard";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
@@ -15,7 +16,7 @@ const available = (page: Page) =>
 
 const daily = (page: Page) => page.getByRole("row").filter({ hasText: "Daily" });
 const manual = (page: Page) => page.getByRole("row").filter({ hasText: "Manual" });
-const rowCount = (page: Page) => page.locator("tbody tr");
+const rowCount = (page: Page) => backupRows(page);
 const createButton = (page: Page) => page.getByRole("button", { name: "Create Backup Now" });
 
 function card(page: Page): Locator {
@@ -105,8 +106,7 @@ test.describe("Plugin across a Restore @wf:plugins-restore-indication", () => {
     await createBackups(page, 1, new Date("2026-05-01T09:00:10Z"));
 
     await openBackups(page);
-    await tabTo(page, manual(page).getByRole("button", { name: "Restore" }), { max: 40 });
-    await page.keyboard.press("Enter");
+    await restoreFromRowMenu(page, manual(page));
     const dialog = page.getByRole("dialog", { name: "Restore" });
     await expect(dialog).toBeVisible();
     await tabTo(page, dialog.getByRole("button", { name: "Restore", exact: true }), { max: 4 });

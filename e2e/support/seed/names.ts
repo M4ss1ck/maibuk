@@ -11,6 +11,12 @@ export const SEED_CHAPTERS = [
   { title: "Storm", text: "The storm came in from the west without warning." },
 ] as const;
 
+export const OUTLINE_HEADINGS = [
+  { name: "Alpha Section", level: 1 },
+  { name: "Beta Section", level: 2 },
+  { name: "Gamma Section", level: 3 },
+] as const;
+
 export const LANGUAGE_BOOKS = {
   spanish: {
     title: "El Faro",

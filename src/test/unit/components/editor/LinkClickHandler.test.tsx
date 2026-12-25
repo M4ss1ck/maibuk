@@ -171,6 +171,16 @@ describe("LinkClickHandler", () => {
       );
     });
 
+    it("follows a Link with the caret at its end, where Inserting a Link leaves it", async () => {
+      const user = userEvent.setup();
+      const editor = renderWithLink("https://example.com/read");
+      editor.commands.setTextSelection("Target".length + 1);
+
+      await user.keyboard("{Control>}{Enter}{/Control}");
+
+      expect(screen.getByRole("dialog", { name: "editor.openLink" })).toBeInTheDocument();
+    });
+
     it("asks before opening an external link", async () => {
       const user = userEvent.setup();
       renderWithLink("https://example.com/read");

@@ -131,7 +131,7 @@ test.describe("leaving widgets in the Book Editor @wf:arrow-leave-book-editor", 
     await page.keyboard.type("Nightfall");
     await page.keyboard.press("Control+Alt+2");
 
-    const outline = page.getByRole("toolbar", { name: "Outline" });
+    const outline = page.getByRole("toolbar", { name: "Outline", exact: true });
     await expect(outline.getByRole("button")).toHaveCount(2);
     const storm = chapterRow(page, "Storm");
     await f6To(page, page.getByRole("complementary", { name: "Chapter list" }));
@@ -152,7 +152,7 @@ test.describe("leaving widgets in the Book Editor @wf:arrow-leave-book-editor", 
     await page.keyboard.type("Landfall");
     await page.keyboard.press("Control+Alt+1");
 
-    const outline = page.getByRole("toolbar", { name: "Outline" });
+    const outline = page.getByRole("toolbar", { name: "Outline", exact: true });
     await f6To(page, page.getByRole("complementary", { name: "Chapter list" }));
     const storm = chapterRow(page, "Storm");
     await expect(storm).toBeFocused();

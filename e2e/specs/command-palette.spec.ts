@@ -303,7 +303,7 @@ test.describe("Command Palette settings @wf:command-palette", () => {
 
         await expect(page).toHaveURL(/\/settings$/);
         await expectFocusWithin(page.locator(`[data-settings-row="${target.rowId}"]`));
-        await expect(page.getByRole("table")).toBeVisible();
+        await expect(page.getByRole("grid", { name: "Backups" })).toBeVisible();
         await capture(page, `palette-settings-backup-landing-${target.sectionId}`);
 
         const row = page.locator(`[data-settings-row="${target.rowId}"]`);

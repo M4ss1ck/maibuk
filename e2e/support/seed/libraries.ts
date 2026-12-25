@@ -21,6 +21,7 @@ import {
   SEED_NOTE_TAGS,
   SHELF_BOOKS,
   LANGUAGE_BOOKS,
+  OUTLINE_HEADINGS,
   PALETTE_CANVAS,
   PORTUGUESE_BOOK,
   SVG_COVER_LAYERS,
@@ -45,6 +46,18 @@ async function oneBookThreeChapters(): Promise<void> {
   }
   await updateBookWordCountRow(book.id, words);
   await updateBookRow(book.id, { status: "in-progress" }, "local");
+}
+
+async function oneBookThreeHeadings(): Promise<void> {
+  const paragraph =
+    "<p>The keeper watched the storm roll in across the water and wrote a long paragraph about the light, the gulls, and every small change in the weather that the day had brought.</p>";
+  const content = OUTLINE_HEADINGS.map(
+    ({ name, level }) => `<h${level}>${name}</h${level}>${paragraph.repeat(8)}`
+  ).join("");
+  const book = await createBookRow({ ...SEED_BOOK }, "local");
+  const chapter = await createChapterRow({ bookId: book.id, title: "Storm" }, "local");
+  const saved = await updateChapterRow(chapter.id, { content }, "local");
+  await updateBookWordCountRow(book.id, saved?.wordCount ?? 0);
 }
 
 const SVG_COVER_DOT =
@@ -509,6 +522,7 @@ async function echoesLargeBook(): Promise<void> {
 export const SEED_LIBRARIES = {
   empty: async () => {},
   oneBookThreeChapters,
+  oneBookThreeHeadings,
   oneBookSvgCover,
   tightFixedCover,
   oneBookTwoChapters,

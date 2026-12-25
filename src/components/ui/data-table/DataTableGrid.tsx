@@ -959,6 +959,20 @@ export default function DataTableGrid<Row>({
     []
   );
 
+  const viewport = virtualizer.scrollRect;
+  const scrollsByKeyboard =
+    readOnly &&
+    viewport !== null &&
+    (virtualizer.getTotalSize() + rowHeight > viewport.height || totalWidth > viewport.width);
+
+  const tableProps = {
+    role: readOnly ? "table" : "grid",
+    "aria-label": label,
+    "aria-multiselectable": selectable ? true : undefined,
+    "aria-rowcount": (manual ? reportedTotal : rowCount) + 1 + (showMore === undefined ? 0 : 1),
+    "aria-colcount": columnCount + (rowActions === undefined ? 0 : 1),
+  };
+
   const virtualItems = virtualizer.getVirtualItems();
   const virtualStart = virtualItems[0]?.index ?? -1;
   const virtualEnd = virtualItems[virtualItems.length - 1]?.index ?? -1;
@@ -1909,14 +1923,9 @@ export default function DataTableGrid<Row>({
           {t("dataTable.rowCount", { shown: rowCount, total: reportedTotal })}
           {selectionCount > 0 ? ` ${t("dataTable.selected", { count: selectionCount })}` : ""}
         </p>
-        {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: table and grid both accept an accessible name. */}
         <div
           ref={gridRef}
-          role={readOnly ? "table" : "grid"}
-          aria-label={label}
-          aria-multiselectable={selectable ? true : undefined}
-          aria-rowcount={(manual ? reportedTotal : rowCount) + 1 + (showMore === undefined ? 0 : 1)}
-          aria-colcount={columnCount + (rowActions === undefined ? 0 : 1)}
+          {...(readOnly ? {} : tableProps)}
           className={`rounded-lg border border-border bg-card text-sm text-foreground ${className ?? ""}`}
           {...(readOnly ? {} : keyboardProps)}
         >
@@ -1931,7 +1940,13 @@ export default function DataTableGrid<Row>({
           )}
           <div
             ref={scrollRef}
-            className={isPaged ? "overflow-auto" : "max-h-[60vh] overflow-auto"}
+            {...(readOnly ? tableProps : {})}
+            tabIndex={scrollsByKeyboard ? 0 : undefined}
+            className={`${isPaged ? "overflow-auto" : "max-h-[60vh] overflow-auto"} ${
+              scrollsByKeyboard
+                ? "rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                : ""
+            }`}
             style={tableMaxHeight === null ? undefined : { maxHeight: tableMaxHeight }}
           >
             {/* biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup. */}

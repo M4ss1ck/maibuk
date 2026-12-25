@@ -18,6 +18,7 @@ import {
   killRecordedPreview,
   playwrightEnv,
   runPlaywright,
+  startPreview,
   sweepRunDirs,
   sweepStalePreviews,
 } from "../../../../e2e/preview-server.mjs";
@@ -184,6 +185,16 @@ describe("sweepStalePreviews and createRunDir", () => {
     killRecordedPreview(dir, probe);
     killRecordedPreview(join(root, "missing"), probe);
     expect(probe.kill).not.toHaveBeenCalled();
+  });
+});
+
+describe("startPreview", () => {
+  it("starts beside another preview of the project, which Vite 8 refuses by default", async () => {
+    const runDir = mkdtempSync(join(tmpdir(), "preview-start-"));
+    vi.mocked(spawn).mockReturnValueOnce({ pid: 0x7ffffff0, exitCode: 1 } as never);
+    await expect(startPreview(runDir, runDir)).rejects.toThrow("did not serve");
+    expect(vi.mocked(spawn).mock.lastCall?.[1]).toContain("--bypass-lock");
+    rmSync(runDir, { recursive: true, force: true });
   });
 });
 

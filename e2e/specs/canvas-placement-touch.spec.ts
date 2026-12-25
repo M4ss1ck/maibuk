@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../support/test";
-import { longPress, swipe } from "../support/touch";
+import { longPress, swipeBetween } from "../support/touch";
 
 test.use({ library: "canvasWithNodes" });
 
@@ -66,10 +66,13 @@ test.describe("phone placement @touch @wf:canvas-tools @sc:canvas.addTextNode @s
     await addTextBox(page).tap();
     await expect(addTextBox(page)).toHaveAttribute("aria-pressed", "true");
 
-    const start = await centerOf(placementOverlay(page));
-    const end = await centerOf(addTextBox(page));
+    const pane = await placementOverlay(page).boundingBox();
+    if (!pane) throw new Error("placement overlay is not visible");
+    const y = pane.y + pane.height / 2;
+    const start = { x: pane.x + pane.width * 0.2, y };
+    const end = { x: pane.x + pane.width * 0.8, y };
     expect(Math.abs(end.x - start.x)).toBeGreaterThan(160);
-    await swipe(page, placementOverlay(page), addTextBox(page));
+    await swipeBetween(page, start, end);
 
     await expect(textBoxs(page)).toHaveCount(3);
     const placed = textBoxs(page).filter({ has: page.locator(".ProseMirror") });

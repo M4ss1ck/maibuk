@@ -1,4 +1,5 @@
 import type { WidgetPermissions } from "@/features/canvas/types";
+import { isAppleWebKit } from "@/lib/sandbox/webkit";
 import { SANDBOX_BASE_CSP_DIRECTIVES, buildCsp } from "@/lib/sandbox/csp";
 
 const NETWORK_SOURCES = [
@@ -38,6 +39,7 @@ export function buildWidgetSandbox(permissions: WidgetPermissions): {
 } {
   const directives: Record<string, string> = { ...SANDBOX_BASE_CSP_DIRECTIVES };
   directives["script-src"] = `${directives["script-src"]} 'unsafe-eval' 'wasm-unsafe-eval'`;
+  if (isAppleWebKit()) directives["script-src"] = `${directives["script-src"]} data:`;
   if (permissions.network) {
     for (const name of NETWORK_SOURCES) {
       directives[name] = withNetwork(directives[name]);
