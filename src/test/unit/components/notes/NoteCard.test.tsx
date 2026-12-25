@@ -37,6 +37,23 @@ function buildNote(overrides: Partial<Note>): Note {
 afterEach(() => vi.restoreAllMocks());
 
 describe("NoteCard", () => {
+  it("shows a decorative pin beside the title of a Pinned Note only", () => {
+    const { rerender } = render(
+      <GridList aria-label="Notes" selectionMode="none">
+        <NoteCard note={buildNote({ pinned: true })} onClick={vi.fn()} />
+      </GridList>
+    );
+    const pin = () => screen.getByRole("heading").parentElement?.querySelector("svg.lucide-pin");
+    expect(pin()).toHaveAttribute("aria-hidden", "true");
+
+    rerender(
+      <GridList aria-label="Notes" selectionMode="none">
+        <NoteCard note={buildNote({ pinned: false })} onClick={vi.fn()} />
+      </GridList>
+    );
+    expect(pin()).toBeNull();
+  });
+
   it("anchors the Item Menu beside the Note when the desktop actions button is hidden", async () => {
     const onClick = vi.fn();
     render(

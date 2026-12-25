@@ -1,17 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FileUp, Network, Plus, Search } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { FileUp, Network, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { CanvasCard } from "@/components/canvas/CanvasCard";
+import {
+  DateRangeFilterFields,
+  NOTE_FILTER_ACTIVE_CLASS,
+  NoteFilterCountBadge,
+} from "@/components/notes/NoteFilterFields";
+import { notesSortOptions, type NotesSortOption } from "@/components/notes/notes-list-model";
 import { Button } from "@/components/ui/Button";
+import { SortSelect } from "@/components/ui/SortSelect";
+import { Switch } from "@/components/ui/Switch";
 import { toast } from "@/components/ui/Toast";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { exportStoredCanvasFile, importCanvasFile } from "@/features/canvas/canvasFileTransfer";
+import { countCanvasFilters, listCanvases } from "@/features/canvas/gallery-list-model";
 import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
+import { DEFAULT_CANVAS_FILTERS } from "@/features/settings/types";
 import { useShortcuts } from "@/lib/shortcuts";
+import type { CommandId } from "@/lib/shortcut-registry";
+
+const CANVAS_SORT_COMMANDS: readonly { id: CommandId; sort: NotesSortOption }[] = [
+  { id: "canvas.sortTitleAsc", sort: "title-asc" },
+  { id: "canvas.sortTitleDesc", sort: "title-desc" },
+  { id: "canvas.sortDateNewest", sort: "date-desc" },
+  { id: "canvas.sortDateOldest", sort: "date-asc" },
+];
 
 export function CanvasGallery() {
   const { t } = useTranslation();
@@ -24,6 +42,16 @@ export function CanvasGallery() {
   const updateCanvas = useCanvasStore((state) => state.updateCanvas);
   const search = useSettingsStore((state) => state.canvasSearch);
   const setSearch = useSettingsStore((state) => state.setCanvasSearch);
+  const sort = useSettingsStore((state) => state.canvasSort);
+  const setSort = useSettingsStore((state) => state.setCanvasSort);
+  const filters = useSettingsStore((state) => state.canvasFilters);
+  const setFilters = useSettingsStore((state) => state.setCanvasFilters);
+  const sortOptions = useMemo(() => notesSortOptions(t, { custom: false }), [t]);
+  const currentSortLabel = (sortOptions.find((option) => option.value === sort) ?? sortOptions[0])
+    .label;
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const dateFromRef = useRef<HTMLButtonElement>(null);
+  const textBoxSwitchId = useId();
 
   const mounted = useRef(false);
   const importing = useRef(false);
@@ -41,12 +69,27 @@ export function CanvasGallery() {
     void loadCanvases();
   }, [loadCanvases]);
 
-  const filteredCanvases = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return query
-      ? canvases.filter((canvas) => canvas.title.toLocaleLowerCase().includes(query))
-      : canvases;
-  }, [canvases, search]);
+  const filteredCanvases = useMemo(
+    () => listCanvases(canvases, { search, filters, sort }),
+    [canvases, search, filters, sort]
+  );
+  const activeFilterCount = countCanvasFilters(filters);
+  const hasFilters = Boolean(search.trim()) || activeFilterCount > 0;
+
+  const clearFilters = () => {
+    setSearch("");
+    setFilters({ ...DEFAULT_CANVAS_FILTERS, showAdvanced: filters.showAdvanced });
+  };
+
+  const openAdvancedFilters = () => {
+    setFilters({ showAdvanced: true });
+    window.setTimeout(() => dateFromRef.current?.focus(), 0);
+  };
+
+  const focusSearch = () => {
+    searchInputRef.current?.focus();
+    searchInputRef.current?.select();
+  };
 
   const handleExport = async (id: string) => {
     const outcome = await exportStoredCanvasFile(id);
@@ -86,59 +129,158 @@ export function CanvasGallery() {
     { id: "canvas.importCanvas", onTrigger: () => void handleImport() },
   ]);
 
+  useShortcuts(
+    [
+      {
+        id: "common.find",
+        allowInInput: true,
+        onTrigger: () => {
+          if (document.activeElement === searchInputRef.current) openAdvancedFilters();
+          else focusSearch();
+        },
+      },
+      { id: "canvas.advancedFilters", allowInInput: true, onTrigger: openAdvancedFilters },
+      { id: "canvas.clearFilters", enabled: hasFilters, onTrigger: clearFilters },
+      ...CANVAS_SORT_COMMANDS.map(({ id, sort: commandSort }) => ({
+        id,
+        onTrigger: () => setSort(commandSort),
+      })),
+    ],
+    { enabled: canvases.length > 0 }
+  );
+
   return (
     <div className="@container h-full overflow-auto p-4 sm:p-8">
-      <div className="mb-6 flex flex-col gap-4 sm:mb-8">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 data-route-heading className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {t("canvas.title")}
-            </h1>
-            {canvases.length > 0 && (
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("canvas.canvasCount", { count: canvases.length })}
-              </p>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Tooltip content={t("canvas.importCanvas")}>
-              <Button
-                variant="secondary"
-                onClick={() => void handleImport()}
-                className={isImporting ? "cursor-progress opacity-50" : ""}
-                aria-disabled={isImporting || undefined}
-                aria-label={t("canvas.importCanvas")}
-                data-tutorial="canvas-gallery.import"
-              >
-                <FileUp className="size-5" aria-hidden="true" />
-                <span className="hidden @lg:inline">{t("canvas.importCanvas")}</span>
-              </Button>
-            </Tooltip>
-            <Tooltip content={t("canvas.newCanvas")}>
-              <Button
-                onClick={() => void handleCreate()}
-                aria-label={t("canvas.newCanvas")}
-                data-tutorial="canvas-gallery.new"
-              >
-                <Plus className="size-5" aria-hidden="true" />
-                <span className="hidden @lg:inline">{t("canvas.newCanvas")}</span>
-              </Button>
-            </Tooltip>
-          </div>
+      <div className="mb-6 grid gap-4 @3xl:mb-8 @3xl:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="row-start-1">
+          <h1 data-route-heading className="text-xl font-semibold tracking-tight @3xl:text-2xl">
+            {t("canvas.title")}
+          </h1>
+          {canvases.length > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {hasFilters
+                ? t("canvas.matchingCount", {
+                    count: filteredCanvases.length,
+                    total: canvases.length,
+                  })
+                : t("canvas.canvasCount", { count: canvases.length })}
+            </p>
+          )}
         </div>
 
         {canvases.length > 0 && (
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t("canvas.searchPlaceholder")}
-              className="h-11 w-full rounded-lg border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
+          <div className="@container row-start-3 rounded-lg border border-border bg-card p-3 shadow-sm @3xl:col-span-2 @3xl:row-start-2">
+            <div className="flex gap-3">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder={t("canvas.searchPlaceholder")}
+                  className="h-11 w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant={filters.showAdvanced ? "secondary" : "ghost"}
+                  onClick={() => setFilters({ showAdvanced: !filters.showAdvanced })}
+                  aria-expanded={filters.showAdvanced}
+                  aria-label={
+                    activeFilterCount > 0
+                      ? t("notes.filtersActive", { count: activeFilterCount })
+                      : t("notes.advancedFilters")
+                  }
+                  className={`relative h-11 shrink-0 border border-border ${
+                    activeFilterCount > 0 ? NOTE_FILTER_ACTIVE_CLASS : ""
+                  }`}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                  <span className="hidden @sm:inline">{t("notes.advancedFilters")}</span>
+                  <NoteFilterCountBadge count={activeFilterCount} />
+                </Button>
+                {hasFilters && (
+                  <Tooltip content={t("notes.clearFilters")}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        clearFilters();
+                        searchInputRef.current?.focus();
+                      }}
+                      className="h-11 border border-border px-3"
+                      aria-label={t("notes.clearFilters")}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </Tooltip>
+                )}
+              </div>
+            </div>
+
+            {filters.showAdvanced && (
+              <div className="mt-3 grid gap-3 border-t border-border pt-3 @md:grid-cols-2 @3xl:grid-cols-3">
+                <DateRangeFilterFields
+                  dateFrom={filters.dateFrom}
+                  dateTo={filters.dateTo}
+                  onDateFromChange={(dateFrom) => setFilters({ dateFrom })}
+                  onDateToChange={(dateTo) => setFilters({ dateTo })}
+                  fromLabel={t("canvas.dateFrom")}
+                  toLabel={t("canvas.dateTo")}
+                  fromRef={dateFromRef}
+                />
+                <div className="flex min-h-9 items-center justify-between gap-3 self-end">
+                  <label htmlFor={textBoxSwitchId} className="text-sm text-foreground">
+                    {t("canvas.searchTextBoxes")}
+                  </label>
+                  <Switch
+                    id={textBoxSwitchId}
+                    checked={filters.searchTextBoxes}
+                    onChange={(searchTextBoxes) => setFilters({ searchTextBoxes })}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
+
+        <div className="row-start-2 flex flex-wrap items-center gap-2 @3xl:col-start-2 @3xl:row-start-1 @3xl:ml-auto">
+          {canvases.length > 0 && (
+            <SortSelect
+              look="labeled"
+              value={sort}
+              options={sortOptions}
+              onChange={setSort}
+              triggerLabel={t("canvas.sortTrigger", { sort: currentSortLabel })}
+            />
+          )}
+          <Tooltip content={t("canvas.importCanvas")}>
+            <Button
+              variant="secondary"
+              onClick={() => void handleImport()}
+              className={isImporting ? "cursor-progress opacity-50" : ""}
+              aria-disabled={isImporting || undefined}
+              aria-label={t("canvas.importCanvas")}
+              data-tutorial="canvas-gallery.import"
+            >
+              <FileUp className="size-5" aria-hidden="true" />
+              <span className="hidden @lg:inline">{t("canvas.importCanvas")}</span>
+            </Button>
+          </Tooltip>
+          <Tooltip content={t("canvas.newCanvas")}>
+            <Button
+              onClick={() => void handleCreate()}
+              aria-label={t("canvas.newCanvas")}
+              data-tutorial="canvas-gallery.new"
+            >
+              <Plus className="size-5" aria-hidden="true" />
+              <span className="hidden @lg:inline">{t("canvas.newCanvas")}</span>
+            </Button>
+          </Tooltip>
+        </div>
       </div>
 
       {canvases.length === 0 ? (
@@ -160,6 +302,7 @@ export function CanvasGallery() {
           aria-label={t("canvas.collectionLabel")}
           data-focus-pane-entry=""
           items={filteredCanvases}
+          dependencies={[filteredCanvases[0]?.id]}
           layout="grid"
           selectionMode="none"
           onAction={(key) => navigate(`/canvas/${key}`)}

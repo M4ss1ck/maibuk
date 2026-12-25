@@ -50,6 +50,8 @@ export const SETTINGS_KEY_ROWS = {
   notesFilters: "internal",
   booksStatusFilter: "internal",
   canvasSearch: "internal",
+  canvasSort: "internal",
+  canvasFilters: "internal",
   notesTreeGroupMode: "internal",
   notesCollapsedGroups: "internal",
   notesExpandedEmptyGroups: "internal",

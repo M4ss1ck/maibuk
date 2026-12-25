@@ -13,7 +13,48 @@ import type {
 
 export { DEFAULT_METRICS_SETTINGS };
 export type { MetricsCategory, MetricsSettings };
+import { DEFAULT_NOTES_SORT } from "@/components/notes/notes-list-model";
+
 export type { NotesListViewMode, NotesSidebarSort, NotesSortOption, NotesTreeGroupMode };
+
+export interface CanvasFilters {
+  dateFrom: string;
+  dateTo: string;
+  searchTextBoxes: boolean;
+  showAdvanced: boolean;
+}
+
+export const DEFAULT_CANVAS_FILTERS: CanvasFilters = {
+  dateFrom: "",
+  dateTo: "",
+  searchTextBoxes: false,
+  showAdvanced: false,
+};
+
+const CANVAS_SORTS: readonly NotesSortOption[] = [
+  "title-asc",
+  "title-desc",
+  "date-desc",
+  "date-asc",
+];
+
+export function normalizeCanvasSort(value: unknown): NotesSortOption {
+  return CANVAS_SORTS.find((sort) => sort === value) ?? DEFAULT_NOTES_SORT;
+}
+
+export function normalizeCanvasFilters(value: unknown): CanvasFilters {
+  const candidate = (value && typeof value === "object" ? value : {}) as Partial<
+    Record<keyof CanvasFilters, unknown>
+  >;
+  const text = (field: unknown) => (typeof field === "string" ? field : "");
+
+  return {
+    dateFrom: text(candidate.dateFrom),
+    dateTo: text(candidate.dateTo),
+    searchTextBoxes: candidate.searchTextBoxes === true,
+    showAdvanced: candidate.showAdvanced === true,
+  };
+}
 
 export type FontSize = 14 | 16 | 18 | 20;
 export type FontFamily = "serif" | "sans" | "mono";
@@ -205,6 +246,8 @@ export interface Settings {
   notesFilters: NotesFilters;
   booksStatusFilter: BookStatus[];
   canvasSearch: string;
+  canvasSort: NotesSortOption;
+  canvasFilters: CanvasFilters;
   notesTreeGroupMode: NotesTreeGroupMode;
   notesCollapsedGroups: string[];
   notesExpandedEmptyGroups: string[];

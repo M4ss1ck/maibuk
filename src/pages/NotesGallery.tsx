@@ -21,6 +21,7 @@ import {
   filterNotes,
   NOTES_SORT_COMMANDS,
   notesSortOptions,
+  pinnedFirst,
   sortNotesBy,
 } from "@/components/notes/notes-list-model";
 import type { ItemAction } from "@/components/ui";
@@ -148,15 +149,17 @@ export function NotesGallery() {
 
   const filteredNotes = useMemo(
     () =>
-      sortNotesBy(
-        filterNotes(notes, {
-          query: search,
-          tags: filter.tags,
-          excludeTags: filter.excludeTags,
-          dateFrom: filter.dateFrom,
-          dateTo: filter.dateTo,
-        }),
-        sort
+      pinnedFirst(
+        sortNotesBy(
+          filterNotes(notes, {
+            query: search,
+            tags: filter.tags,
+            excludeTags: filter.excludeTags,
+            dateFrom: filter.dateFrom,
+            dateTo: filter.dateTo,
+          }),
+          sort
+        )
       ),
     [notes, search, filter.tags, filter.excludeTags, filter.dateFrom, filter.dateTo, sort]
   );

@@ -227,6 +227,42 @@ describe("useSettingsStore", () => {
     });
   });
 
+  describe("Canvas Gallery Sort and Filter", () => {
+    it("persists the Sort and merges partial Filter changes", () => {
+      useSettingsStore.getState().setCanvasSort("title-asc");
+      useSettingsStore.getState().setCanvasFilters({ searchTextBoxes: true });
+      useSettingsStore.getState().setCanvasFilters({ dateFrom: "2026-05-10" });
+
+      const persisted = JSON.parse(localStorage.getItem("maibuk-settings") ?? "{}").state;
+      expect(persisted.canvasSort).toBe("title-asc");
+      expect(persisted.canvasFilters).toEqual({
+        dateFrom: "2026-05-10",
+        dateTo: "",
+        searchTextBoxes: true,
+        showAdvanced: false,
+      });
+    });
+
+    it("normalizes an unknown Sort and a malformed Filter on rehydrate", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { canvasSort: "by-size", canvasFilters: { dateFrom: 4, showAdvanced: "no" } },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+
+      expect(useSettingsStore.getState().canvasSort).toBe("date-desc");
+      expect(useSettingsStore.getState().canvasFilters).toEqual({
+        dateFrom: "",
+        dateTo: "",
+        searchTextBoxes: false,
+        showAdvanced: false,
+      });
+    });
+  });
+
   describe("metrics settings", () => {
     it("updates a collection category without mutating the other categories", () => {
       useSettingsStore.getState().setMetricsCategoryEnabled("writing", false);

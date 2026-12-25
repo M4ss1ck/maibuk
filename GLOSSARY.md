@@ -179,10 +179,10 @@ _Avoid_: "Sin archivar" (reads as not Archived)
 A word an author puts on Notes to group and filter them.
 _Avoid_: label
 
-**Note Filter**:
-The Tags a Note must have, the Tags it must not have, and the Last Edited range that narrow which Notes are shown. One Note Filter applies to both the Notes Gallery and the Notes list, and each device keeps its own. Search is separate: each place keeps its own search text.
+**Filter**:
+What narrows which Notes or Canvases are shown. For Notes: the Tags a Note must have, the Tags it must not have, and the Last Edited range; one Filter applies to both the Notes Gallery and the Notes list. For Canvases: the Last Edited range, and whether search also looks inside Text Boxes. Notes and Canvases each keep their own Filter, and so does each device. The search text is separate: each place keeps its own.
 _UI_: en "Filters" / es "Filtros"
-_Avoid_: advanced filters, tag filter (for the whole thing)
+_Avoid_: advanced filters, note filter (the old name), tag filter (for the whole thing)
 
 **Pinned**:
 Kept at the top of its Gallery by the author's choice, for Notes and Canvases.
@@ -194,7 +194,7 @@ _UI_: en "Custom" / es "Personalizado"
 _Avoid_: manual order
 
 **Sort**:
-How Notes are shown: by Custom Order, by title (A to Z, Z to A), or by Last Edited (newest or oldest first). A Sort keeps Notes in place as they are added, renamed, and edited. In the Notes list view it applies to Pinned Notes and the rest separately, and leaving it keeps the order it showed as the new Custom Order; in the tree view it applies inside each group. The list and tree views each keep their own Sort.
+How Notes or Canvases are shown: by title (A to Z, Z to A), by Last Edited (newest or oldest first), or, in the Notes list only, by Custom Order. In a Gallery, Pinned items come first and each part is sorted on its own. A Sort keeps Notes in place as they are added, renamed, and edited. In the Notes list view it applies to Pinned Notes and the rest separately, and leaving it keeps the order it showed as the new Custom Order; in the tree view it applies inside each group. The list and tree views each keep their own Sort.
 _Avoid_: order by, arrange
 
 **Last Edited**:

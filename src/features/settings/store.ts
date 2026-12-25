@@ -8,6 +8,10 @@ import {
 } from "@/components/editor/extensions/scene-break-utils";
 import {
   DEFAULT_METRICS_SETTINGS,
+  DEFAULT_CANVAS_FILTERS,
+  normalizeCanvasFilters,
+  normalizeCanvasSort,
+  type CanvasFilters,
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_BACKUP_LIST_PAGE,
   DEFAULT_BACKUP_LIST_PAGE_SIZE,
@@ -159,6 +163,8 @@ interface SettingsStore extends Settings {
   setNotesFilters: (filters: Partial<NotesFilters>) => void;
   setBooksStatusFilter: (statuses: BookStatus[]) => void;
   setCanvasSearch: (search: string) => void;
+  setCanvasSort: (sort: NotesSortOption) => void;
+  setCanvasFilters: (filters: Partial<CanvasFilters>) => void;
   setNotesTreeGroupMode: (mode: NotesTreeGroupMode) => void;
   toggleNotesGroupCollapsed: (key: string) => void;
   toggleNotesEmptyGroupExpanded: (key: string) => void;
@@ -244,6 +250,8 @@ const defaultSettings: Settings = {
   notesFilters: DEFAULT_NOTES_FILTERS,
   booksStatusFilter: DEFAULT_STATUS_FILTER,
   canvasSearch: "",
+  canvasSort: DEFAULT_NOTES_SORT,
+  canvasFilters: DEFAULT_CANVAS_FILTERS,
   notesTreeGroupMode: "book",
   notesCollapsedGroups: [],
   notesExpandedEmptyGroups: [],
@@ -490,6 +498,9 @@ export const useSettingsStore = create<SettingsStore>()(
         set((state) => ({ notesFilters: { ...state.notesFilters, ...filters } })),
       setBooksStatusFilter: (booksStatusFilter) => set({ booksStatusFilter }),
       setCanvasSearch: (canvasSearch) => set({ canvasSearch }),
+      setCanvasSort: (canvasSort) => set({ canvasSort }),
+      setCanvasFilters: (filters) =>
+        set((state) => ({ canvasFilters: { ...state.canvasFilters, ...filters } })),
       setNotesTreeGroupMode: (notesTreeGroupMode) => set({ notesTreeGroupMode }),
       toggleNotesGroupCollapsed: (key) =>
         set((state) => ({
@@ -737,6 +748,8 @@ export const useSettingsStore = create<SettingsStore>()(
           notesFilters: normalizeNotesFilters(persisted.notesFilters),
           notesListSort: normalizeNotesSidebarSort(persisted.notesListSort),
           notesTreeSort: normalizeNotesSidebarSort(persisted.notesTreeSort),
+          canvasSort: normalizeCanvasSort(persisted.canvasSort),
+          canvasFilters: normalizeCanvasFilters(persisted.canvasFilters),
         };
       },
       onRehydrateStorage: () => {
