@@ -168,7 +168,7 @@ export function PresentationPresent() {
 
   const enterFullscreen = useCallback(() => {
     void setWindowFullscreen(true);
-    document.documentElement.requestFullscreen?.()?.catch(() => {});
+    if (!IS_DESKTOP) document.documentElement.requestFullscreen?.()?.catch(() => {});
   }, []);
 
   useEffect(() => {

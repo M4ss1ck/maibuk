@@ -5446,7 +5446,7 @@ export const ROWS: MatrixRow[] = [
     id: "presentations-present",
     area: "presentations",
     workflow:
-      "Present by shortcut, open Speaker View in a popup, step from either window, show the notes overlay and leave with Escape; asserts: position in both windows, timer, route",
+      "Present by shortcut, open Speaker View in a popup, step from either window, show the notes overlay, change the transition from the presented Slide's menu, and leave with Escape; asserts: position in both windows, timer, menu, route",
     edges: ["a step taken in Speaker View moves the audience view"],
     terms: ["Speaker View", "Build", "Speaker Notes"],
     shortcuts: [

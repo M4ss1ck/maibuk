@@ -186,6 +186,22 @@ describe("Presenting", () => {
     expect(drawn()).toContain("alpha");
   });
 
+  it("fills the screen with the window alone on desktop, so Escape reaches the page", async () => {
+    const requestFullscreen = vi.fn(async () => undefined);
+    document.documentElement.requestFullscreen = requestFullscreen;
+    try {
+      const web = await present();
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+      web.unmount();
+      platform.isDesktop = true;
+      await present();
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+      expect(platform.setWindowFullscreen).toHaveBeenLastCalledWith(true);
+    } finally {
+      Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+    }
+  });
+
   it("does not advance on a right click", async () => {
     await present();
     const audience = screen.getByTestId("audience");

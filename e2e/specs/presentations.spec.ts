@@ -204,6 +204,23 @@ test.describe("Presentations", () => {
     await expect(page.getByRole("timer")).toBeVisible();
     await capture(page, "presentations-present");
 
+    await page.keyboard.press("n");
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Actions for this Slide" });
+    await expect(menu.getByRole("menuitem", { name: "Transition" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    const transitions = page.getByRole("menu", { name: "Transition" });
+    await expect(transitions.getByRole("menuitem", { name: "None" })).toBeFocused();
+    await capture(page, "presentations-present-menu");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.keyboard.press("Shift+F10");
+    await expect(menu.getByRole("menuitem", { name: "Transition" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(position(page, 1, 2)).toBeAttached();
+
     await page.keyboard.press("End");
     await expect(position(page, 2, 2)).toBeAttached();
     await page.keyboard.press("Home");
