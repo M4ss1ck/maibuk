@@ -42,6 +42,7 @@ interface ItemActionsMenuProps {
   onOpenChange: (isOpen: boolean) => void;
   className?: string;
   anchorRef?: RefObject<Element | null>;
+  placement?: "bottom end" | "right top";
 }
 
 const POPOVER_CLASS =
@@ -208,7 +209,7 @@ export function ItemActionsPopover({
   actions,
   isOpen,
   onOpenChange,
-}: Omit<ItemActionsMenuProps, "className" | "anchorRef"> & {
+}: Omit<ItemActionsMenuProps, "className" | "anchorRef" | "placement"> & {
   triggerRef: RefObject<Element | null>;
 }) {
   const { menuRef, ownerId } = useItemMenuDismissal(isOpen, onOpenChange);
@@ -242,6 +243,7 @@ export function ItemActionsMenu({
   onOpenChange,
   className = "",
   anchorRef,
+  placement = "bottom end",
 }: ItemActionsMenuProps) {
   const { menuRef, ownerId } = useItemMenuDismissal(isOpen, onOpenChange);
   return (
@@ -262,7 +264,7 @@ export function ItemActionsMenu({
         isNonModal
         triggerRef={anchorRef}
         shouldCloseOnInteractOutside={(element) => !belongsToItemMenu(element, ownerId)}
-        placement="bottom end"
+        placement={placement}
         className={POPOVER_CLASS}
       >
         <ActionItems actions={actions} label={label} ownerId={ownerId} />

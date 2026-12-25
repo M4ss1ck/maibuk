@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import {
   Button as AriaButton,
@@ -45,15 +45,22 @@ export interface SlideSorterProps {
   menuActions: ItemAction[];
 }
 
-function SlideRow({ onOpenMenu, children }: { onOpenMenu: () => void; children: ReactNode }) {
-  const { itemProps, setOwnerRef } = useItemContextMenu({ onOpen: onOpenMenu });
+function SlideRow({
+  onOpenMenu,
+  children,
+}: {
+  onOpenMenu: () => void;
+  children: (anchorRef: RefObject<HTMLDivElement | null>) => ReactNode;
+}) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const { itemProps, setOwnerRef } = useItemContextMenu({ onOpen: onOpenMenu, anchorRef });
   return (
     <div
       ref={setOwnerRef}
       {...itemProps}
       className="flex min-w-0 flex-1 items-center gap-1 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
     >
-      {children}
+      {children(anchorRef)}
     </div>
   );
 }
@@ -193,26 +200,35 @@ export function SlideSorter({
               className="flex shrink-0 cursor-pointer items-center rounded-lg border-2 border-transparent p-1 outline-none data-dragging:opacity-50 max-md:w-44 data-focus-visible:ring-2 data-focus-visible:ring-primary data-selected:border-primary"
             >
               <SlideRow onOpenMenu={() => openMenu(slide.id)}>
-                <span className="flex w-5 shrink-0 flex-col items-center gap-1 pointer-coarse:w-10">
-                  <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
-                    {position + 1}
-                  </span>
-                  <ReorderHandle
-                    label={t("presentations.editor.reorderSlide")}
-                    className="p-0.5 pointer-coarse:p-1.5"
-                  />
-                  <ItemActionsMenu
-                    label={t("presentations.editor.slideActions", { number: position + 1 })}
-                    actions={menuActions}
-                    isOpen={menuSlideId === slide.id}
-                    onOpenChange={(open) => (open ? openMenu(slide.id) : setMenuSlideId(null))}
-                    className="hidden pointer-coarse:inline-flex"
-                  />
-                </span>
-                <SlideImage
-                  scene={slide.scene}
-                  className="min-w-0 flex-1 rounded border border-border"
-                />
+                {(anchorRef) => (
+                  <>
+                    <span className="flex w-5 shrink-0 flex-col items-center gap-1 pointer-coarse:w-10">
+                      <span
+                        aria-hidden="true"
+                        className="text-xs text-muted-foreground tabular-nums"
+                      >
+                        {position + 1}
+                      </span>
+                      <ReorderHandle
+                        label={t("presentations.editor.reorderSlide")}
+                        className="p-0.5 pointer-coarse:p-1.5"
+                      />
+                      <ItemActionsMenu
+                        label={t("presentations.editor.slideActions", { number: position + 1 })}
+                        actions={menuActions}
+                        anchorRef={anchorRef}
+                        placement={strip ? "bottom end" : "right top"}
+                        isOpen={menuSlideId === slide.id}
+                        onOpenChange={(open) => (open ? openMenu(slide.id) : setMenuSlideId(null))}
+                        className="hidden pointer-coarse:inline-flex"
+                      />
+                    </span>
+                    <SlideImage
+                      scene={slide.scene}
+                      className="min-w-0 flex-1 rounded border border-border"
+                    />
+                  </>
+                )}
               </SlideRow>
             </GridListItem>
           );
