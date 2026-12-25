@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
+import { openCoverLayers } from "../support/cover";
 import { tabTo } from "../support/keyboard";
 import { expect, test } from "../support/test";
 
@@ -80,6 +81,7 @@ test.describe("Presentations", () => {
     });
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/presentations$/);
+    await expect(page.getByRole("grid", { name: "Presentations" })).toContainText("2 Slides");
     await page.reload();
     const card = page.getByRole("grid", { name: "Presentations" }).getByRole("row");
     await tabTo(page, card, { max: 20 });
@@ -90,7 +92,24 @@ test.describe("Presentations", () => {
     await expect(notes).toHaveValue("Open with the storm.");
   });
 
-  test("present full screen by keyboard with Speaker View in step @wf:presentations-present @sc:presentationEditor.present @sc:presenting.next @sc:presenting.previous @sc:presenting.speakerView @sc:presenting.notes @sc:presenting.first @sc:presenting.last @sc:presenting.exit", async ({
+  test("arrows nudge the selected Label on a Slide @wf:presentations-edit", async ({ page }) => {
+    await createByKeyboard(page, "Nudge");
+    await openCoverLayers(page);
+    const row = page
+      .getByRole("region", { name: "Layers" })
+      .getByRole("button", { name: "Title Label", exact: true });
+    await tabTo(page, row, { max: 30 });
+    await page.keyboard.press("Enter");
+    const x = page.getByRole("spinbutton", { name: "X", exact: true });
+    const before = Number(await x.inputValue());
+
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(x).toHaveValue(String(before + 10));
+    await page.keyboard.press("ArrowRight");
+    await expect(x).toHaveValue(String(before + 11));
+  });
+
+  test("present full screen by keyboard with Speaker View in step @wf:presentations-present @sc:presentationEditor.present @sc:presenting.next @sc:presenting.previous @sc:presenting.speakerView @sc:presenting.notes @sc:presenting.first @sc:presenting.last @sc:presenting.exit @sc:presenting.fullscreen", async ({
     page,
     mod,
   }) => {
@@ -121,6 +140,7 @@ test.describe("Presentations", () => {
     await expect(position(page, 2, 2)).toBeAttached();
     await page.keyboard.press("Home");
     await expect(position(page, 1, 2)).toBeAttached();
+    await page.keyboard.press("f");
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/presentations\/[\w-]+$/);
   });

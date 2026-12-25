@@ -5444,6 +5444,7 @@ export const ROWS: MatrixRow[] = [
       "presenting.notes",
       "presenting.first",
       "presenting.last",
+      "presenting.fullscreen",
       "presenting.exit",
     ],
     routes: ["/presentations/:presentationId", "/presentations/:presentationId/present"],

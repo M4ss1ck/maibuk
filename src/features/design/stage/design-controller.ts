@@ -28,6 +28,7 @@ export interface CoverLayerNames {
 export interface CoverControllerOptions {
   strokeColor: () => string;
   fillColor: () => string;
+  labelStyle?: () => { font: string; color: string } | undefined;
   strokeWidth: () => number;
   layerNames: () => CoverLayerNames;
 }
@@ -110,8 +111,10 @@ export function createDesignController(
       at,
       editor.scene.doc,
       options.layerNames().label,
-      options.fillColor()
+      options.labelStyle?.()?.color ?? options.fillColor()
     );
+    const style = options.labelStyle?.();
+    if (style) layer.font = style.font;
     editLabel = layer.id;
     editor.dispatch({ type: "add", layer });
   }

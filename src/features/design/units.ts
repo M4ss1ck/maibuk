@@ -11,3 +11,5 @@ export function dataUrlToBytes(dataUrl: string): Uint8Array {
   }
   return bytes;
 }
+
+export const COMPACT_SCREEN = "(max-width: 767px), (max-height: 500px)";

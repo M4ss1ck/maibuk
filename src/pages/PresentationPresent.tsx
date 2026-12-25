@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, MonitorSpeaker, NotebookText, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize, MonitorSpeaker, NotebookText, X } from "lucide-react";
 import { AudienceStage } from "@/components/presentations/AudienceStage";
 import { Button } from "@/components/ui/Button";
 import {
@@ -32,6 +32,7 @@ export function PresentationPresent() {
   const { presentationId = "" } = useParams<{ presentationId: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo;
   const [deck, setDeck] = useState<{ doc: PresentationDoc; title: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [position, setPosition] = useState<Position>({ index: 0, step: 0 });
@@ -42,6 +43,7 @@ export function PresentationPresent() {
   const channel = useRef<SpeakerChannel | null>(null);
   const press = useRef<{ x: number; y: number } | null>(null);
   const now = useNow(showNotes ? 1000 : null);
+  const [windowed, setWindowed] = useState(false);
 
   const stateRef = useRef({ deck, position, startedAt });
   stateRef.current = { deck, position, startedAt };
@@ -69,8 +71,11 @@ export function PresentationPresent() {
   }, []);
 
   const exit = useCallback(() => {
-    navigate(`/presentations/${presentationId}`, { replace: true });
-  }, [navigate, presentationId]);
+    navigate(`/presentations/${presentationId}`, {
+      replace: true,
+      state: { returnTo, slide: stateRef.current.position.index },
+    });
+  }, [navigate, presentationId, returnTo]);
 
   useEffect(() => {
     let closed = false;
@@ -99,19 +104,32 @@ export function PresentationPresent() {
 
   useEffect(() => {
     if (!deck) return;
+    const { doc, title } = deck;
+    const { startedAt } = stateRef.current;
+    channel.current?.post({ type: "deck", doc, title, startedAt } satisfies PlaybackMessage);
+  }, [deck]);
+
+  useEffect(() => {
+    if (!deck) return;
     channel.current?.post({ type: "position", position, startedAt } satisfies PlaybackMessage);
   }, [deck, position, startedAt]);
 
-  useEffect(() => {
+  const enterFullscreen = useCallback(() => {
     void setWindowFullscreen(true);
-    const request = document.documentElement.requestFullscreen?.();
-    request?.catch(() => {});
+    document.documentElement.requestFullscreen?.()?.catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onChange = () => setWindowed(!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    enterFullscreen();
     rootRef.current?.focus();
     return () => {
+      document.removeEventListener("fullscreenchange", onChange);
       void setWindowFullscreen(false);
       if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
     };
-  }, []);
+  }, [enterFullscreen]);
 
   const speaker = () => {
     if (IS_ANDROID) setShowNotes((shown) => !shown);
@@ -141,6 +159,7 @@ export function PresentationPresent() {
     { id: "presenting.speakerView", onTrigger: speaker, enabled: !IS_ANDROID },
     { id: "presenting.notes", onTrigger: () => setShowNotes((shown) => !shown) },
     { id: "presenting.exit", onTrigger: exit },
+    { id: "presenting.fullscreen", onTrigger: enterFullscreen },
   ]);
 
   const release = (x: number, y: number) => {
@@ -230,6 +249,12 @@ export function PresentationPresent() {
             t("presentations.presenting.speakerView"),
             <MonitorSpeaker className="size-5" />,
             speaker
+          )}
+        {windowed &&
+          control(
+            t("presentations.presenting.fullscreen"),
+            <Maximize className="size-5" />,
+            enterFullscreen
           )}
         {control(t("presentations.presenting.exit"), <X className="size-5" />, exit)}
       </div>

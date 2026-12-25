@@ -1,3 +1,4 @@
+import { COMPACT_SCREEN } from "@/features/design/units";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Tab, TabList, TabPanel, Tabs } from "react-aria-components";
@@ -26,7 +27,7 @@ const TAB_CLASS =
 
 export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePanelProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !window.matchMedia?.(COMPACT_SCREEN).matches);
   const builds = liveBuilds(slide);
   const layerOf = (id: string) => slide.scene.layers.find((layer) => layer.id === id);
   const layerName = (id: string) => {

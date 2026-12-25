@@ -1501,6 +1501,11 @@ export const COMMANDS = {
     contexts: ["presenting"],
     defaults: [["n"]],
   },
+  "presenting.fullscreen": {
+    labelKey: "presentations.presenting.fullscreen",
+    contexts: ["presenting"],
+    defaults: [["f"]],
+  },
   "presenting.exit": {
     labelKey: "presentations.presenting.exit",
     contexts: ["presenting"],

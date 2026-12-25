@@ -13,7 +13,7 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { useEditSession } from "@/features/edit-session";
 import { createDeckEditor, type DeckEditor } from "@/features/presentations/deck-editor";
 import { createSlide } from "@/features/presentations/slides";
-import { PRESENTATION_THEMES } from "@/features/presentations/themes";
+import { getTheme, PRESENTATION_THEMES } from "@/features/presentations/themes";
 import type { PresentationDoc, SlideLayout } from "@/features/presentations/types";
 import {
   PresentationDocError,
@@ -85,7 +85,12 @@ export function PresentationEditor() {
 function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo;
+  const { returnTo, slide: startSlide } =
+    (useLocation().state as { returnTo?: string; slide?: number } | null) ?? {};
+  useState(() => {
+    const start = startSlide === undefined ? undefined : deck.getSnapshot().doc.slides[startSlide];
+    if (start) deck.selectSlide(start.id);
+  });
   const names = useSlideNames();
   const snapshot = useSyncExternalStore(deck.subscribe, deck.getSnapshot);
   const { doc, slideId } = snapshot;
@@ -126,7 +131,8 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     if (next) deck.selectSlide(next.id);
   };
 
-  const present = () => navigate(`/presentations/${record.id}/present?slide=${index}`);
+  const present = () =>
+    navigate(`/presentations/${record.id}/present?slide=${index}`, { state: { returnTo } });
 
   const [exporting, setExporting] = useState(false);
 
@@ -147,7 +153,10 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   ]);
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col md:flex-row">
+    <div data-owns-arrows="" className="flex h-full min-h-0 w-full flex-col md:flex-row">
+      <h1 data-route-heading className="sr-only">
+        {title}
+      </h1>
       <SlideSorter
         slides={doc.slides}
         slideId={slideId}
@@ -166,6 +175,7 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
             onBack={() => navigate(returnTo ?? "/presentations")}
             testIdPrefix="slide"
             subject="slide"
+            newLayerStyle={getTheme(doc.themeId)}
             controls={
               <>
                 <Select

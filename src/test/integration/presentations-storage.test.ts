@@ -195,4 +195,32 @@ describe("Presentation storage and Backup", () => {
     expect(await rows("SELECT id FROM presentations")).toHaveLength(1);
     expect(await rows("SELECT id FROM presentation_images")).toHaveLength(1);
   });
+
+  it("restores a document from a newer app verbatim", async () => {
+    const service = new BackupService(createMemoryBackupAdapter());
+    const id = await create();
+    await db.execute("UPDATE presentations SET doc = ? WHERE id = ?", ['{"schemaVersion":99}', id]);
+    const filename = await service.createBackup("manual");
+    await db.execute("DELETE FROM presentations");
+
+    await service.restoreBackup(filename);
+
+    expect(await rows("SELECT doc FROM presentations")).toEqual([{ doc: '{"schemaVersion":99}' }]);
+  });
+
+  it("keeps the current Presentations when a restore fails part way", async () => {
+    const adapter = createMemoryBackupAdapter();
+    const service = new BackupService(adapter);
+    const id = await create();
+    const row =
+      "INSERT INTO presentations (id, title, book_id, doc, pinned, created_at, updated_at) VALUES ('p', 'P', NULL, '{}', 0, 1, 1);";
+    await adapter.saveBackup(
+      "maibuk-manual-bad.sql",
+      new TextEncoder().encode(`-- Presentations\n${row}\n${row}\n`)
+    );
+
+    await expect(service.restoreBackup("maibuk-manual-bad.sql")).rejects.toThrow();
+
+    expect(await rows("SELECT id FROM presentations")).toEqual([{ id }]);
+  });
 });

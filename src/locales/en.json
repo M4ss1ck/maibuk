@@ -3166,7 +3166,8 @@
       "current": "Current Slide",
       "upNext": "Next Slide",
       "lastSlide": "This is the last Slide.",
-      "waiting": "Waiting for the presentation…"
+      "waiting": "Waiting for the presentation…",
+      "fullscreen": "Enter full screen"
     },
     "export": {
       "title": "Export Slides",

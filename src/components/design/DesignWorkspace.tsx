@@ -1,3 +1,4 @@
+import { COMPACT_SCREEN } from "@/features/design/units";
 import {
   type ReactNode,
   useCallback,
@@ -100,6 +101,7 @@ export interface DesignWorkspaceProps {
   testIdPrefix: string;
   layersTutorial?: string;
   subject?: DesignSubject;
+  newLayerStyle?: { bodyFont: string; textColor: string; accent: string };
 }
 
 export function DesignWorkspace({
@@ -111,17 +113,32 @@ export function DesignWorkspace({
   testIdPrefix,
   layersTutorial,
   subject,
+  newLayerStyle,
 }: DesignWorkspaceProps) {
   const { t } = useTranslation();
   const [tool, setTool] = useState<DesignTool>("select");
   const [defaults, setDefaults] = useState<DesignToolDefaults>({
-    strokeColor: "#000000",
+    strokeColor: newLayerStyle?.textColor ?? "#000000",
     strokeWidth: DEFAULT_STROKE_WIDTH_PX,
-    fillColor: BUCKET_COLOR_FALLBACK,
+    fillColor: newLayerStyle?.accent ?? BUCKET_COLOR_FALLBACK,
   });
+  const themeStrokeColor = newLayerStyle?.textColor;
+  const themeFillColor = newLayerStyle?.accent;
+  useEffect(() => {
+    if (themeStrokeColor === undefined || themeFillColor === undefined) return;
+    setDefaults((current) => ({
+      ...current,
+      strokeColor: themeStrokeColor,
+      fillColor: themeFillColor,
+    }));
+  }, [themeStrokeColor, themeFillColor]);
+  const newLayerStyleRef = useRef(newLayerStyle);
+  newLayerStyleRef.current = newLayerStyle;
   const [layersOpen, setLayersOpen] = useState(false);
   const [layersFullHeight, setLayersFullHeight] = useState(false);
-  const [propertiesMinimised, setPropertiesMinimised] = useState(false);
+  const [propertiesMinimised, setPropertiesMinimised] = useState(
+    () => subject === "slide" && window.matchMedia?.(COMPACT_SCREEN).matches === true
+  );
   const [propertiesFullHeight, setPropertiesFullHeight] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
   const insertInputRef = useRef<HTMLInputElement>(null);
@@ -145,6 +162,10 @@ export function DesignWorkspace({
             strokeColor: () => defaultsRef.current.strokeColor,
             fillColor: () => defaultsRef.current.fillColor,
             strokeWidth: () => defaultsRef.current.strokeWidth,
+            labelStyle: () => {
+              const style = newLayerStyleRef.current;
+              return style && { font: style.bodyFont, color: style.textColor };
+            },
             layerNames: () => layerNamesRef.current,
           }),
     [editor]

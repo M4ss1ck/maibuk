@@ -164,4 +164,37 @@ describe("Presenting", () => {
     expect(screen.getAllByText("Slide 2 of 2")).toHaveLength(2);
     expect(view.getByText("This is the last Slide.")).toBeInTheDocument();
   });
+
+  it("keeps unrevealed Builds hidden on the Slide being left", async () => {
+    await present();
+    await user.keyboard("{End}");
+
+    await waitFor(() => expect(document.querySelector("[data-leaving]")).toBeInTheDocument());
+    const left = document.querySelector("[data-leaving]");
+    expect(left?.innerHTML).toContain("One");
+    expect(left?.innerHTML).not.toContain("alpha");
+  });
+
+  it("sends the deck to a Speaker View that said hello before it loaded", async () => {
+    const speaker = render(
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/", element: <SpeakerView /> }], {
+          initialEntries: ["/"],
+        })}
+      />
+    );
+    await present();
+    expect(
+      await within(speaker.container).findByRole("region", { name: "Speaker notes" })
+    ).toHaveTextContent("breathe");
+  });
+
+  it("offers full screen again after it is lost", async () => {
+    await present();
+    act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+    platform.setWindowFullscreen.mockClear();
+    await user.keyboard("f");
+    expect(platform.setWindowFullscreen).toHaveBeenCalledWith(true);
+    expect(screen.getByRole("button", { name: "Enter full screen" })).toBeInTheDocument();
+  });
 });

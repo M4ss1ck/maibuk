@@ -171,4 +171,13 @@ describe("Slide editor", () => {
 
     expect(router.state.location.pathname).toBe("/canvas/c");
   });
+
+  it("leaves arrow keys to the Slide and names the page", async () => {
+    await openEditor();
+    await screen.findByRole("grid", { name: "Slides" });
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Talk" });
+
+    expect(heading.closest("[data-owns-arrows]")).not.toBeNull();
+  });
 });

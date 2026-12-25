@@ -3191,7 +3191,8 @@
       "current": "Diapositiva actual",
       "upNext": "Diapositiva siguiente",
       "lastSlide": "Esta es la última diapositiva.",
-      "waiting": "Esperando la presentación…"
+      "waiting": "Esperando la presentación…",
+      "fullscreen": "Entrar en pantalla completa"
     },
     "export": {
       "title": "Exportar diapositivas",
