@@ -247,3 +247,8 @@ export interface TrayConfig {
   resourceUsage: boolean;
   backupDirectory: string | null;
 }
+
+export interface SpeakerChannel {
+  post(message: unknown): void;
+  close(): void;
+}

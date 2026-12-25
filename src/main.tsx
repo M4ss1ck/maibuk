@@ -6,23 +6,36 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { ingestDeathRecord, installUnhandledErrorHandlers } from "@/features/diagnostics";
 import { AppSettingsProvider } from "@/features/settings";
 import { seedPluginSidebarFromSnapshot } from "@/features/plugins/sidebar-snapshot";
-import { IS_ANDROID, IS_DESKTOP, IS_WEB } from "@/lib/platform";
+import { IS_ANDROID, IS_DESKTOP, IS_WEB, SPEAKER_PATH } from "@/lib/platform";
 import { endBooting, captureStartupScreen } from "@/lib/startup-screen";
 import "@/index.css";
 
 import "@/i18n";
 
-seedPluginSidebarFromSnapshot();
+const isSpeakerWindow = window.location.pathname === SPEAKER_PATH;
 
-captureStartupScreen();
+if (!isSpeakerWindow) {
+  seedPluginSidebarFromSnapshot();
+  captureStartupScreen();
+}
 
 installUnhandledErrorHandlers();
-void ingestDeathRecord();
+if (!isSpeakerWindow) void ingestDeathRecord();
+
+const SpeakerView = React.lazy(() =>
+  import("@/pages/SpeakerView").then((m) => ({ default: m.SpeakerView }))
+);
 
 const router = createBrowserRouter([
   {
     path: "*",
-    element: (
+    element: isSpeakerWindow ? (
+      <ThemeProvider>
+        <React.Suspense fallback={null}>
+          <SpeakerView />
+        </React.Suspense>
+      </ThemeProvider>
+    ) : (
       <ThemeProvider>
         <AppSettingsProvider>
           <App />
@@ -114,5 +127,7 @@ const loadPlugins = async () => {
   }
 };
 
-if (typeof requestIdleCallback === "function") requestIdleCallback(loadPlugins);
-else setTimeout(loadPlugins, 0);
+if (!isSpeakerWindow) {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(loadPlugins);
+  else setTimeout(loadPlugins, 0);
+}

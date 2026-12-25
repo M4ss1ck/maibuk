@@ -2172,3 +2172,51 @@ li.footnote-item,
 .eink .bg-feedback-success-bg {
   border: 1px dotted var(--color-foreground);
 }
+
+@keyframes slide-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-push-in {
+  from {
+    transform: translateX(calc(100% * var(--slide-direction, 1)));
+  }
+}
+
+@keyframes slide-push-out {
+  to {
+    transform: translateX(calc(-100% * var(--slide-direction, 1)));
+  }
+}
+
+.slide-frame svg {
+  width: 100%;
+  height: 100%;
+}
+
+.slide-frame [data-reveal="fade"],
+.slide-layer[data-transition="fade"] {
+  animation: slide-fade-in 0.4s ease both;
+}
+
+.slide-layer[data-transition="push"] {
+  animation: slide-push-in 0.4s ease both;
+}
+
+.slide-layer[data-leaving="push"] {
+  animation: slide-push-out 0.4s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-frame [data-reveal="fade"],
+  .slide-layer[data-transition],
+  .slide-layer[data-leaving] {
+    animation: none;
+  }
+
+  .slide-layer[data-leaving] {
+    display: none;
+  }
+}

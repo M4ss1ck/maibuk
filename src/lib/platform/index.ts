@@ -13,6 +13,7 @@ import type {
   UpdaterAdapter,
   TrayConfig,
   ResourceUsageSummary,
+  SpeakerChannel,
 } from "@/lib/platform/types";
 
 import type { DictationPlatform, ModelFiles, RecognizerHost } from "@/features/dictation/types";
@@ -347,4 +348,37 @@ export async function getPdfFontFiles(): Promise<DownloadedFiles> {
   }
   const { tauriDownloadedFiles } = await import("@/lib/platform/tauri/downloaded-files");
   return tauriDownloadedFiles("pdf-fonts");
+}
+
+export type { SpeakerChannel } from "@/lib/platform/types";
+
+export const SPEAKER_PATH = "/speaker";
+
+export async function openSpeakerChannel(
+  listener: (message: unknown) => void
+): Promise<SpeakerChannel> {
+  if (isDesktopRuntime()) {
+    const { openTauriSpeakerChannel } = await import("@/lib/platform/tauri/speaker");
+    return openTauriSpeakerChannel(listener);
+  }
+  const { openWebSpeakerChannel } = await import("@/lib/platform/web/speaker");
+  return openWebSpeakerChannel(listener);
+}
+
+export async function openSpeakerWindow(title: string): Promise<void> {
+  if (!isDesktopRuntime()) {
+    window.open(SPEAKER_PATH, "maibuk-speaker", "popup,width=960,height=640");
+    return;
+  }
+  const { openTauriSpeakerWindow } = await import("@/lib/platform/tauri/speaker");
+  await openTauriSpeakerWindow(SPEAKER_PATH, title);
+}
+
+export async function closeSpeakerWindow(): Promise<void> {
+  if (!isDesktopRuntime()) {
+    window.close();
+    return;
+  }
+  const { closeTauriSpeakerWindow } = await import("@/lib/platform/tauri/speaker");
+  await closeTauriSpeakerWindow();
 }

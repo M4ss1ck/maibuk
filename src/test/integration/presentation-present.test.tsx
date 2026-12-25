@@ -1,0 +1,167 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import "@/i18n";
+import type { DatabaseAdapter } from "@/lib/platform/types";
+import { createTestDatabase } from "@/test/support/db-test-context";
+import { slideNames } from "@/test/unit/features/presentations/support";
+
+const mockGetDatabase = vi.hoisted(() => vi.fn());
+const platform = vi.hoisted(() => ({
+  peers: new Set<{ listener: (message: unknown) => void }>(),
+  openSpeakerWindow: vi.fn(async () => undefined),
+  closeSpeakerWindow: vi.fn(async () => undefined),
+  setWindowFullscreen: vi.fn(async () => undefined),
+}));
+
+vi.mock("@/lib/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db")>()),
+  getDatabase: mockGetDatabase,
+}));
+
+vi.mock("@/lib/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/platform")>()),
+  openSpeakerWindow: platform.openSpeakerWindow,
+  closeSpeakerWindow: platform.closeSpeakerWindow,
+  setWindowFullscreen: platform.setWindowFullscreen,
+  openSpeakerChannel: async (listener: (message: unknown) => void) => {
+    const own = { listener };
+    platform.peers.add(own);
+    return {
+      post: (message: unknown) => {
+        for (const peer of platform.peers) if (peer !== own) peer.listener(message);
+      },
+      close: () => platform.peers.delete(own),
+    };
+  },
+}));
+
+const { PresentationPresent } = await import("@/pages/PresentationPresent");
+const { SpeakerView } = await import("@/pages/SpeakerView");
+const { insertPresentation } = await import("@/features/presentations/write");
+const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
+
+describe("Presenting", () => {
+  let db: DatabaseAdapter;
+  let id: string;
+  const user = userEvent.setup();
+
+  beforeEach(async () => {
+    platform.peers.clear();
+    vi.clearAllMocks();
+    db = await createTestDatabase();
+    mockGetDatabase.mockResolvedValue(db);
+    const first = createSlide("titleBody", "paper", "16:9", slideNames, {
+      title: "One",
+      body: "alpha\nbeta",
+    });
+    first.notes = "breathe";
+    first.builds = [{ layerId: first.scene.layers[1].id, effect: "fade", byItem: true }];
+    const second = createSlide("title", "paper", "16:9", slideNames, { title: "Two" });
+    second.transition = "push";
+    id = await insertPresentation({
+      title: "Talk",
+      bookId: null,
+      doc: createPresentationDoc("paper", "16:9", [first, second]),
+    });
+  });
+
+  afterEach(async () => {
+    await db.close();
+  });
+
+  async function present(search = "", start = "Slide 1 of 2") {
+    const router = createMemoryRouter(
+      [
+        { path: "/presentations/:presentationId/present", element: <PresentationPresent /> },
+        { path: "/presentations/:presentationId", element: <p>Editor</p> },
+      ],
+      { initialEntries: [`/presentations/${id}/present${search}`] }
+    );
+    const view = render(<RouterProvider router={router} />);
+    await within(view.container).findByText(start);
+    return view;
+  }
+
+  const position = (number: number) => screen.findByText(`Slide ${number} of 2`);
+  const drawn = () =>
+    screen
+      .getAllByTestId("slide-frame")
+      .map((frame) => frame.innerHTML)
+      .join("");
+
+  it("steps through Builds and Slides with the keyboard and leaves with Escape", async () => {
+    await present();
+    expect(drawn()).not.toContain("alpha");
+    await user.keyboard("{ArrowRight}");
+    expect(drawn()).toContain("• alpha");
+    expect(drawn()).toMatch(/visibility="hidden">• beta/);
+    await user.keyboard(" {PageDown}");
+    await position(2);
+    await user.keyboard("{ArrowLeft}");
+    await position(1);
+    await user.keyboard("{End}");
+    await position(2);
+    await user.keyboard("{Home}");
+    await position(1);
+    expect(platform.setWindowFullscreen).toHaveBeenCalledWith(true);
+    await user.keyboard("{Escape}");
+    await screen.findByText("Editor");
+    expect(platform.setWindowFullscreen).toHaveBeenLastCalledWith(false);
+  });
+
+  it("advances on a click or a swipe and goes back from the left edge", async () => {
+    await present("?slide=1", "Slide 2 of 2");
+    await position(1).catch(() => {});
+    const audience = screen.getByTestId("audience");
+    const gesture = (from: number, to: number) => {
+      fireEvent.pointerDown(audience, { clientX: from, clientY: 100 });
+      fireEvent.pointerUp(audience, { clientX: to, clientY: 100 });
+    };
+    act(() => gesture(20, 20));
+    await position(1);
+    act(() => gesture(800, 800));
+    await waitFor(() => expect(drawn()).toContain("• beta"));
+    act(() => gesture(200, 500));
+    act(() => gesture(500, 200));
+    await waitFor(() => expect(drawn()).toContain("• beta"));
+  });
+
+  it("animates the Slide's transition and shows Speaker notes with a timer on request", async () => {
+    await present();
+    await user.keyboard("{End}");
+    await waitFor(() =>
+      expect(document.querySelector('[data-leaving="push"]')).toBeInTheDocument()
+    );
+    await user.keyboard("{Home}n");
+    const notes = await screen.findByRole("complementary", { name: "Speaker notes" });
+    expect(notes).toHaveTextContent("breathe");
+    expect(within(notes).getByRole("timer")).toHaveTextContent("00:00");
+  });
+
+  it("opens Speaker View and keeps both in step in both directions", async () => {
+    await present();
+    await user.keyboard("s");
+    expect(platform.openSpeakerWindow).toHaveBeenCalledWith("Speaker View");
+
+    const speaker = render(
+      <RouterProvider
+        router={createMemoryRouter([{ path: "/", element: <SpeakerView /> }], {
+          initialEntries: ["/"],
+        })}
+      />
+    );
+    const view = within(speaker.container);
+    expect(await view.findByRole("region", { name: "Speaker notes" })).toHaveTextContent("breathe");
+    expect(view.getByRole("region", { name: "Next Slide" }).innerHTML).toContain("Two");
+
+    const next = view.getByRole("button", { name: "Next step" });
+    await user.click(next);
+    await user.click(next);
+    await user.click(next);
+    await waitFor(() => expect(view.getByText("Slide 2 of 2")).toBeInTheDocument());
+    expect(screen.getAllByText("Slide 2 of 2")).toHaveLength(2);
+    expect(view.getByText("This is the last Slide.")).toBeInTheDocument();
+  });
+});

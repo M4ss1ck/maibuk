@@ -3146,6 +3146,23 @@
       "missing": "This Presentation is not in this Library.",
       "newer": "This Presentation was made with a newer version of Maibuk.",
       "unreadable": "This Presentation could not be read."
+    },
+    "presenting": {
+      "next": "Next step",
+      "previous": "Previous step",
+      "first": "First Slide",
+      "last": "Last Slide",
+      "speakerView": "Open Speaker View",
+      "notes": "Show Speaker notes",
+      "exit": "Stop presenting",
+      "speakerTitle": "Speaker View",
+      "restartTimer": "Restart timer",
+      "noNotes": "No Speaker notes for this Slide.",
+      "position": "Slide {{number}} of {{count}}",
+      "current": "Current Slide",
+      "upNext": "Next Slide",
+      "lastSlide": "This is the last Slide.",
+      "waiting": "Waiting for the presentation…"
     }
   }
 }

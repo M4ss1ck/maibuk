@@ -1417,7 +1417,6 @@ export const COMMANDS = {
     labelKey: "presentations.newPresentation",
     contexts: ["presentations"],
     defaults: [],
-    navigates: true,
   },
   "presentationEditor.addSlide": {
     labelKey: "presentations.editor.addSlide",
@@ -1463,6 +1462,51 @@ export const COMMANDS = {
     labelKey: "presentations.editor.export",
     contexts: ["presentationEditor"],
     defaults: [["Mod+Shift+e"]],
+  },
+  "presenting.next": {
+    labelKey: "presentations.presenting.next",
+    contexts: ["presenting"],
+    defaults: [["PageDown"]],
+    fixed: [["ArrowRight"], ["Space"], ["ArrowDown"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.previous": {
+    labelKey: "presentations.presenting.previous",
+    contexts: ["presenting"],
+    defaults: [["PageUp"], ["Backspace"]],
+    fixed: [["ArrowLeft"], ["ArrowUp"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.first": {
+    labelKey: "presentations.presenting.first",
+    contexts: ["presenting"],
+    defaults: [],
+    fixed: [["Home"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.last": {
+    labelKey: "presentations.presenting.last",
+    contexts: ["presenting"],
+    defaults: [],
+    fixed: [["End"]],
+    fixedReasonKey: FIXED_NAVIGATION,
+  },
+  "presenting.speakerView": {
+    labelKey: "presentations.presenting.speakerView",
+    contexts: ["presenting"],
+    defaults: [["s"]],
+  },
+  "presenting.notes": {
+    labelKey: "presentations.presenting.notes",
+    contexts: ["presenting"],
+    defaults: [["n"]],
+  },
+  "presenting.exit": {
+    labelKey: "presentations.presenting.exit",
+    contexts: ["presenting"],
+    defaults: [],
+    fixed: [["Escape"]],
+    fixedReasonKey: FIXED_ESCAPE,
   },
   "canvas.newCanvas": {
     labelKey: "canvas.newCanvas",
@@ -2268,6 +2312,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
   "/presentations": ["presentations", "commandPalette"],
   "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
+  "/presentations/:presentationId/present": ["presenting", "commandPalette"],
 };
 
 export const SHORTCUT_SECTIONS = [

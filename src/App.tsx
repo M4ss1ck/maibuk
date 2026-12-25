@@ -62,6 +62,9 @@ const PresentationGallery = lazy(() =>
 const PresentationEditor = lazy(() =>
   import("@/pages/PresentationEditor").then((m) => ({ default: m.PresentationEditor }))
 );
+const PresentationPresent = lazy(() =>
+  import("@/pages/PresentationPresent").then((m) => ({ default: m.PresentationPresent }))
+);
 const Ephemeral = lazy(() => import("@/pages/Ephemeral").then((m) => ({ default: m.Ephemeral })));
 const PluginPage = lazy(() =>
   import("@/pages/PluginPage").then((m) => ({ default: m.PluginPage }))
@@ -153,6 +156,10 @@ function App() {
                 <Route path="notes/:noteId" element={<Notes />} />
                 <Route path="canvas/:canvasId" element={<Canvas />} />
                 <Route path="presentations/:presentationId" element={<PresentationEditor />} />
+                <Route
+                  path="presentations/:presentationId/present"
+                  element={<PresentationPresent />}
+                />
                 <Route path="book/:bookId" element={<BookEditor />} />
                 <Route path="book/:bookId/cover" element={<CoverDesigner />} />
               </Route>

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Play } from "lucide-react";
 import { DesignWorkspace } from "@/components/design/DesignWorkspace";
 import { SlidePanel } from "@/components/presentations/SlidePanel";
 import { SlideSorter } from "@/components/presentations/SlideSorter";
 import { useSlideNames } from "@/components/presentations/useSlideNames";
+import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useEditSession } from "@/features/edit-session";
 import { createDeckEditor, type DeckEditor } from "@/features/presentations/deck-editor";
 import { createSlide } from "@/features/presentations/slides";
@@ -121,6 +124,8 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     if (next) deck.selectSlide(next.id);
   };
 
+  const present = () => navigate(`/presentations/${record.id}/present?slide=${index}`);
+
   useShortcuts([
     { id: "presentationEditor.addSlide", onTrigger: () => addSlide("titleBody") },
     {
@@ -133,6 +138,7 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     { id: "presentationEditor.moveSlideDown", onTrigger: () => moveSlide(1), preventDefault: true },
     { id: "presentationEditor.previousSlide", onTrigger: () => go(-1), preventDefault: true },
     { id: "presentationEditor.nextSlide", onTrigger: () => go(1), preventDefault: true },
+    { id: "presentationEditor.present", onTrigger: present, preventDefault: true },
   ]);
 
   return (
@@ -167,6 +173,16 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
                     label: t(`presentations.themes.${theme.id}`),
                   }))}
                 />
+                <Tooltip content={t("presentations.editor.present")}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("presentations.editor.present")}
+                    onClick={present}
+                  >
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Tooltip>
                 <span role="status" className="px-1 text-xs text-muted-foreground">
                   {status === "saving"
                     ? t("presentations.editor.saving")

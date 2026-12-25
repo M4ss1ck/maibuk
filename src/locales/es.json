@@ -3171,6 +3171,23 @@
       "missing": "Esta presentación no está en esta biblioteca.",
       "newer": "Esta presentación se hizo con una versión más reciente de Maibuk.",
       "unreadable": "No se pudo leer esta presentación."
+    },
+    "presenting": {
+      "next": "Paso siguiente",
+      "previous": "Paso anterior",
+      "first": "Primera diapositiva",
+      "last": "Última diapositiva",
+      "speakerView": "Abrir la vista del orador",
+      "notes": "Mostrar notas del orador",
+      "exit": "Dejar de presentar",
+      "speakerTitle": "Vista del orador",
+      "restartTimer": "Reiniciar cronómetro",
+      "noNotes": "Esta diapositiva no tiene notas del orador.",
+      "position": "Diapositiva {{number}} de {{count}}",
+      "current": "Diapositiva actual",
+      "upNext": "Diapositiva siguiente",
+      "lastSlide": "Esta es la última diapositiva.",
+      "waiting": "Esperando la presentación…"
     }
   }
 }
