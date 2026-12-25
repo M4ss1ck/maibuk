@@ -143,7 +143,7 @@ _UI_: en "Template" / es "Plantilla"
 **Presentation Theme**:
 The built-in fonts, colors, and background that apply to all Slides of a Presentation, and can be switched.
 _UI_: en "Presentation Theme" / es "Tema de presentación"
-_Avoid_: theme on its own (that is the app Theme), Reading Theme
+_Avoid_: theme on its own (that is the app Theme)
 
 **Speaker Notes**:
 Text kept with a Slide that only the presenter sees.

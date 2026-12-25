@@ -2209,14 +2209,6 @@ li.footnote-item,
   animation: slide-push-out 0.4s ease both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slide-frame [data-reveal="fade"],
-  .slide-layer[data-transition],
-  .slide-layer[data-leaving] {
-    animation: none;
-  }
-
-  .slide-layer[data-leaving] {
-    display: none;
-  }
+[data-motion="reduce"] .slide-layer[data-leaving] {
+  display: none;
 }
