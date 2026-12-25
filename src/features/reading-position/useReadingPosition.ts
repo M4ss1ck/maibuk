@@ -13,7 +13,10 @@ export interface UseReadingPositionOptions {
   scrollEl: HTMLElement | null;
   storageKey: string | null;
   suppressRestore?: boolean;
+  isSuperseded?: () => boolean;
 }
+
+const neverSuperseded = () => false;
 
 function clamp(pos: number, docSize: number): number {
   return Math.max(0, Math.min(pos, docSize - 1));
@@ -46,10 +49,18 @@ function restore(editor: Editor, scrollEl: HTMLElement, key: string): number | n
   return top;
 }
 
-function holdPosition(editor: Editor, scrollEl: HTMLElement, pos: number): () => void {
+function holdPosition(
+  editor: Editor,
+  scrollEl: HTMLElement,
+  pos: number,
+  isSuperseded: () => boolean
+): () => void {
   if (typeof ResizeObserver === "undefined") return () => {};
 
-  const observer = new ResizeObserver(() => scrollToPos(editor, scrollEl, pos));
+  const observer = new ResizeObserver(() => {
+    if (isSuperseded()) release();
+    else scrollToPos(editor, scrollEl, pos);
+  });
   const release = () => {
     observer.disconnect();
     clearTimeout(deadline);
@@ -70,14 +81,15 @@ export function useReadingPosition({
   scrollEl,
   storageKey,
   suppressRestore = false,
+  isSuperseded = neverSuperseded,
 }: UseReadingPositionOptions): void {
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed || !scrollEl || !storageKey) return;
 
     let releaseHold = () => {};
-    if (!suppressRestore) {
+    if (!suppressRestore && !isSuperseded()) {
       const top = restore(editor, scrollEl, storageKey);
-      if (top !== null) releaseHold = holdPosition(editor, scrollEl, top);
+      if (top !== null) releaseHold = holdPosition(editor, scrollEl, top, isSuperseded);
     }
 
     let pending: { caret: number; top: number } | null = null;
@@ -129,5 +141,5 @@ export function useReadingPosition({
         flush();
       }
     };
-  }, [editor, scrollEl, storageKey, suppressRestore]);
+  }, [editor, scrollEl, storageKey, suppressRestore, isSuperseded]);
 }

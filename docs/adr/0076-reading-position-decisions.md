@@ -43,3 +43,9 @@ Governs: `src/features/reading-position/useReadingPosition.ts`
 In src/features/reading-position/useReadingPosition.ts, the effect cleanup checks capturePending before stash and flush. With no author event since the last capture there is nothing new to save, and probing layout during teardown can overwrite a good saved place with an unsettled one during a quick Chapter switch. Flushing unconditionally loses the settled reading place.
 
 Governs: `src/features/reading-position/useReadingPosition.ts`
+
+### A Plugin reveal wins over the saved Reading Position
+
+The scroll container reaches `useReadingPosition` one commit after the editor mounts, so `restore` runs after `applyReveal` in src/features/plugins/editor-host.ts has placed the caret. `applyReveal` records the revealed entity for that editor, and Editor passes `hasPluginReveal` to the hook as `isSuperseded`, which skips `restore` and ends `holdPosition`. The record survives re-registering the same entity, because StrictMode does that between reveal and restore; registering another entity clears it. `suppressRestore` cannot carry this, since BookEditor clears the route state it comes from. Consuming the record on read would let a second effect run restore over the reveal.
+
+Governs: `src/features/reading-position/useReadingPosition.ts`, `src/features/plugins/editor-host.ts`, `src/components/editor/Editor.tsx`

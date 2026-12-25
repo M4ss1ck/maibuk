@@ -22,6 +22,7 @@ import {
   flushPendingEditorReveal,
   getPluginEditorContent,
   getPluginEditorSelection,
+  hasPluginReveal,
   insertInFocusedEditor,
   invalidatePluginEditorWork,
   onEditorContentChanged,
@@ -417,6 +418,26 @@ describe("the editor's language", () => {
 
   it("ignores a language set for an editor that is not registered", () => {
     expect(() => setPluginEditorLanguage("missing", "es")).not.toThrow();
+  });
+});
+
+describe("a reveal in an editor", () => {
+  it("survives re-registering the same entity and ends when the entity changes", () => {
+    const editor = mountEditor("<p>one two</p>");
+    const id = `editor-${nextId++}`;
+    const first = { kind: "chapter", id: "c1" } as const;
+    const second = { kind: "chapter", id: "c2" } as const;
+    registerPluginEditor({ id, editor, entity: first, language: "en" });
+    expect(hasPluginReveal(editor, first)).toBe(false);
+
+    requestEditorReveal(first, { from: 4, to: 4 });
+    registerPluginEditor({ id, editor, entity: first, language: "en" });
+    expect(hasPluginReveal(editor, first)).toBe(true);
+
+    registerPluginEditor({ id, editor, entity: second, language: "en" });
+    expect(hasPluginReveal(editor, second)).toBe(false);
+    registerPluginEditor({ id, editor, entity: first, language: "en" });
+    expect(hasPluginReveal(editor, first)).toBe(false);
   });
 });
 

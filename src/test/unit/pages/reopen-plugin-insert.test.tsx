@@ -14,6 +14,7 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 
 import {
   getPluginEditorContent,
+  getPluginEditorSelection,
   insertInFocusedEditor,
   resetPluginEditorHostForTests,
 } from "@/features/plugins/editor-host";
@@ -98,6 +99,47 @@ describe("a Plugin insert right after openEntity", () => {
     expect(getPluginEditorContent()).toMatchObject({
       entity: { kind: "chapter", id: "c1" },
       content: { text: "Hello! world" },
+    });
+  });
+
+  describe.each<PluginEntityTarget>([
+    { kind: "chapter", id: "c1" },
+    { kind: "note", id: "n1" },
+  ])("with a saved Reading Position in a $kind", (target) => {
+    beforeEach(() => {
+      useReadingPositionStore
+        .getState()
+        .savePosition(`${target.kind}:${target.id}`, { caret: 3, top: 0 });
+    });
+
+    function caret() {
+      const result = getPluginEditorSelection();
+      return result.status === "ok" ? result.range : result;
+    }
+
+    it("puts the caret on the revealed range on the first and the second opening", async () => {
+      await openPluginEntity(target, { from: 5, to: 5 });
+      expect(caret()).toEqual({ from: 5, to: 5 });
+      await leave();
+
+      await openPluginEntity(target, { from: 7, to: 7 });
+      expect(caret()).toEqual({ from: 7, to: 7 });
+    });
+
+    it("restores the Reading Position on an opening without a reveal", async () => {
+      await openPluginEntity(target);
+      expect(caret()).toEqual({ from: 2, to: 2 });
+    });
+
+    it("restores the Reading Position again after an opening with a reveal", async () => {
+      await openPluginEntity(target, { from: 5, to: 5 });
+      await leave();
+      useReadingPositionStore
+        .getState()
+        .savePosition(`${target.kind}:${target.id}`, { caret: 3, top: 0 });
+
+      await openPluginEntity(target);
+      expect(caret()).toEqual({ from: 2, to: 2 });
     });
   });
 });
