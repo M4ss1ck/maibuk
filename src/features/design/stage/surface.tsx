@@ -27,7 +27,7 @@ import type {
   TextPathShape,
   TextShape,
   TransformReadout,
-} from "@/features/covers/stage/frame-protocol";
+} from "@/features/design/stage/frame-protocol";
 import { snapBox, type SnapBox } from "@/lib/snap";
 
 type SurfaceTextShape = Omit<TextShape, "font"> & { font?: string };

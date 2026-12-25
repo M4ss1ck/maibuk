@@ -3,11 +3,15 @@ import { useTranslation } from "react-i18next";
 import { ColorPickerControl } from "@/components/ui/ColorPickerControl";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { PropertyField } from "@/components/cover-designer/PropertyField";
-import type { CoverEditor } from "@/features/covers/editor/cover-editor";
-import { ingestCoverImage } from "@/features/covers/image-ingest";
-import { DEFAULT_FILTERS } from "@/features/covers/scene/defaults";
-import type { CoverPictureFilters, CoverSceneV2, CoverShadow } from "@/features/covers/scene/v2";
+import { PropertyField } from "@/components/design/PropertyField";
+import type { DesignEditor } from "@/features/design/editor/design-editor";
+import { ingestDesignImage } from "@/features/design/image-ingest";
+import { DEFAULT_FILTERS } from "@/features/design/scene/constants";
+import type {
+  DesignPictureFilters,
+  DesignScene,
+  DesignShadow,
+} from "@/features/design/scene/model";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
 function displayNumber(value: number): string {
@@ -102,9 +106,9 @@ export function FilterFields({
   disabled,
   onChange,
 }: {
-  filters: CoverPictureFilters;
+  filters: DesignPictureFilters;
   disabled: boolean;
-  onChange: (patch: Partial<CoverPictureFilters>) => void;
+  onChange: (patch: Partial<DesignPictureFilters>) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -157,9 +161,9 @@ export function ShadowFields({
   disabled,
   onCommit,
 }: {
-  shadow: CoverShadow;
+  shadow: DesignShadow;
   disabled: boolean;
-  onCommit: (shadow: CoverShadow) => void;
+  onCommit: (shadow: DesignShadow) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -205,8 +209,8 @@ export function BackgroundFields({
   editor,
   readOnly,
 }: {
-  scene: CoverSceneV2;
-  editor: CoverEditor;
+  scene: DesignScene;
+  editor: DesignEditor;
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
@@ -216,7 +220,7 @@ export function BackgroundFields({
 
   async function chooseFile(file: File) {
     try {
-      const image = await ingestCoverImage(file, scene.doc);
+      const image = await ingestDesignImage(file, scene.doc);
       setError(null);
       editor.dispatch({ type: "setBackgroundImage", src: image.src });
     } catch {

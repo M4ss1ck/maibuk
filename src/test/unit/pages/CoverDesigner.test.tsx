@@ -58,14 +58,14 @@ vi.mock("@/features/books/store", () => {
   return { useBookStore };
 });
 
-vi.mock("@/features/covers/scene/svg", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/covers/scene/svg")>();
-  return { ...actual, rasterizeCoverSvg: mockRasterize };
+vi.mock("@/features/design/scene/svg", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/design/scene/svg")>();
+  return { ...actual, rasterizeDesignSvg: mockRasterize };
 });
 
-vi.mock("@/features/covers/image-ingest", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/covers/image-ingest")>();
-  return { ...actual, ingestCoverImage: mockIngestCoverImage };
+vi.mock("@/features/design/image-ingest", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/design/image-ingest")>();
+  return { ...actual, ingestDesignImage: mockIngestCoverImage };
 });
 
 import { CoverDesigner } from "@/pages/CoverDesigner";

@@ -7,40 +7,40 @@ import {
   NumberField,
   ShadowFields,
   paintColor,
-} from "@/components/cover-designer/BackgroundFields";
-import { PropertyField } from "@/components/cover-designer/PropertyField";
+} from "@/components/design/BackgroundFields";
+import { PropertyField } from "@/components/design/PropertyField";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import type {
-  CoverAlignEdge,
-  CoverEditor,
-  CoverEditorSnapshot,
-  CoverLayerPatch,
-  CoverTool,
-} from "@/features/covers/editor/cover-editor";
-import { layerBounds } from "@/features/covers/editor/cover-editor";
-import { DEFAULT_FILTERS, FONT_FAMILIES } from "@/features/covers/scene/defaults";
-import type { CoverBox, CoverLayer, CoverLineShape } from "@/features/covers/scene/v2";
+  DesignAlignEdge,
+  DesignEditor,
+  DesignEditorSnapshot,
+  DesignLayerPatch,
+  DesignTool,
+} from "@/features/design/editor/design-editor";
+import { layerBounds } from "@/features/design/editor/design-editor";
+import { DEFAULT_FILTERS, FONT_FAMILIES } from "@/features/design/scene/constants";
+import type { DesignBox, DesignLayer, DesignLineShape } from "@/features/design/scene/model";
 
-export interface CoverToolDefaults {
+export interface DesignToolDefaults {
   strokeColor: string;
   strokeWidth: number;
   fillColor: string;
 }
 
 export interface PropertiesCardProps {
-  editor: CoverEditor;
-  snapshot: CoverEditorSnapshot;
+  editor: DesignEditor;
+  snapshot: DesignEditorSnapshot;
   readOnly: boolean;
-  tool: CoverTool;
-  defaults: CoverToolDefaults;
-  onDefaultsChange: (patch: Partial<CoverToolDefaults>) => void;
+  tool: DesignTool;
+  defaults: DesignToolDefaults;
+  onDefaultsChange: (patch: Partial<DesignToolDefaults>) => void;
   fullHeight: boolean;
   onToggleFullHeight: () => void;
   onMinimise: () => void;
 }
 
-const ALIGN_EDGES: readonly CoverAlignEdge[] = [
+const ALIGN_EDGES: readonly DesignAlignEdge[] = [
   "left",
   "hcenter",
   "right",
@@ -67,17 +67,17 @@ export function PropertiesCard({
   onMinimise,
 }: PropertiesCardProps) {
   const { t } = useTranslation();
-  const layer: CoverLayer | undefined = snapshot.scene.layers.find(
+  const layer: DesignLayer | undefined = snapshot.scene.layers.find(
     (candidate) => candidate.id === snapshot.selectedId
   );
   const disabled = readOnly || layer?.locked === true;
   const { scene } = snapshot;
 
-  function update(patch: CoverLayerPatch) {
+  function update(patch: DesignLayerPatch) {
     if (layer) editor.dispatch({ type: "update", id: layer.id, patch });
   }
 
-  function setShape(patch: Partial<CoverLineShape>) {
+  function setShape(patch: Partial<DesignLineShape>) {
     if (layer?.kind !== "line" || layer.shape === undefined) return;
     update({ shape: { ...layer.shape, ...patch } });
   }
@@ -350,8 +350,11 @@ export function PropertiesCard({
     </>
   );
 
-  function setBox(layer: Exclude<CoverLayer, { kind: "line" | "fill" }>, patch: Partial<CoverBox>) {
-    const box: CoverBox = {
+  function setBox(
+    layer: Exclude<DesignLayer, { kind: "line" | "fill" }>,
+    patch: Partial<DesignBox>
+  ) {
+    const box: DesignBox = {
       x: layer.x,
       y: layer.y,
       width: layer.width,

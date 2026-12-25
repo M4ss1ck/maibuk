@@ -6,16 +6,16 @@ import { Input } from "@/components/ui/Input";
 import { ItemActionsMenu, type ItemAction } from "@/components/ui/ItemActionsMenu";
 import { Tooltip } from "@/components/ui/Tooltip";
 import {
-  COVER_DRAFT_ID,
-  type CoverEditor,
-  type CoverEditorSnapshot,
-} from "@/features/covers/editor/cover-editor";
-import type { CoverLayer } from "@/features/covers/scene/v2";
+  DESIGN_DRAFT_ID,
+  type DesignEditor,
+  type DesignEditorSnapshot,
+} from "@/features/design/editor/design-editor";
+import type { DesignLayer } from "@/features/design/scene/model";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
 export interface LayersCardProps {
-  editor: CoverEditor;
-  snapshot: CoverEditorSnapshot;
+  editor: DesignEditor;
+  snapshot: DesignEditorSnapshot;
   readOnly: boolean;
   onOpenProperties: () => void;
   onClose: () => void;
@@ -36,8 +36,8 @@ function NameEditor({
   editor,
   onDone,
 }: {
-  layer: CoverLayer;
-  editor: CoverEditor;
+  layer: DesignLayer;
+  editor: DesignEditor;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -92,7 +92,7 @@ export function LayersCard({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const ordered = snapshot.scene.layers
-    .filter((layer) => !layer.id.startsWith(COVER_DRAFT_ID))
+    .filter((layer) => !layer.id.startsWith(DESIGN_DRAFT_ID))
     .reverse();
 
   return (

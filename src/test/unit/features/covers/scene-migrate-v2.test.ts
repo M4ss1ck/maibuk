@@ -12,7 +12,7 @@ import {
   sceneToV2,
 } from "@/features/covers/scene/migrate-v2";
 import type { ImageLayer, ShapeLayer, TextLayer } from "@/features/covers/scene/schema";
-import { COVER_V2_SCHEMA_VERSION, type CoverSceneV2 } from "@/features/covers/scene/v2";
+import { DESIGN_SCHEMA_VERSION, type DesignScene } from "@/features/design/scene/model";
 
 const fallback = createDefaultScene("6x9").doc;
 
@@ -103,7 +103,7 @@ describe("sceneToV2()", () => {
 
     const v2 = sceneToV2(v1);
 
-    expect(v2.schemaVersion).toBe(COVER_V2_SCHEMA_VERSION);
+    expect(v2.schemaVersion).toBe(DESIGN_SCHEMA_VERSION);
     expect(v2.doc).toEqual(doc);
     expect(v2.background).toEqual(background);
     expect(v2.layers.map((l) => l.kind)).toEqual(["label", "picture"]);
@@ -400,7 +400,7 @@ describe("sceneToV2()", () => {
 describe("loadSceneV2()", () => {
   it("adds an empty image pool to a v2 scene saved without one", () => {
     const saved = { ...sceneToV2(scene([])) };
-    delete (saved as Partial<CoverSceneV2>).images;
+    delete (saved as Partial<DesignScene>).images;
     const loaded = loadSceneV2(JSON.stringify(saved), fallback);
     expect(loaded.images).toEqual({});
     expect(loaded.layers).toEqual([]);
@@ -419,7 +419,7 @@ describe("loadSceneV2()", () => {
   it("passes a newer v3 scene through unchanged and flags it", () => {
     const future = {
       ...sceneToV2(scene([text()])),
-      schemaVersion: COVER_V2_SCHEMA_VERSION + 1,
+      schemaVersion: DESIGN_SCHEMA_VERSION + 1,
       extra: { kept: true },
     };
     const loaded = loadSceneV2(JSON.stringify(future), fallback);

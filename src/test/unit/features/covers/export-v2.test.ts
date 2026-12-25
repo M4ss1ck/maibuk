@@ -11,18 +11,18 @@ import {
   exportCover,
   maxCoverDpi,
 } from "@/features/covers/export-v2";
-import { dataUrlToBytes } from "@/features/covers/export";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import type { CoverMeasure } from "@/features/covers/scene/svg";
-import type { CoverLabel, CoverPicture, CoverSceneV2 } from "@/features/covers/scene/v2";
+import { dataUrlToBytes } from "@/features/design/units";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import type { DesignMeasure } from "@/features/design/scene/svg";
+import type { DesignLabel, DesignPicture, DesignScene } from "@/features/design/scene/model";
 
 const { mockRasterizeCoverSvg } = vi.hoisted(() => ({ mockRasterizeCoverSvg: vi.fn() }));
-vi.mock("@/features/covers/scene/svg", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/covers/scene/svg")>();
-  return { ...actual, rasterizeCoverSvg: mockRasterizeCoverSvg };
+vi.mock("@/features/design/scene/svg", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/design/scene/svg")>();
+  return { ...actual, rasterizeDesignSvg: mockRasterizeCoverSvg };
 });
 
-const doc: CoverDoc = {
+const doc: DesignDoc = {
   width: 1800,
   height: 2700,
   dpi: 300,
@@ -36,7 +36,7 @@ const pngDataUrl =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+Rkh1AAAAAElFTkSuQmCC";
 const pngBytes = dataUrlToBytes(pngDataUrl);
 
-const title: CoverLabel = {
+const title: DesignLabel = {
   id: "title",
   name: "Title",
   opacity: 1,
@@ -61,7 +61,7 @@ const title: CoverLabel = {
   fill: { type: "solid", color: "#ffffff" },
 };
 
-const visiblePicture: CoverPicture = {
+const visiblePicture: DesignPicture = {
   id: "picture",
   name: "Picture",
   opacity: 1,
@@ -76,7 +76,7 @@ const visiblePicture: CoverPicture = {
   image: "pic",
 };
 
-function scene(overrides: Partial<CoverSceneV2> = {}): CoverSceneV2 {
+function scene(overrides: Partial<DesignScene> = {}): DesignScene {
   return {
     schemaVersion: 2,
     doc: { ...doc },
@@ -87,7 +87,7 @@ function scene(overrides: Partial<CoverSceneV2> = {}): CoverSceneV2 {
   };
 }
 
-const measure: CoverMeasure = (label) => (line) => line.length * label.size * 0.5;
+const measure: DesignMeasure = (label) => (line) => line.length * label.size * 0.5;
 
 describe("DPI limits", () => {
   it("clamps a request into the export range and rounds it", () => {
@@ -104,7 +104,7 @@ describe("DPI limits", () => {
   });
 
   it("caps a huge document so the next DPI breaks a canvas limit", () => {
-    const huge: CoverDoc = { ...doc, width: 100_000, height: 100_000, dpi: 72 };
+    const huge: DesignDoc = { ...doc, width: 100_000, height: 100_000, dpi: 72 };
     const max = maxCoverDpi(huge);
     const atMax = coverExportSize(huge, max);
     expect(atMax.widthPx).toBeLessThanOrEqual(MAX_CANVAS_SIDE_PX);

@@ -1,6 +1,6 @@
-import { faceAt, findFaces, type Face } from "@/features/covers/editor/faces";
-import { pourFill, reconcileFills } from "@/features/covers/editor/fills";
-import { eraseLines, shapeFromCorners } from "@/features/covers/editor/geometry";
+import { faceAt, findFaces, type Face } from "@/features/design/editor/faces";
+import { pourFill, reconcileFills } from "@/features/design/editor/fills";
+import { eraseLines, shapeFromCorners } from "@/features/design/editor/geometry";
 import type {
   MapElement,
   MapFillElement,
@@ -8,14 +8,14 @@ import type {
   MapPoint,
   MapShape,
   ShapeKind,
-} from "@/features/covers/editor/map-types";
+} from "@/features/design/editor/map-types";
 import type {
-  CoverFill,
-  CoverLayer,
-  CoverLine,
-  CoverLineShape,
-  CoverSceneV2,
-} from "@/features/covers/scene/v2";
+  DesignFill,
+  DesignLayer,
+  DesignLine,
+  DesignLineShape,
+  DesignScene,
+} from "@/features/design/scene/model";
 
 const MM_PER_INCH = 25.4;
 const DUPLICATE_DISTANCE_MM = 0.05;
@@ -24,7 +24,7 @@ const SMOOTH_TOLERANCE_MM = 0.5;
 type Point = [number, number];
 type Offset = Point | { dx: number; dy: number };
 
-function scaleOf(scene: CoverSceneV2): number {
+function scaleOf(scene: DesignScene): number {
   return MM_PER_INCH / scene.doc.dpi;
 }
 
@@ -36,7 +36,7 @@ function toPx([x, y]: MapPoint, scale: number): Point {
   return [x / scale, y / scale];
 }
 
-function shapeToMap(shape: CoverLineShape, scale: number): MapShape {
+function shapeToMap(shape: DesignLineShape, scale: number): MapShape {
   return {
     kind: shape.kind,
     cx: shape.cx * scale,
@@ -49,7 +49,7 @@ function shapeToMap(shape: CoverLineShape, scale: number): MapShape {
   };
 }
 
-function shapeFromMap(shape: MapShape, scale: number): CoverLineShape {
+function shapeFromMap(shape: MapShape, scale: number): DesignLineShape {
   return {
     kind: shape.kind,
     cx: shape.cx / scale,
@@ -139,13 +139,13 @@ export function coverShapeFromDrag(
   end: Point,
   constrain: boolean,
   dpi: number
-): CoverLineShape | null {
+): DesignLineShape | null {
   const scale = MM_PER_INCH / dpi;
   const shape = shapeFromCorners(kind, toMm(start, scale), toMm(end, scale), constrain);
   return shape === null ? null : shapeFromMap(shape, scale);
 }
 
-function lineToMap(layer: CoverLine, scale: number): MapLineElement {
+function lineToMap(layer: DesignLine, scale: number): MapLineElement {
   const map: MapLineElement = {
     id: layer.id,
     name: layer.name,
@@ -164,7 +164,7 @@ function lineToMap(layer: CoverLine, scale: number): MapLineElement {
   return map;
 }
 
-function fillToMap(layer: CoverFill, scale: number): MapFillElement {
+function fillToMap(layer: DesignFill, scale: number): MapFillElement {
   return {
     id: layer.id,
     name: layer.name,
@@ -176,7 +176,7 @@ function fillToMap(layer: CoverFill, scale: number): MapFillElement {
   };
 }
 
-function otherToMap(layer: Exclude<CoverLayer, CoverLine | CoverFill>): MapElement {
+function otherToMap(layer: Exclude<DesignLayer, DesignLine | DesignFill>): MapElement {
   const shared = {
     id: layer.id,
     name: layer.name,
@@ -219,7 +219,7 @@ function otherToMap(layer: Exclude<CoverLayer, CoverLine | CoverFill>): MapEleme
   }
 }
 
-function toElements(scene: CoverSceneV2, scale: number): MapElement[] {
+function toElements(scene: DesignScene, scale: number): MapElement[] {
   return scene.layers.map((layer) => {
     if (layer.kind === "line") return lineToMap(layer, scale);
     if (layer.kind === "fill") return fillToMap(layer, scale);
@@ -227,7 +227,7 @@ function toElements(scene: CoverSceneV2, scale: number): MapElement[] {
   });
 }
 
-function lineFromMap(element: MapLineElement, template: CoverLine, scale: number): CoverLine {
+function lineFromMap(element: MapLineElement, template: DesignLine, scale: number): DesignLine {
   return {
     ...template,
     id: element.id,
@@ -241,9 +241,9 @@ function lineFromMap(element: MapLineElement, template: CoverLine, scale: number
 
 function fillFromMap(
   element: MapFillElement,
-  original: CoverLayer | undefined,
+  original: DesignLayer | undefined,
   scale: number
-): CoverFill {
+): DesignFill {
   const previous = original?.kind === "fill" ? original : undefined;
   return {
     id: element.id,
@@ -259,12 +259,12 @@ function fillFromMap(
 
 function fromElements(
   elements: readonly MapElement[],
-  scene: CoverSceneV2,
+  scene: DesignScene,
   scale: number,
   source: readonly MapElement[],
-  templates: ReadonlyMap<string, CoverLine>,
-  fillFields: ReadonlyMap<string, CoverFill> = new Map()
-): CoverSceneV2 {
+  templates: ReadonlyMap<string, DesignLine>,
+  fillFields: ReadonlyMap<string, DesignFill> = new Map()
+): DesignScene {
   const layerOf = new Map(source.map((element, index) => [element, scene.layers[index]]));
   const layerById = new Map(scene.layers.map((layer) => [layer.id, layer]));
   return {
@@ -286,12 +286,12 @@ function fromElements(
   };
 }
 
-export function pourCoverFill(
-  scene: CoverSceneV2,
+export function pourDesignFill(
+  scene: DesignScene,
   point: Point,
   color: string,
   makeId: () => string
-): CoverSceneV2 {
+): DesignScene {
   const scale = scaleOf(scene);
   const elements = toElements(scene, scale);
   const poured = pourFill(elements, toMm(point, scale), color, (anchor, fillColor) => ({
@@ -307,11 +307,11 @@ export function pourCoverFill(
   return fromElements(poured, scene, scale, elements, new Map());
 }
 
-export function reconcileCoverFills(
-  before: CoverSceneV2,
-  edited: CoverSceneV2,
+export function reconcileDesignFills(
+  before: DesignScene,
+  edited: DesignScene,
   offset?: Offset
-): CoverSceneV2 {
+): DesignScene {
   const scale = scaleOf(before);
   const beforeElements = toElements(before, scale);
   const editedElements = toElements(edited, scale);
@@ -325,23 +325,23 @@ export function reconcileCoverFills(
   if (result === editedElements) return edited;
   const fillFields = new Map(
     before.layers
-      .filter((layer): layer is CoverFill => layer.kind === "fill")
+      .filter((layer): layer is DesignFill => layer.kind === "fill")
       .map((layer) => [layer.id, layer])
   );
   return fromElements(result, edited, scale, editedElements, new Map(), fillFields);
 }
 
-export function eraseCoverLines(
-  scene: CoverSceneV2,
+export function eraseDesignLines(
+  scene: DesignScene,
   eraserPath: readonly Point[],
   radiusPx: number,
   makeId: () => string
-): CoverSceneV2 {
+): DesignScene {
   const scale = scaleOf(scene);
   const elements = toElements(scene, scale);
   const path = eraserPath.map((point) => toMm(point, scale));
   const radius = radiusPx * scale;
-  const templates = new Map<string, CoverLine>();
+  const templates = new Map<string, DesignLine>();
   const erased: MapElement[] = [];
   let touched = false;
 
@@ -356,7 +356,7 @@ export function eraseCoverLines(
       return;
     }
     touched = true;
-    const template = scene.layers[index] as CoverLine;
+    const template = scene.layers[index] as DesignLine;
     pieces.forEach((piece, pieceIndex) => {
       const id = pieceIndex === 0 ? element.id : makeId();
       if (pieceIndex !== 0) templates.set(id, template);
@@ -384,7 +384,7 @@ export function eraseCoverLines(
   return fromElements(result, scene, scale, elements, templates);
 }
 
-export function coverFillFaces(scene: CoverSceneV2): Map<string, Face> {
+export function designFillFaces(scene: DesignScene): Map<string, Face> {
   const scale = scaleOf(scene);
   const elements = toElements(scene, scale);
   const faces = findFaces(

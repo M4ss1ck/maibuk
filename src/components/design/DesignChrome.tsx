@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export const COVER_CHROME_CSS = `
+export const DESIGN_CHROME_CSS = `
 /* The chrome root fills the route, and the surround behind the page is the
    muted host colour, as it is in the Maps frame. */
 [data-cover-ui] { position: relative; display: block; height: 100%; min-height: 0; overflow: hidden; container-type: inline-size; background: var(--color-muted); }
@@ -111,10 +111,10 @@ export interface CoverChromeSlots {
   zoom: ReactNode;
 }
 
-export function CoverChrome({ slots }: { slots: CoverChromeSlots }) {
+export function DesignChrome({ slots }: { slots: CoverChromeSlots }) {
   return (
     <>
-      <style>{COVER_CHROME_CSS}</style>
+      <style>{DESIGN_CHROME_CSS}</style>
       <div data-cover-ui="">
         <div>{slots.topLeft}</div>
         <fieldset aria-label={slots.beltLabel} className="m-0 min-w-0">

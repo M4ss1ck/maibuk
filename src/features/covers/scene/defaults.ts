@@ -6,7 +6,7 @@ import {
   type TextLayer,
 } from "@/features/covers/scene/schema";
 
-export const DEFAULT_FILTERS = { brightness: 0, contrast: 0, saturation: 0, blur: 0 };
+export { DEFAULT_FILTERS } from "@/features/design/scene/constants";
 
 export interface CoverPreset {
   id: string;

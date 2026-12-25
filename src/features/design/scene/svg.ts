@@ -1,24 +1,24 @@
-import type { Face } from "@/features/covers/editor/faces";
-import { linePath } from "@/features/covers/editor/geometry";
-import { coverFillFaces } from "@/features/covers/editor/map-bridge";
-import { ensureFontsLoaded } from "@/features/covers/scene/fonts";
-import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/covers/scene/migrate-v2";
-import { linearGradientCoords, sortStops } from "@/features/covers/scene/paint";
-import type { Paint } from "@/features/covers/scene/schema";
+import type { Face } from "@/features/design/editor/faces";
+import { linePath } from "@/features/design/editor/geometry";
+import { designFillFaces } from "@/features/design/editor/map-bridge";
+import { ensureFontsLoaded } from "@/features/design/scene/fonts";
+import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/design/scene/model";
+import { linearGradientCoords, sortStops } from "@/features/design/scene/paint";
+import type { Paint } from "@/features/design/scene/paint-types";
 import {
-  type CoverFill,
-  type CoverLabel,
-  type CoverLayer,
-  type CoverPicture,
-  type CoverPictureFilters,
-  type CoverSceneV2,
-} from "@/features/covers/scene/v2";
+  type DesignFill,
+  type DesignLabel,
+  type DesignLayer,
+  type DesignPicture,
+  type DesignPictureFilters,
+  type DesignScene,
+} from "@/features/design/scene/model";
 import { layoutLabel, labelBendPath, type LabelMeasure } from "@/lib/label-layout";
 
 export { FABRIC_LINE_HEIGHT_FACTOR };
 export const FABRIC_BASELINE_FACTOR = 0.879;
 
-export type CoverMeasure = (label: CoverLabel) => LabelMeasure;
+export type DesignMeasure = (label: DesignLabel) => LabelMeasure;
 
 let context: CanvasRenderingContext2D | null | undefined;
 
@@ -30,18 +30,18 @@ function canvasContext(): CanvasRenderingContext2D | null {
   return context;
 }
 
-export const browserCoverMeasure: CoverMeasure = (label) => {
+export const browserDesignMeasure: DesignMeasure = (label) => {
   const ctx = canvasContext();
   if (ctx === null) return (line) => line.length * (label.size * 0.5 + label.letterSpacing);
-  const font = `${label.italic ? "italic " : ""}${label.weight} ${label.size}px "${label.font}", ${coverFontFallback(label.font)}`;
+  const font = `${label.italic ? "italic " : ""}${label.weight} ${label.size}px "${label.font}", ${designFontFallback(label.font)}`;
   return (line) => {
     ctx.font = font;
     return ctx.measureText(line).width + line.length * label.letterSpacing;
   };
 };
 
-export function coverLabelLayout(
-  label: CoverLabel,
+export function designLabelLayout(
+  label: DesignLabel,
   measure: LabelMeasure
 ): { lines: string[]; width: number; height: number } {
   const singleBentLine = label.bend !== 0 && !label.text.includes("\n");
@@ -80,7 +80,7 @@ function num(value: number): string {
   return String(Math.round(value * 10000) / 10000);
 }
 
-export function coverFontFallback(family: string): "serif" | "sans-serif" | "monospace" {
+export function designFontFallback(family: string): "serif" | "sans-serif" | "monospace" {
   switch (family) {
     case "Courier New":
       return "monospace";
@@ -95,7 +95,7 @@ export function coverFontFallback(family: string): "serif" | "sans-serif" | "mon
   }
 }
 
-function layerId(layer: CoverLayer, part: string): string {
+function layerId(layer: DesignLayer, part: string): string {
   return `cover-${layer.id}-${part}`;
 }
 
@@ -146,7 +146,7 @@ function strokeAttrs(stroke: { color: string; width: number } | undefined): stri
 }
 
 function layerGroup(
-  layer: CoverLayer,
+  layer: DesignLayer,
   defs: string[],
   attributes: string[],
   content: string
@@ -162,12 +162,12 @@ function layerGroup(
   return `<g ${[...attrs, ...attributes].join(" ")}>${body}</g>`;
 }
 
-function labelSvg(label: CoverLabel, measure: CoverMeasure): string {
-  const layout = coverLabelLayout(label, measure(label));
+function labelSvg(label: DesignLabel, measure: DesignMeasure): string {
+  const layout = designLabelLayout(label, measure(label));
   const paint = paintAttrs(label.fill, layerId(label, "paint"));
   const defs = [...paint.defs];
   const style = [
-    `font-family="'${escapeXml(label.font)}', ${coverFontFallback(label.font)}"`,
+    `font-family="'${escapeXml(label.font)}', ${designFontFallback(label.font)}"`,
     `font-size="${num(label.size)}"`,
     `font-weight="${label.weight}"`,
     `font-style="${label.italic ? "italic" : "normal"}"`,
@@ -227,7 +227,7 @@ function labelSvg(label: CoverLabel, measure: CoverMeasure): string {
   return layerGroup(label, defs, [], text);
 }
 
-function filtersSvg(filters: CoverPictureFilters | undefined, id: string, size: number): string {
+function filtersSvg(filters: DesignPictureFilters | undefined, id: string, size: number): string {
   if (filters === undefined) return "";
   const primitives: string[] = [];
   const channels = (body: (channel: string) => string): string =>
@@ -264,7 +264,7 @@ function filtersSvg(filters: CoverPictureFilters | undefined, id: string, size: 
   )}" color-interpolation-filters="sRGB">${primitives.join("")}</filter>`;
 }
 
-function pictureSvg(picture: CoverPicture, images: CoverSceneV2["images"]): string {
+function pictureSvg(picture: DesignPicture, images: DesignScene["images"]): string {
   const src = images[picture.image];
   if (src === undefined || src === "") return "";
   const defs: string[] = [];
@@ -288,7 +288,7 @@ function pictureSvg(picture: CoverPicture, images: CoverSceneV2["images"]): stri
   return layerGroup(picture, defs, [], `<image ${attrs.join(" ")}/>`);
 }
 
-function shapeSvg(shape: Extract<CoverLayer, { kind: "shape" }>): string {
+function shapeSvg(shape: Extract<DesignLayer, { kind: "shape" }>): string {
   const paint = paintAttrs(shape.fill, layerId(shape, "paint"));
   const attrs = [`fill="${paint.fill}"`, ...strokeAttrs(shape.stroke)];
   const geometry =
@@ -309,7 +309,7 @@ export function ringSvg(ring: readonly [number, number][]): string {
   return `M ${ring.map(([x, y]) => `${num(x)} ${num(y)}`).join(" L ")} Z`;
 }
 
-function fillSvg(fill: CoverFill, face: Face): string {
+function fillSvg(fill: DesignFill, face: Face): string {
   const rings = [face.outer, ...face.holes]
     .map(ringSvg)
     .filter((ring) => ring !== "")
@@ -320,10 +320,10 @@ function fillSvg(fill: CoverFill, face: Face): string {
   return layerGroup(fill, [], [], path);
 }
 
-export function coverLayerSvg(
-  layer: CoverLayer,
-  measure: CoverMeasure,
-  images: CoverSceneV2["images"] = {},
+export function designLayerSvg(
+  layer: DesignLayer,
+  measure: DesignMeasure,
+  images: DesignScene["images"] = {},
   faces: ReadonlyMap<string, Face> = new Map()
 ): string {
   if (layer.hidden) return "";
@@ -350,7 +350,7 @@ export function coverLayerSvg(
 }
 
 function backgroundGradient(
-  bg: Extract<CoverSceneV2["background"], { type: "linear-gradient" | "radial-gradient" }>,
+  bg: Extract<DesignScene["background"], { type: "linear-gradient" | "radial-gradient" }>,
   width: number,
   height: number
 ): string {
@@ -372,7 +372,7 @@ function backgroundGradient(
   )}" cy="${num(cy)}" r="${num(r)}" fx="${num(cx)}" fy="${num(cy)}">${stops}</radialGradient></defs>`;
 }
 
-export function coverBackgroundSvg(scene: CoverSceneV2): string {
+export function designBackgroundSvg(scene: DesignScene): string {
   const { width, height } = scene.doc;
   const bg = scene.background;
   const rect = (color: string): string =>
@@ -399,20 +399,20 @@ export function coverBackgroundSvg(scene: CoverSceneV2): string {
   return `${backgroundGradient(bg, width, height)}${rect(url("cover-background-gradient"))}`;
 }
 
-export function coverSceneSvg(scene: CoverSceneV2, measure: CoverMeasure): string {
+export function designSceneSvg(scene: DesignScene, measure: DesignMeasure): string {
   const { width, height } = scene.doc;
-  const faces = coverFillFaces(scene);
+  const faces = designFillFaces(scene);
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
-    coverBackgroundSvg(scene),
-    ...scene.layers.map((layer) => coverLayerSvg(layer, measure, scene.images, faces)),
+    designBackgroundSvg(scene),
+    ...scene.layers.map((layer) => designLayerSvg(layer, measure, scene.images, faces)),
     "</svg>",
   ].join("");
 }
 
-export function coverFontFamilies(scene: CoverSceneV2): string[] {
+export function designFontFamilies(scene: DesignScene): string[] {
   const seen = new Set<string>();
   for (const layer of scene.layers) {
     if (layer.kind === "label") seen.add(layer.font);
@@ -450,7 +450,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function rasterizeCoverSvg(
+export async function rasterizeDesignSvg(
   svg: string,
   width: number,
   height: number,

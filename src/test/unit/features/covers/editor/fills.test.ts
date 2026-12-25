@@ -5,15 +5,15 @@ import {
   faceAt,
   findFaces,
   GAP_TOLERANCE_MM,
-} from "@/features/covers/editor/faces";
-import { type MakeFill, pourFill, reconcileFills } from "@/features/covers/editor/fills";
+} from "@/features/design/editor/faces";
+import { type MakeFill, pourFill, reconcileFills } from "@/features/design/editor/fills";
 import {
   newLabel,
   type MapElement,
   type MapFillElement,
   type MapLineElement,
   type MapPoint,
-} from "@/features/covers/editor/map-types";
+} from "@/features/design/editor/map-types";
 
 function line(
   id: string,

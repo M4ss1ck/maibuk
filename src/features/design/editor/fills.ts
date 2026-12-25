@@ -1,11 +1,11 @@
-import { deepestPoint, faceAt, findFaces, type Face } from "@/features/covers/editor/faces";
+import { deepestPoint, faceAt, findFaces, type Face } from "@/features/design/editor/faces";
 import {
   isAreaFill,
   type MapElement,
   type MapFillElement,
   type MapLineElement,
   type MapPoint,
-} from "@/features/covers/editor/map-types";
+} from "@/features/design/editor/map-types";
 
 export type MakeFill = (anchor: MapPoint, color: string) => MapFillElement;
 

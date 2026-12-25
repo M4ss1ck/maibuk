@@ -6,7 +6,7 @@ import {
 } from "@/features/covers/scene/schema";
 import { createTextLayer, getPreset } from "@/features/covers/scene/defaults";
 import { sceneToV2 } from "@/features/covers/scene/migrate-v2";
-import type { CoverSceneV2 } from "@/features/covers/scene/v2";
+import type { DesignScene } from "@/features/design/scene/model";
 
 export interface TemplateArgs {
   title: string;
@@ -119,11 +119,11 @@ export function buildTemplateScene(templateId: string, args: TemplateArgs): Cove
   };
 }
 
-export function buildTemplateSceneV2(templateId: string, args: TemplateArgs): CoverSceneV2 {
+export function buildTemplateSceneV2(templateId: string, args: TemplateArgs): DesignScene {
   return sceneToV2(buildTemplateScene(templateId, args));
 }
 
-export function withCoverPreset(scene: CoverSceneV2, presetId: string): CoverSceneV2 {
+export function withCoverPreset(scene: DesignScene, presetId: string): DesignScene {
   const p = getPreset(presetId);
   return {
     ...scene,

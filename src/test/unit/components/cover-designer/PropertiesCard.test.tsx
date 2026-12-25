@@ -2,23 +2,23 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act, useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { PropertiesCard, type CoverToolDefaults } from "@/components/cover-designer/PropertiesCard";
+import { PropertiesCard, type DesignToolDefaults } from "@/components/design/PropertiesCard";
 import {
-  createCoverEditor,
-  type CoverEditor,
-  type CoverTool,
-} from "@/features/covers/editor/cover-editor";
-import type { CoverDoc } from "@/features/covers/scene/schema";
+  createDesignEditor,
+  type DesignEditor,
+  type DesignTool,
+} from "@/features/design/editor/design-editor";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
 import type {
-  CoverFill,
-  CoverLabel,
-  CoverLayer,
-  CoverLine,
-  CoverLineShape,
-  CoverPicture,
-  CoverSceneV2,
-  CoverShape,
-} from "@/features/covers/scene/v2";
+  DesignFill,
+  DesignLabel,
+  DesignLayer,
+  DesignLine,
+  DesignLineShape,
+  DesignPicture,
+  DesignScene,
+  DesignShape,
+} from "@/features/design/scene/model";
 
 const { mockIngestCoverImage } = vi.hoisted(() => ({ mockIngestCoverImage: vi.fn() }));
 
@@ -26,16 +26,16 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 
-vi.mock("@/features/covers/image-ingest", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/covers/image-ingest")>()),
-  ingestCoverImage: mockIngestCoverImage,
+vi.mock("@/features/design/image-ingest", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/design/image-ingest")>()),
+  ingestDesignImage: mockIngestCoverImage,
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const DOC: CoverDoc = { width: 400, height: 600, dpi: 300, bleed: 0, safeMargin: 40 };
+const DOC: DesignDoc = { width: 400, height: 600, dpi: 300, bleed: 0, safeMargin: 40 };
 
-function shape(over: Partial<CoverShape> = {}): CoverShape {
+function shape(over: Partial<DesignShape> = {}): DesignShape {
   return {
     id: "a",
     name: "A",
@@ -55,7 +55,7 @@ function shape(over: Partial<CoverShape> = {}): CoverShape {
   };
 }
 
-function line(over: Partial<CoverLine> = {}): CoverLine {
+function line(over: Partial<DesignLine> = {}): DesignLine {
   return {
     id: "rule",
     name: "Rule",
@@ -74,7 +74,7 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
   };
 }
 
-function label(over: Partial<CoverLabel> = {}): CoverLabel {
+function label(over: Partial<DesignLabel> = {}): DesignLabel {
   return {
     id: "txt",
     name: "Title",
@@ -102,7 +102,7 @@ function label(over: Partial<CoverLabel> = {}): CoverLabel {
   };
 }
 
-function picture(over: Partial<CoverPicture> = {}): CoverPicture {
+function picture(over: Partial<DesignPicture> = {}): DesignPicture {
   return {
     id: "pic",
     name: "Picture",
@@ -120,7 +120,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
   };
 }
 
-function fill(over: Partial<CoverFill> = {}): CoverFill {
+function fill(over: Partial<DesignFill> = {}): DesignFill {
   return {
     id: "pour",
     name: "Fill",
@@ -134,8 +134,8 @@ function fill(over: Partial<CoverFill> = {}): CoverFill {
   };
 }
 
-function rectangle(): CoverLine {
-  const shape: CoverLineShape = {
+function rectangle(): DesignLine {
+  const shape: DesignLineShape = {
     kind: "rectangle",
     cx: 150,
     cy: 120,
@@ -158,8 +158,8 @@ function rectangle(): CoverLine {
   });
 }
 
-function polygon(): CoverLine {
-  const shape: CoverLineShape = {
+function polygon(): DesignLine {
+  const shape: DesignLineShape = {
     kind: "polygon",
     cx: 150,
     cy: 120,
@@ -182,7 +182,7 @@ function polygon(): CoverLine {
   });
 }
 
-function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
+function sceneOf(...layers: DesignLayer[]): DesignScene {
   return {
     schemaVersion: 2,
     doc: DOC,
@@ -198,10 +198,10 @@ function Harness({
   tool = "select",
   onDefaultsChange = vi.fn(),
 }: {
-  editor: CoverEditor;
+  editor: DesignEditor;
   readOnly?: boolean;
-  tool?: CoverTool;
-  onDefaultsChange?: (patch: Partial<CoverToolDefaults>) => void;
+  tool?: DesignTool;
+  onDefaultsChange?: (patch: Partial<DesignToolDefaults>) => void;
 }) {
   const snapshot = useSyncExternalStore(editor.subscribe, () => editor.getSnapshot());
   return (
@@ -219,15 +219,15 @@ function Harness({
   );
 }
 
-function mount(editor: CoverEditor, readOnly = false) {
+function mount(editor: DesignEditor, readOnly = false) {
   render(<Harness editor={editor} readOnly={readOnly} />);
 }
 
-function selected(editor: CoverEditor, id: string) {
+function selected(editor: DesignEditor, id: string) {
   act(() => editor.dispatch({ type: "select", id }));
 }
 
-function layerOf(editor: CoverEditor, id: string) {
+function layerOf(editor: DesignEditor, id: string) {
   return editor.getSnapshot().scene.layers.find((layer) => layer.id === id)!;
 }
 
@@ -258,7 +258,7 @@ function pngFile(): File {
 
 describe("PropertiesCard", () => {
   it("shows the Page with no selection under Select", () => {
-    mount(createCoverEditor(sceneOf(shape())));
+    mount(createDesignEditor(sceneOf(shape())));
     expect(screen.getByText("cover.svg.properties.page")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "cover.svg.props.backgroundColor" })
@@ -271,7 +271,7 @@ describe("PropertiesCard", () => {
     ["cover.svg.properties.rotation", "45", { rotation: 45 }],
   ] as const)("typing %s commits one history step", async (label, value, patch) => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(shape()));
+    const editor = createDesignEditor(sceneOf(shape()));
     selected(editor, "a");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
@@ -286,7 +286,7 @@ describe("PropertiesCard", () => {
   });
 
   it("shows label values rounded to one decimal", () => {
-    const editor = createCoverEditor(
+    const editor = createDesignEditor(
       sceneOf(label({ x: 12.3456, rotation: 7.891, size: 14.3999, letterSpacing: 0.333 }))
     );
     mount(editor);
@@ -302,7 +302,7 @@ describe("PropertiesCard", () => {
 
   it("commits opacity as a fraction through setOpacity", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(shape()));
+    const editor = createDesignEditor(sceneOf(shape()));
     selected(editor, "a");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
@@ -315,21 +315,21 @@ describe("PropertiesCard", () => {
 
   it("aligns the selected layer to the page", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(shape()));
+    const editor = createDesignEditor(sceneOf(shape()));
     selected(editor, "a");
     mount(editor);
 
     await user.click(screen.getByRole("button", { name: "cover.align.hcenter" }));
-    expect((layerOf(editor, "a") as CoverShape).x).toBe(140);
+    expect((layerOf(editor, "a") as DesignShape).x).toBe(140);
     await user.click(screen.getByRole("button", { name: "cover.align.right" }));
-    expect((layerOf(editor, "a") as CoverShape).x).toBe(280);
+    expect((layerOf(editor, "a") as DesignShape).x).toBe(280);
     await user.click(screen.getByRole("button", { name: "cover.align.top" }));
-    expect((layerOf(editor, "a") as CoverShape).y).toBe(0);
+    expect((layerOf(editor, "a") as DesignShape).y).toBe(0);
   });
 
   it("exposes X and Y for a line and moves its points with moveBy", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(line()));
+    const editor = createDesignEditor(sceneOf(line()));
     selected(editor, "rule");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
@@ -338,7 +338,7 @@ describe("PropertiesCard", () => {
     expect(screen.getByRole("spinbutton", { name: "cover.svg.properties.y" })).toBeInTheDocument();
     await commitField(user, "cover.svg.properties.x", "140");
 
-    const moved = layerOf(editor, "rule") as CoverLine;
+    const moved = layerOf(editor, "rule") as DesignLine;
     expect(moved.points).toEqual([
       [140, 300],
       [240, 300],
@@ -348,7 +348,7 @@ describe("PropertiesCard", () => {
 
   it("disables fields and align buttons for a locked layer", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(shape({ locked: true })));
+    const editor = createDesignEditor(sceneOf(shape({ locked: true })));
     selected(editor, "a");
     const before = layerOf(editor, "a");
     mount(editor);
@@ -368,7 +368,7 @@ describe("PropertiesCard", () => {
   });
 
   it("disables fields and align buttons in read-only mode", () => {
-    const editor = createCoverEditor(sceneOf(shape()));
+    const editor = createDesignEditor(sceneOf(shape()));
     selected(editor, "a");
     mount(editor, true);
 
@@ -381,7 +381,7 @@ describe("PropertiesCard", () => {
     const onDefaultsChange = vi.fn();
     render(
       <Harness
-        editor={createCoverEditor(sceneOf(shape()))}
+        editor={createDesignEditor(sceneOf(shape()))}
         tool="pencil"
         onDefaultsChange={onDefaultsChange}
       />
@@ -393,14 +393,14 @@ describe("PropertiesCard", () => {
   });
 
   it("disables the tool defaults in read-only mode", () => {
-    render(<Harness editor={createCoverEditor(sceneOf(shape()))} tool="pencil" readOnly />);
+    render(<Harness editor={createDesignEditor(sceneOf(shape()))} tool="pencil" readOnly />);
 
     expect(screen.getByRole("spinbutton", { name: "cover.svg.props.strokeWidth" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "cover.props.strokeColor" })).toBeDisabled();
   });
 
   function mountLabel() {
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     selected(editor, "txt");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
@@ -413,7 +413,7 @@ describe("PropertiesCard", () => {
 
     await commitField(user, "cover.props.size", "28");
 
-    expect((layerOf(editor, "txt") as CoverLabel).size).toBe(28);
+    expect((layerOf(editor, "txt") as DesignLabel).size).toBe(28);
     expect(updateCount(dispatch)).toBe(1);
   });
 
@@ -424,7 +424,7 @@ describe("PropertiesCard", () => {
     await user.click(screen.getByRole("button", { name: /cover.props.fontFamily/ }));
     await user.click(await screen.findByRole("option", { name: "Verdana" }));
 
-    expect((layerOf(editor, "txt") as CoverLabel).font).toBe("Verdana");
+    expect((layerOf(editor, "txt") as DesignLabel).font).toBe("Verdana");
     expect(updateCount(dispatch)).toBe(1);
   });
 
@@ -434,7 +434,7 @@ describe("PropertiesCard", () => {
 
     await user.click(screen.getByRole("button", { name: "cover.svg.props.bold" }));
 
-    expect((layerOf(editor, "txt") as CoverLabel).weight).toBe("bold");
+    expect((layerOf(editor, "txt") as DesignLabel).weight).toBe("bold");
     expect(updateCount(dispatch)).toBe(1);
   });
 
@@ -444,7 +444,7 @@ describe("PropertiesCard", () => {
 
     await user.click(screen.getByRole("button", { name: "cover.svg.props.alignRight" }));
 
-    expect((layerOf(editor, "txt") as CoverLabel).align).toBe("right");
+    expect((layerOf(editor, "txt") as DesignLabel).align).toBe("right");
     expect(updateCount(dispatch)).toBe(1);
   });
 
@@ -454,7 +454,7 @@ describe("PropertiesCard", () => {
 
     await commitField(user, "cover.props.letterSpacing", "3");
 
-    expect((layerOf(editor, "txt") as CoverLabel).letterSpacing).toBe(3);
+    expect((layerOf(editor, "txt") as DesignLabel).letterSpacing).toBe(3);
     expect(updateCount(dispatch)).toBe(1);
   });
 
@@ -465,7 +465,7 @@ describe("PropertiesCard", () => {
 
     expect(screen.queryByRole("button", { name: "cover.svg.props.shadowColor" })).toBeNull();
     await user.click(toggle);
-    expect((layerOf(editor, "txt") as CoverLabel).shadow).toEqual({
+    expect((layerOf(editor, "txt") as DesignLabel).shadow).toEqual({
       color: "#000000",
       blur: 8,
       offsetX: 2,
@@ -474,9 +474,9 @@ describe("PropertiesCard", () => {
     expect(screen.getByRole("button", { name: "cover.svg.props.shadowColor" })).toBeInTheDocument();
     expect(screen.queryByText("cover.svg.props.shadowColor")).toBeNull();
     await commitField(user, "cover.svg.props.shadowBlur", "12");
-    expect((layerOf(editor, "txt") as CoverLabel).shadow?.blur).toBe(12);
+    expect((layerOf(editor, "txt") as DesignLabel).shadow?.blur).toBe(12);
     await user.click(toggle);
-    expect((layerOf(editor, "txt") as CoverLabel).shadow).toBeUndefined();
+    expect((layerOf(editor, "txt") as DesignLabel).shadow).toBeUndefined();
     expect(updateCount(dispatch)).toBe(3);
   });
 
@@ -493,7 +493,7 @@ describe("PropertiesCard", () => {
     await commitHex(user, "cover.props.fill", "#f50");
 
     await waitFor(() =>
-      expect((layerOf(editor, "txt") as CoverLabel).fill).toEqual({
+      expect((layerOf(editor, "txt") as DesignLabel).fill).toEqual({
         type: "solid",
         color: "#FF5500",
       })
@@ -503,14 +503,14 @@ describe("PropertiesCard", () => {
 
   it("edits a picture's brightness through filters with one update", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(picture()));
+    const editor = createDesignEditor(sceneOf(picture()));
     selected(editor, "pic");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
 
     await commitField(user, "cover.filters.brightness", "-0.5");
 
-    expect((layerOf(editor, "pic") as CoverPicture).filters).toEqual({
+    expect((layerOf(editor, "pic") as DesignPicture).filters).toEqual({
       brightness: -0.5,
       contrast: 0,
       saturation: 0,
@@ -521,28 +521,28 @@ describe("PropertiesCard", () => {
 
   it("edits a line's stroke thickness with one update", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(line()));
+    const editor = createDesignEditor(sceneOf(line()));
     selected(editor, "rule");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
 
     await commitField(user, "cover.svg.props.strokeWidth", "3.5");
 
-    expect((layerOf(editor, "rule") as CoverLine).stroke.width).toBe(3.5);
+    expect((layerOf(editor, "rule") as DesignLine).stroke.width).toBe(3.5);
     expect(updateCount(dispatch)).toBe(1);
   });
 
   it("recomputes a polygon line's points when its sides change", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(polygon()));
+    const editor = createDesignEditor(sceneOf(polygon()));
     selected(editor, "rule");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
 
-    expect((layerOf(editor, "rule") as CoverLine).points).toHaveLength(4);
+    expect((layerOf(editor, "rule") as DesignLine).points).toHaveLength(4);
     await commitField(user, "cover.svg.props.sides", "6");
 
-    const edited = layerOf(editor, "rule") as CoverLine;
+    const edited = layerOf(editor, "rule") as DesignLine;
     expect(edited.shape?.sides).toBe(6);
     expect(edited.points).toHaveLength(6);
     expect(updateCount(dispatch)).toBe(1);
@@ -550,7 +550,7 @@ describe("PropertiesCard", () => {
 
   it("edits a picture's contrast, saturation and blur through filters", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(picture()));
+    const editor = createDesignEditor(sceneOf(picture()));
     selected(editor, "pic");
     mount(editor);
 
@@ -558,7 +558,7 @@ describe("PropertiesCard", () => {
     await commitField(user, "cover.filters.saturation", "-0.5");
     await commitField(user, "cover.filters.blur", "0.75");
 
-    expect((layerOf(editor, "pic") as CoverPicture).filters).toEqual({
+    expect((layerOf(editor, "pic") as DesignPicture).filters).toEqual({
       brightness: 0,
       contrast: 0.25,
       saturation: -0.5,
@@ -568,16 +568,16 @@ describe("PropertiesCard", () => {
 
   it("edits a rectangle line's shape width and corner radius", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(rectangle()));
+    const editor = createDesignEditor(sceneOf(rectangle()));
     selected(editor, "rule");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
 
     await commitField(user, "cover.svg.properties.width", "160");
-    expect((layerOf(editor, "rule") as CoverLine).points).toHaveLength(4);
+    expect((layerOf(editor, "rule") as DesignLine).points).toHaveLength(4);
     await commitField(user, "cover.props.radius", "10");
 
-    const edited = layerOf(editor, "rule") as CoverLine;
+    const edited = layerOf(editor, "rule") as DesignLine;
     expect(edited.shape).toMatchObject({ width: 160, cornerRadius: 10 });
     expect(edited.points.length).toBeGreaterThan(4);
     expect(updateCount(dispatch)).toBe(2);
@@ -585,20 +585,20 @@ describe("PropertiesCard", () => {
 
   it("edits a fill's color with one update", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(polygon(), fill()));
+    const editor = createDesignEditor(sceneOf(polygon(), fill()));
     selected(editor, "pour");
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
 
     await commitHex(user, "cover.props.fill", "#f50");
 
-    await waitFor(() => expect((layerOf(editor, "pour") as CoverFill).color).toBe("#FF5500"));
+    await waitFor(() => expect((layerOf(editor, "pour") as DesignFill).color).toBe("#FF5500"));
     expect(updateCount(dispatch)).toBe(1);
   });
 
   it("edits a solid background color with one setBackground", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf());
+    const editor = createDesignEditor(sceneOf());
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
 
@@ -619,7 +619,7 @@ describe("PropertiesCard", () => {
       height: 2,
     });
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf());
+    const editor = createDesignEditor(sceneOf());
     const dispatch = vi.spyOn(editor, "dispatch");
     mount(editor);
     const file = pngFile();
@@ -643,7 +643,7 @@ describe("PropertiesCard", () => {
 
   it("edits an image background's fit and opacity through setBackground", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor({
+    const editor = createDesignEditor({
       ...sceneOf(),
       background: { type: "image", image: "first", fit: "cover", opacity: 1 },
     });
@@ -662,7 +662,7 @@ describe("PropertiesCard", () => {
 
   it("removes an image background with a solid color", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor({
+    const editor = createDesignEditor({
       ...sceneOf(),
       background: {
         type: "image",

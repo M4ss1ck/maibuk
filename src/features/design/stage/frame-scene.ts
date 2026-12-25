@@ -1,19 +1,24 @@
-import { layerBounds, toTransformBox } from "@/features/covers/editor/cover-editor";
-import type { Face } from "@/features/covers/editor/faces";
-import { linePath, type TransformBox } from "@/features/covers/editor/geometry";
-import { coverFillFaces } from "@/features/covers/editor/map-bridge";
-import { sortStops } from "@/features/covers/scene/paint";
-import type { Paint } from "@/features/covers/scene/schema";
+import { layerBounds, toTransformBox } from "@/features/design/editor/design-editor";
+import type { Face } from "@/features/design/editor/faces";
+import { linePath, type TransformBox } from "@/features/design/editor/geometry";
+import { designFillFaces } from "@/features/design/editor/map-bridge";
+import { sortStops } from "@/features/design/scene/paint";
+import type { Paint } from "@/features/design/scene/paint-types";
 import {
   FABRIC_BASELINE_FACTOR,
   FABRIC_LINE_HEIGHT_FACTOR,
-  type CoverMeasure,
-  coverBackgroundSvg,
-  coverLabelLayout,
-  coverLayerSvg,
+  type DesignMeasure,
+  designBackgroundSvg,
+  designLabelLayout,
+  designLayerSvg,
   ringSvg,
-} from "@/features/covers/scene/svg";
-import type { CoverBox, CoverLabel, CoverLayer, CoverSceneV2 } from "@/features/covers/scene/v2";
+} from "@/features/design/scene/svg";
+import type {
+  DesignBox,
+  DesignLabel,
+  DesignLayer,
+  DesignScene,
+} from "@/features/design/scene/model";
 import type {
   ElementHandleSet,
   ElementTransform,
@@ -26,11 +31,11 @@ import type {
   PenDraftLabel,
   StageTool,
   TransformReadout,
-} from "@/features/covers/stage/frame-protocol";
+} from "@/features/design/stage/frame-protocol";
 import { rotatedBounds } from "@/lib/label-transform";
 import type { SnapBox } from "@/lib/snap";
 
-export interface CoverStageView {
+export interface DesignStageView {
   selectedId: string | null;
   tool: StageTool;
   zoom: number;
@@ -39,7 +44,7 @@ export interface CoverStageView {
   editLabel?: string | null;
 }
 
-export interface CoverStageStrings {
+export interface DesignStageStrings {
   penLabel: PenDraftLabel;
   readout: TransformReadout;
   labelEditor: LabelEditorStrings;
@@ -67,7 +72,7 @@ function rotateAbout(
   return [centre[0] + dx * cos - dy * sin, centre[1] + dx * sin + dy * cos];
 }
 
-function boxPath(box: CoverBox, dpi: number): string {
+function boxPath(box: DesignBox, dpi: number): string {
   const centre: [number, number] = [box.x + box.width / 2, box.y + box.height / 2];
   const halfWidth = box.width / 2;
   const halfHeight = box.height / 2;
@@ -103,9 +108,9 @@ function markupShape(svg: string, scale: number, offset?: [number, number]): Mar
     : { kind: "markup", svg, scale, offset };
 }
 
-type BoxLayer = Extract<CoverLayer, { kind: "label" | "picture" | "shape" }>;
+type BoxLayer = Extract<DesignLayer, { kind: "label" | "picture" | "shape" }>;
 
-function isBoxLayer(layer: CoverLayer): layer is BoxLayer {
+function isBoxLayer(layer: DesignLayer): layer is BoxLayer {
   return layer.kind === "label" || layer.kind === "picture" || layer.kind === "shape";
 }
 
@@ -113,14 +118,14 @@ function paintColor(paint: Paint): string {
   return paint.type === "solid" ? paint.color : (sortStops(paint.stops)[0]?.color ?? "#000000");
 }
 
-function labelLayout(layer: CoverLabel, measure: CoverMeasure, placeholder: string) {
+function labelLayout(layer: DesignLabel, measure: DesignMeasure, placeholder: string) {
   const laidOut = layer.text.trim() === "" ? { ...layer, text: placeholder } : layer;
-  return coverLabelLayout(laidOut, measure(laidOut));
+  return designLabelLayout(laidOut, measure(laidOut));
 }
 
 function hitPath(
-  layer: CoverLayer,
-  measure: CoverMeasure,
+  layer: DesignLayer,
+  measure: DesignMeasure,
   faces: ReadonlyMap<string, Face>,
   dpi: number,
   placeholder: string
@@ -149,8 +154,8 @@ function hitPath(
 }
 
 function frameLabelLayout(
-  layer: CoverLabel,
-  measure: CoverMeasure,
+  layer: DesignLabel,
+  measure: DesignMeasure,
   dpi: number,
   placeholder: string
 ): FrameLabelLayout {
@@ -183,8 +188,8 @@ function frameLabelLayout(
 }
 
 function elementTransform(
-  layer: CoverLayer,
-  measure: CoverMeasure,
+  layer: DesignLayer,
+  measure: DesignMeasure,
   dpi: number,
   placeholder: string
 ): ElementTransform | undefined {
@@ -231,8 +236,8 @@ function elementTransform(
 }
 
 function layerBoundsMm(
-  layer: CoverLayer,
-  measure: CoverMeasure,
+  layer: DesignLayer,
+  measure: DesignMeasure,
   dpi: number,
   placeholder: string
 ): SnapBox | undefined {
@@ -273,10 +278,10 @@ function layerBoundsMm(
   };
 }
 
-function backgroundElement(scene: CoverSceneV2, scale: number): FrameSceneElement {
+function backgroundElement(scene: DesignScene, scale: number): FrameSceneElement {
   return {
     id: "cover-background",
-    shapes: [markupShape(coverBackgroundSvg(scene), scale)],
+    shapes: [markupShape(designBackgroundSvg(scene), scale)],
     filter: null,
     hidden: false,
     locked: true,
@@ -285,15 +290,15 @@ function backgroundElement(scene: CoverSceneV2, scale: number): FrameSceneElemen
   };
 }
 
-export function coverFrameScene(
-  scene: CoverSceneV2,
-  view: CoverStageView,
-  strings: CoverStageStrings,
-  measure: CoverMeasure
+export function designFrameScene(
+  scene: DesignScene,
+  view: DesignStageView,
+  strings: DesignStageStrings,
+  measure: DesignMeasure
 ): FrameSceneMessage {
   const { dpi } = scene.doc;
   const scale = 25.4 / dpi;
-  const faces = coverFillFaces(scene);
+  const faces = designFillFaces(scene);
   const placeholder = strings.labelPlaceholder;
   const elements = scene.layers.map((layer): FrameSceneElement => {
     const transform =
@@ -301,11 +306,11 @@ export function coverFrameScene(
     const art =
       isBoxLayer(layer) && !layer.hidden
         ? markupShape(
-            coverLayerSvg({ ...layer, x: 0, y: 0 }, measure, scene.images, faces),
+            designLayerSvg({ ...layer, x: 0, y: 0 }, measure, scene.images, faces),
             scale,
             [layer.x, layer.y]
           )
-        : markupShape(coverLayerSvg(layer, measure, scene.images, faces), scale);
+        : markupShape(designLayerSvg(layer, measure, scene.images, faces), scale);
     const bounds = layerBoundsMm(layer, measure, dpi, placeholder);
     return {
       id: layer.id,

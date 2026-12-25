@@ -1,17 +1,17 @@
 import {
-  type CoverEditor,
+  type DesignEditor,
   fromTransformBox,
   newCoverLabel,
-} from "@/features/covers/editor/cover-editor";
-import { shapeOutline } from "@/features/covers/editor/geometry";
-import { coverShapeFromDrag, smoothCoverStroke } from "@/features/covers/editor/map-bridge";
-import type { CoverLayer, CoverLine, CoverLineShape } from "@/features/covers/scene/v2";
-import { type CoverStageView, mmToPx, pxToMm } from "@/features/covers/stage/cover-frame-scene";
+} from "@/features/design/editor/design-editor";
+import { shapeOutline } from "@/features/design/editor/geometry";
+import { coverShapeFromDrag, smoothCoverStroke } from "@/features/design/editor/map-bridge";
+import type { DesignLayer, DesignLine, DesignLineShape } from "@/features/design/scene/model";
+import { type DesignStageView, mmToPx, pxToMm } from "@/features/design/stage/frame-scene";
 import type {
   FrameToControllerMessage,
   StagePoint,
   StageTool,
-} from "@/features/covers/stage/frame-protocol";
+} from "@/features/design/stage/frame-protocol";
 
 const MIN_ZOOM = 0.25;
 const LABEL_NAME_LENGTH = 40;
@@ -32,9 +32,9 @@ export interface CoverControllerOptions {
   layerNames: () => CoverLayerNames;
 }
 
-export interface CoverController {
+export interface DesignController {
   handle(message: FrameToControllerMessage): void;
-  view(): CoverStageView;
+  view(): DesignStageView;
   takeEditLabel(): string | null;
   setTool(tool: StageTool): void;
   zoomBy(factor: number): void;
@@ -52,10 +52,10 @@ function toPx(point: StagePoint, dpi: number): [number, number] {
   return [mmToPx(point[0], dpi), mmToPx(point[1], dpi)];
 }
 
-export function createCoverController(
-  editor: CoverEditor,
+export function createDesignController(
+  editor: DesignEditor,
   options: CoverControllerOptions
-): CoverController {
+): DesignController {
   let tool: StageTool = "select";
   let zoom = 1;
   let panX = 0;
@@ -63,7 +63,7 @@ export function createCoverController(
   let editLabel: string | null = null;
   const listeners = new Set<() => void>();
 
-  function snapshot(): CoverStageView {
+  function snapshot(): DesignStageView {
     return { selectedId: editor.selectedId, tool, zoom, panX, panY, editLabel };
   }
 
@@ -86,7 +86,7 @@ export function createCoverController(
     return true;
   }
 
-  function view(): CoverStageView {
+  function view(): DesignStageView {
     refresh();
     return lastView;
   }
@@ -123,7 +123,7 @@ export function createCoverController(
     return [x, y];
   }
 
-  function layerById(id: string): CoverLayer | undefined {
+  function layerById(id: string): DesignLayer | undefined {
     return editor.scene.layers.find((layer) => layer.id === id);
   }
 
@@ -132,9 +132,9 @@ export function createCoverController(
     curves: boolean[],
     closed: boolean,
     name: string,
-    shape?: CoverLineShape
+    shape?: DesignLineShape
   ): void {
-    const line: CoverLine = {
+    const line: DesignLine = {
       id: crypto.randomUUID(),
       name,
       opacity: 1,

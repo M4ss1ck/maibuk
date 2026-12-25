@@ -6,7 +6,7 @@ import {
   type MapPoint,
   type MapShape,
   type ShapeKind,
-} from "@/features/covers/editor/map-types";
+} from "@/features/design/editor/map-types";
 
 export interface ErasedLine {
   points: MapPoint[];

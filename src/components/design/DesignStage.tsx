@@ -1,20 +1,20 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { CoverEditor } from "@/features/covers/editor/cover-editor";
-import type { CoverController } from "@/features/covers/stage/cover-controller";
-import { coverFrameScene } from "@/features/covers/stage/cover-frame-scene";
-import type { CoverStageStrings } from "@/features/covers/stage/cover-frame-scene";
-import type { StagePort } from "@/features/covers/stage/frame-protocol";
-import { browserCoverMeasure } from "@/features/covers/scene/svg";
-import { createStageSurface, STAGE_CSS } from "@/features/covers/stage/surface";
+import type { DesignEditor } from "@/features/design/editor/design-editor";
+import type { DesignController } from "@/features/design/stage/design-controller";
+import { designFrameScene } from "@/features/design/stage/frame-scene";
+import type { DesignStageStrings } from "@/features/design/stage/frame-scene";
+import type { StagePort } from "@/features/design/stage/frame-protocol";
+import { browserDesignMeasure } from "@/features/design/scene/svg";
+import { createStageSurface, STAGE_CSS } from "@/features/design/stage/surface";
 
-export interface CoverStageProps {
-  editor: CoverEditor;
-  controller: CoverController;
+export interface DesignStageProps {
+  editor: DesignEditor;
+  controller: DesignController;
   readOnly: boolean;
 }
 
-export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
+export function DesignStage({ editor, controller, readOnly }: DesignStageProps) {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const pushRef = useRef<() => void>(() => {});
@@ -37,7 +37,7 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
       placeholder: t("cover.stage.labelEditor.placeholder"),
     },
     labelPlaceholder: t("cover.stage.labelEditor.placeholder"),
-  } satisfies CoverStageStrings;
+  } satisfies DesignStageStrings;
   const stringsRef = useRef(strings);
   stringsRef.current = strings;
   const stageLabelRef = useRef(t("cover.svg.stageLabel"));
@@ -81,11 +81,11 @@ export function CoverStage({ editor, controller, readOnly }: CoverStageProps) {
       const requested = controller.takeEditLabel();
       const view = controller.view();
       port.onmessage?.({
-        data: coverFrameScene(
+        data: designFrameScene(
           editor.scene,
           requested === null ? view : { ...view, editLabel: requested },
           stringsRef.current,
-          browserCoverMeasure
+          browserDesignMeasure
         ),
       });
     }

@@ -1,7 +1,7 @@
+import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/design/scene/model";
 import { loadScene } from "@/features/covers/scene/migrate";
+import type { Background, DesignDoc } from "@/features/design/scene/paint-types";
 import type {
-  Background,
-  CoverDoc,
   CoverScene,
   ImageLayer,
   Layer,
@@ -9,24 +9,24 @@ import type {
   TextLayer,
 } from "@/features/covers/scene/schema";
 import {
-  COVER_V2_SCHEMA_VERSION,
-  type CoverBackground,
-  type CoverBox,
-  type CoverLabel,
-  type CoverLayer,
-  type CoverLayerBase,
-  type CoverLine,
-  type CoverPicture,
-  type CoverSceneV2,
-  type CoverShape,
-  type CoverStroke,
-} from "@/features/covers/scene/v2";
+  DESIGN_SCHEMA_VERSION,
+  type DesignBackground,
+  type DesignBox,
+  type DesignLabel,
+  type DesignLayer,
+  type DesignLayerBase,
+  type DesignLine,
+  type DesignPicture,
+  type DesignScene,
+  type DesignShape,
+  type DesignStroke,
+} from "@/features/design/scene/model";
 
-export const FABRIC_LINE_HEIGHT_FACTOR = 1.13;
+export { FABRIC_LINE_HEIGHT_FACTOR };
 
 const DEG_TO_RAD = Math.PI / 180;
 
-type ImagePool = CoverSceneV2["images"];
+type ImagePool = DesignScene["images"];
 
 function genId(): string {
   return crypto.randomUUID();
@@ -41,7 +41,7 @@ function internImage(images: ImagePool, src: string): string {
   return id;
 }
 
-function layerBase(layer: Layer): CoverLayerBase {
+function layerBase(layer: Layer): DesignLayerBase {
   return {
     id: layer.id,
     name: layer.name,
@@ -51,7 +51,7 @@ function layerBase(layer: Layer): CoverLayerBase {
   };
 }
 
-function boxFrom(layer: Layer): CoverBox {
+function boxFrom(layer: Layer): DesignBox {
   const t = layer.rotation * DEG_TO_RAD;
   const cx = layer.x + (layer.width / 2) * Math.cos(t) - (layer.height / 2) * Math.sin(t);
   const cy = layer.y + (layer.width / 2) * Math.sin(t) + (layer.height / 2) * Math.cos(t);
@@ -64,7 +64,7 @@ function boxFrom(layer: Layer): CoverBox {
   };
 }
 
-function labelFrom(layer: TextLayer): CoverLabel {
+function labelFrom(layer: TextLayer): DesignLabel {
   const curved = !!layer.curve && layer.curve.spread > 0;
   const s = curved ? (layer.curve?.spread ?? 0) * DEG_TO_RAD : 0;
   const r = curved ? layer.width / s : 0;
@@ -94,7 +94,7 @@ function labelFrom(layer: TextLayer): CoverLabel {
   };
 }
 
-function pictureFrom(layer: ImageLayer, images: ImagePool): CoverPicture {
+function pictureFrom(layer: ImageLayer, images: ImagePool): DesignPicture {
   return {
     ...layerBase(layer),
     kind: "picture",
@@ -104,20 +104,20 @@ function pictureFrom(layer: ImageLayer, images: ImagePool): CoverPicture {
   };
 }
 
-function backgroundFrom(background: Background, images: ImagePool): CoverBackground {
+function backgroundFrom(background: Background, images: ImagePool): DesignBackground {
   if (background.type !== "image") return background;
   const { src, ...rest } = background;
   return { ...rest, image: internImage(images, src) };
 }
 
-function lineStroke(layer: ShapeLayer): CoverStroke {
+function lineStroke(layer: ShapeLayer): DesignStroke {
   return {
     color: layer.stroke?.color ?? (layer.fill.type === "solid" ? layer.fill.color : "#888888"),
     width: layer.stroke?.width ?? 2,
   };
 }
 
-function shapeFrom(layer: ShapeLayer): CoverShape | CoverLine {
+function shapeFrom(layer: ShapeLayer): DesignShape | DesignLine {
   if (layer.shape === "line") {
     const t = layer.rotation * DEG_TO_RAD;
     const points: [number, number][] = [
@@ -145,16 +145,16 @@ function shapeFrom(layer: ShapeLayer): CoverShape | CoverLine {
   };
 }
 
-function layerToV2(layer: Layer, images: ImagePool): CoverLayer {
+function layerToV2(layer: Layer, images: ImagePool): DesignLayer {
   if (layer.type === "text") return labelFrom(layer);
   if (layer.type === "image") return pictureFrom(layer, images);
   return shapeFrom(layer);
 }
 
-export function sceneToV2(scene: CoverScene): CoverSceneV2 {
+export function sceneToV2(scene: CoverScene): DesignScene {
   const images: ImagePool = {};
   return {
-    schemaVersion: COVER_V2_SCHEMA_VERSION,
+    schemaVersion: DESIGN_SCHEMA_VERSION,
     doc: { ...scene.doc },
     background: backgroundFrom(scene.background, images),
     images,
@@ -162,10 +162,10 @@ export function sceneToV2(scene: CoverScene): CoverSceneV2 {
   };
 }
 
-function isV2OrNewer(parsed: unknown): parsed is CoverSceneV2 {
+function isV2OrNewer(parsed: unknown): parsed is DesignScene {
   if (!parsed || typeof parsed !== "object") return false;
   const version = (parsed as Record<string, unknown>).schemaVersion;
-  return typeof version === "number" && version >= COVER_V2_SCHEMA_VERSION;
+  return typeof version === "number" && version >= DESIGN_SCHEMA_VERSION;
 }
 
 export function isStoredV2(raw: string | null | undefined): boolean {
@@ -177,7 +177,7 @@ export function isStoredV2(raw: string | null | undefined): boolean {
   }
 }
 
-export function loadSceneV2(raw: string | null | undefined, fallbackDoc: CoverDoc): CoverSceneV2 {
+export function loadSceneV2(raw: string | null | undefined, fallbackDoc: DesignDoc): DesignScene {
   if (raw) {
     let parsed: unknown;
     try {
@@ -186,13 +186,13 @@ export function loadSceneV2(raw: string | null | undefined, fallbackDoc: CoverDo
       parsed = null;
     }
     if (isV2OrNewer(parsed)) {
-      const scene = parsed as CoverSceneV2 & { images?: ImagePool };
+      const scene = parsed as DesignScene & { images?: ImagePool };
       return scene.images === undefined ? { ...scene, images: {} } : scene;
     }
   }
   return sceneToV2(loadScene(raw, fallbackDoc));
 }
 
-export function isNewerSceneV2(scene: CoverSceneV2): boolean {
-  return scene.schemaVersion > COVER_V2_SCHEMA_VERSION;
+export function isNewerSceneV2(scene: DesignScene): boolean {
+  return scene.schemaVersion > DESIGN_SCHEMA_VERSION;
 }

@@ -2,28 +2,28 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { LayersCard } from "@/components/cover-designer/LayersCard";
+import { LayersCard } from "@/components/design/LayersCard";
 import {
-  COVER_DRAFT_ID,
-  createCoverEditor,
-  type CoverEditor,
-} from "@/features/covers/editor/cover-editor";
-import type { CoverDoc } from "@/features/covers/scene/schema";
+  DESIGN_DRAFT_ID,
+  createDesignEditor,
+  type DesignEditor,
+} from "@/features/design/editor/design-editor";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
 import type {
-  CoverLabel,
-  CoverLayer,
-  CoverLine,
-  CoverPicture,
-  CoverSceneV2,
-} from "@/features/covers/scene/v2";
+  DesignLabel,
+  DesignLayer,
+  DesignLine,
+  DesignPicture,
+  DesignScene,
+} from "@/features/design/scene/model";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 
-const DOC: CoverDoc = { width: 400, height: 600, dpi: 300, bleed: 0, safeMargin: 40 };
+const DOC: DesignDoc = { width: 400, height: 600, dpi: 300, bleed: 0, safeMargin: 40 };
 
-function label(over: Partial<CoverLabel> = {}): CoverLabel {
+function label(over: Partial<DesignLabel> = {}): DesignLabel {
   return {
     id: "title",
     name: "Title",
@@ -51,7 +51,7 @@ function label(over: Partial<CoverLabel> = {}): CoverLabel {
   };
 }
 
-function picture(over: Partial<CoverPicture> = {}): CoverPicture {
+function picture(over: Partial<DesignPicture> = {}): DesignPicture {
   return {
     id: "photo",
     name: "Photo",
@@ -69,7 +69,7 @@ function picture(over: Partial<CoverPicture> = {}): CoverPicture {
   };
 }
 
-function line(over: Partial<CoverLine> = {}): CoverLine {
+function line(over: Partial<DesignLine> = {}): DesignLine {
   return {
     id: "rule",
     name: "Rule",
@@ -88,7 +88,7 @@ function line(over: Partial<CoverLine> = {}): CoverLine {
   };
 }
 
-function sceneOf(...layers: CoverLayer[]): CoverSceneV2 {
+function sceneOf(...layers: DesignLayer[]): DesignScene {
   return {
     schemaVersion: 2,
     doc: DOC,
@@ -106,7 +106,7 @@ function Harness({
   fullHeight = false,
   onToggleFullHeight = vi.fn(),
 }: {
-  editor: CoverEditor;
+  editor: DesignEditor;
   readOnly?: boolean;
   onOpenProperties?: () => void;
   onClose?: () => void;
@@ -127,18 +127,18 @@ function Harness({
   );
 }
 
-function mount(editor: CoverEditor, readOnly = false, onOpenProperties = vi.fn()) {
+function mount(editor: DesignEditor, readOnly = false, onOpenProperties = vi.fn()) {
   render(<Harness editor={editor} readOnly={readOnly} onOpenProperties={onOpenProperties} />);
   const list = () => screen.getByTestId("cover-svg-layers");
   const rows = () => within(list()).getAllByRole("listitem");
   return { list, rows, onOpenProperties };
 }
 
-function ids(editor: CoverEditor) {
+function ids(editor: DesignEditor) {
   return editor.getSnapshot().scene.layers.map((layer) => layer.id);
 }
 
-function layerOf(editor: CoverEditor, id: string) {
+function layerOf(editor: DesignEditor, id: string) {
   return editor.getSnapshot().scene.layers.find((layer) => layer.id === id)!;
 }
 
@@ -163,7 +163,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, menu: HTMLElemen
 
 describe("LayersCard", () => {
   it("lists layers top first with their localized kind names", () => {
-    const editor = createCoverEditor(sceneOf(picture(), line(), label()));
+    const editor = createDesignEditor(sceneOf(picture(), line(), label()));
     const { rows } = mount(editor);
 
     expect(rows()).toHaveLength(3);
@@ -173,19 +173,19 @@ describe("LayersCard", () => {
   });
 
   it("leaves a drawing draft out of the list until it is committed", () => {
-    const editor = createCoverEditor(sceneOf(picture()));
+    const editor = createDesignEditor(sceneOf(picture()));
     const { rows } = mount(editor);
     const scene = editor.getSnapshot().scene;
 
     act(() => {
-      editor.preview({ ...scene, layers: [...scene.layers, line({ id: COVER_DRAFT_ID })] });
+      editor.preview({ ...scene, layers: [...scene.layers, line({ id: DESIGN_DRAFT_ID })] });
     });
     expect(rows()).toHaveLength(1);
 
     act(() => {
       editor.preview({
         ...scene,
-        layers: [...scene.layers, line({ id: `${COVER_DRAFT_ID}-cut` })],
+        layers: [...scene.layers, line({ id: `${DESIGN_DRAFT_ID}-cut` })],
       });
     });
     expect(rows()).toHaveLength(1);
@@ -193,7 +193,7 @@ describe("LayersCard", () => {
 
   it("selects a row button with Tab and Enter, and with Space", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(picture(), line()));
+    const editor = createDesignEditor(sceneOf(picture(), line()));
     const { rows } = mount(editor);
     const first = within(rows()[0]).getByRole("button", { name: /Rule/ });
     const second = within(rows()[1]).getByRole("button", { name: /Photo/ });
@@ -215,7 +215,7 @@ describe("LayersCard", () => {
 
   it("toggles visibility and lock with the row buttons", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     const { rows } = mount(editor);
 
     await user.click(within(rows()[0]).getByRole("button", { name: "cover.svg.layers.hide" }));
@@ -231,7 +231,7 @@ describe("LayersCard", () => {
 
   it("renames inline from the keyboard menu and cancels with Escape", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     const { rows } = mount(editor);
 
     const { menu } = await openMenu(user, rows()[0]);
@@ -255,7 +255,7 @@ describe("LayersCard", () => {
 
   it("moves a layer up and down, and disables the moves at the ends", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(picture(), line(), label()));
+    const editor = createDesignEditor(sceneOf(picture(), line(), label()));
     const { rows } = mount(editor);
 
     const middle = await openMenu(user, rows()[1]);
@@ -286,7 +286,7 @@ describe("LayersCard", () => {
 
   it("hides, locks and deletes from the keyboard menu", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     const { rows } = mount(editor);
 
     const hide = await openMenu(user, rows()[0]);
@@ -308,7 +308,7 @@ describe("LayersCard", () => {
 
   it("selects the layer and opens Properties from the menu", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     const onOpenProperties = vi.fn();
     const { rows } = mount(editor, false, onOpenProperties);
 
@@ -321,7 +321,7 @@ describe("LayersCard", () => {
 
   it("disables every edit path in read-only mode", async () => {
     const user = userEvent.setup();
-    const editor = createCoverEditor(sceneOf(label()));
+    const editor = createDesignEditor(sceneOf(label()));
     const before = editor.getSnapshot().scene;
     const { rows } = mount(editor, true);
 

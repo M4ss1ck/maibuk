@@ -1,8 +1,8 @@
 import polygonize from "@turf/polygonize";
 import type { FeatureCollection, LineString } from "geojson";
 import polylabel from "polylabel";
-import { linePath } from "@/features/covers/editor/geometry";
-import type { MapLineElement, MapPoint } from "@/features/covers/editor/map-types";
+import { linePath } from "@/features/design/editor/geometry";
+import type { MapLineElement, MapPoint } from "@/features/design/editor/map-types";
 
 export const GAP_TOLERANCE_MM = 2;
 

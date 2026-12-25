@@ -1,38 +1,38 @@
-import { shapeOutline, type TransformBox } from "@/features/covers/editor/geometry";
-import { createHistory } from "@/features/covers/editor/history";
+import { shapeOutline, type TransformBox } from "@/features/design/editor/geometry";
+import { createHistory } from "@/features/design/editor/history";
 import {
-  eraseCoverLines,
-  pourCoverFill,
-  reconcileCoverFills,
-} from "@/features/covers/editor/map-bridge";
-import { addToImagePool } from "@/features/covers/image-ingest";
-import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/covers/scene/migrate-v2";
-import type { CoverDoc } from "@/features/covers/scene/schema";
+  eraseDesignLines,
+  pourDesignFill,
+  reconcileDesignFills,
+} from "@/features/design/editor/map-bridge";
+import { addToImagePool } from "@/features/design/image-ingest";
+import { FABRIC_LINE_HEIGHT_FACTOR } from "@/features/design/scene/model";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
 import type {
-  CoverBackground,
-  CoverBox,
-  CoverFill,
-  CoverLabel,
-  CoverLayer,
-  CoverLine,
-  CoverLineShape,
-  CoverPicture,
-  CoverSceneV2,
-  CoverShape,
-} from "@/features/covers/scene/v2";
+  DesignBackground,
+  DesignBox,
+  DesignFill,
+  DesignLabel,
+  DesignLayer,
+  DesignLine,
+  DesignLineShape,
+  DesignPicture,
+  DesignScene,
+  DesignShape,
+} from "@/features/design/scene/model";
 import { MIN_LABEL_WIDTH } from "@/lib/label-layout";
 import { snapBox } from "@/lib/snap";
 
-export interface CoverBounds {
+export interface DesignBounds {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export type CoverAlignEdge = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
+export type DesignAlignEdge = "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom";
 
-export type CoverTool =
+export type DesignTool =
   | "select"
   | "hand"
   | "text"
@@ -45,18 +45,18 @@ export type CoverTool =
   | "bucket"
   | "insert";
 
-type LayerPatch<T extends CoverLayer> = Partial<Omit<T, "id" | "kind">>;
+type LayerPatch<T extends DesignLayer> = Partial<Omit<T, "id" | "kind">>;
 
-export type CoverLayerPatch =
-  | LayerPatch<CoverLabel>
-  | LayerPatch<CoverPicture>
-  | LayerPatch<CoverShape>
-  | (Omit<LayerPatch<CoverLine>, "shape"> & { shape?: Partial<CoverLineShape> })
-  | LayerPatch<CoverFill>;
+export type DesignLayerPatch =
+  | LayerPatch<DesignLabel>
+  | LayerPatch<DesignPicture>
+  | LayerPatch<DesignShape>
+  | (Omit<LayerPatch<DesignLine>, "shape"> & { shape?: Partial<DesignLineShape> })
+  | LayerPatch<DesignFill>;
 
-export type CoverAction =
+export type DesignAction =
   | { type: "select"; id: string | null }
-  | { type: "setBox"; id: string; box: CoverBox }
+  | { type: "setBox"; id: string; box: DesignBox }
   | { type: "moveBy"; id: string; dx: number; dy: number }
   | { type: "nudge"; dx: number; dy: number }
   | { type: "turnBy"; degrees: number }
@@ -68,51 +68,51 @@ export type CoverAction =
   | { type: "duplicate"; id: string }
   | { type: "moveUp"; id: string }
   | { type: "moveDown"; id: string }
-  | { type: "align"; edge: CoverAlignEdge }
-  | { type: "add"; layer: CoverLayer }
-  | { type: "update"; id: string; patch: CoverLayerPatch }
+  | { type: "align"; edge: DesignAlignEdge }
+  | { type: "add"; layer: DesignLayer }
+  | { type: "update"; id: string; patch: DesignLayerPatch }
   | { type: "addPicture"; src: string; width: number; height: number }
-  | { type: "setBackground"; background: CoverBackground }
+  | { type: "setBackground"; background: DesignBackground }
   | { type: "setBackgroundImage"; src: string }
   | { type: "erase"; path: [number, number][]; radius: number }
   | { type: "pour"; point: [number, number]; color: string }
-  | { type: "replace"; scene: CoverSceneV2 }
+  | { type: "replace"; scene: DesignScene }
   | { type: "undo" }
   | { type: "redo" };
 
-export const COVER_DRAFT_ID = "cover-draw-preview";
+export const DESIGN_DRAFT_ID = "cover-draw-preview";
 
-export interface CoverEditorSnapshot {
-  readonly scene: CoverSceneV2;
+export interface DesignEditorSnapshot {
+  readonly scene: DesignScene;
   readonly selectedId: string | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly dirty: boolean;
 }
 
-export interface CoverEditor {
-  readonly scene: CoverSceneV2;
+export interface DesignEditor {
+  readonly scene: DesignScene;
   readonly selectedId: string | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly dirty: boolean;
   subscribe(listener: () => void): () => void;
-  getSnapshot(): CoverEditorSnapshot;
-  dispatch(action: CoverAction): void;
-  preview(scene: CoverSceneV2 | null): void;
+  getSnapshot(): DesignEditorSnapshot;
+  dispatch(action: DesignAction): void;
+  preview(scene: DesignScene | null): void;
   markSaved(): void;
 }
 
-type BoxedLayer = CoverLabel | CoverPicture | CoverShape;
+type BoxedLayer = DesignLabel | DesignPicture | DesignShape;
 
-function isBoxed(layer: CoverLayer): layer is BoxedLayer {
+function isBoxed(layer: DesignLayer): layer is BoxedLayer {
   return layer.kind !== "line" && layer.kind !== "fill";
 }
 
 export function layerBounds(
-  layer: CoverLayer,
-  measureHeight?: (label: CoverLabel) => number
-): CoverBounds {
+  layer: DesignLayer,
+  measureHeight?: (label: DesignLabel) => number
+): DesignBounds {
   if (layer.kind === "fill") return { x: 0, y: 0, width: 0, height: 0 };
   if (layer.kind === "line") {
     if (layer.points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
@@ -151,7 +151,7 @@ export function layerBounds(
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
-export function toTransformBox(box: CoverBox): TransformBox {
+export function toTransformBox(box: DesignBox): TransformBox {
   return {
     x: box.x + box.width / 2,
     y: box.y + box.height / 2,
@@ -161,7 +161,7 @@ export function toTransformBox(box: CoverBox): TransformBox {
   };
 }
 
-export function fromTransformBox(box: TransformBox): CoverBox {
+export function fromTransformBox(box: TransformBox): DesignBox {
   return {
     x: box.x - box.width / 2,
     y: box.y - box.height / 2,
@@ -174,7 +174,7 @@ export function fromTransformBox(box: TransformBox): CoverBox {
 const MIN_SHAPE_SIDES = 3;
 const MAX_SHAPE_SIDES = 12;
 
-function clampedShape(shape: CoverLineShape): CoverLineShape {
+function clampedShape(shape: DesignLineShape): DesignLineShape {
   const sides = Number.isFinite(shape.sides)
     ? Math.min(MAX_SHAPE_SIDES, Math.max(MIN_SHAPE_SIDES, Math.round(shape.sides)))
     : MIN_SHAPE_SIDES;
@@ -198,7 +198,7 @@ function sameFields(before: object, after: object): boolean {
   );
 }
 
-function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | null {
+function patchedLayer(layer: DesignLayer, patch: DesignLayerPatch): DesignLayer | null {
   if (layer.locked) return null;
   for (const value of Object.values(patch)) {
     if (typeof value === "number" && !Number.isFinite(value)) return null;
@@ -213,9 +213,9 @@ function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | n
       ...rest
     } = patch as Record<string, unknown>;
     const outline = shapeOutline(shape);
-    const next: CoverLine = {
+    const next: DesignLine = {
       ...layer,
-      ...(rest as Partial<CoverLine>),
+      ...(rest as Partial<DesignLine>),
       shape,
       points: outline.points.map(([x, y]) => [x, y] as [number, number]),
       curves: [...outline.curves],
@@ -230,7 +230,7 @@ function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | n
       );
     return unchanged ? null : next;
   }
-  const next = { ...(layer as object), ...(patch as object) } as CoverLayer;
+  const next = { ...(layer as object), ...(patch as object) } as DesignLayer;
   if (next.kind === "label") {
     if (!Number.isFinite(next.width) || !Number.isFinite(next.size)) return null;
     if ("width" in patch && patch.width !== undefined) {
@@ -246,10 +246,10 @@ function patchedLayer(layer: CoverLayer, patch: CoverLayerPatch): CoverLayer | n
 
 export function newCoverLabel(
   at: [number, number],
-  doc: CoverDoc,
+  doc: DesignDoc,
   name = "Label",
   fill = "#ffffff"
-): CoverLabel {
+): DesignLabel {
   const size = 40;
   const lineHeight = 1.2 * FABRIC_LINE_HEIGHT_FACTOR;
   const width = Math.max(MIN_LABEL_WIDTH, Math.round(doc.width * 0.8));
@@ -280,7 +280,7 @@ export function newCoverLabel(
   };
 }
 
-function fitLine(line: CoverLine, box: CoverBox): CoverLine {
+function fitLine(line: DesignLine, box: DesignBox): DesignLine {
   const bounds = layerBounds(line);
   const scaleX = bounds.width === 0 ? 0 : box.width / bounds.width;
   const scaleY = bounds.height === 0 ? 0 : box.height / bounds.height;
@@ -294,7 +294,7 @@ function fitLine(line: CoverLine, box: CoverBox): CoverLine {
   return { ...line, points };
 }
 
-function withBox(layer: CoverLayer, box: CoverBox): CoverLayer {
+function withBox(layer: DesignLayer, box: DesignBox): DesignLayer {
   if (layer.kind === "line") return fitLine(layer, box);
   if (layer.kind === "fill") return layer;
   if (
@@ -309,7 +309,7 @@ function withBox(layer: CoverLayer, box: CoverBox): CoverLayer {
   return { ...layer, ...box };
 }
 
-function moved(layer: CoverLayer, dx: number, dy: number): CoverLayer {
+function moved(layer: DesignLayer, dx: number, dy: number): DesignLayer {
   if (dx === 0 && dy === 0) return layer;
   if (layer.kind === "fill") {
     return { ...layer, anchor: [layer.anchor[0] + dx, layer.anchor[1] + dy] };
@@ -327,10 +327,10 @@ function moved(layer: CoverLayer, dx: number, dy: number): CoverLayer {
 }
 
 function replaceLayer(
-  scene: CoverSceneV2,
+  scene: DesignScene,
   id: string,
-  update: (layer: CoverLayer) => CoverLayer
-): CoverSceneV2 {
+  update: (layer: DesignLayer) => DesignLayer
+): DesignScene {
   const index = scene.layers.findIndex((layer) => layer.id === id);
   if (index === -1) return scene;
   const layer = scene.layers[index];
@@ -341,7 +341,7 @@ function replaceLayer(
   return { ...scene, layers };
 }
 
-function moveLayer(scene: CoverSceneV2, id: string, dx: number, dy: number): CoverSceneV2 {
+function moveLayer(scene: DesignScene, id: string, dx: number, dy: number): DesignScene {
   const layer = scene.layers.find((candidate) => candidate.id === id);
   if (!layer || layer.locked) return scene;
   return replaceLayer(scene, id, (candidate) => moved(candidate, dx, dy));
@@ -351,7 +351,7 @@ function normalizedTurn(degrees: number): number {
   return ((degrees % 360) + 360) % 360;
 }
 
-function aligned(layer: CoverLayer, edge: CoverAlignEdge, doc: CoverDoc): CoverLayer {
+function aligned(layer: DesignLayer, edge: DesignAlignEdge, doc: DesignDoc): DesignLayer {
   if (layer.kind === "fill") return layer;
   const bounds = layerBounds(layer);
   let dx = 0;
@@ -379,7 +379,7 @@ function aligned(layer: CoverLayer, edge: CoverAlignEdge, doc: CoverDoc): CoverL
   return moved(layer, dx, dy);
 }
 
-function reordered(scene: CoverSceneV2, id: string, step: number): CoverSceneV2 {
+function reordered(scene: DesignScene, id: string, step: number): DesignScene {
   const from = scene.layers.findIndex((layer) => layer.id === id);
   if (from === -1) return scene;
   const to = Math.max(0, Math.min(from + step, scene.layers.length - 1));
@@ -391,17 +391,17 @@ function reordered(scene: CoverSceneV2, id: string, step: number): CoverSceneV2 
 }
 
 export function snapMove(
-  scene: CoverSceneV2,
+  scene: DesignScene,
   id: string,
-  proposed: CoverBox,
+  proposed: DesignBox,
   zoom: number,
   options: { thresholdPx?: number } = {}
-): { box: CoverBox; guideX: number | null; guideY: number | null } {
+): { box: DesignBox; guideX: number | null; guideY: number | null } {
   const layer = scene.layers.find((candidate) => candidate.id === id);
   if (!layer || layer.kind === "fill") return { box: proposed, guideX: null, guideY: null };
   const moving = layer.kind === "line" ? fitLine(layer, proposed) : withBox(layer, proposed);
   const { width: pageWidth, height: pageHeight, safeMargin } = scene.doc;
-  const targets: CoverBounds[] = [
+  const targets: DesignBounds[] = [
     { x: 0, y: 0, width: pageWidth, height: pageHeight },
     {
       x: safeMargin,
@@ -425,15 +425,15 @@ export function snapMove(
   };
 }
 
-export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
+export function createDesignEditor(initialScene: DesignScene): DesignEditor {
   const history = createHistory(initialScene);
   let savedScene = initialScene;
   let selectedId: string | null = null;
-  let previewScene: CoverSceneV2 | null = null;
+  let previewScene: DesignScene | null = null;
   const listeners = new Set<() => void>();
 
   const shownScene = () => previewScene ?? history.current;
-  const makeSnapshot = (): CoverEditorSnapshot => ({
+  const makeSnapshot = (): DesignEditorSnapshot => ({
     scene: shownScene(),
     selectedId,
     canUndo: history.canUndo,
@@ -457,7 +457,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
     for (const listener of [...listeners]) listener();
   }
 
-  function commit(next: CoverSceneV2): void {
+  function commit(next: DesignScene): void {
     if (next === history.current) return;
     history.commit(next);
     previewScene = null;
@@ -468,7 +468,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
     return history.current.layers.some((layer) => layer.id === id && !layer.hidden) ? id : null;
   }
 
-  function dispatch(action: CoverAction): void {
+  function dispatch(action: DesignAction): void {
     const scene = history.current;
     switch (action.type) {
       case "select": {
@@ -500,7 +500,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         const edited = replaceLayer(scene, action.id, (layer) =>
           layer.locked ? layer : withBox(layer, action.box)
         );
-        if (edited !== scene) commit(reconcileCoverFills(scene, edited));
+        if (edited !== scene) commit(reconcileDesignFills(scene, edited));
         break;
       }
       case "moveBy": {
@@ -509,7 +509,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         const edited = moveLayer(scene, action.id, action.dx, action.dy);
         if (edited !== scene) {
           commit(
-            reconcileCoverFills(
+            reconcileDesignFills(
               scene,
               edited,
               target.kind === "line" ? { dx: action.dx, dy: action.dy } : undefined
@@ -525,7 +525,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         const edited = moveLayer(scene, selectedId, action.dx, action.dy);
         if (edited !== scene) {
           commit(
-            reconcileCoverFills(
+            reconcileDesignFills(
               scene,
               edited,
               target.kind === "line" ? { dx: action.dx, dy: action.dy } : undefined
@@ -577,7 +577,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
           ...scene,
           layers: scene.layers.filter((layer) => layer.id !== action.id),
         };
-        commit(reconcileCoverFills(scene, edited));
+        commit(reconcileDesignFills(scene, edited));
         if (selectedId === action.id) selectedId = null;
         break;
       }
@@ -586,7 +586,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         if (index === -1) return;
         const source = scene.layers[index];
         const id = crypto.randomUUID();
-        const copy: CoverLayer =
+        const copy: DesignLayer =
           source.kind === "line"
             ? {
                 ...source,
@@ -634,7 +634,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
           return next;
         });
         if (!touched) return;
-        commit(reconcileCoverFills(scene, edited));
+        commit(reconcileDesignFills(scene, edited));
         break;
       }
       case "addPicture": {
@@ -647,7 +647,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         const fitWidth = width * scale;
         const fitHeight = height * scale;
         const id = crypto.randomUUID();
-        const picture: CoverPicture = {
+        const picture: DesignPicture = {
           id,
           name: "Picture",
           opacity: 1,
@@ -673,7 +673,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         const { images, id } = addToImagePool(scene.images, action.src, () => crypto.randomUUID());
         const previous = scene.background;
         const filters = previous.type === "image" ? previous.filters : undefined;
-        const background: CoverBackground = {
+        const background: DesignBackground = {
           type: "image",
           image: id,
           fit: "cover",
@@ -694,10 +694,10 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
         break;
       }
       case "erase":
-        commit(eraseCoverLines(scene, action.path, action.radius, () => crypto.randomUUID()));
+        commit(eraseDesignLines(scene, action.path, action.radius, () => crypto.randomUUID()));
         break;
       case "pour":
-        commit(pourCoverFill(scene, action.point, action.color, () => crypto.randomUUID()));
+        commit(pourDesignFill(scene, action.point, action.color, () => crypto.randomUUID()));
         break;
     }
     notify();
@@ -731,7 +731,7 @@ export function createCoverEditor(initialScene: CoverSceneV2): CoverEditor {
     dispatch,
     preview(nextScene) {
       if (previewScene === nextScene) return;
-      previewScene = nextScene === null ? null : reconcileCoverFills(history.current, nextScene);
+      previewScene = nextScene === null ? null : reconcileDesignFills(history.current, nextScene);
       notify();
     },
     markSaved() {

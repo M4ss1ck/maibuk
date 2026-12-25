@@ -15,12 +15,12 @@ import {
   coverExportSize,
   maxCoverDpi,
 } from "@/features/covers/export-v2";
-import type { CoverDoc } from "@/features/covers/scene/schema";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
 
 interface CoverExportDialogProps {
   isOpen: boolean;
   onClose(): void;
-  doc: CoverDoc;
+  doc: DesignDoc;
   onExport(format: CoverExportFormat, dpi: number): Promise<void>;
 }
 

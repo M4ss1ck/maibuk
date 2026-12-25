@@ -1,45 +1,46 @@
-import type { Background, CoverDoc, Paint } from "@/features/covers/scene/schema";
+import type { Background, DesignDoc, Paint } from "@/features/design/scene/paint-types";
 
-export const COVER_V2_SCHEMA_VERSION = 2;
+export const FABRIC_LINE_HEIGHT_FACTOR = 1.13;
+export const DESIGN_SCHEMA_VERSION = 2;
 
-export interface CoverSceneV2 {
+export interface DesignScene {
   schemaVersion: number;
-  doc: CoverDoc;
-  background: CoverBackground;
+  doc: DesignDoc;
+  background: DesignBackground;
   images: Record<string, string>;
-  layers: CoverLayer[];
+  layers: DesignLayer[];
 }
 
-export interface CoverPictureFilters {
+export interface DesignPictureFilters {
   brightness: number;
   contrast: number;
   saturation: number;
   blur: number;
 }
 
-export type CoverBackground =
+export type DesignBackground =
   | Exclude<Background, { type: "image" }>
   | {
       type: "image";
       image: string;
       fit: "cover" | "contain" | "stretch";
       opacity: number;
-      filters?: CoverPictureFilters;
+      filters?: DesignPictureFilters;
     };
 
-export interface CoverStroke {
+export interface DesignStroke {
   color: string;
   width: number;
 }
 
-export interface CoverShadow {
+export interface DesignShadow {
   color: string;
   blur: number;
   offsetX: number;
   offsetY: number;
 }
 
-export interface CoverLayerBase {
+export interface DesignLayerBase {
   id: string;
   name: string;
   opacity: number;
@@ -47,7 +48,7 @@ export interface CoverLayerBase {
   hidden: boolean;
 }
 
-export interface CoverBox {
+export interface DesignBox {
   x: number;
   y: number;
   width: number;
@@ -55,7 +56,7 @@ export interface CoverBox {
   rotation: number;
 }
 
-export interface CoverLabel extends CoverLayerBase, CoverBox {
+export interface DesignLabel extends DesignLayerBase, DesignBox {
   kind: "label";
   text: string;
   font: string;
@@ -68,25 +69,25 @@ export interface CoverLabel extends CoverLayerBase, CoverBox {
   sizing: "auto" | "fixed";
   bend: number;
   fill: Paint;
-  stroke?: CoverStroke;
-  shadow?: CoverShadow;
+  stroke?: DesignStroke;
+  shadow?: DesignShadow;
 }
 
-export interface CoverPicture extends CoverLayerBase, CoverBox {
+export interface DesignPicture extends DesignLayerBase, DesignBox {
   kind: "picture";
   image: string;
-  filters?: CoverPictureFilters;
+  filters?: DesignPictureFilters;
 }
 
-export interface CoverShape extends CoverLayerBase, CoverBox {
+export interface DesignShape extends DesignLayerBase, DesignBox {
   kind: "shape";
   shape: "rectangle" | "ellipse";
   cornerRadius: number;
   fill: Paint;
-  stroke?: CoverStroke;
+  stroke?: DesignStroke;
 }
 
-export interface CoverLineShape {
+export interface DesignLineShape {
   kind: "ellipse" | "rectangle" | "polygon";
   cx: number;
   cy: number;
@@ -97,21 +98,21 @@ export interface CoverLineShape {
   cornerRadius: number;
 }
 
-export interface CoverLine extends CoverLayerBase {
+export interface DesignLine extends DesignLayerBase {
   kind: "line";
   points: [number, number][];
   closed: boolean;
   curves: boolean[];
-  shape?: CoverLineShape;
+  shape?: DesignLineShape;
   convertedFrom?: "ellipse" | "rectangle" | "polygon";
-  stroke: CoverStroke;
+  stroke: DesignStroke;
 }
 
-export interface CoverFill extends CoverLayerBase {
+export interface DesignFill extends DesignLayerBase {
   kind: "fill";
   anchor: [number, number];
   color: string;
 }
 
-export type CoverLayer = CoverLabel | CoverPicture | CoverShape | CoverLine | CoverFill;
-export type CoverLayerKind = CoverLayer["kind"];
+export type DesignLayer = DesignLabel | DesignPicture | DesignShape | DesignLine | DesignFill;
+export type DesignLayerKind = DesignLayer["kind"];

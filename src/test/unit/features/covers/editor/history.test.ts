@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHistory } from "@/features/covers/editor/history";
+import { createHistory } from "@/features/design/editor/history";
 
 describe("createHistory", () => {
   it("starts with the initial value and nothing to undo or redo", () => {

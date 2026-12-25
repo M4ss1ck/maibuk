@@ -1,4 +1,4 @@
-import type { GradientStop } from "@/features/covers/scene/schema";
+import type { GradientStop } from "@/features/design/scene/paint-types";
 
 export function sortStops(stops: GradientStop[]): GradientStop[] {
   return [...stops].sort((a, b) => a.offset - b.offset);

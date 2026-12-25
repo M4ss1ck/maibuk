@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CoverTemplatePicker } from "@/components/cover-designer/CoverTemplatePicker";
-import type { CoverLabel, CoverSceneV2 } from "@/features/covers/scene/v2";
+import type { DesignLabel, DesignScene } from "@/features/design/scene/model";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
@@ -29,8 +29,8 @@ function mount(overrides: Partial<PickerProps> = {}) {
   return { onApply, onClose };
 }
 
-function labelsOf(scene: CoverSceneV2): CoverLabel[] {
-  return scene.layers.filter((layer): layer is CoverLabel => layer.kind === "label");
+function labelsOf(scene: DesignScene): DesignLabel[] {
+  return scene.layers.filter((layer): layer is DesignLabel => layer.kind === "label");
 }
 
 describe("CoverTemplatePicker", () => {
@@ -53,7 +53,7 @@ describe("CoverTemplatePicker", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
-    const scene = onApply.mock.calls[0][0] as CoverSceneV2;
+    const scene = onApply.mock.calls[0][0] as DesignScene;
     expect(scene.doc.presetId).toBe("5x8");
     expect(labelsOf(scene).map((label) => label.text)).toEqual(
       expect.arrayContaining(["A Title", "An Author"])

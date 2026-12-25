@@ -1,14 +1,14 @@
 import { encodeCanvasImage, type EncodedCanvasImage } from "@/features/canvas/encodeCanvasImage";
-import type { CoverDoc } from "@/features/covers/scene/schema";
-import type { CoverSceneV2 } from "@/features/covers/scene/v2";
+import type { DesignDoc } from "@/features/design/scene/paint-types";
+import type { DesignScene } from "@/features/design/scene/model";
 
-export function coverImageCap(doc: CoverDoc): number {
+export function designImageCap(doc: DesignDoc): number {
   return Math.round(Math.max(doc.width, doc.height));
 }
 
-export function ingestCoverImage(source: Blob, doc: CoverDoc): Promise<EncodedCanvasImage> {
+export function ingestDesignImage(source: Blob, doc: DesignDoc): Promise<EncodedCanvasImage> {
   return encodeCanvasImage(source, {
-    maxEdge: coverImageCap(doc),
+    maxEdge: designImageCap(doc),
     passthroughUnderCap: true,
   });
 }
@@ -24,7 +24,7 @@ export function addToImagePool(
   return { images: { ...images, [id]: src }, id };
 }
 
-export function pruneImages(scene: CoverSceneV2): CoverSceneV2 {
+export function pruneImages(scene: DesignScene): DesignScene {
   const refs = new Set<string>();
   for (const layer of scene.layers) {
     if (layer.kind === "picture") refs.add(layer.image);
