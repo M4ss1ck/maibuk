@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { DesignWorkspace } from "@/components/design/DesignWorkspace";
+import { SlidePanel } from "@/components/presentations/SlidePanel";
+import { SlideSorter } from "@/components/presentations/SlideSorter";
+import { useSlideNames } from "@/components/presentations/useSlideNames";
+import { Select } from "@/components/ui/Select";
+import { useEditSession } from "@/features/edit-session";
+import { createDeckEditor, type DeckEditor } from "@/features/presentations/deck-editor";
+import { createSlide } from "@/features/presentations/slides";
+import { PRESENTATION_THEMES } from "@/features/presentations/themes";
+import type { PresentationDoc, SlideLayout } from "@/features/presentations/types";
+import {
+  PresentationDocError,
+  presentationWriteQueue,
+  pruneStoredImages,
+  readPresentation,
+  savePresentationDoc,
+  type PresentationRecord,
+} from "@/features/presentations/write";
+import { useShortcuts } from "@/lib/shortcuts";
+
+type Loaded =
+  | { state: "loading" }
+  | { state: "missing" | "newer" | "unreadable" }
+  | { state: "ready"; record: PresentationRecord; deck: DeckEditor };
+
+async function save(doc: PresentationDoc, id: string): Promise<PresentationDoc> {
+  await savePresentationDoc(id, doc);
+  return doc;
+}
+
+async function open(id: string): Promise<Loaded> {
+  try {
+    const record = await presentationWriteQueue.enqueue(async () => {
+      const found = await readPresentation(id);
+      if (found) await pruneStoredImages(id, found.doc);
+      return found;
+    });
+    return record
+      ? { state: "ready", record, deck: createDeckEditor(record.doc) }
+      : { state: "missing" };
+  } catch (error) {
+    if (error instanceof PresentationDocError) return { state: error.code };
+    throw error;
+  }
+}
+
+export function PresentationEditor() {
+  const { t } = useTranslation();
+  const { presentationId = "" } = useParams<{ presentationId: string }>();
+  const [loaded, setLoaded] = useState<{ id: string; value: Loaded }>({
+    id: presentationId,
+    value: { state: "loading" },
+  });
+
+  useEffect(() => {
+    let stale = false;
+    void open(presentationId).then((value) => {
+      if (!stale) setLoaded({ id: presentationId, value });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [presentationId]);
+
+  const value: Loaded = loaded.id === presentationId ? loaded.value : { state: "loading" };
+  if (value.state === "ready") {
+    return <Editor key={presentationId} record={value.record} deck={value.deck} />;
+  }
+  return (
+    <div className="flex h-full items-center justify-center p-6 text-center">
+      <p role="status" className="text-muted-foreground">
+        {value.state === "loading" ? t("common.loading") : t(`presentations.editor.${value.state}`)}
+      </p>
+    </div>
+  );
+}
+
+function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const names = useSlideNames();
+  const snapshot = useSyncExternalStore(deck.subscribe, deck.getSnapshot);
+  const { doc, slideId } = snapshot;
+  const index = Math.max(
+    0,
+    doc.slides.findIndex((slide) => slide.id === slideId)
+  );
+  const slide = doc.slides[index];
+  const title = record.title || t("presentations.untitled");
+  const savedDoc = useRef(record.doc);
+
+  const { sessionRef, status } = useEditSession<PresentationDoc>({
+    sessionKey: record.id,
+    content: savedDoc.current,
+    save,
+    queue: presentationWriteQueue,
+  });
+
+  useEffect(
+    () =>
+      deck.subscribe(() => {
+        const next = deck.getSnapshot().doc;
+        if (next !== sessionRef.current?.getContent()) sessionRef.current?.update(next);
+      }),
+    [deck, sessionRef]
+  );
+
+  const addSlide = useCallback(
+    (layout: SlideLayout) => {
+      const current = deck.getSnapshot().doc;
+      deck.addSlide(createSlide(layout, current.themeId, current.size, names));
+    },
+    [deck, names]
+  );
+  const moveSlide = (delta: number) => deck.moveSlide(slideId, index + delta);
+  const go = (delta: number) => {
+    const next = doc.slides[index + delta];
+    if (next) deck.selectSlide(next.id);
+  };
+
+  useShortcuts([
+    { id: "presentationEditor.addSlide", onTrigger: () => addSlide("titleBody") },
+    {
+      id: "presentationEditor.duplicateSlide",
+      onTrigger: () => deck.duplicateSlide(slideId),
+      preventDefault: true,
+    },
+    { id: "presentationEditor.deleteSlide", onTrigger: () => deck.removeSlide(slideId) },
+    { id: "presentationEditor.moveSlideUp", onTrigger: () => moveSlide(-1), preventDefault: true },
+    { id: "presentationEditor.moveSlideDown", onTrigger: () => moveSlide(1), preventDefault: true },
+    { id: "presentationEditor.previousSlide", onTrigger: () => go(-1), preventDefault: true },
+    { id: "presentationEditor.nextSlide", onTrigger: () => go(1), preventDefault: true },
+  ]);
+
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col md:flex-row">
+      <SlideSorter
+        slides={doc.slides}
+        slideId={slideId}
+        onSelect={(id) => deck.selectSlide(id)}
+        onAdd={addSlide}
+        onDuplicate={() => deck.duplicateSlide(slideId)}
+        onDelete={() => deck.removeSlide(slideId)}
+        onMove={moveSlide}
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1">
+          <DesignWorkspace
+            editor={deck.design}
+            readOnly={false}
+            title={title}
+            onBack={() => navigate("/presentations")}
+            testIdPrefix="slide"
+            subject="slide"
+            controls={
+              <>
+                <Select
+                  variant="chip-inline"
+                  ariaLabel={t("presentations.theme")}
+                  value={doc.themeId}
+                  onChange={(themeId) => deck.setTheme(themeId)}
+                  options={PRESENTATION_THEMES.map((theme) => ({
+                    value: theme.id,
+                    label: t(`presentations.themes.${theme.id}`),
+                  }))}
+                />
+                <span role="status" className="px-1 text-xs text-muted-foreground">
+                  {status === "saving"
+                    ? t("presentations.editor.saving")
+                    : status === "error"
+                      ? t("presentations.editor.saveFailed")
+                      : ""}
+                </span>
+              </>
+            }
+          />
+        </div>
+        <SlidePanel
+          slide={slide}
+          onNotes={(notes) => deck.setNotes(slide.id, notes)}
+          onTransition={(transition) => deck.setTransition(slide.id, transition)}
+          onBuilds={(builds) => deck.setBuilds(slide.id, builds)}
+        />
+      </div>
+    </div>
+  );
+}

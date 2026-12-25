@@ -89,6 +89,8 @@ function getEmptyView(): DesignStageView {
   return EMPTY_VIEW;
 }
 
+export type DesignSubject = "slide";
+
 export interface DesignWorkspaceProps {
   editor: DesignEditor | null;
   readOnly: boolean;
@@ -97,6 +99,7 @@ export interface DesignWorkspaceProps {
   controls: ReactNode;
   testIdPrefix: string;
   layersTutorial?: string;
+  subject?: DesignSubject;
 }
 
 export function DesignWorkspace({
@@ -107,6 +110,7 @@ export function DesignWorkspace({
   controls,
   testIdPrefix,
   layersTutorial,
+  subject,
 }: DesignWorkspaceProps) {
   const { t } = useTranslation();
   const [tool, setTool] = useState<DesignTool>("select");
@@ -434,7 +438,7 @@ export function DesignWorkspace({
               </Tooltip>
             </>
           ),
-          beltLabel: t("cover.svg.toolBelt"),
+          beltLabel: t("cover.svg.toolBelt", { context: subject }),
           belt: (
             <>
               {tools.map(({ id, label, Icon }) => (
@@ -481,6 +485,7 @@ export function DesignWorkspace({
           layers:
             layersOpen && editor !== null ? (
               <LayersCard
+                subject={subject}
                 editor={editor}
                 snapshot={snapshot}
                 readOnly={readOnly}
@@ -492,7 +497,12 @@ export function DesignWorkspace({
             ) : null,
           stage:
             editor !== null && controller !== null ? (
-              <DesignStage editor={editor} controller={controller} readOnly={readOnly} />
+              <DesignStage
+                subject={subject}
+                editor={editor}
+                controller={controller}
+                readOnly={readOnly}
+              />
             ) : null,
           properties:
             editor === null ? null : propertiesMinimised ? (
@@ -508,6 +518,7 @@ export function DesignWorkspace({
               </Tooltip>
             ) : (
               <PropertiesCard
+                listOption={subject === "slide"}
                 editor={editor}
                 snapshot={snapshot}
                 readOnly={readOnly}
@@ -571,11 +582,11 @@ export function DesignWorkspace({
                   <ZoomIn className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </Tooltip>
-              <Tooltip content={t("cover.svg.zoomFit")}>
+              <Tooltip content={t("cover.svg.zoomFit", { context: subject })}>
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={t("cover.svg.zoomFit")}
+                  aria-label={t("cover.svg.zoomFit", { context: subject })}
                   onClick={() => controller?.fit()}
                 >
                   <Maximize2 className="h-4 w-4" aria-hidden="true" />

@@ -12,9 +12,10 @@ export interface DesignStageProps {
   editor: DesignEditor;
   controller: DesignController;
   readOnly: boolean;
+  subject?: "slide";
 }
 
-export function DesignStage({ editor, controller, readOnly }: DesignStageProps) {
+export function DesignStage({ editor, controller, readOnly, subject }: DesignStageProps) {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const pushRef = useRef<() => void>(() => {});
@@ -33,15 +34,15 @@ export function DesignStage({ editor, controller, readOnly }: DesignStageProps) 
       label: t("cover.stage.readout.label"),
     },
     labelEditor: {
-      label: t("cover.stage.labelEditor.label"),
+      label: t("cover.stage.labelEditor.label", { context: subject }),
       placeholder: t("cover.stage.labelEditor.placeholder"),
     },
     labelPlaceholder: t("cover.stage.labelEditor.placeholder"),
   } satisfies DesignStageStrings;
   const stringsRef = useRef(strings);
   stringsRef.current = strings;
-  const stageLabelRef = useRef(t("cover.svg.stageLabel"));
-  stageLabelRef.current = t("cover.svg.stageLabel");
+  const stageLabelRef = useRef(t("cover.svg.stageLabel", { context: subject }));
+  stageLabelRef.current = t("cover.svg.stageLabel", { context: subject });
   const surfaceRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {

@@ -1419,7 +1419,9 @@
         "lockAction": "Lock",
         "unlockAction": "Unlock",
         "delete": "Delete",
-        "properties": "Properties"
+        "properties": "Properties",
+        "kindLabel_slide": "Label",
+        "kindPicture_slide": "Picture"
       },
       "properties": {
         "title": "Properties",
@@ -1449,7 +1451,10 @@
         "backgroundFit": "Background fit",
         "choosePicture": "Choose picture",
         "removePicture": "Remove picture"
-      }
+      },
+      "stageLabel_slide": "Slide",
+      "toolBelt_slide": "Slide tools",
+      "zoomFit_slide": "Fit slide in view"
     },
     "stage": {
       "penLabel": {
@@ -1464,7 +1469,8 @@
       },
       "labelEditor": {
         "label": "Cover Label text. Enter starts a new line, Escape finishes.",
-        "placeholder": "Type a label"
+        "placeholder": "Type a label",
+        "label_slide": "Label text. Enter starts a new line, Escape finishes."
       }
     },
     "addText": "Add Text",
@@ -3085,6 +3091,61 @@
       "frame": "Picture area"
     },
     "bookFor": "Book of {{title}}",
-    "noBook": "No Book"
+    "noBook": "No Book",
+    "list": {
+      "label": "List",
+      "none": "No list",
+      "bullet": "Bulleted",
+      "number": "Numbered"
+    },
+    "layouts": {
+      "title": "Title",
+      "titleBody": "Title and body",
+      "image": "Image",
+      "quote": "Quote",
+      "blank": "Blank"
+    },
+    "effects": {
+      "appear": "Appear",
+      "fade": "Fade"
+    },
+    "transitions": {
+      "none": "None",
+      "fade": "Fade",
+      "push": "Push"
+    },
+    "editor": {
+      "slides": "Slides",
+      "slideNumber": "Slide {{number}}",
+      "addSlide": "New Slide",
+      "duplicateSlide": "Duplicate Slide",
+      "deleteSlide": "Delete Slide",
+      "moveSlideUp": "Move Slide up",
+      "moveSlideDown": "Move Slide down",
+      "previousSlide": "Previous Slide",
+      "nextSlide": "Next Slide",
+      "present": "Present",
+      "export": "Export Presentation",
+      "slidePanel": "Slide details",
+      "notes": "Speaker notes",
+      "notesPlaceholder": "Only you see these while presenting.",
+      "animation": "Transition and Builds",
+      "hidePanel": "Hide Slide details",
+      "showPanel": "Show Slide details",
+      "transition": "Transition",
+      "transitionValue": "Transition: {{value}}",
+      "addBuild": "Reveal on click…",
+      "builds": "Builds, in order",
+      "effectFor": "Effect for {{name}}",
+      "byItem": "One item per click",
+      "buildEarlier": "Reveal {{name}} earlier",
+      "buildLater": "Reveal {{name}} later",
+      "removeBuild": "Show {{name}} at once",
+      "saving": "Saving…",
+      "saveFailed": "Not saved",
+      "missing": "This Presentation is not in this Library.",
+      "newer": "This Presentation was made with a newer version of Maibuk.",
+      "unreadable": "This Presentation could not be read."
+    }
   }
 }

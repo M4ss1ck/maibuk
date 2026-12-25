@@ -38,6 +38,7 @@ export interface PropertiesCardProps {
   fullHeight: boolean;
   onToggleFullHeight: () => void;
   onMinimise: () => void;
+  listOption?: boolean;
 }
 
 const ALIGN_EDGES: readonly DesignAlignEdge[] = [
@@ -65,6 +66,7 @@ export function PropertiesCard({
   fullHeight,
   onToggleFullHeight,
   onMinimise,
+  listOption = false,
 }: PropertiesCardProps) {
   const { t } = useTranslation();
   const layer: DesignLayer | undefined = snapshot.scene.layers.find(
@@ -237,6 +239,21 @@ export function PropertiesCard({
       />
       {layer.kind === "label" && (
         <>
+          {listOption && (
+            <PropertyField label={t("presentations.list.label")}>
+              <Select
+                ariaLabel={t("presentations.list.label")}
+                value={layer.list ?? ""}
+                onChange={(list) => update({ list: list === "" ? undefined : list })}
+                options={[
+                  { value: "", label: t("presentations.list.none") },
+                  { value: "bullet", label: t("presentations.list.bullet") },
+                  { value: "number", label: t("presentations.list.number") },
+                ]}
+                isDisabled={disabled}
+              />
+            </PropertyField>
+          )}
           <PropertyField label={t("cover.props.fontFamily")}>
             <Select
               ariaLabel={t("cover.props.fontFamily")}

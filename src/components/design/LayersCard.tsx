@@ -21,6 +21,7 @@ export interface LayersCardProps {
   onClose: () => void;
   fullHeight: boolean;
   onToggleFullHeight: () => void;
+  subject?: "slide";
 }
 
 const KIND_KEYS = {
@@ -86,6 +87,7 @@ export function LayersCard({
   onClose,
   fullHeight,
   onToggleFullHeight,
+  subject,
 }: LayersCardProps) {
   const { t } = useTranslation();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -226,7 +228,7 @@ export function LayersCard({
                   <span className="block min-w-0 flex-1">
                     <span className="block truncate text-sm text-foreground">{layer.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {t(KIND_KEYS[layer.kind])}
+                      {t(KIND_KEYS[layer.kind], { context: subject })}
                     </span>
                   </span>
                 </Button>

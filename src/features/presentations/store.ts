@@ -43,7 +43,10 @@ export const usePresentationStore = create<PresentationState>((set, get) => {
     loadPresentations: async () => {
       set({ isLoading: true, error: null });
       try {
-        set({ presentations: await listPresentationRows(), isLoading: false });
+        set({
+          presentations: await presentationWriteQueue.enqueue(listPresentationRows),
+          isLoading: false,
+        });
       } catch (error) {
         set({ isLoading: false, error: error instanceof Error ? error.message : String(error) });
       }

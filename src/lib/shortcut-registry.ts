@@ -1419,6 +1419,51 @@ export const COMMANDS = {
     defaults: [],
     navigates: true,
   },
+  "presentationEditor.addSlide": {
+    labelKey: "presentations.editor.addSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+m"]],
+  },
+  "presentationEditor.duplicateSlide": {
+    labelKey: "presentations.editor.duplicateSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+Shift+d"]],
+  },
+  "presentationEditor.deleteSlide": {
+    labelKey: "presentations.editor.deleteSlide",
+    contexts: ["presentationEditor"],
+    defaults: [],
+  },
+  "presentationEditor.moveSlideUp": {
+    labelKey: "presentations.editor.moveSlideUp",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+PageUp"]],
+  },
+  "presentationEditor.moveSlideDown": {
+    labelKey: "presentations.editor.moveSlideDown",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+PageDown"]],
+  },
+  "presentationEditor.previousSlide": {
+    labelKey: "presentations.editor.previousSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["PageUp"]],
+  },
+  "presentationEditor.nextSlide": {
+    labelKey: "presentations.editor.nextSlide",
+    contexts: ["presentationEditor"],
+    defaults: [["PageDown"]],
+  },
+  "presentationEditor.present": {
+    labelKey: "presentations.editor.present",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+Enter"]],
+  },
+  "presentationEditor.export": {
+    labelKey: "presentations.editor.export",
+    contexts: ["presentationEditor"],
+    defaults: [["Mod+Shift+e"]],
+  },
   "canvas.newCanvas": {
     labelKey: "canvas.newCanvas",
     contexts: ["canvas"],
@@ -2222,6 +2267,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
   ],
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
   "/presentations": ["presentations", "commandPalette"],
+  "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
 };
 
 export const SHORTCUT_SECTIONS = [

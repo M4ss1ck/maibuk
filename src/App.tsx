@@ -59,6 +59,9 @@ const CanvasGallery = lazy(() =>
 const PresentationGallery = lazy(() =>
   import("@/pages/PresentationGallery").then((m) => ({ default: m.PresentationGallery }))
 );
+const PresentationEditor = lazy(() =>
+  import("@/pages/PresentationEditor").then((m) => ({ default: m.PresentationEditor }))
+);
 const Ephemeral = lazy(() => import("@/pages/Ephemeral").then((m) => ({ default: m.Ephemeral })));
 const PluginPage = lazy(() =>
   import("@/pages/PluginPage").then((m) => ({ default: m.PluginPage }))
@@ -149,6 +152,7 @@ function App() {
               <Route element={<FullPageScreen />}>
                 <Route path="notes/:noteId" element={<Notes />} />
                 <Route path="canvas/:canvasId" element={<Canvas />} />
+                <Route path="presentations/:presentationId" element={<PresentationEditor />} />
                 <Route path="book/:bookId" element={<BookEditor />} />
                 <Route path="book/:bookId/cover" element={<CoverDesigner />} />
               </Route>

@@ -1438,7 +1438,9 @@
         "lockAction": "Bloquear",
         "unlockAction": "Desbloquear",
         "delete": "Eliminar",
-        "properties": "Propiedades"
+        "properties": "Propiedades",
+        "kindLabel_slide": "Etiqueta",
+        "kindPicture_slide": "Imagen"
       },
       "properties": {
         "title": "Propiedades",
@@ -1468,7 +1470,10 @@
         "backgroundFit": "Ajuste del fondo",
         "choosePicture": "Elegir imagen",
         "removePicture": "Quitar imagen"
-      }
+      },
+      "stageLabel_slide": "Diapositiva",
+      "toolBelt_slide": "Herramientas de diapositiva",
+      "zoomFit_slide": "Ajustar la diapositiva a la vista"
     },
     "stage": {
       "penLabel": {
@@ -1483,7 +1488,8 @@
       },
       "labelEditor": {
         "label": "Texto de la etiqueta de portada. Intro empieza una línea nueva, Escape termina.",
-        "placeholder": "Escribe una etiqueta"
+        "placeholder": "Escribe una etiqueta",
+        "label_slide": "Texto de la etiqueta. Intro añade una línea y Escape termina."
       }
     },
     "addText": "Añadir Texto",
@@ -3110,6 +3116,61 @@
       "frame": "Área de imagen"
     },
     "bookFor": "Libro de {{title}}",
-    "noBook": "Sin libro"
+    "noBook": "Sin libro",
+    "list": {
+      "label": "Lista",
+      "none": "Sin lista",
+      "bullet": "Con viñetas",
+      "number": "Numerada"
+    },
+    "layouts": {
+      "title": "Título",
+      "titleBody": "Título y contenido",
+      "image": "Imagen",
+      "quote": "Cita",
+      "blank": "En blanco"
+    },
+    "effects": {
+      "appear": "Aparecer",
+      "fade": "Fundido"
+    },
+    "transitions": {
+      "none": "Ninguna",
+      "fade": "Fundido",
+      "push": "Empujar"
+    },
+    "editor": {
+      "slides": "Diapositivas",
+      "slideNumber": "Diapositiva {{number}}",
+      "addSlide": "Nueva diapositiva",
+      "duplicateSlide": "Duplicar diapositiva",
+      "deleteSlide": "Eliminar diapositiva",
+      "moveSlideUp": "Subir diapositiva",
+      "moveSlideDown": "Bajar diapositiva",
+      "previousSlide": "Diapositiva anterior",
+      "nextSlide": "Diapositiva siguiente",
+      "present": "Presentar",
+      "export": "Exportar presentación",
+      "slidePanel": "Detalles de la diapositiva",
+      "notes": "Notas del orador",
+      "notesPlaceholder": "Solo tú las ves al presentar.",
+      "animation": "Transición y animaciones",
+      "hidePanel": "Ocultar detalles",
+      "showPanel": "Mostrar detalles",
+      "transition": "Transición",
+      "transitionValue": "Transición: {{value}}",
+      "addBuild": "Mostrar al hacer clic…",
+      "builds": "Animaciones de entrada, en orden",
+      "effectFor": "Efecto de {{name}}",
+      "byItem": "Un elemento por clic",
+      "buildEarlier": "Mostrar {{name}} antes",
+      "buildLater": "Mostrar {{name}} después",
+      "removeBuild": "Mostrar {{name}} desde el principio",
+      "saving": "Guardando…",
+      "saveFailed": "Sin guardar",
+      "missing": "Esta presentación no está en esta biblioteca.",
+      "newer": "Esta presentación se hizo con una versión más reciente de Maibuk.",
+      "unreadable": "No se pudo leer esta presentación."
+    }
   }
 }
