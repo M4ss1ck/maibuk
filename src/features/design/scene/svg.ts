@@ -40,26 +40,46 @@ export const browserDesignMeasure: DesignMeasure = (label) => {
   };
 };
 
+function listPrefix(list: "bullet" | "number", index: number): string {
+  return list === "bullet" ? "• " : `${index + 1}. `;
+}
+
 export function designLabelLayout(
   label: DesignLabel,
   measure: LabelMeasure
-): { lines: string[]; width: number; height: number } {
+): { lines: string[]; width: number; height: number; items: number[] } {
   const singleBentLine = label.bend !== 0 && !label.text.includes("\n");
-  const layout = layoutLabel(
-    {
-      text: label.text,
-      size: label.size,
-      width: label.width,
-      sizing: singleBentLine ? "auto" : label.sizing,
-    },
-    measure
-  );
+  const sizing = singleBentLine ? "auto" : label.sizing;
+  const texts =
+    label.list === undefined
+      ? [label.text]
+      : label.text
+          .split("\n")
+          .map((item, index) => listPrefix(label.list ?? "bullet", index) + item);
+  const lines: string[] = [];
+  const items: number[] = [];
+  let width = 0;
+  for (const [index, text] of texts.entries()) {
+    const layout = layoutLabel({ text, size: label.size, width: label.width, sizing }, measure);
+    for (const line of layout.lines) {
+      lines.push(line);
+      items.push(index);
+    }
+    width = Math.max(width, layout.width);
+  }
   const step = label.size * label.lineHeight;
   return {
-    lines: layout.lines,
-    width: layout.width,
-    height: (layout.lines.length - 1) * step + FABRIC_LINE_HEIGHT_FACTOR * label.size,
+    lines,
+    width,
+    height: (lines.length - 1) * step + FABRIC_LINE_HEIGHT_FACTOR * label.size,
+    items,
   };
+}
+
+export interface DesignReveal {
+  hidden: ReadonlySet<string>;
+  items: ReadonlyMap<string, number>;
+  fade: { layerId: string; item: number | null } | null;
 }
 
 function escapeXml(value: string): string {
@@ -162,7 +182,20 @@ function layerGroup(
   return `<g ${[...attrs, ...attributes].join(" ")}>${body}</g>`;
 }
 
-function labelSvg(label: DesignLabel, measure: DesignMeasure): string {
+function itemAttributes(
+  label: DesignLabel,
+  item: number,
+  reveal: DesignReveal | undefined
+): string {
+  if (reveal === undefined) return "";
+  const shown = reveal.items.get(label.id);
+  if (shown !== undefined && item >= shown) return ' visibility="hidden"';
+  return reveal.fade?.layerId === label.id && reveal.fade.item === item
+    ? ' data-reveal="fade"'
+    : "";
+}
+
+function labelSvg(label: DesignLabel, measure: DesignMeasure, reveal?: DesignReveal): string {
   const layout = designLabelLayout(label, measure(label));
   const paint = paintAttrs(label.fill, layerId(label, "paint"));
   const defs = [...paint.defs];
@@ -218,7 +251,7 @@ function labelSvg(label: DesignLabel, measure: DesignMeasure): string {
       (line, index) =>
         `<tspan x="${num(x)}" y="${num(
           label.y + index * step + FABRIC_BASELINE_FACTOR * label.size
-        )}">${escapeXml(line)}</tspan>`
+        )}"${itemAttributes(label, layout.items[index], reveal)}>${escapeXml(line)}</tspan>`
     )
     .join("");
   const text = `<text x="${num(x)}" y="${num(
@@ -324,12 +357,13 @@ export function designLayerSvg(
   layer: DesignLayer,
   measure: DesignMeasure,
   images: DesignScene["images"] = {},
-  faces: ReadonlyMap<string, Face> = new Map()
+  faces: ReadonlyMap<string, Face> = new Map(),
+  reveal?: DesignReveal
 ): string {
-  if (layer.hidden) return "";
+  if (layer.hidden || reveal?.hidden.has(layer.id)) return "";
   switch (layer.kind) {
     case "label":
-      return labelSvg(layer, measure);
+      return labelSvg(layer, measure, reveal);
     case "picture":
       return pictureSvg(layer, images);
     case "shape":
@@ -399,17 +433,39 @@ export function designBackgroundSvg(scene: DesignScene): string {
   return `${backgroundGradient(bg, width, height)}${rect(url("cover-background-gradient"))}`;
 }
 
-export function designSceneSvg(scene: DesignScene, measure: DesignMeasure): string {
+export interface DesignSvgOptions {
+  reveal?: DesignReveal;
+  idPrefix?: string;
+}
+
+function fadeLayer(svg: string, layer: DesignLayer, reveal: DesignReveal | undefined): string {
+  return reveal?.fade?.layerId === layer.id && reveal.fade.item === null
+    ? svg.replace("<g ", '<g data-reveal="fade" ')
+    : svg;
+}
+
+function prefixIds(svg: string, prefix: string): string {
+  return svg.replace(/(id="|url\(#|href="#)cover-/g, `$1${prefix}cover-`);
+}
+
+export function designSceneSvg(
+  scene: DesignScene,
+  measure: DesignMeasure,
+  { reveal, idPrefix }: DesignSvgOptions = {}
+): string {
   const { width, height } = scene.doc;
   const faces = designFillFaces(scene);
-  return [
+  const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
     designBackgroundSvg(scene),
-    ...scene.layers.map((layer) => designLayerSvg(layer, measure, scene.images, faces)),
+    ...scene.layers.map((layer) =>
+      fadeLayer(designLayerSvg(layer, measure, scene.images, faces, reveal), layer, reveal)
+    ),
     "</svg>",
   ].join("");
+  return idPrefix === undefined ? svg : prefixIds(svg, idPrefix);
 }
 
 export function designFontFamilies(scene: DesignScene): string[] {

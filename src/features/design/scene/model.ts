@@ -71,6 +71,7 @@ export interface DesignLabel extends DesignLayerBase, DesignBox {
   fill: Paint;
   stroke?: DesignStroke;
   shadow?: DesignShadow;
+  list?: "bullet" | "number";
 }
 
 export interface DesignPicture extends DesignLayerBase, DesignBox {

@@ -9,11 +9,11 @@ Terms under **Decided, not built** are accepted in `docs/adr/` but the app does 
 ## Library
 
 **Library**:
-Everything an author keeps in Maibuk on one device: Books, Notes, Canvases, history, settings, and metrics.
+Everything an author keeps in Maibuk on one device: Books, Notes, Canvases, Presentations, history, settings, and metrics.
 _Avoid_: database, workspace, and "account" for the Library
 
 **Gallery**:
-The browsable list of an author's Books, Notes, or Canvases.
+The browsable list of an author's Books, Notes, Canvases, or Presentations.
 _Avoid_: dashboard, home (for the Book Gallery)
 
 **Item Menu**:
@@ -118,6 +118,47 @@ _Avoid_: text box, Map Label (a Maps term)
 A Cover Layer that shows an image the author added, with its own filters and shadow.
 _UI_: en "Cover Picture" / es "Imagen de portada"
 _Avoid_: image layer, photo
+
+## Presentations
+
+**Presentation**:
+An ordered list of Slides the author shows to an audience. It lives in the Library and can be attached to one Book, or to none.
+_UI_: en "Presentation" / es "Presentación"
+_Avoid_: deck, slideshow
+
+**Slide**:
+One page of a Presentation: layers on a background, with its Speaker Notes, its transition, and its Builds.
+_UI_: en "Slide" / es "Diapositiva"
+_Avoid_: page, card
+
+**Slide Layout**:
+One of the fixed arrangements (title, title and body, image, quote, blank) that seeds a new Slide. It is not linked to the Slide afterwards.
+_UI_: en "Layout" / es "Diseño"
+_Avoid_: master, template (for a layout)
+
+**Presentation Template**:
+A ready-made set of Slides with a Presentation Theme that a new Presentation can start from.
+_UI_: en "Template" / es "Plantilla"
+
+**Presentation Theme**:
+The built-in fonts, colors, and background that apply to all Slides of a Presentation, and can be switched.
+_UI_: en "Presentation Theme" / es "Tema de presentación"
+_Avoid_: theme on its own (that is the app Theme), Reading Theme
+
+**Speaker Notes**:
+Text kept with a Slide that only the presenter sees.
+_UI_: en "Speaker notes" / es "Notas del orador"
+_Avoid_: notes on its own (a Note is something else)
+
+**Build**:
+A Slide layer set to reveal on a click while presenting, with appear or fade. A list Label can reveal one item per click.
+_UI_: en "Build" / es "Animación de entrada"
+_Avoid_: animation on its own, motion effect
+
+**Speaker View**:
+The presenter's own view while presenting: the current and next Slide, the Speaker Notes, and a timer.
+_UI_: en "Speaker View" / es "Vista del orador"
+_Avoid_: presenter mode
 
 ## Notes
 
@@ -787,10 +828,11 @@ A Custom Shortcut or custom Voice Command under `plugin.<pluginId>.` kept on thi
 
 ## Relationships
 
-- A **Library** holds many **Books**, **Notes**, and **Canvases**.
+- A **Library** holds many **Books**, **Notes**, **Canvases**, and **Presentations**.
+- A **Presentation** has one or more **Slides** and is attached to zero or one **Book**; it does not sync.
 - A **Book** has ordered **Chapters**, one **Cover**, and many **Versions**.
 - A **Note** belongs to zero or one **Book**: a **Book Note** or an **Unfiled Note**.
-- A **Canvas** holds **Text Boxes**, **Canvas References**, **Canvas Images**, **Connections**, and **Drawings**; a **Canvas Reference** points at one **Note**, **Book**, **Chapter**, **Canvas**, or Plugin item.
+- A **Canvas** holds **Text Boxes**, **Canvas References**, **Canvas Images**, **Connections**, and **Drawings**; a **Canvas Reference** points at one **Note**, **Book**, **Chapter**, **Canvas**, **Presentation**, or Plugin item.
 - A **Version** saves one **Book**; a **Backup** saves the whole **Library**.
 - A **Database File** is not a **Backup**, and loading one is not a **Restore**.
 - **Books**, **Notes**, and **Canvases** are **Synced Items**; each has one **Sync Base** per device.

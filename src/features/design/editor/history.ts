@@ -5,6 +5,7 @@ export interface History<T> {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   commit(next: T): void;
+  amend(next: T): void;
   undo(): void;
   redo(): void;
 }
@@ -28,6 +29,10 @@ export function createHistory<T>(initial: T): History<T> {
       if (next === current) return;
       past.push(current);
       if (past.length > HISTORY_LIMIT) past.shift();
+      current = next;
+      future.length = 0;
+    },
+    amend(next) {
       current = next;
       future.length = 0;
     },

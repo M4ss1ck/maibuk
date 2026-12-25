@@ -1,5 +1,5 @@
 import { shapeOutline, type TransformBox } from "@/features/design/editor/geometry";
-import { createHistory } from "@/features/design/editor/history";
+import { createHistory, type History } from "@/features/design/editor/history";
 import {
   eraseDesignLines,
   pourDesignFill,
@@ -101,7 +101,13 @@ export interface DesignEditor {
   dispatch(action: DesignAction): void;
   preview(scene: DesignScene | null): void;
   markSaved(): void;
+  refresh(): void;
 }
+
+export type DesignHistory = Pick<
+  History<DesignScene>,
+  "current" | "canUndo" | "canRedo" | "commit" | "undo" | "redo"
+>;
 
 type BoxedLayer = DesignLabel | DesignPicture | DesignShape;
 
@@ -425,8 +431,10 @@ export function snapMove(
   };
 }
 
-export function createDesignEditor(initialScene: DesignScene): DesignEditor {
-  const history = createHistory(initialScene);
+export function createDesignEditor(
+  initialScene: DesignScene,
+  history: DesignHistory = createHistory(initialScene)
+): DesignEditor {
   let savedScene = initialScene;
   let selectedId: string | null = null;
   let previewScene: DesignScene | null = null;
@@ -732,6 +740,11 @@ export function createDesignEditor(initialScene: DesignScene): DesignEditor {
     preview(nextScene) {
       if (previewScene === nextScene) return;
       previewScene = nextScene === null ? null : reconcileDesignFills(history.current, nextScene);
+      notify();
+    },
+    refresh() {
+      previewScene = null;
+      selectedId = validSelection(selectedId);
       notify();
     },
     markSaved() {
