@@ -49,6 +49,7 @@ describe("Slide menus, order and panels", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     await db.close();
   });
@@ -157,7 +158,7 @@ describe("Slide menus, order and panels", () => {
     for (const [at, row] of rows().entries()) mockRect(row, at * 100, at * 100 + 100);
     const data = createDataTransfer();
     dispatchDragEvent(dragged, "dragstart", data, 250);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await waitFor(() => expect(dragged).toHaveAttribute("data-dragging"));
     dispatchDragEvent(grid, "dragenter", data, 5);
     dispatchDragEvent(grid, "dragover", data, 5);
     dispatchDragEvent(grid, "drop", data, 5);
@@ -237,19 +238,18 @@ describe("Slide menus, order and panels", () => {
     await openEditor();
     await waitFor(() => layerNode(layer.id));
     const touch = { button: 0, pointerId: 7, pointerType: "touch", isPrimary: true };
-    const hold = () => act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    vi.useFakeTimers();
+    const hold = () => act(() => vi.advanceTimersByTime(600));
 
     fireEvent.pointerDown(layerNode(layer.id), { ...touch, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(layerNode(layer.id), { ...touch, clientX: 60, clientY: 10 });
-    await hold();
+    hold();
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.pointerUp(layerNode(layer.id), { ...touch, clientX: 60, clientY: 10 });
 
     fireEvent.pointerDown(layerNode(layer.id), { ...touch, clientX: 10, clientY: 10 });
-    await hold();
-    expect(
-      await screen.findByRole("menu", { name: `More actions for ${layer.name}` })
-    ).toBeInTheDocument();
+    hold();
+    expect(screen.getByRole("menu", { name: `More actions for ${layer.name}` })).toBeVisible();
   });
 
   it("keeps Properties and Slide details as they were left", async () => {
@@ -275,7 +275,7 @@ describe("Slide menus, order and panels", () => {
     await openEditor();
     await user.pointer({ keys: "[MouseRight]", target: stage() });
     await choose("Background color", "More colors…");
-    expect(await screen.findByRole("region", { name: "Properties" })).toBeInTheDocument();
+    await screen.findByRole("region", { name: "Properties" });
   });
 
   it("resizes the Slides list with the arrow keys and remembers it", async () => {

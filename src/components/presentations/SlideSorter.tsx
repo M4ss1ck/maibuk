@@ -190,10 +190,10 @@ export function SlideSorter({
               id={slide.id}
               textValue={label}
               aria-label={label}
-              className="flex shrink-0 cursor-pointer items-center rounded-lg border-2 border-transparent p-1 outline-none data-dragging:opacity-50 max-md:w-40 data-focus-visible:ring-2 data-focus-visible:ring-primary data-selected:border-primary"
+              className="flex shrink-0 cursor-pointer items-center rounded-lg border-2 border-transparent p-1 outline-none data-dragging:opacity-50 max-md:w-44 data-focus-visible:ring-2 data-focus-visible:ring-primary data-selected:border-primary"
             >
               <SlideRow onOpenMenu={() => openMenu(slide.id)}>
-                <span className="flex w-5 shrink-0 flex-col items-center gap-1 pointer-coarse:w-7">
+                <span className="flex w-5 shrink-0 flex-col items-center gap-1 pointer-coarse:w-10">
                   <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
                     {position + 1}
                   </span>
@@ -206,7 +206,7 @@ export function SlideSorter({
                     actions={menuActions}
                     isOpen={menuSlideId === slide.id}
                     onOpenChange={(open) => (open ? openMenu(slide.id) : setMenuSlideId(null))}
-                    className="hidden pointer-coarse:inline-flex pointer-coarse:min-w-0"
+                    className="hidden pointer-coarse:inline-flex"
                   />
                 </span>
                 <SlideImage

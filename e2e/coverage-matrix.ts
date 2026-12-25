@@ -5430,6 +5430,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "presentations-menus",
+    area: "presentations",
+    workflow:
+      "Shift+F10 on a Slide in the list, and on the stage, opens its menu; set a transition, a color and a Build; right-click a layer or the background; drag a Slide by keyboard and by mouse; resize the Slides list, collapse Properties and Slide details, reload; asserts: Slide order, stored transition, menus, widths and collapsed panels; persists: yes",
+    edges: [],
+    terms: ["Slide", "Build", "Presentation"],
+    shortcuts: [],
+    routes: ["/presentations", "/presentations/:presentationId"],
+    fixture: "oneBookThreeChapters",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "presentations-present",
     area: "presentations",
     workflow:
@@ -5469,7 +5482,7 @@ export const ROWS: MatrixRow[] = [
     id: "presentations-touch",
     area: "presentations",
     workflow:
-      "On a phone, create, duplicate and reorder Slides, present, tap to advance and show the notes and timer overlay; asserts: Slide order, position, timer",
+      "On a phone, create, duplicate and reorder Slides, hold a Slide or the stage for its menu, present, tap to advance and show the notes and timer overlay; asserts: Slide order, menus, position, timer",
     edges: [],
     terms: ["Presentation", "Slide", "Speaker View"],
     shortcuts: [],

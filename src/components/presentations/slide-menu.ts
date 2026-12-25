@@ -111,6 +111,7 @@ export function slideActions(context: SlideMenuContext): ItemAction[] {
       id: "addSlide",
       label: t("presentations.editor.addSlide"),
       icon: Plus,
+      // command-exempt: each layout is a variant of the New Slide Command
       children: SLIDE_LAYOUTS.map((layout) => ({
         id: layout,
         label: t(`presentations.layouts.${layout}`),
@@ -129,6 +130,7 @@ export function slideActions(context: SlideMenuContext): ItemAction[] {
       id: "transition",
       label: t("presentations.editor.transition"),
       icon: WandSparkles,
+      // command-exempt: a transition is a value of the Slide under the menu
       children: TRANSITIONS.map((transition) => ({
         id: transition,
         label: t(`presentations.transitions.${transition}`),
@@ -227,6 +229,7 @@ function listAction({ t, deck }: SlideMenuContext, layer: DesignLayer): ItemActi
       label: t("presentations.list.label"),
       icon: List,
       isDisabled: layer.locked,
+      // command-exempt: a list style is a value of the Label under the menu
       children: ([undefined, "bullet", "number"] as const).map((list) => ({
         id: list ?? "none",
         label: t(`presentations.list.${list ?? "none"}`),
@@ -266,6 +269,7 @@ function revealAction({ t, deck, slide }: SlideMenuContext, layer: DesignLayer):
             );
         },
       },
+      // command-exempt: a Build is a value of the layer under the menu
       ...(["appear", "fade"] as const).map((effect) => ({
         id: effect,
         label: t(`presentations.effects.${effect}`),
