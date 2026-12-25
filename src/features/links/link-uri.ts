@@ -14,6 +14,8 @@ export function formatLinkUri(link: ParsedLink): string {
       return `${PREFIX}book/${encodeURIComponent(link.targetId)}`;
     case "chapter":
       return `${PREFIX}chapter/${encodeURIComponent(link.targetId)}`;
+    case "presentation":
+      return `${PREFIX}presentation/${encodeURIComponent(link.targetId)}`;
     case "heading":
       return `${PREFIX}heading/${encodeURIComponent(link.targetId)}/${encodeURIComponent(link.headingId)}`;
     case "noteHeading":
@@ -39,6 +41,9 @@ export function parseLinkUri(href: string | null | undefined): ParsedLink | null
     }
     if (parts.length === 2 && parts[0] === "chapter") {
       return { targetType: "chapter", targetId: decodeURIComponent(parts[1]) };
+    }
+    if (parts.length === 2 && parts[0] === "presentation") {
+      return { targetType: "presentation", targetId: decodeURIComponent(parts[1]) };
     }
     if (parts.length === 3 && parts[0] === "heading") {
       return {

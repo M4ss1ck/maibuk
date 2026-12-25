@@ -30,6 +30,7 @@ export function rewriteInternalLinksForExport(html: string, ctx: ExportLinkConte
       }
       case "note":
       case "noteHeading":
+      case "presentation":
         resolved = null;
         break;
     }

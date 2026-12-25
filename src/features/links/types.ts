@@ -1,10 +1,12 @@
-export type LinkTargetType = "note" | "book" | "chapter" | "heading" | "noteHeading";
+export type LinkTargetType =
+  "note" | "book" | "chapter" | "heading" | "noteHeading" | "presentation";
 
 export type ParsedLink =
   | { targetType: "note"; targetId: string }
   | { targetType: "noteHeading"; targetId: string; headingId: string }
   | { targetType: "book"; targetId: string }
   | { targetType: "chapter"; targetId: string }
+  | { targetType: "presentation"; targetId: string }
   | { targetType: "heading"; targetId: string; headingId: string };
 
 export type ExtractedLink = ParsedLink & { label: string };
@@ -21,6 +23,7 @@ export interface LinkPreviewHeading {
 
 export type LinkPreviewData =
   | { kind: "note"; title: string; snippet: LinkPreviewSnippet }
+  | { kind: "presentation"; title: string; slideCount: number }
   | { kind: "chapter"; bookTitle: string; chapterTitle: string; snippet: LinkPreviewSnippet }
   | {
       kind: "heading";

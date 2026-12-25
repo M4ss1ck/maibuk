@@ -839,7 +839,8 @@
     "exportImageFailed": "Error al exportar imagen",
     "saveFailed": "No se pudieron guardar tus cambios. Inténtalo de nuevo.",
     "importMarkdownFailed": "No se pudo importar el archivo Markdown",
-    "colorOptions": "Opciones de {{label}}"
+    "colorOptions": "Opciones de {{label}}",
+    "linkTargetPresentation": "Presentación"
   },
   "toolbar": {
     "groups": {
@@ -2122,7 +2123,9 @@
     "byAuthor": "de {{author}}",
     "empty": "Aún no hay texto",
     "address": "Dirección",
-    "current": "Enlaza a"
+    "current": "Enlaza a",
+    "slides_one": "{{count}} diapositiva",
+    "slides_other": "{{count}} diapositivas"
   },
   "deepLink": {
     "resourceGone": "El recurso enlazado ya no existe.",

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { LinkPreviewCard } from "@/components/editor/LinkPreviewCard";
 import { loadLinkPreview } from "@/features/links/link-preview";
 import { formatLinkUri, isInternalLink } from "@/features/links/link-uri";
+import { usePresentationStore } from "@/features/presentations/store";
 import type { LinkPreviewData } from "@/features/links/types";
 
 type LinkTextMark = {
@@ -25,6 +26,11 @@ export type InternalTarget =
   | {
       type: "note";
       noteId: string;
+      title: string;
+    }
+  | {
+      type: "presentation";
+      presentationId: string;
       title: string;
     }
   | {
@@ -105,6 +111,8 @@ function getTargetHref(target: InternalTarget): string {
   switch (target.type) {
     case "note":
       return formatLinkUri({ targetType: "note", targetId: target.noteId });
+    case "presentation":
+      return formatLinkUri({ targetType: "presentation", targetId: target.presentationId });
     case "book":
       return formatLinkUri({ targetType: "book", targetId: target.bookId });
     case "chapter":
@@ -128,6 +136,8 @@ function getTargetKey(target: InternalTarget): string {
   switch (target.type) {
     case "note":
       return `note-${target.noteId}`;
+    case "presentation":
+      return `presentation-${target.presentationId}`;
     case "book":
       return `book-${target.bookId}`;
     case "chapter":
@@ -142,6 +152,7 @@ function getTargetKey(target: InternalTarget): string {
 type TargetTypeLabelKey =
   | "editor.linkTargetNote"
   | "editor.linkTargetBook"
+  | "editor.linkTargetPresentation"
   | "editor.linkTargetChapter"
   | "editor.linkTargetHeading";
 
@@ -149,6 +160,8 @@ function getTargetTypeLabelKey(target: InternalTarget): TargetTypeLabelKey {
   switch (target.type) {
     case "note":
       return "editor.linkTargetNote";
+    case "presentation":
+      return "editor.linkTargetPresentation";
     case "book":
       return "editor.linkTargetBook";
     case "chapter":
@@ -185,6 +198,20 @@ export function LinkDialog({
   const [expandedTargetKeys, setExpandedTargetKeys] = useState<Set<string>>(() => new Set());
   const [childTargetsByKey, setChildTargetsByKey] = useState<Record<string, InternalTarget[]>>({});
   const [loadingTargetKeys, setLoadingTargetKeys] = useState<Set<string>>(() => new Set());
+
+  const presentations = usePresentationStore((state) => state.presentations);
+  const loadPresentations = usePresentationStore((state) => state.loadPresentations);
+  useEffect(() => {
+    if (isOpen) void loadPresentations();
+  }, [isOpen, loadPresentations]);
+  const targets: InternalTarget[] = [
+    ...internalTargets,
+    ...presentations.map((presentation) => ({
+      type: "presentation" as const,
+      presentationId: presentation.id,
+      title: presentation.title || t("presentations.untitled"),
+    })),
+  ];
 
   const [currentPreview, setCurrentPreview] = useState<LinkPreviewData | null>(null);
   useEffect(() => {
@@ -427,7 +454,7 @@ export function LinkDialog({
   };
 
   const isEditing = !!editor.getAttributes("link").href;
-  const canLinkInternally = !!bookId || internalTargets.length > 0;
+  const canLinkInternally = !!bookId || targets.length > 0;
 
   return (
     <Modal
@@ -526,7 +553,7 @@ export function LinkDialog({
               autoFocus
             />
             <ul className="max-h-64 overflow-auto rounded-lg border border-border">
-              {internalTargets.map((tgt) => renderTarget(tgt))}
+              {targets.map((tgt) => renderTarget(tgt))}
             </ul>
           </div>
         )}

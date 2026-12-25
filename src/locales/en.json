@@ -839,7 +839,8 @@
     "exportImageFailed": "Image export failed",
     "saveFailed": "Your changes could not be saved. Try again.",
     "importMarkdownFailed": "Could not import Markdown file",
-    "colorOptions": "{{label}} options"
+    "colorOptions": "{{label}} options",
+    "linkTargetPresentation": "Presentation"
   },
   "toolbar": {
     "groups": {
@@ -2097,7 +2098,9 @@
     "byAuthor": "by {{author}}",
     "empty": "No text yet",
     "address": "Address",
-    "current": "Links to"
+    "current": "Links to",
+    "slides_one": "{{count}} Slide",
+    "slides_other": "{{count}} Slides"
   },
   "deepLink": {
     "resourceGone": "The linked resource no longer exists.",

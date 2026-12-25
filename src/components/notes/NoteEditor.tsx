@@ -11,6 +11,7 @@ import type { Note, UpdateNoteInput } from "@/features/notes";
 import type { SearchHandoff } from "@/features/search/types";
 import { useEditSession } from "@/features/edit-session";
 import { useNoteStore } from "@/features/notes/store";
+import { usePresentationStore } from "@/features/presentations/store";
 import { normalizeNoteTags } from "@/features/notes/tags";
 import { Editor, SaveStatus } from "@/components/editor";
 import type { EditorHandle, EditorTutorialAnchors } from "@/components/editor/Editor";
@@ -290,6 +291,10 @@ export function NoteEditor({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showTagEditor]);
 
+  useEffect(() => {
+    void usePresentationStore.getState().loadPresentations();
+  }, []);
+
   const wikilinkExtension = useMemo(
     () =>
       Wikilink.configure({
@@ -298,6 +303,9 @@ export function NoteEditor({
             buildWikilinkCandidates(query, {
               notes: useNoteStore.getState().notes.map((n) => ({ id: n.id, title: n.title })),
               books: useBookStore.getState().books.map((b) => ({ id: b.id, title: b.title })),
+              presentations: usePresentationStore
+                .getState()
+                .presentations.map((p) => ({ id: p.id, title: p.title })),
               chapters: [],
               headings: [],
             }),

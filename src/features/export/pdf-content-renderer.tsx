@@ -503,6 +503,7 @@ function renderInlineChildren(node: Element, styles: PdfStyles): ReactNode[] {
           parsed &&
           (parsed.targetType === "note" ||
             parsed.targetType === "noteHeading" ||
+            parsed.targetType === "presentation" ||
             parsed.targetType === "book")
         ) {
           result.push(

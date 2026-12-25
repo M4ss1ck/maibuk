@@ -1,3 +1,4 @@
+import { clearLinkPreviewCache } from "@/features/links/link-preview";
 import { create } from "zustand";
 import {
   deletePresentationRow,
@@ -32,6 +33,7 @@ interface PresentationState {
 export const usePresentationStore = create<PresentationState>((set, get) => {
   async function write<T>(task: () => Promise<T>): Promise<T> {
     const result = await presentationWriteQueue.enqueue(task);
+    clearLinkPreviewCache();
     await get().loadPresentations();
     return result;
   }
