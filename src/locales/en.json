@@ -3163,6 +3163,13 @@
       "upNext": "Next Slide",
       "lastSlide": "This is the last Slide.",
       "waiting": "Waiting for the presentation…"
+    },
+    "export": {
+      "title": "Export Slides",
+      "pdf": "PDF (one page per Slide)",
+      "png": "PNG images (one per Slide)",
+      "working": "Exporting…",
+      "failed": "The export failed"
     }
   }
 }

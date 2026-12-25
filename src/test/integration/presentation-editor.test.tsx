@@ -8,6 +8,15 @@ import { createTestDatabase } from "@/test/support/db-test-context";
 import { slideNames } from "@/test/unit/features/presentations/support";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
+const mockExport = vi.hoisted(() => vi.fn());
+const mockDownload = vi.hoisted(() => vi.fn());
+
+vi.mock("@/features/presentations/export", () => ({ exportPresentation: mockExport }));
+vi.mock("@/lib/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/platform")>()),
+  IS_WEB: true,
+  getFileSystem: async () => ({ downloadFile: mockDownload }),
+}));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
@@ -134,5 +143,21 @@ describe("Slide editor", () => {
     ]);
     await openEditor();
     await screen.findByText("This Presentation was made with a newer version of Maibuk.");
+  });
+
+  it("exports from the keyboard under the Presentation's title", async () => {
+    mockExport.mockResolvedValue({ bytes: new Uint8Array([1]), mimeType: "a/b", ext: "pdf" });
+    await openEditor();
+    await screen.findByRole("grid", { name: "Slides" });
+
+    await user.keyboard("{Control>}{Shift>}e{/Shift}{/Control}");
+    const dialog = await screen.findByRole("dialog", { name: "Export Slides" });
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(mockDownload).toHaveBeenCalledWith("Talk.pdf", expect.anything(), "a/b")
+    );
+    expect(mockExport.mock.calls[0][1]).toBe("pdf");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 });

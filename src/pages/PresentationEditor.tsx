@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Play } from "lucide-react";
+import { Download, Play } from "lucide-react";
 import { DesignWorkspace } from "@/components/design/DesignWorkspace";
+import { ExportSlidesDialog } from "@/components/presentations/ExportSlidesDialog";
 import { SlidePanel } from "@/components/presentations/SlidePanel";
 import { SlideSorter } from "@/components/presentations/SlideSorter";
 import { useSlideNames } from "@/components/presentations/useSlideNames";
@@ -126,6 +127,8 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
 
   const present = () => navigate(`/presentations/${record.id}/present?slide=${index}`);
 
+  const [exporting, setExporting] = useState(false);
+
   useShortcuts([
     { id: "presentationEditor.addSlide", onTrigger: () => addSlide("titleBody") },
     {
@@ -139,6 +142,7 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     { id: "presentationEditor.previousSlide", onTrigger: () => go(-1), preventDefault: true },
     { id: "presentationEditor.nextSlide", onTrigger: () => go(1), preventDefault: true },
     { id: "presentationEditor.present", onTrigger: present, preventDefault: true },
+    { id: "presentationEditor.export", onTrigger: () => setExporting(true), preventDefault: true },
   ]);
 
   return (
@@ -183,6 +187,16 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
                     <Play className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </Tooltip>
+                <Tooltip content={t("presentations.editor.export")}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("presentations.editor.export")}
+                    onClick={() => setExporting(true)}
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Tooltip>
                 <span role="status" className="px-1 text-xs text-muted-foreground">
                   {status === "saving"
                     ? t("presentations.editor.saving")
@@ -201,6 +215,9 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
           onBuilds={(builds) => deck.setBuilds(slide.id, builds)}
         />
       </div>
+      {exporting && (
+        <ExportSlidesDialog doc={doc} title={title} onClose={() => setExporting(false)} />
+      )}
     </div>
   );
 }

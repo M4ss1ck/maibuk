@@ -3188,6 +3188,13 @@
       "upNext": "Diapositiva siguiente",
       "lastSlide": "Esta es la última diapositiva.",
       "waiting": "Esperando la presentación…"
+    },
+    "export": {
+      "title": "Exportar diapositivas",
+      "pdf": "PDF (una página por diapositiva)",
+      "png": "Imágenes PNG (una por diapositiva)",
+      "working": "Exportando…",
+      "failed": "No se pudo exportar"
     }
   }
 }
