@@ -446,6 +446,12 @@ syncSingleNoteInternal in src/features/sync/sync-engine.ts finds one Note by key
 
 Governs: `src/features/sync/sync-engine.ts`
 
+### The changed-during-sync check runs last, right before local data is replaced
+
+changedDuringSync in src/features/sync/entity-sync.ts flushes open editors and compares checksums after the backup and the download, in both pullEntity and removeDeletedElsewhere, conflicts included. An author can keep typing through either wait, so checking earlier would replace text saved in between. A changed item is deferred to the next sync.
+
+Governs: `src/features/sync/entity-sync.ts`
+
 ### A Note counts as out of sync from local edits first, then from one server request
 
 useNoteOutOfSync in src/features/sync/useNoteOutOfSync.ts answers from the Sync Base at once and adds the server's row when it arrives. When the request fails, the local answer stands. fetchRemoteNoteState runs ensureAuth first, because the server answers a stale token with an empty list, which would read as a Note that was never uploaded. The Sync Now Command skips this check and always runs, so it can Pull without the panel open.

@@ -2104,6 +2104,41 @@ describe("syncSingleNote — scoped current-note push", () => {
     );
   });
 
+  it.each([
+    ["a pull", "local-checksum", [newerRemote], []],
+    ["a conflict resolved to the other copy", "older-local", [newerRemote], []],
+    [
+      "a remote deletion",
+      "local-checksum",
+      [],
+      [{ remoteId: "r1", entityId: "note-1", updatedAt: 9 }],
+    ],
+    [
+      "a deletion conflict",
+      "older-local",
+      [],
+      [{ remoteId: "r1", entityId: "note-1", updatedAt: 9 }],
+    ],
+  ])("keeps text typed while the backup before %s runs", async (_case, base, live, deleted) => {
+    withBase(base);
+    pullable();
+    mockListRemoteNotes.mockResolvedValue(live);
+    mockListRemoteDeletedNotes.mockResolvedValue(deleted);
+    mockBackupServiceCreateBackup.mockImplementation(async () => {
+      mockComputeChecksum.mockResolvedValue("typed-meanwhile");
+      return "mock-backup.sql";
+    });
+
+    const result = await syncSingleNote("note-1", "pass", vi.fn().mockResolvedValue("pull"), {
+      confirmedDeletionIds: ["note:note-1"],
+    });
+    mockListRemoteDeletedNotes.mockResolvedValue([]);
+
+    expect(result.action).toBe("deferred");
+    expect(mockApplyNoteSnapshot).not.toHaveBeenCalled();
+    expect(mockRemoveLocalNote).not.toHaveBeenCalled();
+  });
+
   it("leaves the Note alone when the backup before a pull fails", async () => {
     withBase("local-checksum");
     pullable();
