@@ -1457,6 +1457,7 @@ export const COMMANDS = {
     labelKey: "presentations.editor.present",
     contexts: ["presentationEditor"],
     defaults: [["Mod+Enter"]],
+    voice: { phrases: { en: ["start presenting"], es: ["iniciar presentación"] } },
   },
   "presentationEditor.export": {
     labelKey: "presentations.editor.export",

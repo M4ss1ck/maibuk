@@ -86,7 +86,8 @@ describe("Ephemeral nav item", () => {
     const ephemeralIdx = hrefs.indexOf("/ephemeral");
     const metricsIdx = hrefs.indexOf("/metrics");
     expect(canvasIdx).toBeGreaterThanOrEqual(0);
-    expect(ephemeralIdx).toBe(canvasIdx + 1);
+    expect(hrefs[canvasIdx + 1]).toBe("/presentations");
+    expect(ephemeralIdx).toBe(canvasIdx + 2);
     expect(metricsIdx).toBe(ephemeralIdx + 1);
   });
 
