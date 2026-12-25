@@ -51,7 +51,9 @@ vi.mock("@/lib/platform", () => ({
   isMac: () => false,
 }));
 vi.mock("@/features/sync/store", () => ({
-  useSyncStore: { getState: () => ({ authStatus: "logged-out", syncStatus: "idle" }) },
+  useSyncStore: Object.assign(() => ({}), {
+    getState: () => ({ authStatus: "logged-out", syncStatus: "idle" }),
+  }),
 }));
 vi.mock("@/features/notes", () => ({
   useNoteStore: { getState: () => ({ currentNote: null }) },

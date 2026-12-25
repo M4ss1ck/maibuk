@@ -150,7 +150,7 @@ vi.mock("../../../features/theme", () => ({
 }));
 
 vi.mock("../../../features/sync/store", () => ({
-  useSyncStore: {
+  useSyncStore: Object.assign(() => ({}), {
     getState: () => ({
       authStatus: "logged-in",
       syncStatus: "idle",
@@ -158,7 +158,7 @@ vi.mock("../../../features/sync/store", () => ({
       syncSingleNote: vi.fn(),
       syncAll: vi.fn(),
     }),
-  },
+  }),
 }));
 
 vi.mock("../../../features/sync/crypto", () => ({ getPassphrase: () => "passphrase" }));
