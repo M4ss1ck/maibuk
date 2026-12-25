@@ -1,4 +1,3 @@
-import { COMPACT_SCREEN } from "@/features/design/units";
 import {
   type ReactNode,
   useCallback,
@@ -36,6 +35,7 @@ import { DesignChrome } from "@/components/design/DesignChrome";
 import { DesignStage } from "@/components/design/DesignStage";
 import { LayersCard } from "@/components/design/LayersCard";
 import { PropertiesCard, type DesignToolDefaults } from "@/components/design/PropertiesCard";
+import { StageMenu, type StageMenuOptions } from "@/components/design/StageMenu";
 import { BackIcon } from "@/components/icons";
 import { Button } from "@/components/ui";
 import { Tooltip } from "@/components/ui/Tooltip";
@@ -102,6 +102,9 @@ export interface DesignWorkspaceProps {
   layersTutorial?: string;
   subject?: DesignSubject;
   newLayerStyle?: { bodyFont: string; textColor: string; accent: string };
+  propertiesOpen?: boolean;
+  onPropertiesOpenChange?: (open: boolean) => void;
+  stageMenu?: StageMenuOptions;
 }
 
 export function DesignWorkspace({
@@ -114,6 +117,9 @@ export function DesignWorkspace({
   layersTutorial,
   subject,
   newLayerStyle,
+  propertiesOpen: controlledPropertiesOpen,
+  onPropertiesOpenChange,
+  stageMenu,
 }: DesignWorkspaceProps) {
   const { t } = useTranslation();
   const [tool, setTool] = useState<DesignTool>("select");
@@ -136,9 +142,9 @@ export function DesignWorkspace({
   newLayerStyleRef.current = newLayerStyle;
   const [layersOpen, setLayersOpen] = useState(false);
   const [layersFullHeight, setLayersFullHeight] = useState(false);
-  const [propertiesMinimised, setPropertiesMinimised] = useState(
-    () => subject === "slide" && window.matchMedia?.(COMPACT_SCREEN).matches === true
-  );
+  const [ownPropertiesOpen, setOwnPropertiesOpen] = useState(true);
+  const propertiesOpen = controlledPropertiesOpen ?? ownPropertiesOpen;
+  const setPropertiesOpen = onPropertiesOpenChange ?? setOwnPropertiesOpen;
   const [propertiesFullHeight, setPropertiesFullHeight] = useState(false);
   const [insertError, setInsertError] = useState<string | null>(null);
   const insertInputRef = useRef<HTMLInputElement>(null);
@@ -510,7 +516,7 @@ export function DesignWorkspace({
                 editor={editor}
                 snapshot={snapshot}
                 readOnly={readOnly}
-                onOpenProperties={() => setPropertiesMinimised(false)}
+                onOpenProperties={() => setPropertiesOpen(true)}
                 onClose={() => setLayersOpen(false)}
                 fullHeight={layersFullHeight}
                 onToggleFullHeight={() => setLayersFullHeight((full) => !full)}
@@ -518,21 +524,23 @@ export function DesignWorkspace({
             ) : null,
           stage:
             editor !== null && controller !== null ? (
-              <DesignStage
-                subject={subject}
-                editor={editor}
-                controller={controller}
-                readOnly={readOnly}
-              />
+              <StageMenu editor={editor} tool={tool} menu={readOnly ? undefined : stageMenu}>
+                <DesignStage
+                  subject={subject}
+                  editor={editor}
+                  controller={controller}
+                  readOnly={readOnly}
+                />
+              </StageMenu>
             ) : null,
           properties:
-            editor === null ? null : propertiesMinimised ? (
+            editor === null ? null : !propertiesOpen ? (
               <Tooltip content={t("cover.svg.restoreProperties")}>
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-label={t("cover.svg.restoreProperties")}
-                  onClick={() => setPropertiesMinimised(false)}
+                  onClick={() => setPropertiesOpen(true)}
                 >
                   <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
                 </Button>
@@ -548,7 +556,7 @@ export function DesignWorkspace({
                 onDefaultsChange={(patch) => setDefaults((current) => ({ ...current, ...patch }))}
                 fullHeight={propertiesFullHeight}
                 onToggleFullHeight={() => setPropertiesFullHeight((full) => !full)}
-                onMinimise={() => setPropertiesMinimised(true)}
+                onMinimise={() => setPropertiesOpen(false)}
               />
             ),
           topRight: (

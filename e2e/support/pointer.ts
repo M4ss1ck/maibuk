@@ -182,3 +182,22 @@ export async function dragColumnResizeHandle(
 export async function columnHeaderWidth(header: Locator): Promise<number> {
   return (await boxOf(header)).width;
 }
+
+export async function rightClick(
+  page: Page,
+  target: Locator,
+  at: { x: number; y: number } = { x: 0.5, y: 0.5 }
+): Promise<void> {
+  const box = await boxOf(target);
+  await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y, { button: "right" });
+}
+
+export async function dragOnto(page: Page, source: Locator, target: Locator): Promise<void> {
+  const from = await boxOf(source);
+  const to = await boxOf(target);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 4 });
+  await page.mouse.up();
+}

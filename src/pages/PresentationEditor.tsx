@@ -4,6 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Download, Play } from "lucide-react";
 import { DesignWorkspace } from "@/components/design/DesignWorkspace";
 import { ExportSlidesDialog } from "@/components/presentations/ExportSlidesDialog";
+import {
+  layerActions,
+  slideActions,
+  type SlideEditMenuContext,
+} from "@/components/presentations/slide-menu";
 import { SlidePanel } from "@/components/presentations/SlidePanel";
 import { SlideSorter } from "@/components/presentations/SlideSorter";
 import { useSlideNames } from "@/components/presentations/useSlideNames";
@@ -12,6 +17,7 @@ import { Select } from "@/components/ui/Select";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useEditSession } from "@/features/edit-session";
 import { createDeckEditor, type DeckEditor } from "@/features/presentations/deck-editor";
+import { COMPACT_SCREEN } from "@/features/design/units";
 import { createSlide } from "@/features/presentations/slides";
 import { getTheme, PRESENTATION_THEMES } from "@/features/presentations/themes";
 import type { PresentationDoc, SlideLayout } from "@/features/presentations/types";
@@ -23,6 +29,7 @@ import {
   savePresentationDoc,
   type PresentationRecord,
 } from "@/features/presentations/write";
+import { useSettingsStore } from "@/features/settings/store";
 import { useShortcuts } from "@/lib/shortcuts";
 
 type Loaded =
@@ -83,7 +90,7 @@ export function PresentationEditor() {
 }
 
 function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { returnTo, slide: startSlide } =
     (useLocation().state as { returnTo?: string; slide?: number } | null) ?? {};
@@ -135,6 +142,17 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     navigate(`/presentations/${record.id}/present?slide=${index}`, { state: { returnTo } });
 
   const [exporting, setExporting] = useState(false);
+  const [compact] = useState(() => window.matchMedia?.(COMPACT_SCREEN).matches === true);
+  const propertiesOpen = useSettingsStore((state) => state.slidePropertiesOpen) ?? !compact;
+  const setPropertiesOpen = useSettingsStore((state) => state.setSlidePropertiesOpen);
+  const menu: SlideEditMenuContext = {
+    t,
+    locale: i18n.language,
+    deck,
+    slide,
+    addSlide,
+    openProperties: () => setPropertiesOpen(true),
+  };
 
   useShortcuts([
     { id: "presentationEditor.addSlide", onTrigger: () => addSlide("titleBody") },
@@ -165,6 +183,8 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
         onDuplicate={() => deck.duplicateSlide(slideId)}
         onDelete={() => deck.removeSlide(slideId)}
         onMove={moveSlide}
+        onReorder={(id, toIndex) => deck.moveSlide(id, toIndex)}
+        menuActions={slideActions(menu)}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="min-h-0 flex-1">
@@ -176,6 +196,15 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
             testIdPrefix="slide"
             subject="slide"
             newLayerStyle={getTheme(doc.themeId)}
+            propertiesOpen={propertiesOpen}
+            onPropertiesOpenChange={setPropertiesOpen}
+            stageMenu={{
+              label: (layer) =>
+                layer
+                  ? t("cover.svg.layers.menu", { name: layer.name })
+                  : t("presentations.editor.stageMenu"),
+              actions: (layer) => (layer ? layerActions(menu, layer) : slideActions(menu)),
+            }}
             controls={
               <>
                 <Select

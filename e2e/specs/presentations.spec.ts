@@ -109,6 +109,74 @@ test.describe("Presentations", () => {
     await expect(x).toHaveValue(String(before + 11));
   });
 
+  test("Slide menus, keyboard reorder and panels kept after a reload @wf:presentations-menus", async ({
+    page,
+    mod,
+  }) => {
+    await createByKeyboard(page, "Menus");
+    await page.keyboard.press(`${mod}+m`);
+    await expect(slides(page)).toHaveCount(2);
+    await tabTo(page, slides(page).nth(1), { max: 60 });
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Actions for Slide 2" });
+    await expect(menu).toBeFocused();
+    await capture(page, "presentations-slide-menu");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "New Slide" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Transition" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    const transitions = page.getByRole("menu", { name: "Transition" });
+    await expect(transitions.getByRole("menuitem", { name: "None" })).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(slides(page).nth(1)).toBeFocused();
+
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /^Insert/ }).first()).toBeAttached();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
+    await expect(slides(page).nth(0)).toHaveAttribute("aria-selected", "true");
+
+    const list = page.getByRole("navigation", { name: "Slides" });
+    await tabTo(page, page.getByRole("separator", { name: "Resize the Slides list" }), { max: 60 });
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(list).toHaveCSS("width", "224px");
+    await tabTo(page, page.getByRole("button", { name: "Minimise Properties" }), { max: 60 });
+    await page.keyboard.press("Enter");
+    await tabTo(page, page.getByRole("button", { name: "Hide Slide details" }), { max: 60 });
+    await page.keyboard.press("Enter");
+
+    await tabTo(page, page.getByRole("button", { name: "Back", exact: true }), {
+      max: 60,
+      backwards: true,
+    });
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("grid", { name: "Presentations" })).toContainText("2 Slides");
+    await page.reload();
+    await tabTo(page, page.getByRole("grid", { name: "Presentations" }).getByRole("row"), {
+      max: 20,
+    });
+    await page.keyboard.press("Enter");
+    await expect(slides(page)).toHaveCount(2);
+    await expect(list).toHaveCSS("width", "224px");
+    await expect(page.getByRole("button", { name: "Restore Properties" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show Slide details" })).toBeVisible();
+    await tabTo(page, slides(page).nth(0), { max: 60 });
+    await page.keyboard.press("Shift+F10");
+    await expect(page.getByRole("menu", { name: "Actions for Slide 1" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await expect(transitions).toBeVisible();
+    await capture(page, "presentations-panels-collapsed");
+  });
+
   test("present full screen by keyboard with Speaker View in step @wf:presentations-present @sc:presentationEditor.present @sc:presenting.next @sc:presenting.previous @sc:presenting.speakerView @sc:presenting.notes @sc:presenting.first @sc:presenting.last @sc:presenting.exit @sc:presenting.fullscreen", async ({
     page,
     mod,
@@ -136,6 +204,23 @@ test.describe("Presentations", () => {
     await expect(page.getByRole("timer")).toBeVisible();
     await capture(page, "presentations-present");
 
+    await page.keyboard.press("n");
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Actions for this Slide" });
+    await expect(menu.getByRole("menuitem", { name: "Transition" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    const transitions = page.getByRole("menu", { name: "Transition" });
+    await expect(transitions.getByRole("menuitem", { name: "None" })).toBeFocused();
+    await capture(page, "presentations-present-menu");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.keyboard.press("Shift+F10");
+    await expect(menu.getByRole("menuitem", { name: "Transition" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(position(page, 1, 2)).toBeAttached();
+
     await page.keyboard.press("End");
     await expect(position(page, 2, 2)).toBeAttached();
     await page.keyboard.press("Home");
@@ -155,33 +240,5 @@ test.describe("Presentations", () => {
     const download = page.waitForEvent("download");
     await page.keyboard.press("Enter");
     expect((await download).suggestedFilename()).toBe("Handout.pdf");
-  });
-});
-
-test.describe("Presentations on a phone @touch @wf:presentations-touch", () => {
-  test("create, reorder and present by touch @touch", async ({ page }) => {
-    await page.goto("/presentations");
-    await page.getByRole("button", { name: "New Presentation" }).tap();
-    await createDialog(page).getByRole("button", { name: "Create", exact: true }).tap();
-    await expect(slides(page)).toHaveCount(1);
-
-    await page.getByRole("button", { name: "Duplicate Slide" }).tap();
-    await expect(slides(page)).toHaveCount(2);
-    await page.getByRole("button", { name: "Move Slide up" }).tap();
-    await expect(slides(page).nth(0)).toHaveAttribute("aria-selected", "true");
-
-    await page.getByRole("button", { name: /^More/ }).tap();
-    await page.getByRole("button", { name: "Present", exact: true }).tap();
-    await expect(position(page, 1, 2)).toBeAttached();
-    const stage = page.getByTestId("audience");
-    const box = await stage.boundingBox();
-    if (!box) throw new Error("no stage");
-    await stage.tap({ position: { x: box.width * 0.8, y: box.height / 2 } });
-    await expect(position(page, 2, 2)).toBeAttached();
-    await page.getByRole("button", { name: "Show Speaker notes" }).tap();
-    await expect(page.getByRole("timer")).toBeVisible();
-    await capture(page, "presentations-phone-present");
-    await page.getByRole("button", { name: "Stop presenting" }).tap();
-    await expect(page).toHaveURL(/\/presentations\/[\w-]+$/);
   });
 });

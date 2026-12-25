@@ -14,6 +14,7 @@ import {
   type Slide,
   type Transition,
 } from "@/features/presentations/types";
+import { useSettingsStore } from "@/features/settings/store";
 
 export interface SlidePanelProps {
   slide: Slide;
@@ -27,7 +28,9 @@ const TAB_CLASS =
 
 export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePanelProps) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(() => !window.matchMedia?.(COMPACT_SCREEN).matches);
+  const [compact] = useState(() => window.matchMedia?.(COMPACT_SCREEN).matches === true);
+  const open = useSettingsStore((state) => state.slideDetailsOpen) ?? !compact;
+  const setOpen = useSettingsStore((state) => state.setSlideDetailsOpen);
   const builds = liveBuilds(slide);
   const layerOf = (id: string) => slide.scene.layers.find((layer) => layer.id === id);
   const layerName = (id: string) => {

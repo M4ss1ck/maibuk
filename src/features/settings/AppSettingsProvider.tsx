@@ -4,7 +4,8 @@ import i18n from "@/i18n";
 import type { FontFamily } from "@/features/settings/types";
 import { applyAccentColor, accentColorVars } from "@/features/settings/accent-color";
 import { writeBootTheme } from "@/features/theme";
-import { setWindowAlwaysOnTop, isLaunchOnStartupEnabled, IS_DESKTOP } from "@/lib/platform";
+import { isLaunchOnStartupEnabled, IS_DESKTOP } from "@/lib/platform";
+import { applyAlwaysOnTop } from "@/lib/window/alwaysOnTop";
 
 const FONT_FAMILY_MAP: Record<FontFamily, string> = {
   serif: "var(--font-serif)",
@@ -64,7 +65,7 @@ export function AppSettingsProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     if (!IS_DESKTOP) return;
-    void setWindowAlwaysOnTop(alwaysOnTop).catch((error) => {
+    void applyAlwaysOnTop(alwaysOnTop).catch((error) => {
       console.error("Failed to set always-on-top:", error);
     });
   }, [alwaysOnTop]);

@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import "@/i18n";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
+import { useSettingsStore } from "@/features/settings/store";
 import { slideNames } from "@/test/unit/features/presentations/support";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
@@ -13,6 +14,8 @@ const platform = vi.hoisted(() => ({
   openSpeakerWindow: vi.fn(async () => undefined),
   closeSpeakerWindow: vi.fn(async () => undefined),
   setWindowFullscreen: vi.fn(async () => undefined),
+  setWindowAlwaysOnTop: vi.fn(async (_enabled: boolean) => undefined),
+  isDesktop: false,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -25,6 +28,10 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
   openSpeakerWindow: platform.openSpeakerWindow,
   closeSpeakerWindow: platform.closeSpeakerWindow,
   setWindowFullscreen: platform.setWindowFullscreen,
+  setWindowAlwaysOnTop: platform.setWindowAlwaysOnTop,
+  get IS_DESKTOP() {
+    return platform.isDesktop;
+  },
   openSpeakerChannel: async (listener: (message: unknown) => void) => {
     const own = { listener };
     platform.peers.add(own);
@@ -39,7 +46,7 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 
 const { PresentationPresent } = await import("@/pages/PresentationPresent");
 const { SpeakerView } = await import("@/pages/SpeakerView");
-const { insertPresentation } = await import("@/features/presentations/write");
+const { insertPresentation, readPresentation } = await import("@/features/presentations/write");
 const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
 
 describe("Presenting", () => {
@@ -49,6 +56,8 @@ describe("Presenting", () => {
 
   beforeEach(async () => {
     platform.peers.clear();
+    platform.isDesktop = false;
+    useSettingsStore.setState({ alwaysOnTop: false });
     vi.clearAllMocks();
     db = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(db);
@@ -126,6 +135,98 @@ describe("Presenting", () => {
     act(() => gesture(200, 500));
     act(() => gesture(500, 200));
     await waitFor(() => expect(drawn()).toContain("• beta"));
+  });
+
+  const choose = async (...path: string[]) => {
+    for (const [depth, name] of path.entries()) {
+      const item = await screen.findByRole("menuitem", { name });
+      act(() => item.focus());
+      await user.keyboard(depth === path.length - 1 ? "{Enter}" : "{ArrowRight}");
+    }
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  };
+  const saved = async () => {
+    const record = await readPresentation(id);
+    if (!record) throw new Error("missing");
+    return record.doc.slides[0];
+  };
+
+  it("recolors a layer and changes the transition from the presented Slide, and saves them", async () => {
+    await present();
+    const [title] = (await saved()).scene.layers;
+    const node = screen
+      .getByTestId("audience")
+      .querySelector(`[data-layer-id="${title.id}"]`) as Element;
+    await user.pointer({ keys: "[MouseRight]", target: node });
+    await screen.findByRole("menu", { name: `More actions for ${title.name}` });
+    await choose("Color", "vibrant red");
+    expect(drawn()).toContain("#ef4444");
+    await position(1);
+
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByTestId("audience") });
+    await screen.findByRole("menu", { name: "Actions for this Slide" });
+    expect(screen.queryByRole("menuitem", { name: "Delete Slide" })).toBeNull();
+    await choose("Transition", "Fade");
+    await waitFor(async () => expect((await saved()).transition).toBe("fade"));
+    expect((await saved()).scene.layers[0]).toMatchObject({
+      fill: { type: "solid", color: "#ef4444" },
+    });
+  });
+
+  it("opens the Slide's menu with Shift+F10, and Escape closes only the menu", async () => {
+    await present();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    const menu = await screen.findByRole("menu", { name: "Actions for this Slide" });
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+    await user.keyboard("{ArrowDown}{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(screen.queryByText("Editor")).toBeNull();
+    expect(drawn()).not.toContain("alpha");
+    await user.keyboard("{ArrowRight}");
+    expect(drawn()).toContain("alpha");
+  });
+
+  it("fills the screen with the window alone on desktop, so Escape reaches the page", async () => {
+    const requestFullscreen = vi.fn(async () => undefined);
+    document.documentElement.requestFullscreen = requestFullscreen;
+    try {
+      const web = await present();
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+      web.unmount();
+      platform.isDesktop = true;
+      await present();
+      expect(requestFullscreen).toHaveBeenCalledTimes(1);
+      expect(platform.setWindowFullscreen).toHaveBeenLastCalledWith(true);
+    } finally {
+      Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+    }
+  });
+
+  it("does not advance on a right click", async () => {
+    await present();
+    const audience = screen.getByTestId("audience");
+    const right = { button: 2, pointerType: "mouse", clientX: 800, clientY: 100 };
+    fireEvent.pointerDown(audience, right);
+    fireEvent.pointerUp(audience, right);
+    expect(drawn()).not.toContain("alpha");
+  });
+
+  it("takes the presentation off the top before Speaker View opens, and puts it back after", async () => {
+    platform.isDesktop = true;
+    useSettingsStore.setState({ alwaysOnTop: true });
+    await present();
+    expect(platform.setWindowAlwaysOnTop).not.toHaveBeenCalled();
+
+    await user.keyboard("s");
+    await waitFor(() => expect(platform.openSpeakerWindow).toHaveBeenCalledTimes(1));
+    expect(platform.setWindowAlwaysOnTop.mock.calls).toEqual([[false]]);
+    expect(platform.setWindowAlwaysOnTop.mock.invocationCallOrder[0]).toBeLessThan(
+      platform.openSpeakerWindow.mock.invocationCallOrder[0]
+    );
+
+    await user.keyboard("{Escape}");
+    await screen.findByText("Editor");
+    await waitFor(() => expect(platform.setWindowAlwaysOnTop).toHaveBeenLastCalledWith(true));
   });
 
   it("animates the Slide's transition and shows Speaker notes with a timer on request", async () => {

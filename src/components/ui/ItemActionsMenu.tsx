@@ -29,6 +29,7 @@ export interface ItemAction {
   isDestructive?: boolean;
   isDisabled?: boolean;
   isCurrent?: boolean;
+  swatch?: string;
   onAction?: () => void;
   children?: ItemAction[];
   commandId?: CommandId;
@@ -41,6 +42,7 @@ interface ItemActionsMenuProps {
   onOpenChange: (isOpen: boolean) => void;
   className?: string;
   anchorRef?: RefObject<Element | null>;
+  placement?: "bottom end" | "right top";
 }
 
 const POPOVER_CLASS =
@@ -118,12 +120,14 @@ function ActionItems({
   label,
   autoFocus,
   onClose,
+  onChosen,
   ownerId,
 }: {
   actions: ItemAction[];
   label: string;
   autoFocus?: boolean;
   onClose?: () => void;
+  onChosen?: () => void;
   ownerId: string;
 }) {
   return (
@@ -133,7 +137,10 @@ function ActionItems({
       onClose={onClose}
       className="outline-none"
       disabledKeys={actions.filter((action) => action.isDisabled).map((action) => action.id)}
-      onAction={(key) => actions.find((action) => action.id === key)?.onAction?.()}
+      onAction={(key) => {
+        actions.find((action) => action.id === key)?.onAction?.();
+        onChosen?.();
+      }}
     >
       {actions.map((action) => {
         const Icon = action.icon;
@@ -147,6 +154,13 @@ function ActionItems({
                 aria-hidden="true"
               />
             ) : null}
+            {action.swatch && (
+              <span
+                className="size-4 shrink-0 rounded border border-border"
+                style={{ backgroundColor: action.swatch }}
+                aria-hidden="true"
+              />
+            )}
             <span className="min-w-0 flex-1 truncate">{action.label}</span>
             {action.children && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />}
           </>
@@ -163,7 +177,12 @@ function ActionItems({
                 data-item-menu-owner={ownerId}
                 className={`${POPOVER_CLASS} max-h-72`}
               >
-                <ActionItems actions={action.children} label={action.label} ownerId={ownerId} />
+                <ActionItems
+                  actions={action.children}
+                  label={action.label}
+                  ownerId={ownerId}
+                  onChosen={onChosen}
+                />
               </Popover>
             </SubmenuTrigger>
           );
@@ -190,7 +209,7 @@ export function ItemActionsPopover({
   actions,
   isOpen,
   onOpenChange,
-}: Omit<ItemActionsMenuProps, "className" | "anchorRef"> & {
+}: Omit<ItemActionsMenuProps, "className" | "anchorRef" | "placement"> & {
   triggerRef: RefObject<Element | null>;
 }) {
   const { menuRef, ownerId } = useItemMenuDismissal(isOpen, onOpenChange);
@@ -211,6 +230,7 @@ export function ItemActionsPopover({
         ownerId={ownerId}
         autoFocus
         onClose={() => onOpenChange(false)}
+        onChosen={() => onOpenChange(false)}
       />
     </Popover>
   );
@@ -223,6 +243,7 @@ export function ItemActionsMenu({
   onOpenChange,
   className = "",
   anchorRef,
+  placement = "bottom end",
 }: ItemActionsMenuProps) {
   const { menuRef, ownerId } = useItemMenuDismissal(isOpen, onOpenChange);
   return (
@@ -243,7 +264,7 @@ export function ItemActionsMenu({
         isNonModal
         triggerRef={anchorRef}
         shouldCloseOnInteractOutside={(element) => !belongsToItemMenu(element, ownerId)}
-        placement="bottom end"
+        placement={placement}
         className={POPOVER_CLASS}
       >
         <ActionItems actions={actions} label={label} ownerId={ownerId} />

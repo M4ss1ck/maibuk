@@ -74,6 +74,33 @@ describe("installAlwaysOnTopReapply", () => {
     expect(mockSetAlwaysOnTop).toHaveBeenCalledTimes(1);
   });
 
+  it("stays off while suspended, whatever regains focus or changes, and comes back after", async () => {
+    alwaysOnTopRef.value = true;
+    await installFresh();
+    const { applyAlwaysOnTop, resumeAlwaysOnTop, suspendAlwaysOnTop } = await import(
+      "@/lib/window/alwaysOnTop"
+    );
+
+    await suspendAlwaysOnTop();
+    captured!({ payload: true });
+    await applyAlwaysOnTop(true);
+    expect(mockSetAlwaysOnTop.mock.calls).toEqual([[false], [false]]);
+
+    await resumeAlwaysOnTop();
+    expect(mockSetAlwaysOnTop).toHaveBeenLastCalledWith(true);
+    captured!({ payload: true });
+    expect(mockSetAlwaysOnTop).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not touch the window when the setting is off", async () => {
+    alwaysOnTopRef.value = false;
+    await installFresh();
+    const { resumeAlwaysOnTop, suspendAlwaysOnTop } = await import("@/lib/window/alwaysOnTop");
+    await suspendAlwaysOnTop();
+    await resumeAlwaysOnTop();
+    expect(mockSetAlwaysOnTop).not.toHaveBeenCalled();
+  });
+
   it("does not install on Android", async () => {
     platformState.isDesktop = false;
     await installFresh();
