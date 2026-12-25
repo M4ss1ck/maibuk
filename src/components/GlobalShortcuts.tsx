@@ -6,6 +6,7 @@ import { useFocusCommands } from "@/lib/focus-commands";
 import { cyclePanes, installArrowNavigation } from "@/lib/arrow-navigation";
 import { ShortcutsHelpDialog } from "@/components/ShortcutsHelpDialog";
 import { ShortcutEditorDialog } from "@/components/shortcuts/ShortcutEditorDialog";
+import { PassphraseDialog } from "@/components/sync/PassphraseDialog";
 import { ReleaseNotesDialog } from "@/components/releases/ReleaseNotesDialog";
 import { noticeMessage } from "@/components/dictation/dictation-messages";
 import { toast } from "@/components/ui/Toast";
@@ -19,7 +20,8 @@ import { useThemeStore, getCycledTheme } from "@/features/theme";
 import { useSettingsStore } from "@/features/settings/store";
 import { useSyncStore } from "@/features/sync/store";
 import { useNoteStore } from "@/features/notes";
-import { getPassphrase } from "@/features/sync/crypto";
+import { useSyncFlow } from "@/features/sync/useSyncFlow";
+import { isTutorialLibraryActive } from "@/features/tutorial/library-switch";
 import { IS_DESKTOP } from "@/lib/platform";
 import { requestTutorial } from "@/features/tutorial/controller";
 import { sectionForPath } from "@/features/tutorial/sections";
@@ -41,6 +43,15 @@ export function GlobalShortcuts() {
   const setAlwaysOnTop = useSettingsStore((state) => state.setAlwaysOnTop);
   const dictationSupported = useDictationStore((state) => state.support?.supported === true);
   const dictationEnabled = useDictationStore((state) => state.enabled);
+
+  const {
+    showPassphraseDialog,
+    closePassphraseDialog,
+    completePassphraseFlow,
+    syncAllWithSessionPassphrase,
+    syncBookWithSessionPassphrase,
+    syncNoteWithSessionPassphrase,
+  } = useSyncFlow();
 
   useFocusCommands();
 
@@ -174,27 +185,20 @@ export function GlobalShortcuts() {
       id: "global.syncNow",
       allowInInput: true,
       onTrigger: () => {
-        const store = useSyncStore.getState();
-        if (store.authStatus !== "logged-in" || store.syncStatus === "syncing") return;
-        const passphrase = getPassphrase();
-        if (!passphrase) return;
-        const skipConflicts = async () => "cancel" as const;
+        const { authStatus, syncStatus } = useSyncStore.getState();
+        if (authStatus !== "logged-in" || isTutorialLibraryActive()) return;
+        if (syncStatus === "syncing" || syncStatus === "awaiting-confirmation") return;
 
         const bookMatch = location.pathname.match(/^\/book\/([^/]+)$/);
-        if (bookMatch) {
-          store.syncSingleBook(bookMatch[1], passphrase, skipConflicts).catch(() => {});
-          return;
-        }
-
-        if (location.pathname.startsWith("/notes/")) {
-          const { currentNote } = useNoteStore.getState();
-          if (currentNote) {
-            store.syncSingleNote(currentNote.id, passphrase, skipConflicts).catch(() => {});
-            return;
-          }
-        }
-
-        store.syncAll(passphrase, skipConflicts).catch(() => {});
+        const currentNote = location.pathname.startsWith("/notes/")
+          ? useNoteStore.getState().currentNote
+          : null;
+        const run = bookMatch
+          ? syncBookWithSessionPassphrase(bookMatch[1])
+          : currentNote
+            ? syncNoteWithSessionPassphrase(currentNote.id)
+            : syncAllWithSessionPassphrase();
+        run.catch(() => {});
       },
     },
     {
@@ -294,6 +298,13 @@ export function GlobalShortcuts() {
         }}
       />
       <ReleaseNotesDialog />
+      <PassphraseDialog
+        isOpen={showPassphraseDialog}
+        onClose={closePassphraseDialog}
+        onSuccess={async () => {
+          await completePassphraseFlow();
+        }}
+      />
     </>
   );
 }

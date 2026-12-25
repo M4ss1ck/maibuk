@@ -2,6 +2,7 @@ import {
   deleteRemoteBook,
   deleteRemoteCanvas,
   deleteRemoteNote,
+  listObjectsByKey,
   listRemoteBooks,
   listRemoteCanvases,
   listRemoteDeletedBooks,
@@ -31,7 +32,13 @@ export interface RemoteBlob {
   checksum: string;
 }
 
+export interface RemoteItemState {
+  remotes: RemoteItemMeta[];
+  deletions: RemoteDeletionMeta[];
+}
+
 export interface EntityRemote {
+  find(kind: EntityRemoteKind, entityId: string): Promise<RemoteItemState>;
   list(kind: EntityRemoteKind): Promise<RemoteItemMeta[]>;
   listDeleted(kind: EntityRemoteKind): Promise<RemoteDeletionMeta[]>;
   pullBlob(kind: EntityRemoteKind, entityId: string, remoteId?: string): Promise<RemoteBlob | null>;
@@ -58,6 +65,16 @@ function toItemMeta(
 }
 
 export const pocketBaseRemote: EntityRemote = {
+  async find(kind, entityId) {
+    const rows = await listObjectsByKey(kind, entityId);
+    return {
+      remotes: rows.filter((row) => !row.deleted).map((row) => toItemMeta(row, entityId)),
+      deletions: rows
+        .filter((row) => row.deleted)
+        .map((row) => ({ remoteId: row.remoteId, entityId, updatedAt: row.updatedAt })),
+    };
+  },
+
   async list(kind) {
     if (kind === "book") {
       return (await listRemoteBooks()).map((row) => toItemMeta(row, row.bookId));

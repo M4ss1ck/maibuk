@@ -4,67 +4,79 @@ import { useSyncStore } from "@/features/sync/store";
 import { useConflictStore } from "@/features/sync/conflict-store";
 import type { ConflictResolver, SyncOptions } from "@/features/sync/types";
 
+type SyncRun = (passphrase: string, onConflict: ConflictResolver) => Promise<void>;
+
 export function useSyncFlow() {
-  const { syncAll } = useSyncStore();
   const [showPassphraseDialog, setShowPassphraseDialog] = useState(false);
-  const [pendingSyncAfterPassphrase, setPendingSyncAfterPassphrase] = useState(false);
-  const [pendingSyncOptions, setPendingSyncOptions] = useState<Partial<SyncOptions> | undefined>();
+  const [pendingRun, setPendingRun] = useState<SyncRun | null>(null);
 
   const onConflict: ConflictResolver = useConflictStore((state) => state.requestConflict);
 
   const closePassphraseDialog = useCallback(() => {
     setShowPassphraseDialog(false);
-    setPendingSyncAfterPassphrase(false);
-    setPendingSyncOptions(undefined);
+    setPendingRun(null);
   }, []);
 
-  const requestPassphraseForSync = useCallback((options?: Partial<SyncOptions>) => {
-    setPendingSyncAfterPassphrase(true);
-    setPendingSyncOptions(options);
-    setShowPassphraseDialog(true);
-  }, []);
-
-  const syncAllWithSessionPassphrase = useCallback(
-    async (options?: Partial<SyncOptions>) => {
+  const runWithPassphrase = useCallback(
+    async (run: SyncRun) => {
       const passphrase = getPassphrase();
       if (!passphrase) {
-        requestPassphraseForSync(options);
+        setPendingRun(() => run);
+        setShowPassphraseDialog(true);
         return false;
       }
 
-      await syncAll(passphrase, onConflict, options);
+      await run(passphrase, onConflict);
       return true;
     },
-    [requestPassphraseForSync, syncAll, onConflict]
+    [onConflict]
+  );
+
+  const syncAllWithSessionPassphrase = useCallback(
+    (options?: Partial<SyncOptions>) =>
+      runWithPassphrase((passphrase, resolve) =>
+        useSyncStore.getState().syncAll(passphrase, resolve, options)
+      ),
+    [runWithPassphrase]
+  );
+
+  const syncBookWithSessionPassphrase = useCallback(
+    (bookId: string) =>
+      runWithPassphrase((passphrase, resolve) =>
+        useSyncStore.getState().syncSingleBook(bookId, passphrase, resolve)
+      ),
+    [runWithPassphrase]
+  );
+
+  const syncNoteWithSessionPassphrase = useCallback(
+    (noteId: string) =>
+      runWithPassphrase((passphrase, resolve) =>
+        useSyncStore.getState().syncSingleNote(noteId, passphrase, resolve)
+      ),
+    [runWithPassphrase]
   );
 
   const completePassphraseFlow = useCallback(async () => {
     setShowPassphraseDialog(false);
-
-    if (!pendingSyncAfterPassphrase) return false;
+    setPendingRun(null);
 
     const passphrase = getPassphrase();
-    if (!passphrase) {
-      setPendingSyncAfterPassphrase(false);
-      return false;
-    }
+    if (!pendingRun || !passphrase) return false;
 
     try {
-      await syncAll(passphrase, onConflict, pendingSyncOptions);
+      await pendingRun(passphrase, onConflict);
       return true;
     } catch {
       return false;
-    } finally {
-      setPendingSyncAfterPassphrase(false);
-      setPendingSyncOptions(undefined);
     }
-  }, [pendingSyncAfterPassphrase, pendingSyncOptions, syncAll, onConflict]);
+  }, [pendingRun, onConflict]);
 
   return {
     showPassphraseDialog,
     closePassphraseDialog,
-    requestPassphraseForSync,
     syncAllWithSessionPassphrase,
+    syncBookWithSessionPassphrase,
+    syncNoteWithSessionPassphrase,
     completePassphraseFlow,
     onConflict,
   };

@@ -105,6 +105,7 @@ const {
   deleteRemoteBook,
   deleteRemoteNote,
   listRemoteNotes,
+  listObjectsByKey,
   listRemoteBooks,
   parsePocketBaseDate,
   pushMetricsEventRow,
@@ -1619,6 +1620,19 @@ describe("note wrappers over objects", () => {
     const fd = mockSyncCreate.mock.calls[0][0] as FormData;
     expect(fd.get("kind")).toBe("note");
     expect(fd.get("key")).toBe("n1");
+  });
+
+  it("listObjectsByKey asks for one item, live or deleted", async () => {
+    mockGetFullList.mockResolvedValue([
+      { id: "r1", kind: "note", key: "n1", checksum: "c", deleted: true, updated: "" },
+    ]);
+
+    const rows = await listObjectsByKey("note", "n1");
+
+    const { filter } = mockGetFullList.mock.lastCall?.[0] ?? {};
+    expect(filter).toContain('kind = "note" && key = "n1"');
+    expect(filter).not.toContain("deleted");
+    expect(rows).toEqual([expect.objectContaining({ remoteId: "r1", key: "n1", deleted: true })]);
   });
 
   it("listRemoteNotes maps key->noteId", async () => {

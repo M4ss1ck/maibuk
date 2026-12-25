@@ -656,7 +656,7 @@ export function NoteEditor({
       </span>
 
       <div className="shrink-0">
-        <SyncStatusButton defaultScope="notes" />
+        <SyncStatusButton defaultScope="notes" noteId={note.id} />
       </div>
 
       <div className="shrink-0">

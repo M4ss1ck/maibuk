@@ -271,6 +271,18 @@ export async function listDeletedObjects(
   return records.map((record) => toRemoteObject(record as Record<string, unknown>));
 }
 
+export async function listObjectsByKey(kind: ObjectKind, key: string): Promise<RemoteObject[]> {
+  const records = await getClient()
+    .collection("objects")
+    .getFullList({
+      filter: `app_name = "${APP_NAME}" && kind = "${kind}" && key = "${key}"`,
+      sort: "updated",
+      fields: OBJECT_LIST_FIELDS,
+    });
+
+  return records.map((record) => toRemoteObject(record as Record<string, unknown>));
+}
+
 function toRemoteDeletion(row: RemoteObject): RemoteDeletionMeta {
   return { remoteId: row.remoteId, entityId: row.key, updatedAt: row.updatedAt };
 }

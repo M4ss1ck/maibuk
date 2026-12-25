@@ -440,6 +440,18 @@ beginSyncRun in src/features/sync/sync-engine.ts returns before ensurePreSyncBac
 
 Governs: `src/features/sync/sync-engine.ts`
 
+### Syncing one Note asks for that Note only and backs up lazily
+
+syncSingleNoteInternal in src/features/sync/sync-engine.ts finds one Note by key, leaves metrics to wider syncs, and passes lazyBackup to beginSyncRun. An upload replaces nothing on this device, so it takes no backup; a pull, a conflict resolved to the other copy, and a confirmed remote deletion still go through ensurePreSyncBackup first. A backup at run start makes the author wait for a full dump on every quick sync.
+
+Governs: `src/features/sync/sync-engine.ts`
+
+### A Note counts as out of sync from local edits first, then from one server request
+
+useNoteOutOfSync in src/features/sync/useNoteOutOfSync.ts answers from the Sync Base at once and adds the server's row when it arrives. When the request fails, the local answer stands. fetchRemoteNoteState runs ensureAuth first, because the server answers a stale token with an empty list, which would read as a Note that was never uploaded. The Sync Now Command skips this check and always runs, so it can Pull without the panel open.
+
+Governs: `src/features/sync/useNoteOutOfSync.ts`, `src/features/sync/sync-engine.ts`
+
 ### Version sync is skipped for a Book whose remote row was deleted and not restored
 
 shouldSyncVersions in src/features/sync/sync-engine.ts gates version sync per Book after its entity sync action. A Book whose remote row is deleted has no Versions to reconcile unless the run restored it, after which it was removed here, awaits review, or was left. Syncing Versions unconditionally tries to reconcile history for a Book with no live remote row.

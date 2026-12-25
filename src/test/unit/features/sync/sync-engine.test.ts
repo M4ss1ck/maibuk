@@ -22,6 +22,7 @@ const mockNormalizeNoteSnapshotForSync = vi.hoisted(() => vi.fn((json: string) =
 const mockApplyNoteSnapshot = vi.hoisted(() => vi.fn());
 const mockPushNoteBlob = vi.hoisted(() => vi.fn());
 const mockPullNoteBlob = vi.hoisted(() => vi.fn());
+const mockListObjectsByKey = vi.hoisted(() => vi.fn());
 const mockListRemoteNotes = vi.hoisted(() => vi.fn());
 const mockSerializeCanvas = vi.hoisted(() => vi.fn());
 const mockApplyCanvasSnapshot = vi.hoisted(() => vi.fn());
@@ -101,6 +102,7 @@ vi.mock("../../../../features/sync/client", () => ({
   pushNoteBlob: mockPushNoteBlob,
   pullNoteBlob: mockPullNoteBlob,
   listRemoteNotes: mockListRemoteNotes,
+  listObjectsByKey: mockListObjectsByKey,
   pushCanvasBlob: mockPushCanvasBlob,
   pullCanvasBlob: mockPullCanvasBlob,
   listRemoteCanvases: mockListRemoteCanvases,
@@ -176,6 +178,8 @@ const {
   syncBook,
   syncAllBooks,
   syncSingleNote,
+  isNoteOutOfSync,
+  fetchRemoteNoteState,
   resetSyncEngineForTests,
   runBetweenSyncRuns,
   TutorialSyncBlockedError,
@@ -183,6 +187,16 @@ const {
 const librarySwitch = await import("@/features/tutorial/library-switch");
 
 mockListRemoteNotes.mockResolvedValue([]);
+
+async function rowsByKey(_kind: string, key: string) {
+  const live = (await mockListRemoteNotes()) as { noteId: string }[];
+  const deleted = (await mockListRemoteDeletedNotes()) as { entityId: string }[];
+  return [
+    ...live.filter((row) => row.noteId === key).map((row) => ({ ...row, deleted: false })),
+    ...deleted.filter((row) => row.entityId === key).map((row) => ({ ...row, deleted: true })),
+  ];
+}
+mockListObjectsByKey.mockImplementation(rowsByKey);
 mockSerializeNote.mockResolvedValue('{"note":{}}');
 mockPushNoteBlob.mockResolvedValue(undefined);
 mockPullNoteBlob.mockResolvedValue(null);
@@ -1341,7 +1355,7 @@ describe("syncMetrics — engine integration", () => {
     expect(mockEnsureGenericCollectionMigration).toHaveBeenCalled();
   });
 
-  it("runs cutover reset before metrics in syncSingleNote", async () => {
+  it("runs the cutover reset but leaves metrics to wider syncs in syncSingleNote", async () => {
     mockUseSettingsStoreGetState.mockReturnValue({ metrics: { syncMetrics: true } });
     mockListRemoteNotes.mockResolvedValue([]);
     mockDb.select.mockImplementation(async (sql: string) => {
@@ -1354,6 +1368,7 @@ describe("syncMetrics — engine integration", () => {
     await syncSingleNote("note-1", "pass", vi.fn());
 
     expect(mockEnsureGenericCollectionMigration).toHaveBeenCalled();
+    expect(mockSyncMetricsRows).not.toHaveBeenCalled();
   });
 });
 
@@ -1782,7 +1797,7 @@ describe("three-way sync against the last-synced base", () => {
     }
 
     expect(mockBackupServiceCreateBackup).not.toHaveBeenCalled();
-    expect(mockListRemoteNotes).not.toHaveBeenCalled();
+    expect(mockListObjectsByKey).not.toHaveBeenCalled();
     expect(mockPushNoteBlob).not.toHaveBeenCalled();
   });
 
@@ -2033,6 +2048,126 @@ describe("syncSingleNote — scoped current-note push", () => {
     await syncSingleNote("note-1", "pass", vi.fn());
 
     expect(mockListRemoteBooks).not.toHaveBeenCalled();
+  });
+
+  const newerRemote = { remoteId: "r1", noteId: "note-1", checksum: "remote-v2", updatedAt: 9000 };
+
+  function withBase(localChecksum: string, remoteChecksum = "remote-v1") {
+    mockDb.select.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM sync_state")) {
+        return [{ local_checksum: localChecksum, remote_checksum: remoteChecksum }];
+      }
+      if (sql.includes("updated_at") && sql.includes("FROM notes")) return [{ updated_at: 5000 }];
+      if (sql.includes("SELECT title FROM notes")) return [{ title: "My Note" }];
+      return [];
+    });
+  }
+
+  function pullable() {
+    mockListRemoteNotes.mockResolvedValue([newerRemote]);
+    mockPullNoteBlob.mockResolvedValue({ data: new Uint8Array([1]), checksum: "remote-v2" });
+    mockDecrypt.mockResolvedValue('{"note":{"id":"note-1","title":"My Note"}}');
+  }
+
+  it("uploads without a backup and asks the server for this Note only", async () => {
+    mockListRemoteNotes.mockResolvedValue([]);
+
+    await syncSingleNote("note-1", "pass", vi.fn());
+
+    expect(mockPushNoteBlob).toHaveBeenCalled();
+    expect(mockBackupServiceCreateBackup).not.toHaveBeenCalled();
+    expect(mockListObjectsByKey).toHaveBeenCalledExactlyOnceWith("note", "note-1");
+  });
+
+  it("backs up before a pull replaces the Note", async () => {
+    withBase("local-checksum");
+    pullable();
+
+    const result = await syncSingleNote("note-1", "pass", vi.fn());
+
+    expect(result.action).toBe("pulled");
+    expect(mockBackupServiceCreateBackup).toHaveBeenCalledTimes(1);
+    expect(mockBackupServiceCreateBackup.mock.invocationCallOrder[0]).toBeLessThan(
+      mockApplyNoteSnapshot.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("backs up before a conflict resolved to the other device's copy", async () => {
+    withBase("older-local");
+    pullable();
+
+    const result = await syncSingleNote("note-1", "pass", vi.fn().mockResolvedValue("pull"));
+
+    expect(result.action).toBe("pulled");
+    expect(mockBackupServiceCreateBackup.mock.invocationCallOrder[0]).toBeLessThan(
+      mockApplyNoteSnapshot.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("leaves the Note alone when the backup before a pull fails", async () => {
+    withBase("local-checksum");
+    pullable();
+    mockBackupServiceCreateBackup.mockRejectedValue(new Error("disk full"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(syncSingleNote("note-1", "pass", vi.fn())).rejects.toThrow(/safety backup/);
+
+    consoleError.mockRestore();
+    expect(mockApplyNoteSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("backs up before a confirmed remote deletion removes the Note", async () => {
+    withBase("local-checksum");
+    mockListRemoteNotes.mockResolvedValue([]);
+    mockListRemoteDeletedNotes.mockResolvedValue([
+      { remoteId: "r1", entityId: "note-1", updatedAt: 9000 },
+    ]);
+
+    await syncSingleNote("note-1", "pass", vi.fn(), { confirmedDeletionIds: ["note:note-1"] });
+    mockListRemoteDeletedNotes.mockResolvedValue([]);
+
+    expect(mockRemoveLocalNote).toHaveBeenCalledWith("note-1");
+    expect(mockBackupServiceCreateBackup.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRemoveLocalNote.mock.invocationCallOrder[0]
+    );
+  });
+
+  describe("isNoteOutOfSync", () => {
+    const row = (checksum: string) => ({
+      remotes: [{ remoteId: "r1", entityId: "note-1", checksum, updatedAt: 9000 }],
+      deletions: [],
+    });
+
+    it("counts local edits, and a Note never synced, without the server", async () => {
+      expect(await isNoteOutOfSync("note-1")).toBe(true);
+      withBase("older-local");
+      expect(await isNoteOutOfSync("note-1")).toBe(true);
+      withBase("local-checksum");
+      expect(await isNoteOutOfSync("note-1")).toBe(false);
+    });
+
+    it("adds changes and deletions from another device", async () => {
+      withBase("local-checksum");
+      expect(await isNoteOutOfSync("note-1", row("remote-v1"))).toBe(false);
+      expect(await isNoteOutOfSync("note-1", row("remote-v2"))).toBe(true);
+      expect(await isNoteOutOfSync("note-1", { remotes: [], deletions: [] })).toBe(true);
+    });
+
+    it("is in sync when both sides match, whatever the base says", async () => {
+      expect(await isNoteOutOfSync("note-1", row("local-checksum"))).toBe(false);
+    });
+  });
+
+  it("renews a stale session before asking the server about a Note", async () => {
+    mockSyncStoreGetState.mockReturnValue({ authVerified: false });
+    mockRefreshAuth.mockResolvedValue({ email: "a@example.com", token: "t" });
+    mockListRemoteNotes.mockResolvedValue([]);
+
+    await fetchRemoteNoteState("note-1");
+
+    expect(mockRefreshAuth.mock.invocationCallOrder[0]).toBeLessThan(
+      mockListObjectsByKey.mock.invocationCallOrder[0]
+    );
   });
 });
 
