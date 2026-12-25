@@ -55,6 +55,8 @@ export const MAIN_SIDEBAR_MAX_WIDTH = 480;
 export const MAIN_SIDEBAR_COMPACT_WIDTH = 64;
 
 export const SIDE_PANEL_MIN_WIDTH = 200;
+export const SLIDE_SORTER_MIN_WIDTH = 144;
+export const SLIDE_SORTER_MAX_WIDTH = 480;
 export const SIDE_PANEL_MAX_WIDTH = 480;
 
 export const EDITOR_CONTENT_WIDTH_MIN = 480;
@@ -184,6 +186,9 @@ export interface Settings {
   mainSidebarMode: MainSidebarMode;
   sidebarWidth: number;
   notesSidebarWidth: number;
+  slideSorterWidth: number;
+  slidePropertiesOpen: boolean | null;
+  slideDetailsOpen: boolean | null;
   toolbarExpanded: boolean;
   toolbarConfig: ToolbarConfig;
   editorContentWidth: number;

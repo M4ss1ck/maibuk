@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import "@/i18n";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
+import { useSettingsStore } from "@/features/settings/store";
 import { slideNames } from "@/test/unit/features/presentations/support";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
@@ -13,6 +14,8 @@ const platform = vi.hoisted(() => ({
   openSpeakerWindow: vi.fn(async () => undefined),
   closeSpeakerWindow: vi.fn(async () => undefined),
   setWindowFullscreen: vi.fn(async () => undefined),
+  setWindowAlwaysOnTop: vi.fn(async (_enabled: boolean) => undefined),
+  isDesktop: false,
 }));
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -25,6 +28,10 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
   openSpeakerWindow: platform.openSpeakerWindow,
   closeSpeakerWindow: platform.closeSpeakerWindow,
   setWindowFullscreen: platform.setWindowFullscreen,
+  setWindowAlwaysOnTop: platform.setWindowAlwaysOnTop,
+  get IS_DESKTOP() {
+    return platform.isDesktop;
+  },
   openSpeakerChannel: async (listener: (message: unknown) => void) => {
     const own = { listener };
     platform.peers.add(own);
@@ -49,6 +56,8 @@ describe("Presenting", () => {
 
   beforeEach(async () => {
     platform.peers.clear();
+    platform.isDesktop = false;
+    useSettingsStore.setState({ alwaysOnTop: false });
     vi.clearAllMocks();
     db = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(db);
@@ -126,6 +135,33 @@ describe("Presenting", () => {
     act(() => gesture(200, 500));
     act(() => gesture(500, 200));
     await waitFor(() => expect(drawn()).toContain("• beta"));
+  });
+
+  it("does not advance on a right click", async () => {
+    await present();
+    const audience = screen.getByTestId("audience");
+    const right = { button: 2, pointerType: "mouse", clientX: 800, clientY: 100 };
+    fireEvent.pointerDown(audience, right);
+    fireEvent.pointerUp(audience, right);
+    expect(drawn()).not.toContain("alpha");
+  });
+
+  it("takes the presentation off the top before Speaker View opens, and puts it back after", async () => {
+    platform.isDesktop = true;
+    useSettingsStore.setState({ alwaysOnTop: true });
+    await present();
+    expect(platform.setWindowAlwaysOnTop).not.toHaveBeenCalled();
+
+    await user.keyboard("s");
+    await waitFor(() => expect(platform.openSpeakerWindow).toHaveBeenCalledTimes(1));
+    expect(platform.setWindowAlwaysOnTop.mock.calls).toEqual([[false]]);
+    expect(platform.setWindowAlwaysOnTop.mock.invocationCallOrder[0]).toBeLessThan(
+      platform.openSpeakerWindow.mock.invocationCallOrder[0]
+    );
+
+    await user.keyboard("{Escape}");
+    await screen.findByText("Editor");
+    await waitFor(() => expect(platform.setWindowAlwaysOnTop).toHaveBeenLastCalledWith(true));
   });
 
   it("animates the Slide's transition and shows Speaker notes with a timer on request", async () => {

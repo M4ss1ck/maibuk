@@ -16,6 +16,7 @@ import type { PresentationDoc } from "@/features/presentations/types";
 import { useNow } from "@/hooks/useNow";
 import {
   IS_ANDROID,
+  IS_DESKTOP,
   openSpeakerChannel,
   openSpeakerWindow,
   setWindowFullscreen,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/platform";
 import { presentationWriteQueue, readPresentation } from "@/features/presentations/write";
 import { useShortcuts } from "@/lib/shortcuts";
+import { resumeAlwaysOnTop, suspendAlwaysOnTop } from "@/lib/window/alwaysOnTop";
 
 const SWIPE_PX = 50;
 const BACK_ZONE = 0.25;
@@ -127,13 +129,18 @@ export function PresentationPresent() {
     return () => {
       document.removeEventListener("fullscreenchange", onChange);
       void setWindowFullscreen(false);
+      void resumeAlwaysOnTop();
       if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
     };
   }, [enterFullscreen]);
 
   const speaker = () => {
     if (IS_ANDROID) setShowNotes((shown) => !shown);
-    else void openSpeakerWindow(t("presentations.presenting.speakerTitle"));
+    else {
+      const title = t("presentations.presenting.speakerTitle");
+      if (IS_DESKTOP) void suspendAlwaysOnTop().then(() => openSpeakerWindow(title));
+      else void openSpeakerWindow(title);
+    }
   };
 
   const onKey = (run: () => void) => (event?: KeyboardEvent) => {
@@ -203,6 +210,7 @@ export function PresentationPresent() {
         data-testid="audience"
         className="min-h-0 flex-1 cursor-pointer touch-none select-none"
         onPointerDown={(event) => {
+          if (event.button !== 0) return;
           press.current = { x: event.clientX, y: event.clientY };
         }}
         onPointerUp={(event) => release(event.clientX, event.clientY)}

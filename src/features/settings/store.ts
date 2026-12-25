@@ -43,6 +43,8 @@ import {
   type MainSidebarMode,
   MAIN_SIDEBAR_MAX_WIDTH,
   MAIN_SIDEBAR_MIN_WIDTH,
+  SLIDE_SORTER_MAX_WIDTH,
+  SLIDE_SORTER_MIN_WIDTH,
   normalizeMainSidebarMode,
 } from "@/features/settings/types";
 import { normalizeMetrics } from "@/features/metrics/settings";
@@ -125,6 +127,9 @@ interface SettingsStore extends Settings {
   setMainSidebarMode: (mode: MainSidebarMode) => void;
   setSidebarWidth: (width: number) => void;
   setNotesSidebarWidth: (width: number) => void;
+  setSlideSorterWidth: (width: number) => void;
+  setSlidePropertiesOpen: (open: boolean) => void;
+  setSlideDetailsOpen: (open: boolean) => void;
   setToolbarExpanded: (expanded: boolean) => void;
   moveToolbarEntry: (section: ToolbarSection, index: number, direction: "up" | "down") => void;
   moveToolbarEntryTo: (
@@ -225,6 +230,9 @@ const defaultSettings: Settings = {
   mainSidebarMode: "full",
   sidebarWidth: 256,
   notesSidebarWidth: 256,
+  slideSorterWidth: 192,
+  slidePropertiesOpen: null,
+  slideDetailsOpen: null,
   toolbarExpanded: false,
   toolbarConfig: cloneToolbarConfig(DEFAULT_TOOLBAR_CONFIG),
   chapterListView: "normal",
@@ -417,6 +425,15 @@ export const useSettingsStore = create<SettingsStore>()(
         set({ sidebarWidth: Math.max(200, Math.min(480, sidebarWidth)) }),
       setNotesSidebarWidth: (notesSidebarWidth) =>
         set({ notesSidebarWidth: Math.max(200, Math.min(480, notesSidebarWidth)) }),
+      setSlideSorterWidth: (slideSorterWidth) =>
+        set({
+          slideSorterWidth: Math.max(
+            SLIDE_SORTER_MIN_WIDTH,
+            Math.min(SLIDE_SORTER_MAX_WIDTH, slideSorterWidth)
+          ),
+        }),
+      setSlidePropertiesOpen: (slidePropertiesOpen) => set({ slidePropertiesOpen }),
+      setSlideDetailsOpen: (slideDetailsOpen) => set({ slideDetailsOpen }),
       setToolbarExpanded: (toolbarExpanded) => set({ toolbarExpanded }),
       moveToolbarEntry: (section, index, direction) =>
         set((state) => ({
