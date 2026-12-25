@@ -7,7 +7,7 @@ import { ExportSlidesDialog } from "@/components/presentations/ExportSlidesDialo
 import {
   layerActions,
   slideActions,
-  type SlideMenuContext,
+  type SlideEditMenuContext,
 } from "@/components/presentations/slide-menu";
 import { SlidePanel } from "@/components/presentations/SlidePanel";
 import { SlideSorter } from "@/components/presentations/SlideSorter";
@@ -145,7 +145,7 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   const [compact] = useState(() => window.matchMedia?.(COMPACT_SCREEN).matches === true);
   const propertiesOpen = useSettingsStore((state) => state.slidePropertiesOpen) ?? !compact;
   const setPropertiesOpen = useSettingsStore((state) => state.setSlidePropertiesOpen);
-  const menu: SlideMenuContext = {
+  const menu: SlideEditMenuContext = {
     t,
     locale: i18n.language,
     deck,

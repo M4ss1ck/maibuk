@@ -9,10 +9,11 @@ const DRAG_SLOP_PX = 8;
 export interface StageMenuOptions {
   label: (layer: DesignLayer | null) => string;
   actions: (layer: DesignLayer | null) => ItemAction[];
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface StageMenuProps {
-  editor: DesignEditor;
+  editor: DesignEditor | null;
   tool: DesignTool;
   menu?: StageMenuOptions;
   children: ReactNode;
@@ -33,13 +34,15 @@ export function StageMenu({ editor, tool, menu, children }: StageMenuProps) {
 
   const openAt = (x: number, y: number, layerId: string | null) => {
     const frame = hostRef.current?.getBoundingClientRect();
-    if (frame) setOpen({ x: x - frame.left, y: y - frame.top, layerId });
+    if (!frame) return;
+    setOpen({ x: x - frame.left, y: y - frame.top, layerId });
+    menu?.onOpenChange?.(true);
   };
 
   const onOpen = (source: ItemMenuOpenSource) => {
     const from = press.current;
     if (source === "keyboard") {
-      const layerId = editor.getSnapshot().selectedId;
+      const layerId = editor?.getSnapshot().selectedId ?? null;
       const target =
         [...(hostRef.current?.querySelectorAll("[data-layer-id]") ?? [])].find(
           (node) => node.getAttribute("data-layer-id") === layerId
@@ -50,7 +53,7 @@ export function StageMenu({ editor, tool, menu, children }: StageMenuProps) {
     }
     if (from === null) return;
     if (source === "long-press" && (from.strayed || tool !== "select")) return;
-    editor.dispatch({ type: "select", id: from.layerId });
+    editor?.dispatch({ type: "select", id: from.layerId });
     openAt(from.x, from.y, from.layerId);
   };
 
@@ -72,7 +75,7 @@ export function StageMenu({ editor, tool, menu, children }: StageMenuProps) {
       x: event.clientX,
       y: event.clientY,
       layerId: grip
-        ? editor.getSnapshot().selectedId
+        ? (editor?.getSnapshot().selectedId ?? null)
         : (target?.closest("[data-layer-id]")?.getAttribute("data-layer-id") ?? null),
       strayed: false,
     };
@@ -81,7 +84,7 @@ export function StageMenu({ editor, tool, menu, children }: StageMenuProps) {
   const layer =
     open === null
       ? null
-      : (editor.getSnapshot().scene.layers.find((entry) => entry.id === open.layerId) ?? null);
+      : (editor?.getSnapshot().scene.layers.find((entry) => entry.id === open.layerId) ?? null);
 
   return (
     <div
@@ -110,7 +113,9 @@ export function StageMenu({ editor, tool, menu, children }: StageMenuProps) {
           actions={menu.actions(layer)}
           isOpen
           onOpenChange={(next) => {
-            if (!next) setOpen(null);
+            if (next) return;
+            setOpen(null);
+            menu.onOpenChange?.(false);
           }}
         />
       )}

@@ -37,6 +37,10 @@ export interface SlideMenuContext {
   locale: string;
   deck: DeckEditor;
   slide: Slide;
+  openProperties?: () => void;
+}
+
+export interface SlideEditMenuContext extends SlideMenuContext {
   addSlide: (layout: SlideLayout) => void;
   openProperties: () => void;
 }
@@ -83,22 +87,54 @@ function colorAction(
     isDisabled,
     children: [
       ...swatches,
-      // command-exempt: opens the panel for the item under the menu
-      {
-        id: "moreColors",
-        label: t("presentations.editor.moreColors"),
-        icon: SlidersHorizontal,
-        onAction: openProperties,
-      },
+      ...(openProperties
+        ? [
+            // command-exempt: opens the panel for the item under the menu
+            {
+              id: "moreColors",
+              label: t("presentations.editor.moreColors"),
+              icon: SlidersHorizontal,
+              onAction: openProperties,
+            },
+          ]
+        : []),
     ],
   };
 }
 
-export function slideActions(context: SlideMenuContext): ItemAction[] {
+export function slideStyleActions(context: SlideMenuContext): ItemAction[] {
+  const { t, deck, slide } = context;
+  return [
+    // command-exempt: a transition is a value of the Slide under the menu
+    {
+      id: "transition",
+      label: t("presentations.editor.transition"),
+      icon: WandSparkles,
+      // command-exempt: a transition is a value of the Slide under the menu
+      children: TRANSITIONS.map((transition) => ({
+        id: transition,
+        label: t(`presentations.transitions.${transition}`),
+        isCurrent: slide.transition === transition,
+        onAction: () => deck.setTransition(slide.id, transition),
+      })),
+    },
+    colorAction(
+      context,
+      "backgroundColor",
+      t("presentations.editor.backgroundColor"),
+      solidColor(slide.scene.background),
+      false,
+      (color) =>
+        deck.design.dispatch({ type: "setBackground", background: { type: "solid", color } })
+    ),
+  ];
+}
+
+export function slideActions(context: SlideEditMenuContext): ItemAction[] {
   const { t, deck, slide, addSlide } = context;
   const { slides } = deck.getSnapshot().doc;
   const index = slides.indexOf(slide);
-  const background: SlideMenuContext = {
+  const background: SlideEditMenuContext = {
     ...context,
     openProperties: () => {
       deck.design.dispatch({ type: "select", id: null });
@@ -125,28 +161,7 @@ export function slideActions(context: SlideMenuContext): ItemAction[] {
       icon: Copy,
       onAction: () => deck.duplicateSlide(slide.id),
     },
-    // command-exempt: a transition is a value of the Slide under the menu
-    {
-      id: "transition",
-      label: t("presentations.editor.transition"),
-      icon: WandSparkles,
-      // command-exempt: a transition is a value of the Slide under the menu
-      children: TRANSITIONS.map((transition) => ({
-        id: transition,
-        label: t(`presentations.transitions.${transition}`),
-        isCurrent: slide.transition === transition,
-        onAction: () => deck.setTransition(slide.id, transition),
-      })),
-    },
-    colorAction(
-      background,
-      "backgroundColor",
-      t("presentations.editor.backgroundColor"),
-      solidColor(slide.scene.background),
-      false,
-      (color) =>
-        deck.design.dispatch({ type: "setBackground", background: { type: "solid", color } })
-    ),
+    ...slideStyleActions(background),
     {
       id: "moveSlideUp",
       commandId: "presentationEditor.moveSlideUp",
@@ -280,16 +295,22 @@ function revealAction({ t, deck, slide }: SlideMenuContext, layer: DesignLayer):
   };
 }
 
-export function layerActions(context: SlideMenuContext, layer: DesignLayer): ItemAction[] {
+export function layerStyleActions(context: SlideMenuContext, layer: DesignLayer): ItemAction[] {
+  return [
+    ...layerColorActions(context, layer),
+    ...listAction(context, layer),
+    revealAction(context, layer),
+  ];
+}
+
+export function layerActions(context: SlideEditMenuContext, layer: DesignLayer): ItemAction[] {
   const { t, deck, openProperties } = context;
   const { layers }: DesignScene = context.slide.scene;
   const index = layers.findIndex((entry) => entry.id === layer.id);
   const { dispatch } = deck.design;
   const { id, locked } = layer;
   return [
-    ...layerColorActions(context, layer),
-    ...listAction(context, layer),
-    revealAction(context, layer),
+    ...layerStyleActions(context, layer),
     {
       id: "duplicate",
       commandId: "coverDesigner.duplicate",

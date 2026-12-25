@@ -46,7 +46,7 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 
 const { PresentationPresent } = await import("@/pages/PresentationPresent");
 const { SpeakerView } = await import("@/pages/SpeakerView");
-const { insertPresentation } = await import("@/features/presentations/write");
+const { insertPresentation, readPresentation } = await import("@/features/presentations/write");
 const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
 
 describe("Presenting", () => {
@@ -135,6 +135,55 @@ describe("Presenting", () => {
     act(() => gesture(200, 500));
     act(() => gesture(500, 200));
     await waitFor(() => expect(drawn()).toContain("• beta"));
+  });
+
+  const choose = async (...path: string[]) => {
+    for (const [depth, name] of path.entries()) {
+      const item = await screen.findByRole("menuitem", { name });
+      act(() => item.focus());
+      await user.keyboard(depth === path.length - 1 ? "{Enter}" : "{ArrowRight}");
+    }
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  };
+  const saved = async () => {
+    const record = await readPresentation(id);
+    if (!record) throw new Error("missing");
+    return record.doc.slides[0];
+  };
+
+  it("recolors a layer and changes the transition from the presented Slide, and saves them", async () => {
+    await present();
+    const [title] = (await saved()).scene.layers;
+    const node = screen
+      .getByTestId("audience")
+      .querySelector(`[data-layer-id="${title.id}"]`) as Element;
+    await user.pointer({ keys: "[MouseRight]", target: node });
+    await screen.findByRole("menu", { name: `More actions for ${title.name}` });
+    await choose("Color", "vibrant red");
+    expect(drawn()).toContain("#ef4444");
+    await position(1);
+
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByTestId("audience") });
+    await screen.findByRole("menu", { name: "Actions for this Slide" });
+    expect(screen.queryByRole("menuitem", { name: "Delete Slide" })).toBeNull();
+    await choose("Transition", "Fade");
+    await waitFor(async () => expect((await saved()).transition).toBe("fade"));
+    expect((await saved()).scene.layers[0]).toMatchObject({
+      fill: { type: "solid", color: "#ef4444" },
+    });
+  });
+
+  it("opens the Slide's menu with Shift+F10, and Escape closes only the menu", async () => {
+    await present();
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    const menu = await screen.findByRole("menu", { name: "Actions for this Slide" });
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+    await user.keyboard("{ArrowDown}{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(screen.queryByText("Editor")).toBeNull();
+    expect(drawn()).not.toContain("alpha");
+    await user.keyboard("{ArrowRight}");
+    expect(drawn()).toContain("alpha");
   });
 
   it("does not advance on a right click", async () => {

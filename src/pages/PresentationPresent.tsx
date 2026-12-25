@@ -3,6 +3,12 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Maximize, MonitorSpeaker, NotebookText, X } from "lucide-react";
 import { AudienceStage } from "@/components/presentations/AudienceStage";
+import { StageMenu } from "@/components/design/StageMenu";
+import {
+  layerStyleActions,
+  slideStyleActions,
+  type SlideMenuContext,
+} from "@/components/presentations/slide-menu";
 import { Button } from "@/components/ui/Button";
 import {
   advance,
@@ -12,6 +18,8 @@ import {
   type PlaybackMessage,
   type Position,
 } from "@/features/presentations/playback";
+import { buildSteps } from "@/features/presentations/builds";
+import { createDeckEditor, type DeckEditor } from "@/features/presentations/deck-editor";
 import type { PresentationDoc } from "@/features/presentations/types";
 import { useNow } from "@/hooks/useNow";
 import {
@@ -22,7 +30,11 @@ import {
   setWindowFullscreen,
   type SpeakerChannel,
 } from "@/lib/platform";
-import { presentationWriteQueue, readPresentation } from "@/features/presentations/write";
+import {
+  presentationWriteQueue,
+  readPresentation,
+  savePresentationDoc,
+} from "@/features/presentations/write";
 import { useShortcuts } from "@/lib/shortcuts";
 import { resumeAlwaysOnTop, suspendAlwaysOnTop } from "@/lib/window/alwaysOnTop";
 
@@ -30,12 +42,18 @@ const SWIPE_PX = 50;
 const BACK_ZONE = 0.25;
 
 export function PresentationPresent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { presentationId = "" } = useParams<{ presentationId: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo;
-  const [deck, setDeck] = useState<{ doc: PresentationDoc; title: string } | null>(null);
+  const [deck, setDeck] = useState<{
+    doc: PresentationDoc;
+    title: string;
+    editor: DeckEditor;
+  } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [failed, setFailed] = useState(false);
   const [position, setPosition] = useState<Position>({ index: 0, step: 0 });
   const [showNotes, setShowNotes] = useState(false);
@@ -57,7 +75,11 @@ export function PresentationPresent() {
       .then((record) => {
         if (stale) return;
         if (!record) return setFailed(true);
-        setDeck({ doc: record.doc, title: record.title });
+        setDeck({
+          doc: record.doc,
+          title: record.title,
+          editor: createDeckEditor(record.doc),
+        });
         setPosition(slideStart(record.doc, startSlide));
       })
       .catch(() => !stale && setFailed(true));
@@ -65,6 +87,34 @@ export function PresentationPresent() {
       stale = true;
     };
   }, [presentationId, startSlide]);
+
+  const editor = deck?.editor;
+  const currentSlideId = deck?.doc.slides[position.index].id;
+  useEffect(() => {
+    if (editor && currentSlideId) editor.selectSlide(currentSlideId);
+  }, [editor, currentSlideId]);
+
+  useEffect(() => {
+    if (!editor) return;
+    let shown = editor.getSnapshot().doc;
+    return editor.subscribe(() => {
+      const { doc } = editor.getSnapshot();
+      if (doc === shown) return;
+      shown = doc;
+      setDeck((current) => current && { ...current, doc });
+      setPosition(({ index, step }) => ({
+        index,
+        step: Math.min(step, buildSteps(doc.slides[index]).length),
+      }));
+      presentationWriteQueue
+        .enqueue(() => savePresentationDoc(presentationId, doc))
+        .then(() => setSaveFailed(false))
+        .catch((error) => {
+          console.error("Failed to save the Presentation while presenting:", error);
+          setSaveFailed(true);
+        });
+    });
+  }, [editor, presentationId]);
 
   const go = useCallback((direction: 1 | -1) => {
     const doc = stateRef.current.deck?.doc;
@@ -154,20 +204,23 @@ export function PresentationPresent() {
     if (doc) setPosition(slideStart(doc, index));
   };
 
-  useShortcuts([
-    { id: "presenting.next", onTrigger: onKey(() => go(1)), preventDefault: false },
-    { id: "presenting.previous", onTrigger: onKey(() => go(-1)), preventDefault: false },
-    { id: "presenting.first", onTrigger: onKey(() => jump(0)), preventDefault: false },
-    {
-      id: "presenting.last",
-      onTrigger: onKey(() => jump(Number.MAX_SAFE_INTEGER)),
-      preventDefault: false,
-    },
-    { id: "presenting.speakerView", onTrigger: speaker, enabled: !IS_ANDROID },
-    { id: "presenting.notes", onTrigger: () => setShowNotes((shown) => !shown) },
-    { id: "presenting.exit", onTrigger: exit },
-    { id: "presenting.fullscreen", onTrigger: enterFullscreen },
-  ]);
+  useShortcuts(
+    [
+      { id: "presenting.next", onTrigger: onKey(() => go(1)), preventDefault: false },
+      { id: "presenting.previous", onTrigger: onKey(() => go(-1)), preventDefault: false },
+      { id: "presenting.first", onTrigger: onKey(() => jump(0)), preventDefault: false },
+      {
+        id: "presenting.last",
+        onTrigger: onKey(() => jump(Number.MAX_SAFE_INTEGER)),
+        preventDefault: false,
+      },
+      { id: "presenting.speakerView", onTrigger: speaker, enabled: !IS_ANDROID },
+      { id: "presenting.notes", onTrigger: () => setShowNotes((shown) => !shown) },
+      { id: "presenting.exit", onTrigger: exit },
+      { id: "presenting.fullscreen", onTrigger: enterFullscreen },
+    ],
+    { enabled: !menuOpen }
+  );
 
   const release = (x: number, y: number) => {
     const from = press.current;
@@ -179,6 +232,8 @@ export function PresentationPresent() {
   };
 
   const slide = deck?.doc.slides[position.index];
+  const menu: SlideMenuContext | null =
+    editor && slide ? { t, locale: i18n.language, deck: editor, slide } : null;
   const control = (label: string, icon: React.ReactNode, onPress: () => void) => (
     <Button
       variant="ghost"
@@ -192,12 +247,7 @@ export function PresentationPresent() {
   );
 
   return (
-    <div
-      ref={rootRef}
-      tabIndex={-1}
-      data-owns-arrows=""
-      className="fixed inset-0 z-50 flex flex-col bg-black text-white outline-none"
-    >
+    <div data-owns-arrows="" className="fixed inset-0 z-50 flex flex-col bg-black text-white">
       <h1 data-route-heading className="sr-only">
         {deck?.title || t("presentations.untitled")}
       </h1>
@@ -206,16 +256,49 @@ export function PresentationPresent() {
           {t("presentations.editor.missing")}
         </p>
       )}
-      <div
-        data-testid="audience"
-        className="min-h-0 flex-1 cursor-pointer touch-none select-none"
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          press.current = { x: event.clientX, y: event.clientY };
-        }}
-        onPointerUp={(event) => release(event.clientX, event.clientY)}
-      >
-        {deck && <AudienceStage doc={deck.doc} position={position} />}
+      {saveFailed && (
+        <p role="alert" className="absolute inset-x-0 top-0 z-10 bg-black/85 p-2 text-center">
+          {t("presentations.editor.saveFailed")}
+        </p>
+      )}
+      <div className="min-h-0 flex-1">
+        <StageMenu
+          editor={editor?.design ?? null}
+          tool="select"
+          menu={
+            menu
+              ? {
+                  label: (layer) =>
+                    layer
+                      ? t("cover.svg.layers.menu", { name: layer.name })
+                      : t("presentations.editor.stageMenu"),
+                  actions: (layer) =>
+                    layer ? layerStyleActions(menu, layer) : slideStyleActions(menu),
+                  onOpenChange: (open) => {
+                    setMenuOpen(open);
+                    if (!open) menu.deck.design.dispatch({ type: "select", id: null });
+                  },
+                }
+              : undefined
+          }
+        >
+          <div
+            ref={rootRef}
+            tabIndex={-1}
+            data-testid="audience"
+            className="h-full cursor-pointer touch-none select-none outline-none"
+            onPointerDown={(event) => {
+              if (event.button !== 0 || menuOpen) return;
+              press.current = { x: event.clientX, y: event.clientY };
+            }}
+            onPointerCancel={() => {
+              press.current = null;
+            }}
+            onPointerUp={(event) => release(event.clientX, event.clientY)}
+          >
+            {deck && <AudienceStage doc={deck.doc} position={position} />}
+          </div>
+        </StageMenu>
       </div>
       <p aria-live="polite" className="sr-only">
         {deck &&
