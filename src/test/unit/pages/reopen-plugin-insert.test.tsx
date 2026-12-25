@@ -19,6 +19,7 @@ import {
 } from "@/features/plugins/editor-host";
 import { openPluginEntity, setPluginNavigator } from "@/features/plugins/navigation";
 import { useReadingPositionStore } from "@/features/reading-position/store";
+import { useSettingsStore } from "@/features/settings/store";
 import { BookEditor } from "@/pages/BookEditor";
 import { Notes } from "@/pages/Notes";
 
@@ -33,6 +34,7 @@ describe("a Plugin insert right after openEntity", () => {
   let unregister: () => void;
 
   beforeEach(async () => {
+    useSettingsStore.setState({ spellCheckEnabled: false });
     useReadingPositionStore.setState(useReadingPositionStore.getInitialState(), true);
     const db = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(db);
