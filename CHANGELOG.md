@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-25
+
+### Added
+- Presentations: build slide decks with themes, layouts, Builds, speaker notes, and undo
+- Create and edit slides with a sorter, transitions, themes, and list labels
+- Present full screen with Speaker View, or export decks to PDF and PNG with every Build shown
+- Link to a presentation from notes, chapters, and text boxes, and place decks on a canvas
+- Browse decks in a gallery, create new ones from a dialog, and open them from the sidebar
+- Presentations are included in backups and restores and detach when a book is deleted
+
+### Fixed
+- Fixed several issues found during testing
+
 ## [0.32.0] - 2026-12-24
 
 ### Added
