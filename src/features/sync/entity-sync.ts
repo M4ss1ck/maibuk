@@ -162,12 +162,31 @@ async function decryptSnapshot<T>(data: Uint8Array, passphrase: string): Promise
   }
 }
 
+async function changedDuringSync<TSnapshot>(
+  ctx: EntitySyncContext,
+  adapter: EntitySyncAdapter<TSnapshot>,
+  entityId: string,
+  title: string,
+  localChecksum: string
+): Promise<boolean> {
+  await flushPendingEdits();
+  if ((await adapter.currentChecksum(entityId)) === localChecksum) return false;
+  ctx.emitLog({
+    level: "warning",
+    event: "skip",
+    message: `${adapter.label} ${displayTitle(title)} changed during sync; it will sync next time`,
+    entityType: adapter.entityType,
+    entityId,
+  });
+  return true;
+}
+
 export async function pullEntity<TSnapshot>(
   adapter: EntitySyncAdapter<TSnapshot>,
   id: string,
   remote: RemoteItemMeta,
   ctx: EntitySyncContext,
-  opts: { title?: string; remoteOnly: boolean }
+  opts: { title?: string; remoteOnly: boolean; changedLocally?: () => Promise<boolean> }
 ): Promise<SyncAction> {
   await ctx.ensureBackup();
   if (!opts.remoteOnly) {
@@ -177,6 +196,7 @@ export async function pullEntity<TSnapshot>(
   if (!pulled) return "skipped";
 
   const snapshot = await decryptSnapshot<TSnapshot>(pulled.data, ctx.passphrase);
+  if (await opts.changedLocally?.()) return "deferred";
   await adapter.applySnapshot(snapshot);
   const checksum = await adapter.currentChecksum(id);
   await setSyncBase(adapter.entityType, id, {
@@ -206,8 +226,11 @@ async function removeDeletedElsewhere<TSnapshot>(
   ctx: EntitySyncContext,
   deletionCtx: RemoteDeletionContext<TSnapshot>
 ): Promise<ItemSyncResult> {
-  const { adapter, entityId, title } = deletionCtx;
+  const { adapter, entityId, title, localChecksum } = deletionCtx;
   await ctx.ensureBackup();
+  if (await changedDuringSync(ctx, adapter, entityId, title, localChecksum)) {
+    return { action: "deferred", diagnostic: { decision: "deferred" } };
+  }
   await adapter.removeLocal(entityId);
   await clearSyncBase(adapter.entityType, entityId);
   ctx.emitLog({
@@ -266,17 +289,6 @@ async function resolveRemoteDeletion<TSnapshot>(
       return finish({ action: "skipped", diagnostic: { decision: "review" } });
     }
 
-    await flushPendingEdits();
-    if ((await adapter.currentChecksum(entityId)) !== localChecksum) {
-      ctx.emitLog({
-        level: "warning",
-        event: "skip",
-        message: `${label} ${displayTitle(title)} changed during sync; it will sync next time`,
-        entityType: adapter.entityType,
-        entityId,
-      });
-      return finish({ action: "deferred", diagnostic: { decision: "deferred" } });
-    }
     return finish(await removeDeletedElsewhere(ctx, deletionCtx));
   }
 
@@ -415,7 +427,12 @@ export async function syncEntity<TSnapshot>(
       const action = await pullEntity(adapter, id, remoteMeta, ctx, {
         title,
         remoteOnly: false,
+        changedLocally:
+          options.direction === "bidirectional"
+            ? () => changedDuringSync(ctx, adapter, id, title, localChecksum)
+            : undefined,
       });
+      if (action === "deferred") return { action, diagnostic: { decision: "deferred" } };
       return action === "pulled"
         ? { action, diagnostic: { decision: "pull" } }
         : { action, diagnostic: { decision: "skipped" } };
@@ -503,19 +520,6 @@ export async function syncEntity<TSnapshot>(
     if (decision === "push") return push(remote.remoteId);
 
     if (decision === "pull") {
-      if (options.direction === "bidirectional") {
-        await flushPendingEdits();
-        if ((await adapter.currentChecksum(id)) !== localChecksum) {
-          ctx.emitLog({
-            level: "warning",
-            event: "skip",
-            message: `${adapter.label} ${displayTitle(title)} changed during sync; it will sync next time`,
-            entityType: adapter.entityType,
-            entityId: id,
-          });
-          return { action: "deferred", diagnostic: { decision: "deferred" } };
-        }
-      }
       return pull(remote);
     }
 

@@ -3,6 +3,7 @@ import type {
   EntityRemoteKind,
   RemoteBlob,
   RemoteItemMeta,
+  RemoteItemState,
 } from "@/features/sync/remote-port";
 import type { RemoteDeletionMeta } from "@/features/sync/types";
 
@@ -65,6 +66,13 @@ export class InMemoryRemote implements EntityRemote {
 
   getObject(kind: EntityRemoteKind, entityId: string): StoredObject | undefined {
     return this.objects.get(this.key(kind, entityId));
+  }
+
+  async find(kind: EntityRemoteKind, entityId: string): Promise<RemoteItemState> {
+    return {
+      remotes: (await this.list(kind)).filter((row) => row.entityId === entityId),
+      deletions: (await this.listDeleted(kind)).filter((row) => row.entityId === entityId),
+    };
   }
 
   async list(kind: EntityRemoteKind): Promise<RemoteItemMeta[]> {

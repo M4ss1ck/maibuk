@@ -5106,6 +5106,21 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "sync-note",
+    area: "sync",
+    workflow:
+      "With a Note open, the Sync status panel's Sync this Note is off while the Note is in sync; an edit turns it on, Enter Pushes that Note alone; on device B the server's change turns it on and Enter Pulls it; asserts: Sync logs, focus kept on the button, a Pre-sync Backup on B only, the text on B",
+    edges: [
+      "Mod+Shift+Y on a Note changed on both devices opens Sync Conflict, and the choice wins",
+    ],
+    terms: ["Synced Item", "Push", "Pull", "Conflict"],
+    shortcuts: ["global.syncNow"],
+    routes: ["/settings", "/notes/:noteId"],
+    fixture: "notesWithLinksAndTags",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "sync-scope-direction",
     area: "sync",
     workflow:

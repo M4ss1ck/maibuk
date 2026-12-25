@@ -18,7 +18,12 @@ import { SyncPanel } from "@/components/sync/SyncPanel";
 import { PassphraseDialog } from "@/components/sync/PassphraseDialog";
 import type { SyncOptions, SyncScope } from "@/features/sync/types";
 
-export function SyncStatusButton({ defaultScope = "all" }: { defaultScope?: SyncScope }) {
+interface SyncStatusButtonProps {
+  defaultScope?: SyncScope;
+  noteId?: string;
+}
+
+export function SyncStatusButton({ defaultScope = "all", noteId }: SyncStatusButtonProps) {
   const { t } = useTranslation();
   const { authStatus, syncStatus, lastSyncedAt } = useSyncStore();
   const { books } = useBookStore();
@@ -33,6 +38,7 @@ export function SyncStatusButton({ defaultScope = "all" }: { defaultScope?: Sync
     showPassphraseDialog,
     closePassphraseDialog,
     syncAllWithSessionPassphrase,
+    syncNoteWithSessionPassphrase,
     completePassphraseFlow,
   } = useSyncFlow();
 
@@ -111,6 +117,13 @@ export function SyncStatusButton({ defaultScope = "all" }: { defaultScope?: Sync
             <SyncPanel
               onClose={() => setShowSyncPanel(false)}
               defaultScope={defaultScope}
+              noteId={noteId}
+              onSyncNote={async (id) => {
+                const didSync = await syncNoteWithSessionPassphrase(id);
+                if (!didSync) {
+                  setShowSyncPanel(false);
+                }
+              }}
               onSync={async (options?: Partial<SyncOptions>) => {
                 const didSync = await syncAllWithSessionPassphrase(options);
                 if (!didSync) {

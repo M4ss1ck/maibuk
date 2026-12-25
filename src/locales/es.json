@@ -1637,6 +1637,8 @@
     "syncNow": "Sincronizar ahora",
     "syncing": "Sincronizando...",
     "lastSynced": "Última sincronización: {{time}}",
+    "syncThisNote": "Sincronizar esta nota",
+    "noteInSync": "Esta nota está sincronizada",
     "neverSynced": "Nunca sincronizado",
     "passphrase": "Frase de cifrado",
     "showPassphrase": "Mostrar frase",

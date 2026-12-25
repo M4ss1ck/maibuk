@@ -1618,6 +1618,8 @@
     "syncNow": "Sync now",
     "syncing": "Syncing...",
     "lastSynced": "Last synced: {{time}}",
+    "syncThisNote": "Sync this Note",
+    "noteInSync": "This Note is in sync",
     "neverSynced": "Never synced",
     "passphrase": "Encryption Passphrase",
     "showPassphrase": "Show passphrase",

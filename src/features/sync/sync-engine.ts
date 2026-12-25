@@ -66,7 +66,13 @@ import {
   type EntitySyncAdapter,
   type EntitySyncContext,
 } from "@/features/sync/entity-sync";
-import { pocketBaseRemote, type RemoteItemMeta } from "@/features/sync/remote-port";
+import {
+  pocketBaseRemote,
+  type RemoteItemMeta,
+  type RemoteItemState,
+} from "@/features/sync/remote-port";
+import { decideSyncAction } from "@/features/sync/sync-decision";
+import { getSyncBase } from "@/features/sync/sync-state";
 
 let syncQueue = createAsyncQueue();
 const PRE_SYNC_BACKUP_ERROR =
@@ -450,13 +456,17 @@ async function landPendingEdits(): Promise<void> {
   await flushPendingEdits();
 }
 
-async function beginSyncRun(options: SyncOptions): Promise<void> {
+async function beginSyncRun(
+  options: SyncOptions,
+  { lazyBackup = false }: { lazyBackup?: boolean } = {}
+): Promise<void> {
   backupTakenThisRun = false;
   remoteDeletionReviews = [];
   if (options.trigger === "auto") {
     emitLog(options, { level: "info", event: "scope", message: "Automatic sync" });
     return;
   }
+  if (lazyBackup) return;
   await ensurePreSyncBackup(options);
 }
 
@@ -630,25 +640,41 @@ async function syncSingleNoteInternal(
     await ensureGenericCollectionMigration();
     await ensureAuth();
     await landPendingEdits();
-    await beginSyncRun(options);
+    await beginSyncRun(options, { lazyBackup: true });
     const ctx = entityContext(passphrase, onConflict, options, (decision) =>
       countSyncItemDecision(counts, decision)
     );
 
-    const remotes = await pocketBaseRemote.list("note");
-    const live = new Set(remotes.map((remote) => remote.entityId));
-    const deletions = live.has(noteId) ? [] : await pocketBaseRemote.listDeleted("note");
+    const seen = await pocketBaseRemote.find("note", noteId);
     const localUpdatedAt = await noteAdapter.getLocalUpdatedAt(noteId);
-    const action = await syncEntity(
-      noteAdapter,
-      noteId,
-      ctx,
-      { remotes, deletions },
-      localUpdatedAt
-    );
-    await syncMetrics(passphrase, options);
+    const action = await syncEntity(noteAdapter, noteId, ctx, seen, localUpdatedAt);
     return singleSyncResult(action);
   });
+}
+
+export async function fetchRemoteNoteState(noteId: string): Promise<RemoteItemState> {
+  assertAuthorLibrary();
+  assertOnline();
+  await ensureAuth();
+  return pocketBaseRemote.find("note", noteId);
+}
+
+export async function isNoteOutOfSync(noteId: string, seen?: RemoteItemState): Promise<boolean> {
+  const localChecksum = await noteAdapter.currentChecksum(noteId);
+  const base = await getSyncBase("note", noteId);
+  if (!seen) return base?.localChecksum !== localChecksum;
+
+  const remote = seen.remotes[0];
+  if (!remote) return true;
+  const decision = decideSyncAction({
+    localChecksum,
+    remoteChecksum: remote.checksum,
+    base,
+    direction: "bidirectional",
+    localUpdatedAt: 0,
+    remoteUpdatedAt: remote.updatedAt,
+  });
+  return decision !== "in-sync" && decision !== "unchanged";
 }
 
 export async function syncAllBooks(

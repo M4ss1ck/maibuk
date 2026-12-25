@@ -40,7 +40,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
 }));
 
 vi.mock("@/features/sync/store", () => ({
-  useSyncStore: () => syncState,
+  useSyncStore: (selector?: (state: typeof syncState) => unknown) =>
+    selector ? selector(syncState) : syncState,
 }));
 
 vi.mock("@/features/books/store", () => ({

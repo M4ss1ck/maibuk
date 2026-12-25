@@ -77,6 +77,10 @@ vi.mock("@/features/sync/client", () => ({
   pushNoteBlob: mockPushNoteBlob,
   pullNoteBlob: mockPullNoteBlob,
   listRemoteNotes: mockListRemoteNotes,
+  listObjectsByKey: async (_kind: string, key: string) =>
+    ((await mockListRemoteNotes()) as { noteId: string }[])
+      .filter((row) => row.noteId === key)
+      .map((row) => ({ ...row, deleted: false })),
   pushCanvasBlob: mockPushCanvasBlob,
   pullCanvasBlob: mockPullCanvasBlob,
   listRemoteCanvases: mockListRemoteCanvases,
