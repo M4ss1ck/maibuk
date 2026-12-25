@@ -5,6 +5,19 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-12-25
+
+### Added
+- Presentaciones: crear presentaciones de diapositivas con temas, diseños, Animaciones de entrada, notas del orador y deshacer
+- Crear y editar diapositivas con un clasificador, transiciones, temas y etiquetas de lista
+- Presentar a pantalla completa con Vista del orador o exportar presentaciones a PDF y PNG con cada Animación de entrada mostrada
+- Enlazar a una presentación desde notas, capítulos y cuadros de texto, y colocar presentaciones en un lienzo
+- Explorar presentaciones en una galería, crear nuevas desde un diálogo y abrirlas desde la barra lateral
+- Las presentaciones se incluyen en las copias de seguridad y restauraciones y se desvinculan cuando se elimina un libro
+
+### Fixed
+- Se corrigieron varios problemas encontrados durante las pruebas
+
 ## [0.32.0] - 2026-12-24
 
 ### Added
