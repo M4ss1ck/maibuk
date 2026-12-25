@@ -2843,3 +2843,9 @@ Governs: `e2e/specs/plugins-library-lifecycle.spec.ts`, `src/features/plugins/ap
 `registerPluginEditor` in src/features/plugins/editor-host.ts only records the registration and marks an announcement pending. `commitPluginEditorTarget` announces it once, when the target key changed. The Editor in src/components/editor/Editor.tsx registers in a layout effect and commits from the passive effect after it. A dispose and a register in one commit therefore coalesce into at most the final announcement. The passive cleanup defers its commit to a microtask. StrictMode disconnects and reconnects passive effects on mount, and a synchronous commit in that gap would announce a spurious none to every running Plugin. A real unmount still announces none before the next task. Announcing from registration or the layout cleanup reintroduces the intermediate none.
 
 Governs: `src/features/plugins/editor-host.ts`, `src/components/editor/Editor.tsx`
+
+### BookEditor withholds the Chapter editor until this visit starts its own load
+
+The Book and Chapter stores keep the last visit's rows. Rendering them on a reopened Book mounted an editor that `loadChapters` unmounted at once, and that editor had already settled `waitForPluginEditor`, so a Plugin's insert right after `navigation.openEntity` answered `no-target`. `openedBookId` in src/pages/BookEditor.tsx is per mount, like `openedNoteId` in src/pages/Notes.tsx, so only the editor that stays registers.
+
+Governs: `src/pages/BookEditor.tsx`, `src/features/plugins/navigation.ts`

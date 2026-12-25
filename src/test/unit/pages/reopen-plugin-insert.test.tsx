@@ -18,6 +18,7 @@ import {
   resetPluginEditorHostForTests,
 } from "@/features/plugins/editor-host";
 import { openPluginEntity, setPluginNavigator } from "@/features/plugins/navigation";
+import { useReadingPositionStore } from "@/features/reading-position/store";
 import { BookEditor } from "@/pages/BookEditor";
 import { Notes } from "@/pages/Notes";
 
@@ -32,6 +33,7 @@ describe("a Plugin insert right after openEntity", () => {
   let unregister: () => void;
 
   beforeEach(async () => {
+    useReadingPositionStore.setState(useReadingPositionStore.getInitialState(), true);
     const db = await createTestDatabase();
     mockGetDatabase.mockResolvedValue(db);
     await db.execute(
@@ -93,7 +95,7 @@ describe("a Plugin insert right after openEntity", () => {
     insertInFocusedEditor({ text: "!" });
     expect(getPluginEditorContent()).toMatchObject({
       entity: { kind: "chapter", id: "c1" },
-      text: "Hello! world",
+      content: { text: "Hello! world" },
     });
   });
 });

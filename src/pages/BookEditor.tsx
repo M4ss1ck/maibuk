@@ -473,7 +473,6 @@ export function BookEditor() {
 
   const { guardPdfText, pdfTextWarning } = usePdfTextWarning();
 
-  // Until this visit starts its own load, the stores still hold the last visit's Book and Chapters.
   const [openedBookId, setOpenedBookId] = useState<string | null>(null);
   const isOpening = openedBookId !== bookId;
 
