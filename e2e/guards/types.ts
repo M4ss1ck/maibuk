@@ -4,6 +4,7 @@ export type Area =
   | "chapters"
   | "editor"
   | "side-panel"
+  | "presentations"
   | "notes"
   | "ephemeral"
   | "canvas"
