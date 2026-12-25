@@ -142,6 +142,7 @@ describe("GlobalShortcuts", () => {
       "global.gotoEphemeral",
       "global.gotoMetrics",
       "global.gotoNotes",
+      "global.gotoPresentations",
       "global.gotoProjects",
       "global.gotoSettings",
       "global.openCommandPalette",

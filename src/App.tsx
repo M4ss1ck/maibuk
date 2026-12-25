@@ -56,6 +56,9 @@ const Canvas = lazy(() => import("@/pages/Canvas").then((m) => ({ default: m.Can
 const CanvasGallery = lazy(() =>
   import("@/pages/CanvasGallery").then((m) => ({ default: m.CanvasGallery }))
 );
+const PresentationGallery = lazy(() =>
+  import("@/pages/PresentationGallery").then((m) => ({ default: m.PresentationGallery }))
+);
 const Ephemeral = lazy(() => import("@/pages/Ephemeral").then((m) => ({ default: m.Ephemeral })));
 const PluginPage = lazy(() =>
   import("@/pages/PluginPage").then((m) => ({ default: m.PluginPage }))
@@ -137,6 +140,7 @@ function App() {
                 <Route index element={<Home />} />
                 <Route path="notes" element={<NotesGallery />} />
                 <Route path="canvas" element={<CanvasGallery />} />
+                <Route path="presentations" element={<PresentationGallery />} />
                 <Route path="ephemeral" element={<Ephemeral />} />
                 <Route path="metrics" element={<Metrics />} />
                 <Route path="settings" element={<Settings />} />

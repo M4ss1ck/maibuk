@@ -94,7 +94,8 @@
     "copy": "Copy",
     "increaseValue": "Increase value",
     "decreaseValue": "Decrease value",
-    "closeChapters": "Close chapters"
+    "closeChapters": "Close chapters",
+    "presentations": "Presentations"
   },
   "nav": {
     "primary": "Primary navigation",
@@ -1696,13 +1697,15 @@
       "chapters": "Open Chapter…",
       "books": "Go to Book…",
       "notes": "Open Note…",
-      "canvases": "Open Canvas…"
+      "canvases": "Open Canvas…",
+      "presentations": "Open Presentation…"
     },
     "chips": {
       "chapters": "Open Chapter",
       "books": "Go to Book",
       "notes": "Open Note",
-      "canvases": "Open Canvas"
+      "canvases": "Open Canvas",
+      "presentations": "Open Presentation"
     },
     "sections": {
       "recent": "Recent",
@@ -1714,7 +1717,8 @@
       "books": "Books",
       "canvases": "Canvases",
       "settings": "Settings",
-      "text": "Text"
+      "text": "Text",
+      "presentations": "Presentations"
     }
   },
   "shortcuts": {
@@ -1802,7 +1806,7 @@
       "global": "Everywhere",
       "bookList": "Books",
       "bookEditor": "Book Editor",
-      "coverDesigner": "Cover Designer",
+      "coverDesigner": "Cover and Slide design",
       "export": "Export",
       "notes": "Notes",
       "canvas": "Canvas",
@@ -1812,7 +1816,8 @@
       "settings": "Settings",
       "dataTable": "Data Table",
       "focus": "Focus",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "presentations": "Presentations"
     },
     "onThisScreen": "On this screen",
     "onOtherScreens": "On other screens",
@@ -1843,7 +1848,8 @@
       "showHelp": ["keyboard", "keys", "hotkeys", "cheat sheet"],
       "gotoSettings": ["preferences", "options", "configuration"],
       "dictationToggle": ["voice", "speech", "microphone", "talk"]
-    }
+    },
+    "gotoPresentations": "Go to Presentations"
   },
   "shortcutEditor": {
     "title": "Customize shortcuts",
@@ -2482,7 +2488,11 @@
       "expand": "Expand dictation bar",
       "size": "Dictation bar size",
       "sizeDescription": "How much of the dictation bar the editor shows. Hidden shows only the microphone while you dictate.",
-      "sizes": { "hidden": "Hidden", "compact": "Compact", "full": "Full" }
+      "sizes": {
+        "hidden": "Hidden",
+        "compact": "Compact",
+        "full": "Full"
+      }
     },
     "toggle": "Start or stop dictation",
     "recordPhrase": "Record phrase",
@@ -2523,8 +2533,14 @@
     "clickPressed": "Pressed {{name}}.",
     "clickChoices": "{{count}} matches. Say click and a number.",
     "clickNotFound": "Nothing called {{name}} here.",
-    "languages": { "en": "English", "es": "Spanish" },
-    "languageNames": { "en": "English", "es": "Spanish" },
+    "languages": {
+      "en": "English",
+      "es": "Spanish"
+    },
+    "languageNames": {
+      "en": "English",
+      "es": "Spanish"
+    },
     "errors": {
       "mic_denied": "Microphone access was denied. Allow it in your browser's site settings to dictate.",
       "mic_unavailable": "No microphone is available. Dictation stopped.",
@@ -3017,5 +3033,58 @@
     "showData": "Show data",
     "hideData": "Hide data",
     "noData": "No data"
+  },
+  "presentations": {
+    "title": "Presentations",
+    "newPresentation": "New Presentation",
+    "untitled": "Untitled Presentation",
+    "empty": "No Presentations yet",
+    "emptyDescription": "Make slides for a talk or a book launch, then present them from here.",
+    "loadFailed": "Your Presentations could not be loaded.",
+    "collectionLabel": "Presentations",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "copyOf": "Copy of {{title}}",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "delete": "Delete Presentation",
+    "deleteConfirm": "Delete “{{title}}”? This cannot be undone.",
+    "slideCount_one": "{{count}} Slide",
+    "slideCount_other": "{{count}} Slides",
+    "name": "Name",
+    "create": "Create",
+    "source": "Start from",
+    "sources": {
+      "blank": "Blank",
+      "template": "Template",
+      "book": "A Book"
+    },
+    "template": "Template",
+    "templates": {
+      "lecture": "Lecture",
+      "bookTalk": "Book talk",
+      "portfolio": "Picture portfolio"
+    },
+    "theme": "Presentation Theme",
+    "themes": {
+      "paper": "Paper",
+      "ink": "Ink",
+      "slate": "Slate",
+      "sunrise": "Sunrise"
+    },
+    "slideSize": "Slide size",
+    "book": "Book",
+    "chapters": "Chapters",
+    "placeholders": {
+      "title": "Title",
+      "subtitle": "Subtitle",
+      "body": "First point",
+      "quote": "A line worth quoting",
+      "attribution": "Who said it",
+      "caption": "Caption",
+      "frame": "Picture area"
+    },
+    "bookFor": "Book of {{title}}",
+    "noBook": "No Book"
   }
 }

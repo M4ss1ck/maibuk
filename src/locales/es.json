@@ -94,7 +94,8 @@
     "copy": "Copiar",
     "increaseValue": "Incrementar valor",
     "decreaseValue": "Reducir valor",
-    "closeChapters": "Cerrar capítulos"
+    "closeChapters": "Cerrar capítulos",
+    "presentations": "Presentaciones"
   },
   "nav": {
     "primary": "Navegación principal",
@@ -1715,13 +1716,15 @@
       "chapters": "Abrir capítulo…",
       "books": "Ir a libro…",
       "notes": "Abrir nota…",
-      "canvases": "Abrir lienzo…"
+      "canvases": "Abrir lienzo…",
+      "presentations": "Abrir presentación…"
     },
     "chips": {
       "chapters": "Abrir capítulo",
       "books": "Ir a libro",
       "notes": "Abrir nota",
-      "canvases": "Abrir lienzo"
+      "canvases": "Abrir lienzo",
+      "presentations": "Abrir presentación"
     },
     "sections": {
       "recent": "Recientes",
@@ -1733,7 +1736,8 @@
       "books": "Libros",
       "canvases": "Lienzos",
       "settings": "Configuración",
-      "text": "Texto"
+      "text": "Texto",
+      "presentations": "Presentaciones"
     }
   },
   "shortcuts": {
@@ -1821,7 +1825,7 @@
       "global": "En todas partes",
       "bookList": "Libros",
       "bookEditor": "Editor de libro",
-      "coverDesigner": "Diseñador de portada",
+      "coverDesigner": "Diseño de portadas y diapositivas",
       "export": "Exportar",
       "notes": "Notas",
       "canvas": "Lienzo",
@@ -1831,7 +1835,8 @@
       "settings": "Configuración",
       "dataTable": "Tabla de datos",
       "focus": "Foco",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "presentations": "Presentaciones"
     },
     "onThisScreen": "En esta pantalla",
     "onOtherScreens": "En otras pantallas",
@@ -1868,7 +1873,8 @@
       "showHelp": ["teclado", "teclas", "atajos"],
       "gotoSettings": ["preferencias", "opciones", "ajustes"],
       "dictationToggle": ["voz", "micrófono", "hablar"]
-    }
+    },
+    "gotoPresentations": "Ir a Presentaciones"
   },
   "shortcutEditor": {
     "title": "Personalizar atajos",
@@ -2507,7 +2513,11 @@
       "expand": "Expandir la barra de dictado",
       "size": "Tamaño de la barra de dictado",
       "sizeDescription": "Cuánto de la barra de dictado muestra el editor. Oculta muestra solo el micrófono mientras dictas.",
-      "sizes": { "hidden": "Oculta", "compact": "Compacta", "full": "Completa" }
+      "sizes": {
+        "hidden": "Oculta",
+        "compact": "Compacta",
+        "full": "Completa"
+      }
     },
     "toggle": "Iniciar o detener el dictado",
     "recordPhrase": "Grabar frase",
@@ -2548,8 +2558,14 @@
     "clickPressed": "Pulsado: {{name}}.",
     "clickChoices": "{{count}} coincidencias. Di pulsar y un número.",
     "clickNotFound": "Aquí no hay nada llamado {{name}}.",
-    "languages": { "en": "inglés", "es": "español" },
-    "languageNames": { "en": "Inglés", "es": "Español" },
+    "languages": {
+      "en": "inglés",
+      "es": "español"
+    },
+    "languageNames": {
+      "en": "Inglés",
+      "es": "Español"
+    },
     "errors": {
       "mic_denied": "Se denegó el acceso al micrófono. Permítelo en los ajustes del sitio de tu navegador para dictar.",
       "mic_unavailable": "No hay micrófono disponible. El dictado se detuvo.",
@@ -3042,5 +3058,58 @@
     "showData": "Mostrar datos",
     "hideData": "Ocultar datos",
     "noData": "Sin datos"
+  },
+  "presentations": {
+    "title": "Presentaciones",
+    "newPresentation": "Nueva presentación",
+    "untitled": "Presentación sin título",
+    "empty": "Aún no hay presentaciones",
+    "emptyDescription": "Crea diapositivas para una charla o el lanzamiento de un libro y preséntalas desde aquí.",
+    "loadFailed": "No se pudieron cargar las presentaciones.",
+    "collectionLabel": "Presentaciones",
+    "rename": "Cambiar nombre",
+    "duplicate": "Duplicar",
+    "copyOf": "Copia de {{title}}",
+    "pin": "Fijar",
+    "unpin": "Dejar de fijar",
+    "delete": "Eliminar presentación",
+    "deleteConfirm": "¿Eliminar «{{title}}»? No se puede deshacer.",
+    "slideCount_one": "{{count}} diapositiva",
+    "slideCount_other": "{{count}} diapositivas",
+    "name": "Nombre",
+    "create": "Crear",
+    "source": "Empezar desde",
+    "sources": {
+      "blank": "En blanco",
+      "template": "Plantilla",
+      "book": "Un libro"
+    },
+    "template": "Plantilla",
+    "templates": {
+      "lecture": "Conferencia",
+      "bookTalk": "Charla sobre un libro",
+      "portfolio": "Portafolio de imágenes"
+    },
+    "theme": "Tema de presentación",
+    "themes": {
+      "paper": "Papel",
+      "ink": "Tinta",
+      "slate": "Pizarra",
+      "sunrise": "Amanecer"
+    },
+    "slideSize": "Tamaño de diapositiva",
+    "book": "Libro",
+    "chapters": "Capítulos",
+    "placeholders": {
+      "title": "Título",
+      "subtitle": "Subtítulo",
+      "body": "Primer punto",
+      "quote": "Una frase para citar",
+      "attribution": "Quién lo dijo",
+      "caption": "Pie de imagen",
+      "frame": "Área de imagen"
+    },
+    "bookFor": "Libro de {{title}}",
+    "noBook": "Sin libro"
   }
 }

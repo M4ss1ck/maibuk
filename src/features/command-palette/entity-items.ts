@@ -14,12 +14,14 @@ export interface BuildEntityItemsOptions {
   chapters: readonly ChapterTitle[];
   notes: readonly Pick<Note, "id" | "title" | "bookId">[];
   canvases: readonly Pick<Canvas, "id" | "title">[];
+  presentations: readonly { id: string; title: string }[];
   t: PaletteTranslate;
 }
 
 const UNTITLED_KEY = {
   note: "notes.untitled",
   canvas: "canvas.untitled",
+  presentation: "presentations.untitled",
 } as const;
 
 function titled(title: string, untitledKey: LocaleStringKey, t: PaletteTranslate): string {
@@ -33,6 +35,7 @@ export function buildEntityItems({
   chapters,
   notes,
   canvases,
+  presentations,
   t,
 }: BuildEntityItemsOptions): PaletteItem[] {
   const items: PaletteItem[] = [];
@@ -82,6 +85,16 @@ export function buildEntityItems({
       state: "runnable",
     });
   }
+  for (const presentation of presentations) {
+    items.push({
+      key: `presentation:${presentation.id}`,
+      kind: "presentation",
+      id: presentation.id,
+      label: titled(presentation.title, UNTITLED_KEY.presentation, t),
+      terms: [],
+      state: "runnable",
+    });
+  }
   return items;
 }
 
@@ -94,6 +107,7 @@ const PALETTE_PAGES = [
   "books",
   "notes",
   "canvases",
+  "presentations",
 ] as const satisfies readonly PalettePage[];
 
 export function buildPageItems({ t }: BuildPageItemsOptions): PaletteItem[] {

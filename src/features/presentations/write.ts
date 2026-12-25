@@ -220,3 +220,17 @@ export async function deletePresentationRow(id: string): Promise<void> {
     { sql: "DELETE FROM presentations WHERE id = ?", params: [id] },
   ]);
 }
+
+export interface SourceChapterRow {
+  id: string;
+  title: string;
+  content: string | null;
+}
+
+export async function listSourceChapters(bookId: string): Promise<SourceChapterRow[]> {
+  const db = await getDatabase();
+  return db.select<SourceChapterRow[]>(
+    'SELECT id, title, content FROM chapters WHERE book_id = ? ORDER BY "order" ASC',
+    [bookId]
+  );
+}

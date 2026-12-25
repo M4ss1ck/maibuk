@@ -13,6 +13,7 @@ const translations = {
     "common.projects": "Projects",
     "common.notes": "Notes",
     "common.canvas": "Canvas",
+    "common.presentations": "Presentations",
     "common.ephemeral": "Ephemeral",
     "common.metrics": "Metrics",
     "common.settings": "Settings",
@@ -39,6 +40,7 @@ const translations = {
     "common.projects": "Proyectos",
     "common.notes": "Notas",
     "common.canvas": "Lienzos",
+    "common.presentations": "Presentaciones",
     "common.ephemeral": "Efímero",
     "common.metrics": "Métricas",
     "common.settings": "Configuración",
@@ -290,6 +292,7 @@ describe("Layout", () => {
       "/",
       "/notes",
       "/canvas",
+      "/presentations",
       "/ephemeral",
       "/plugin/sample/report",
       "/metrics",
@@ -307,7 +310,15 @@ describe("Layout", () => {
     const settings = getNavigationLink("Settings");
 
     projects.focus();
-    for (const name of ["Notes", "Canvas", "Ephemeral", "Report", "Metrics", "Settings"]) {
+    for (const name of [
+      "Notes",
+      "Canvas",
+      "Presentations",
+      "Ephemeral",
+      "Report",
+      "Metrics",
+      "Settings",
+    ]) {
       await user.keyboard("{ArrowDown}");
       expect(getNavigationLink(name)).toHaveFocus();
     }
@@ -335,6 +346,7 @@ describe("Layout", () => {
       "/",
       "/notes",
       "/canvas",
+      "/presentations",
       "/ephemeral",
       "/plugin/sample/report",
       "/metrics",

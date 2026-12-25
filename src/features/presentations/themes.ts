@@ -1,8 +1,10 @@
 import type { DesignLayer, DesignScene } from "@/features/design/scene/model";
 import type { PresentationDoc } from "@/features/presentations/types";
 
+export type ThemeId = "paper" | "ink" | "slate" | "sunrise";
+
 export interface PresentationTheme {
-  id: string;
+  id: ThemeId;
   background: string;
   headingFont: string;
   bodyFont: string;

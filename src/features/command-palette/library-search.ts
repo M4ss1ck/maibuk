@@ -41,6 +41,7 @@ const PAGE_TEXT_KINDS: Record<PalettePage, readonly SearchItemKind[] | undefined
   books: ["book"],
   notes: ["note"],
   canvases: ["canvas"],
+  presentations: [],
 };
 
 export function textSearchKinds(page: PalettePage): readonly SearchItemKind[] | undefined {
