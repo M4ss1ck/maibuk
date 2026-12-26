@@ -169,6 +169,8 @@ export function useEffectRun(
     return () => cancelAnimationFrame(frame);
   }, [running, painter]);
 
+  useEffect(() => () => painter.release(), [painter]);
+
   useEffect(() => {
     if (!isRunning) painter.release();
   }, [isRunning, painter]);

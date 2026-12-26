@@ -68,4 +68,24 @@ describe("Deck editor", () => {
     expect(editor.getSnapshot().doc.slides[0].notes).toBe("");
     expect(editor.getSnapshot().canUndo).toBe(false);
   });
+
+  it("shows a picture that arrived from sync without an undo step", () => {
+    const deck = createDeckEditor(
+      createPresentationDoc("paper", "16:9", [createSlide("title", "paper", "16:9", slideNames)])
+    );
+    deck.design.dispatch({
+      type: "addPicture",
+      src: "data:image/png;base64,AA==",
+      width: 1,
+      height: 1,
+    });
+    const whole = deck.getSnapshot().doc;
+    const waiting = structuredClone(whole);
+    waiting.slides[0].scene.images = {};
+    const other = createDeckEditor(waiting);
+
+    other.adopt(whole);
+
+    expect(other.getSnapshot()).toMatchObject({ doc: whole, canUndo: false });
+  });
 });

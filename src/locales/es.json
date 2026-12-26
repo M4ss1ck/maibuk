@@ -3234,7 +3234,8 @@
       "previewing": "Previsualizando la diapositiva",
       "withPrevious": "Con la anterior",
       "addExit": "Añadir salida",
-      "playsMedia": "Se reproduce"
+      "playsMedia": "Se reproduce",
+      "savedAsCopy": "Esta presentación ahora viene de una versión más nueva de Maibuk. Tus últimos cambios están en una copia."
     },
     "presenting": {
       "next": "Paso siguiente",
@@ -3288,7 +3289,8 @@
       "playing": "Archivos multimedia de esta diapositiva",
       "play": "Reproducir {{name}}",
       "pause": "Pausar {{name}}",
-      "left": "Quedan {{time}}"
+      "left": "Quedan {{time}}",
+      "backgroundPicture": "Imagen de fondo"
     },
     "effectPicker": {
       "slide": "Elegir transición de la diapositiva",
@@ -3297,7 +3299,8 @@
       "search": "Buscar efectos",
       "empty": "Ningún efecto tiene ese nombre.",
       "selectLayer": "Selecciona primero una capa.",
-      "current": "En uso"
+      "current": "En uso",
+      "lockedLayer": "Esta capa está bloqueada. Desbloquéala primero."
     },
     "effectSettings": {
       "effect": "Efecto",

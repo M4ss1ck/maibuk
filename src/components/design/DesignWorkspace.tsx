@@ -232,7 +232,7 @@ export function DesignWorkspace({
         return;
       }
       try {
-        const image = await ingestDesignImage(file, doc);
+        const image = await ingestDesignImage(file, doc, insertMedia !== undefined);
         setInsertError(null);
         dispatch({ type: "addPicture", ...image });
         setTool("select");

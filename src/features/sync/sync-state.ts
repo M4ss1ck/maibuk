@@ -50,3 +50,14 @@ export async function clearSyncBase(entityType: SyncStateEntity, entityId: strin
     entityId,
   ]);
 }
+
+export async function requireConflictOnNextSync(
+  entityType: SyncStateEntity,
+  entityId: string
+): Promise<void> {
+  const db = await getDatabase();
+  await db.execute(
+    "UPDATE sync_state SET local_checksum = '', remote_checksum = '' WHERE entity_type = ? AND entity_id = ?",
+    [entityType, entityId]
+  );
+}

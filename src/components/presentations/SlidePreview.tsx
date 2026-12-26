@@ -70,6 +70,10 @@ export function SlidePreview({
     };
   }, [onClose]);
 
+  useEffect(() => {
+    if (path.length === 0) onClose();
+  }, [path, onClose]);
+
   const settled = useCallback(() => {
     window.clearTimeout(timer.current);
     const next = () => (at + 1 < path.length ? setAt(at + 1) : onClose());

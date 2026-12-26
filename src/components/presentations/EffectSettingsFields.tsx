@@ -15,12 +15,11 @@ import {
   effectsFor,
   type EffectUse,
   MAX_EFFECT_MS,
+  MAX_INTENSITY,
   MIN_EFFECT_MS,
+  MIN_INTENSITY,
 } from "@/features/presentations/effects/catalogue";
 import type { Build, Slide } from "@/features/presentations/types";
-
-const MIN_INTENSITY = 10;
-const MAX_INTENSITY = 300;
 
 function EffectFields({
   label,
@@ -80,10 +79,10 @@ function EffectFields({
             <NumberField
               label={t("presentations.effectSettings.intensity")}
               value={Math.round(settings.intensity * 100)}
-              min={MIN_INTENSITY}
-              max={MAX_INTENSITY}
+              min={MIN_INTENSITY * 100}
+              max={MAX_INTENSITY * 100}
               step={10}
-              isValid={within(MIN_INTENSITY, MAX_INTENSITY)}
+              isValid={within(MIN_INTENSITY * 100, MAX_INTENSITY * 100)}
               disabled={disabled}
               onCommit={(intensity) => onChange({ ...settings, intensity: intensity / 100 })}
             />
@@ -98,7 +97,7 @@ function EffectFields({
               min={extra.min}
               max={extra.max}
               step={extra.step}
-              isValid={within(extra.min, extra.max)}
+              isValid={(value) => Number.isInteger(value) && within(extra.min, extra.max)(value)}
               disabled={disabled}
               onCommit={(value) =>
                 onChange({ ...settings, extras: { ...settings.extras, [name]: value } })

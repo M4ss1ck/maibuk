@@ -440,7 +440,12 @@ export function PropertiesCard({
         </>
       ) : tool === "select" ? (
         <>
-          <BackgroundFields scene={scene} editor={editor} readOnly={readOnly} />
+          <BackgroundFields
+            scene={scene}
+            editor={editor}
+            readOnly={readOnly}
+            keepAnimated={extraSection !== undefined}
+          />
           {extraSection?.(undefined)}
         </>
       ) : (

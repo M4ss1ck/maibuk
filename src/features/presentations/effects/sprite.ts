@@ -89,7 +89,7 @@ function backdropBox(video: HTMLVideoElement, scene: DesignScene) {
   const ratio = image?.fit === "contain" ? Math.min(...ratios) : Math.max(...ratios);
   const w = video.videoWidth * ratio;
   const h = video.videoHeight * ratio;
-  return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h, rotation: 0, opacity };
+  return { x: 0, y: 0, width: w, height: h, rotation: 0, opacity };
 }
 
 const hasFrame = (video: HTMLVideoElement | null | undefined): video is HTMLVideoElement =>

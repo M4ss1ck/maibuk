@@ -208,10 +208,12 @@ export function BackgroundFields({
   scene,
   editor,
   readOnly,
+  keepAnimated,
 }: {
   scene: DesignScene;
   editor: DesignEditor;
   readOnly: boolean;
+  keepAnimated: boolean;
 }) {
   const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
@@ -220,7 +222,7 @@ export function BackgroundFields({
 
   async function chooseFile(file: File) {
     try {
-      const image = await ingestDesignImage(file, scene.doc);
+      const image = await ingestDesignImage(file, scene.doc, keepAnimated);
       setError(null);
       editor.dispatch({ type: "setBackgroundImage", src: image.src });
     } catch {

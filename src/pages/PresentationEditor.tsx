@@ -36,7 +36,7 @@ import {
   PresentationDocError,
   presentationWriteQueue,
   readPresentation,
-  savePresentationDoc,
+  savePresentationEdit,
   type PresentationRecord,
 } from "@/features/presentations/write";
 import { isEntityChange, onChange } from "@/features/sync/change-feed";
@@ -47,11 +47,6 @@ type Loaded =
   | { state: "loading" }
   | { state: "missing" | "newer" | "unreadable" }
   | { state: "ready"; record: PresentationRecord; deck: DeckEditor };
-
-async function save(doc: PresentationDoc, id: string): Promise<PresentationDoc> {
-  await savePresentationDoc(id, doc);
-  return doc;
-}
 
 async function open(id: string): Promise<Loaded> {
   try {
@@ -149,6 +144,15 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   const slide = doc.slides[index];
   const title = record.title || t("presentations.untitled");
 
+  const basedOn = useRef(record.stored);
+  const save = async (next: PresentationDoc, id: string): Promise<PresentationDoc> => {
+    const { stored, copied } = await savePresentationEdit(id, next, basedOn.current, (name) =>
+      t("presentations.copyOf", { title: name || t("presentations.untitled") })
+    );
+    basedOn.current = stored;
+    if (copied) toast.info(t("presentations.editor.savedAsCopy"));
+    return next;
+  };
   const { sessionRef, status, editorContent } = useEditSession<PresentationDoc>({
     sessionKey: record.id,
     content: record.doc,
@@ -169,8 +173,9 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   useEffect(() => {
     if (adopted.current === editorContent) return;
     adopted.current = editorContent;
+    if (editorContent === record.doc) basedOn.current = record.stored;
     deck.adopt(editorContent);
-  }, [deck, editorContent]);
+  }, [deck, editorContent, record]);
 
   const addSlide = useCallback(
     (layout: SlideLayout) => {
@@ -190,10 +195,12 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
 
   const insertMedia = useCallback(
     async (file: File) => {
+      const target = deck.getSnapshot().slideId;
       try {
         const imported = await importMedia(file, deck.design.getSnapshot().scene.doc);
         if (!imported) return null;
         const { layer, poster, playable } = imported;
+        deck.selectSlide(target);
         deck.design.dispatch({ type: "addMedia", layer, poster });
         return {
           inserted: true,
@@ -233,7 +240,15 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     const id = deck.design.getSnapshot().selectedId;
     const layer = slide.scene.layers.find((entry) => entry.id === id);
     if (use === "slide" || (layer && !layer.locked)) setPicker(use);
-    else toast.info(t("presentations.effectPicker.selectLayer"));
+    else {
+      toast.info(
+        t(
+          layer
+            ? "presentations.effectPicker.lockedLayer"
+            : "presentations.effectPicker.selectLayer"
+        )
+      );
+    }
   };
   const menu: SlideEditMenuContext = {
     onPickEffect: pickEffect,

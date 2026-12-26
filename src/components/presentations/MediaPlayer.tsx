@@ -20,6 +20,14 @@ export interface MediaPlayerProps {
 
 const FULL = "h-full w-full object-fill";
 
+export function MediaNotice({ name, reason }: { name: string; reason?: string }) {
+  return (
+    <p className="relative m-[1cqw] rounded bg-black/75 px-[1cqw] py-[0.4cqw] text-[1.4cqw]">
+      {reason ? `${name}: ${reason}` : name}
+    </p>
+  );
+}
+
 export function MediaFallback({
   layer,
   poster,
@@ -32,9 +40,7 @@ export function MediaFallback({
   return (
     <div className="relative flex h-full w-full items-end bg-neutral-800 text-white">
       {poster && <img src={poster} alt="" className={`absolute inset-0 ${FULL}`} />}
-      <p className="relative m-[1cqw] rounded bg-black/75 px-[1cqw] py-[0.4cqw] text-[1.4cqw]">
-        {reason ? `${layer.name}: ${reason}` : layer.name}
-      </p>
+      <MediaNotice name={layer.name} reason={reason} />
     </div>
   );
 }

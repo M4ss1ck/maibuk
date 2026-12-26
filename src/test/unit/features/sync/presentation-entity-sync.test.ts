@@ -217,6 +217,33 @@ describe("Presentation sync", () => {
     expect(await titles()).toEqual(["There"]);
   });
 
+  it("asks instead of overwriting when an edit is saved over a Presentation that just arrived", async () => {
+    const id = await insert();
+    await sync(remote);
+    use(there);
+    await sync(remote);
+    const opened = await write.readPresentation(id);
+    if (!opened) throw new Error("missing");
+
+    use(here);
+    const [theirs] = await here.db.select<{ doc: string }[]>("SELECT doc FROM presentations");
+    const longer = JSON.parse(theirs.doc);
+    longer.slides.push({ ...longer.slides[0], id: "added" });
+    await write.savePresentationDoc(id, longer);
+    await sync(remote);
+    use(there);
+    await sync(remote, { direction: "pull" });
+
+    const late = { ...opened.doc, slides: [{ ...opened.doc.slides[0], notes: "late" }] };
+    await write.savePresentationEdit(id, late, opened.stored, (title) => title);
+
+    const { onConflict } = await sync(remote);
+    expect(onConflict).toHaveBeenCalledOnce();
+    use(here);
+    await sync(remote);
+    expect((await write.readPresentation(id))?.doc.slides).toHaveLength(2);
+  });
+
   it("carries a deletion only after a review on each device", async () => {
     const id = await insert();
     await sync(remote);

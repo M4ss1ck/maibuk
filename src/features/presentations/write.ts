@@ -1,3 +1,5 @@
+import { imageRefs } from "@/features/design/image-ingest";
+import { requireConflictOnNextSync } from "@/features/sync/sync-state";
 import { blobToDataUrl } from "@/components/editor/blob-image";
 import { dataUrlToBlob } from "@/features/design/units";
 import { mediaFileSize, readMediaFile, saveMediaFile } from "@/features/media-files/media-files";
@@ -24,6 +26,7 @@ export class PresentationDocError extends Error {
 }
 
 export interface PresentationRecord extends Presentation {
+  stored: string;
   readOnly: boolean;
   images: Record<string, string>;
 }
@@ -54,15 +57,6 @@ export function isNewerStoredDoc(raw: string): boolean {
   } catch {
     return false;
   }
-}
-
-export function imageRefs(scene: DesignScene): string[] {
-  const refs = scene.layers.flatMap((layer) => {
-    if (layer.kind === "picture") return [layer.image];
-    return layer.kind === "media" && layer.poster !== null ? [layer.poster] : [];
-  });
-  if (scene.background.type === "image") refs.push(scene.background.image);
-  return refs;
 }
 
 export function withImages(
@@ -168,11 +162,15 @@ export async function readPresentation(id: string): Promise<PresentationRecord |
   const { doc: stored, readOnly } = parsePresentationDoc(rows[0].doc);
   const images = await readImages(id, docImageRefs(stored));
   const doc = withImages(stored, images);
-  return { ...toMeta(rows[0]), doc, images, readOnly };
+  return { ...toMeta(rows[0]), doc, images, readOnly, stored: rows[0].doc as string };
 }
 
-async function storeImages(images: Record<string, string>): Promise<void> {
+async function storeImages(
+  images: Record<string, string>,
+  inLibrary: ReadonlySet<string> = new Set()
+): Promise<void> {
   for (const [id, data] of Object.entries(images)) {
+    if (inLibrary.has(id)) continue;
     if ((await mediaFileSize(id)) === null) await saveMediaFile(id, dataUrlToBlob(data));
   }
 }
@@ -216,21 +214,59 @@ export async function duplicatePresentationRow(sourceId: string, title: string):
   await announceLocal(id);
 }
 
-export async function savePresentationDoc(id: string, next: PresentationDoc): Promise<void> {
+async function picturesInLibrary(id: string): Promise<ReadonlySet<string>> {
+  const db = await getDatabase();
+  const rows = await db.select<{ id: string }[]>(
+    "SELECT id FROM presentation_images WHERE presentation_id = ?",
+    [id]
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
+export async function savePresentationDoc(
+  id: string,
+  next: PresentationDoc,
+  basedOn?: string
+): Promise<string> {
   assertWritableId(id);
   const db = await getDatabase();
   const { doc, images } = splitImages(next);
-  await storeImages(images);
+  await storeImages(images, await picturesInLibrary(id));
   const stored = await db.select<{ doc: string }[]>("SELECT doc FROM presentations WHERE id = ?", [
     id,
   ]);
   if (stored.length > 0 && isNewerStoredDoc(stored[0].doc)) throw new PresentationDocError("newer");
+  const written = JSON.stringify(doc);
+  if (basedOn !== undefined && stored[0] && ![basedOn, written].includes(stored[0].doc)) {
+    await requireConflictOnNextSync("presentation", id);
+  }
   await db.execute("UPDATE presentations SET doc = ?, updated_at = ? WHERE id = ?", [
-    JSON.stringify(doc),
+    written,
     nowSeconds(),
     id,
   ]);
   await announceLocal(id);
+  return written;
+}
+
+export async function savePresentationEdit(
+  id: string,
+  next: PresentationDoc,
+  basedOn: string,
+  copyTitle: (title: string) => string
+): Promise<{ stored: string; copied: boolean }> {
+  try {
+    return { stored: await savePresentationDoc(id, next, basedOn), copied: false };
+  } catch (error) {
+    if (!(error instanceof PresentationDocError) || error.code !== "newer") throw error;
+    const db = await getDatabase();
+    const [row] = await db.select<{ title: string; book_id: string | null }[]>(
+      "SELECT title, book_id FROM presentations WHERE id = ?",
+      [id]
+    );
+    await insertPresentation({ title: copyTitle(row.title), bookId: row.book_id, doc: next });
+    return { stored: basedOn, copied: true };
+  }
 }
 
 export async function updatePresentationRow(

@@ -545,19 +545,23 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+async function loadDesignSvg(svg: string): Promise<HTMLImageElement> {
+  await ensureFontsLoaded(svgFontFamilies(svg));
+  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    return await loadImage(objectUrl);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function drawDesignSvg(
   context: CanvasRenderingContext2D,
   svg: string,
   width: number,
   height: number
 ): Promise<void> {
-  await ensureFontsLoaded(svgFontFamilies(svg));
-  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  try {
-    context.drawImage(await loadImage(objectUrl), 0, 0, width, height);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  context.drawImage(await loadDesignSvg(svg), 0, 0, width, height);
 }
 
 export async function rasterizeDesignSvg(
@@ -566,12 +570,13 @@ export async function rasterizeDesignSvg(
   height: number,
   options: { type?: "image/png" | "image/jpeg"; quality?: number } = {}
 ): Promise<string> {
+  const image = await loadDesignSvg(svg);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (ctx === null) throw new Error("Canvas 2D context is unavailable");
-  await drawDesignSvg(ctx, svg, width, height);
+  ctx.drawImage(image, 0, 0, width, height);
   const type = options.type ?? "image/png";
   return options.quality === undefined
     ? canvas.toDataURL(type)

@@ -218,4 +218,55 @@ describe("Media in a talk", () => {
     await waitFor(() => expect(frame.innerHTML).toContain("Hello"));
     expect(frame.querySelector("image")).toBe(before);
   });
+
+  it("says when a video background is not here or cannot play", async () => {
+    const [clipLayer] = [mediaLayer("Sea", { media: CLIP })];
+    const { media, mime, size, duration, poster } = clipLayer;
+    const video = { media, name: "Sea", mime, size, duration, poster };
+    await present(slideOf([], { video }));
+    fireEvent.error(await screen.findByTestId("backdrop-video"));
+    await screen.findByText(/^Sea: /);
+    expect(screen.queryByTestId("backdrop-video")).toBeNull();
+  });
+
+  it("offers to play a moving background picture with Reduce Motion", async () => {
+    vi.stubGlobal("FileReader", BlobReader);
+    applyMotion(true);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+      "data:image/png;base64,AA=="
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    HTMLImageElement.prototype.decode = async () => {};
+    const frame = [0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 1, 0, 0];
+    const bytes = [
+      0x47,
+      0x49,
+      0x46,
+      0x38,
+      0x39,
+      0x61,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      ...frame,
+      ...frame,
+      0x3b,
+    ];
+    const slide = slideOf([]);
+    slide.scene.images = { [GIF]: `data:image/gif;base64,${btoa(String.fromCharCode(...bytes))}` };
+    slide.scene.background = {
+      ...slide.scene.background,
+      type: "image",
+      image: GIF,
+      fit: "cover",
+      opacity: 1,
+    } as Slide["scene"]["background"];
+    await present(slide);
+    await user.click(await screen.findByRole("button", { name: "Play Background picture" }));
+    expect(screen.queryByRole("button", { name: "Play Background picture" })).toBeNull();
+  });
 });

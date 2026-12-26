@@ -6,9 +6,12 @@ import {
   insertPresentation,
   readPresentation,
   savePresentationDoc,
+  savePresentationEdit,
 } from "@/features/presentations/write";
 import { usePresentationStore } from "@/features/presentations/store";
-import { slideNames } from "@/test/unit/features/presentations/support";
+import { MAX_EFFECT_MS } from "@/features/presentations/effects/catalogue";
+import * as librarySwitch from "@/features/tutorial/library-switch";
+import { mediaLayer, slideNames } from "@/test/unit/features/presentations/support";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { createMemoryBackupAdapter } from "@/test/support/memory-backups";
 import { BlobReader, MemoryMediaFiles } from "@/test/support/memory-media-files";
@@ -219,6 +222,34 @@ describe("Presentation storage and Backup", () => {
       warn.mockRestore();
     });
 
+    it("still saves edits while a picture cannot leave the Library", async () => {
+      const id = await embedPicture();
+      media.failSaves = true;
+      const read = await readPresentation(id);
+      if (!read) throw new Error("missing");
+      const deck = createDeckEditor(read.doc);
+      deck.setNotes(deck.getSnapshot().slideId, "typo fixed");
+
+      await savePresentationDoc(id, deck.getSnapshot().doc);
+
+      expect((await readPresentation(id))?.doc.slides[0].notes).toBe("typo fixed");
+      expect(await shownPictures(id)).toEqual([PIXEL]);
+    });
+
+    it("leaves the pictures and files alone while the Tutorial runs", async () => {
+      await embedPicture();
+      const active = vi.spyOn(librarySwitch, "isTutorialLibraryActive").mockReturnValue(true);
+      media.files.set(mediaId(), new Blob(["unused"]));
+      const before = media.files.size;
+
+      await migratePresentationPictures();
+      await removeUnusedMediaFiles(createMemoryBackupAdapter());
+
+      expect(await rows("SELECT id FROM presentation_images")).toHaveLength(1);
+      expect(media.files.size).toBe(before);
+      active.mockRestore();
+    });
+
     it("moves each picture once and shows it as before", async () => {
       const id = await embedPicture();
       await migratePresentationPictures();
@@ -408,6 +439,61 @@ describe("Presentation storage and Backup", () => {
       expect(
         JSON.parse((await rows<{ doc: string }>("SELECT doc FROM presentations"))[0].doc)
       ).toEqual(newer);
+    });
+
+    it("keeps the last edits in a copy when a newer document arrived meanwhile", async () => {
+      const id = await create();
+      const read = await readPresentation(id);
+      if (!read) throw new Error("missing");
+      const newer = { ...JSON.parse(read.stored), schemaVersion: 99 };
+      await store(id, newer);
+
+      const saved = await savePresentationEdit(
+        id,
+        read.doc,
+        read.stored,
+        (title) => `${title} copy`
+      );
+
+      expect(saved.copied).toBe(true);
+      expect(
+        (await rows<{ title: string }>("SELECT title FROM presentations ORDER BY title")).map(
+          ({ title }) => title
+        )
+      ).toEqual(["Talk", "Talk copy"]);
+      const [kept] = await db.select<{ doc: string }[]>(
+        "SELECT doc FROM presentations WHERE id = ?",
+        [id]
+      );
+      expect(JSON.parse(kept.doc)).toEqual(newer);
+    });
+
+    it("replaces Effect settings and volumes this version cannot play", async () => {
+      const id = await create();
+      const [{ doc }] = await rows<{ doc: string }>("SELECT doc FROM presentations");
+      const odd = JSON.parse(doc);
+      odd.slides[0].transition = {
+        effect: "shatter",
+        duration: 1e9,
+        easing: "elastic",
+        direction: "inward",
+        intensity: "strong",
+        extras: { pieces: 100000 },
+      };
+      odd.slides[0].scene.layers.push({ ...mediaLayer("clip"), volume: 7 });
+      await store(id, odd);
+
+      const [slide] = (await readPresentation(id))?.doc.slides ?? [];
+
+      expect(slide.transition).toEqual({
+        effect: "shatter",
+        duration: MAX_EFFECT_MS,
+        easing: "easeIn",
+        direction: "down",
+        intensity: 1,
+        extras: { pieces: 24 },
+      });
+      expect(slide.scene.layers.at(-1)).toMatchObject({ volume: 1 });
     });
   });
 });

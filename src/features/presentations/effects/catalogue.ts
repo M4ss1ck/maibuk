@@ -5,6 +5,8 @@ export type EffectEasing = "linear" | "easeIn" | "easeOut" | "easeInOut";
 export const EFFECT_EASINGS: readonly EffectEasing[] = ["linear", "easeIn", "easeOut", "easeInOut"];
 export const MIN_EFFECT_MS = 100;
 export const MAX_EFFECT_MS = 5000;
+export const MIN_INTENSITY = 0.1;
+export const MAX_INTENSITY = 3;
 
 interface EffectExtra {
   min: number;

@@ -1,4 +1,8 @@
-import type { EffectSettings, EffectUse } from "@/features/presentations/effects/catalogue";
+import type {
+  EffectId,
+  EffectSettings,
+  EffectUse,
+} from "@/features/presentations/effects/catalogue";
 import { lettersIn } from "@/features/presentations/effects/letters";
 import { buildLetterMesh, buildMesh, VERTEX_FLOATS } from "@/features/presentations/effects/meshes";
 import {
@@ -55,6 +59,9 @@ function compile(gl: WebGLRenderingContext, shader: EffectShader): Program {
   }
   for (const [index, [name]] of ATTRIBUTES.entries()) gl.bindAttribLocation(handle, index, name);
   gl.linkProgram(handle);
+  if (!gl.getProgramParameter(handle, gl.LINK_STATUS) && !gl.isContextLost()) {
+    throw new Error(gl.getProgramInfoLog(handle) ?? "A shader did not link");
+  }
   const places = new Map<string, WebGLUniformLocation | null>();
   return {
     handle,
@@ -245,15 +252,22 @@ function openShaderPainter(): ShaderPainter | null {
 }
 
 let shared: ShaderPainter | null | undefined;
+const failed = new Set<EffectId>();
 
 export function createEffectPainter(): EffectPainter {
   return {
     draw(target, job, progress) {
-      if (job.settings.effect in SHADERS) {
-        if (shared === undefined || shared?.lost) shared = openShaderPainter();
-        if (shared && !shared.lost) {
-          shared.draw(target, job, progress);
-          return;
+      const { effect } = job.settings;
+      if (effect in SHADERS && !failed.has(effect)) {
+        try {
+          if (shared === undefined || shared?.lost) shared = openShaderPainter();
+          if (shared && !shared.lost) {
+            shared.draw(target, job, progress);
+            return;
+          }
+        } catch (error) {
+          failed.add(effect);
+          console.warn(`This device cannot draw the ${effect} Effect, so it fades:`, error);
         }
       }
       paintFlat(target, job, progress);

@@ -1,4 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { MediaNotice } from "@/components/presentations/MediaPlayer";
 import { useMediaFile } from "@/features/media-files/useMediaFile";
 import type { MediaPlayers } from "@/components/presentations/MediaPlayer";
 import type { DesignBackground } from "@/features/design/scene/model";
@@ -8,7 +10,11 @@ import { prefersReducedMotion } from "@/lib/motion";
 
 export const BACKDROP_ID = "backdrop";
 
-const FIT = { cover: "object-cover", contain: "object-contain", stretch: "object-fill" } as const;
+const FIT = {
+  cover: "object-cover object-left-top",
+  contain: "object-contain object-left-top",
+  stretch: "object-fill",
+} as const;
 
 export function BackdropVideo({
   video,
@@ -26,6 +32,10 @@ export function BackdropVideo({
   const file = useMediaFile(video.media);
   const element = useRef<HTMLVideoElement>(null);
   const url = file.state === "ready" ? file.url : null;
+  const [broken, setBroken] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const unplayable = url !== null && broken === url;
+  const problem = file.state === "missing" ? "missing" : unplayable ? "unplayable" : null;
   const still = prefersReducedMotion();
   useEffect(() => {
     const node = element.current;
@@ -57,8 +67,14 @@ export function BackdropVideo({
   return (
     <>
       <svg ref={defs} className="absolute size-0" aria-hidden="true" />
-      {url !== null && (
+      {problem && (
+        <div className="absolute bottom-0 left-0 text-white">
+          <MediaNotice name={video.name} reason={t(`presentations.media.${problem}`)} />
+        </div>
+      )}
+      {url !== null && problem === null && (
         <video
+          onError={() => setBroken(url)}
           ref={element}
           src={url}
           muted

@@ -274,7 +274,7 @@ vec4 paint(vec2 uv) {
 vec4 paint(vec2 uv) {
   vec2 p = (uv - 0.5) * u_box.zw;
   float reach = length(u_box.zw) * 0.5 / cos(PI / 8.0) + 0.02;
-  float blade = mod(atan(p.y, p.x) + u_gone * 1.6, PI / 4.0) - PI / 8.0;
+  float blade = mod(atan(p.y, p.x + 0.00001) + u_gone * 1.6, PI / 4.0) - PI / 8.0;
   float edge = (1.0 - u_gone) * reach - length(p) * cos(blade);
   vec4 colour = texel(uv);
   colour.rgb *= mix(1.0, 0.55, (1.0 - smoothstep(0.0, 0.05, edge)) * smoothstep(0.0, 0.1, u_gone));
@@ -333,7 +333,7 @@ vec3 move(vec3 p, vec3 c, vec2 size) {
   vec2 inner = min(cell, squaresAcross - 1.0 - cell);
   float ring = min(inner.x, inner.y);
   float rings = ceil(min(squaresAcross.x, squaresAcross.y) * 0.5);
-  float around = fract(atan(-u_dir.x * c.y, c.x) / (2.0 * PI) + 1.0);
+  float around = fract(atan(-u_dir.x * c.y, c.x + 0.00001) / (2.0 * PI) + 1.0);
   float g = after((ring + around) / rings, 4.0);
   vec3 q = c + spin(p - c, vec3(0.0, 0.0, 1.0), -u_dir.x * g * PI) * (1.0 - g);
   q.z += g * 0.5;
@@ -512,10 +512,20 @@ vec4 paint(vec2 uv) {
 vec3 move(vec3 p, vec3 c, vec2 size) {
   float at = 1.0 - u_gone;
   float drop = 1.0;
+  float hop = 0.0;
   if (at < 0.4) drop = 1.0 - at * at / 0.16;
-  else if (at < 0.7) drop = 0.22 * (1.0 - pow((at - 0.55) / 0.15, 2.0));
-  else if (at < 0.88) drop = 0.07 * (1.0 - pow((at - 0.79) / 0.09, 2.0));
-  else drop = 0.02 * (1.0 - pow((at - 0.94) / 0.06, 2.0));
+  else if (at < 0.7) {
+    hop = (at - 0.55) / 0.15;
+    drop = 0.22 * (1.0 - hop * hop);
+  }
+  else if (at < 0.88) {
+    hop = (at - 0.79) / 0.09;
+    drop = 0.07 * (1.0 - hop * hop);
+  }
+  else {
+    hop = (at - 0.94) / 0.06;
+    drop = 0.02 * (1.0 - hop * hop);
+  }
   float squash = (1.0 - smoothstep(0.0, 0.035, abs(at - 0.4))) * 0.16;
   vec2 along = abs(u_dir);
   vec2 far = vec2(u_aspect, 1.0) * 0.5 + size * 0.5 - u_box.xy * u_dir;

@@ -56,6 +56,7 @@ export function PresentationPresent() {
     editor: DeckEditor;
     readOnly: boolean;
   } | null>(null);
+  const basedOn = useRef<string | undefined>(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -79,6 +80,7 @@ export function PresentationPresent() {
       .then((record) => {
         if (stale) return;
         if (!record) return setFailed(true);
+        basedOn.current = record.stored;
         setDeck({
           doc: record.doc,
           title: record.title,
@@ -125,7 +127,9 @@ export function PresentationPresent() {
         step: Math.min(step, buildSteps(doc.slides[index]).length),
       }));
       presentationWriteQueue
-        .enqueue(() => savePresentationDoc(presentationId, doc))
+        .enqueue(async () => {
+          basedOn.current = await savePresentationDoc(presentationId, doc, basedOn.current);
+        })
         .then(() => setSaveFailed(false))
         .catch((error) => {
           console.error("Failed to save the Presentation while presenting:", error);

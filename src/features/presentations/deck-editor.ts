@@ -1,5 +1,5 @@
 import { createDesignEditor, type DesignEditor } from "@/features/design/editor/design-editor";
-import { addToImagePool } from "@/features/design/image-ingest";
+import { imageRefs, addToImagePool } from "@/features/design/image-ingest";
 import { createHistory } from "@/features/design/editor/history";
 import { applyTheme, getTheme } from "@/features/presentations/themes";
 import { withEffect } from "@/features/presentations/builds";
@@ -36,6 +36,21 @@ export interface DeckEditor {
   adopt(doc: PresentationDoc): void;
   undo(): void;
   redo(): void;
+}
+
+const withoutImages = (doc: PresentationDoc) =>
+  JSON.stringify(doc, (key, value) => (key === "images" ? undefined : value));
+
+function withArrivedImages(entry: PresentationDoc, arrived: PresentationDoc): PresentationDoc {
+  const images = Object.assign({}, ...arrived.slides.map(({ scene }) => scene.images));
+  return {
+    ...entry,
+    slides: entry.slides.map((slide) => {
+      const own = { ...slide.scene.images };
+      for (const id of imageRefs(slide.scene)) own[id] ??= images[id];
+      return { ...slide, scene: { ...slide.scene, images: own } };
+    }),
+  };
 }
 
 export function createDeckEditor(initial: PresentationDoc): DeckEditor {
@@ -231,6 +246,12 @@ export function createDeckEditor(initial: PresentationDoc): DeckEditor {
       apply(applyTheme(history.current, themeId));
     },
     adopt(doc) {
+      if (withoutImages(doc) === withoutImages(history.current)) {
+        history.rewrite(doc, (entry) => withArrivedImages(entry, doc));
+        publish();
+        design.refresh();
+        return;
+      }
       apply(doc, slideIn(doc, slideId)?.id ?? doc.slides[0].id);
     },
     undo() {

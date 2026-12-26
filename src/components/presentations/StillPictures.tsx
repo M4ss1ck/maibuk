@@ -83,7 +83,14 @@ export function StillPictures({
       layer.image in still.stills &&
       !still.playing.has(layer.image)
   );
-  return pictures.map((picture) => (
+  const { background } = scene;
+  const buttons = pictures.map(({ id, name, image, x, y }) => ({ id, name, image, x, y }));
+  if (background.type === "image" && background.image in still.stills) {
+    const name = t("presentations.media.backgroundPicture");
+    const { image } = background;
+    if (!still.playing.has(image)) buttons.unshift({ id: "background", name, image, x: 0, y: 0 });
+  }
+  return buttons.map((picture) => (
     <button
       key={picture.id}
       type="button"

@@ -3209,7 +3209,8 @@
       "previewing": "Previewing the Slide",
       "withPrevious": "With previous",
       "addExit": "Add exit",
-      "playsMedia": "Plays"
+      "playsMedia": "Plays",
+      "savedAsCopy": "This Presentation now comes from a newer version of Maibuk. Your last edits are in a copy."
     },
     "presenting": {
       "next": "Next step",
@@ -3263,7 +3264,8 @@
       "playing": "Media on this Slide",
       "play": "Play {{name}}",
       "pause": "Pause {{name}}",
-      "left": "{{time}} left"
+      "left": "{{time}} left",
+      "backgroundPicture": "Background picture"
     },
     "effectPicker": {
       "slide": "Set Slide Transition",
@@ -3272,7 +3274,8 @@
       "search": "Search Effects",
       "empty": "No Effect has that name.",
       "selectLayer": "Select a layer first.",
-      "current": "In use"
+      "current": "In use",
+      "lockedLayer": "This layer is locked. Unlock it first."
     },
     "effectSettings": {
       "effect": "Effect",

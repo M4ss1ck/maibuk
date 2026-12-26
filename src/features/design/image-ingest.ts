@@ -7,8 +7,12 @@ export function designImageCap(doc: DesignDoc): number {
   return Math.round(Math.max(doc.width, doc.height));
 }
 
-export async function ingestDesignImage(source: Blob, doc: DesignDoc): Promise<EncodedCanvasImage> {
-  const animated = isAnimatedImage(new Uint8Array(await source.arrayBuffer()));
+export async function ingestDesignImage(
+  source: Blob,
+  doc: DesignDoc,
+  keepAnimated: boolean
+): Promise<EncodedCanvasImage> {
+  const animated = keepAnimated && isAnimatedImage(new Uint8Array(await source.arrayBuffer()));
   return encodeCanvasImage(source, {
     keepOriginal: animated,
     maxEdge: designImageCap(doc),
@@ -27,13 +31,17 @@ export function addToImagePool(
   return { images: { ...images, [id]: src }, id };
 }
 
+export function imageRefs(scene: DesignScene): string[] {
+  const refs = scene.layers.flatMap((layer) => {
+    if (layer.kind === "picture") return [layer.image];
+    return layer.kind === "media" && layer.poster !== null ? [layer.poster] : [];
+  });
+  if (scene.background.type === "image") refs.push(scene.background.image);
+  return refs;
+}
+
 export function pruneImages(scene: DesignScene): DesignScene {
-  const refs = new Set<string>();
-  for (const layer of scene.layers) {
-    if (layer.kind === "picture") refs.add(layer.image);
-    if (layer.kind === "media" && layer.poster !== null) refs.add(layer.poster);
-  }
-  if (scene.background.type === "image") refs.add(scene.background.image);
+  const refs = new Set(imageRefs(scene));
   const ids = Object.keys(scene.images);
   if (ids.every((id) => refs.has(id))) return scene;
   const images: Record<string, string> = {};
