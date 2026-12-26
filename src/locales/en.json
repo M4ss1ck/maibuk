@@ -1419,6 +1419,7 @@
         "kindPicture": "Cover Picture",
         "kindShape": "Shape",
         "kindFill": "Fill",
+        "kindMedia": "Media Layer",
         "kindLine": "Line",
         "hide": "Hide {{name}}",
         "show": "Show {{name}}",
@@ -3204,6 +3205,34 @@
       "png": "PNG images (one per Slide)",
       "working": "Exporting…",
       "failed": "The export failed"
+    },
+    "media": {
+      "insert": "Insert picture, video or audio",
+      "settings": "Playback",
+      "start": "Start",
+      "startAppears": "When it appears",
+      "startClick": "On a click",
+      "volume": "Volume",
+      "mute": "Mute",
+      "loop": "Loop",
+      "controls": "Show controls",
+      "acrossSlides": "Keep playing on later Slides",
+      "trimStart": "Start at (seconds)",
+      "trimEnd": "Stop at (seconds)",
+      "missing": "This file is not on this device yet.",
+      "unplayable": "This device cannot play this file.",
+      "cannotPlayHere": "This device cannot play this file. It was added, and other devices may play it.",
+      "insertFailed": "Couldn't add this file. Try another one.",
+      "notVideo": "Choose an MP4 or WebM video.",
+      "staysHere": "This file is over 50 MB, so it stays on this device and does not sync.",
+      "background": "Video background",
+      "addBackground": "Add video background",
+      "replaceBackground": "Replace video",
+      "removeBackground": "Remove video background",
+      "playing": "Media on this Slide",
+      "play": "Play {{name}}",
+      "pause": "Pause {{name}}",
+      "left": "{{time}} left"
     }
   }
 }

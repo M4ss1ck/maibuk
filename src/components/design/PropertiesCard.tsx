@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronsDown, Minus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -39,6 +40,7 @@ export interface PropertiesCardProps {
   onToggleFullHeight: () => void;
   onMinimise: () => void;
   listOption?: boolean;
+  extraSection?: (layer: DesignLayer | undefined) => ReactNode;
 }
 
 const ALIGN_EDGES: readonly DesignAlignEdge[] = [
@@ -67,6 +69,7 @@ export function PropertiesCard({
   onToggleFullHeight,
   onMinimise,
   listOption = false,
+  extraSection,
 }: PropertiesCardProps) {
   const { t } = useTranslation();
   const layer: DesignLayer | undefined = snapshot.scene.layers.find(
@@ -433,9 +436,13 @@ export function PropertiesCard({
               </button>
             ))}
           </div>
+          {extraSection?.(layer)}
         </>
       ) : tool === "select" ? (
-        <BackgroundFields scene={scene} editor={editor} readOnly={readOnly} />
+        <>
+          <BackgroundFields scene={scene} editor={editor} readOnly={readOnly} />
+          {extraSection?.(undefined)}
+        </>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <ColorControl

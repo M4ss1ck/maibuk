@@ -14,6 +14,17 @@ const KB = 1024;
 const MB = 1024 * KB;
 
 describe("planImageEncoding", () => {
+  it("leaves a moving picture as it is, however large", () => {
+    const input = {
+      mimeType: "image/webp",
+      byteLength: 9 * MB,
+      width: 4000,
+      height: 9,
+      hasAlpha: true,
+    };
+    expect(planImageEncoding(input, { keepOriginal: true })).toEqual({ kind: "passthrough" });
+  });
+
   it("caps a landscape image on its long edge", () => {
     expect(
       planImageEncoding({

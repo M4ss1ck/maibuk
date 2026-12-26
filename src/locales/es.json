@@ -1438,6 +1438,7 @@
         "kindPicture": "Imagen de portada",
         "kindShape": "Forma",
         "kindFill": "Relleno",
+        "kindMedia": "Capa multimedia",
         "kindLine": "Línea",
         "hide": "Ocultar {{name}}",
         "show": "Mostrar {{name}}",
@@ -3229,6 +3230,34 @@
       "png": "Imágenes PNG (una por diapositiva)",
       "working": "Exportando…",
       "failed": "No se pudo exportar"
+    },
+    "media": {
+      "insert": "Insertar imagen, vídeo o audio",
+      "settings": "Reproducción",
+      "start": "Inicio",
+      "startAppears": "Cuando aparece",
+      "startClick": "Con un clic",
+      "volume": "Volumen",
+      "mute": "Silenciar",
+      "loop": "Repetir",
+      "controls": "Mostrar controles",
+      "acrossSlides": "Seguir sonando en las diapositivas siguientes",
+      "trimStart": "Empezar en (segundos)",
+      "trimEnd": "Parar en (segundos)",
+      "missing": "Este archivo aún no está en este dispositivo.",
+      "unplayable": "Este dispositivo no puede reproducir este archivo.",
+      "cannotPlayHere": "Este dispositivo no puede reproducir este archivo. Se ha añadido y quizá otros dispositivos puedan reproducirlo.",
+      "insertFailed": "No se pudo añadir este archivo. Prueba con otro.",
+      "notVideo": "Elige un vídeo MP4 o WebM.",
+      "staysHere": "Este archivo supera los 50 MB, así que se queda en este dispositivo y no se sincroniza.",
+      "background": "Vídeo de fondo",
+      "addBackground": "Añadir vídeo de fondo",
+      "replaceBackground": "Cambiar vídeo",
+      "removeBackground": "Quitar vídeo de fondo",
+      "playing": "Archivos multimedia de esta diapositiva",
+      "play": "Reproducir {{name}}",
+      "pause": "Pausar {{name}}",
+      "left": "Quedan {{time}}"
     }
   }
 }

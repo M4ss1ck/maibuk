@@ -9,6 +9,7 @@ import {
   type DesignFill,
   type DesignLabel,
   type DesignLayer,
+  type DesignMedia,
   type DesignPicture,
   type DesignPictureFilters,
   type DesignScene,
@@ -187,7 +188,8 @@ function itemAttributes(
   reveal: DesignReveal | undefined
 ): string {
   const shown = reveal?.items.get(label.id);
-  return shown !== undefined && item >= shown ? ' visibility="hidden"' : "";
+  const hidden = shown !== undefined && item >= shown ? ' visibility="hidden"' : "";
+  return label.list === undefined ? hidden : ` data-item="${item}"${hidden}`;
 }
 
 function labelSvg(label: DesignLabel, measure: DesignMeasure, reveal?: DesignReveal): string {
@@ -255,7 +257,11 @@ function labelSvg(label: DesignLabel, measure: DesignMeasure, reveal?: DesignRev
   return layerGroup(label, defs, [], text);
 }
 
-function filtersSvg(filters: DesignPictureFilters | undefined, id: string, size: number): string {
+export function designFilterSvg(
+  filters: DesignPictureFilters | undefined,
+  id: string,
+  size: number
+): string {
   if (filters === undefined) return "";
   const primitives: string[] = [];
   const channels = (body: (channel: string) => string): string =>
@@ -296,7 +302,7 @@ function pictureSvg(picture: DesignPicture, images: DesignScene["images"]): stri
   const src = images[picture.image];
   if (src === undefined || src === "") return "";
   const defs: string[] = [];
-  const filter = filtersSvg(
+  const filter = designFilterSvg(
     picture.filters,
     layerId(picture, "filter"),
     Math.max(picture.width, picture.height)
@@ -314,6 +320,39 @@ function pictureSvg(picture: DesignPicture, images: DesignScene["images"]): stri
     attrs.push(`filter="${url(layerId(picture, "filter"))}"`);
   }
   return layerGroup(picture, defs, [], `<image ${attrs.join(" ")}/>`);
+}
+
+const MEDIA_ICONS = {
+  video: "M-20-26 28 0-20 26Z",
+  audio: "M-8 22V-22L22-30V14A11 9 0 1 1 14 6V-14L0-10V22A11 9 0 1 1-8 14Z",
+} as const;
+
+function mediaSvg(media: DesignMedia, images: DesignScene["images"]): string {
+  const { x, y, width, height } = media;
+  const box = `x="${num(x)}" y="${num(y)}" width="${num(width)}" height="${num(height)}"`;
+  const poster = media.poster === null ? undefined : images[media.poster];
+  if (poster) {
+    const image = `<image href="${escapeXml(poster)}" ${box} preserveAspectRatio="none"/>`;
+    return layerGroup(media, [], [], image);
+  }
+  const size = Math.max(12, Math.min(36, height / 5, width / 12));
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const name = [...media.name].slice(0, Math.floor(width / (size * 0.6))).join("");
+  return layerGroup(
+    media,
+    [],
+    [],
+    [
+      `<rect ${box} rx="${num(size / 2)}" fill="#262626"/>`,
+      `<path d="${MEDIA_ICONS[media.mediaType]}" fill="#ffffff" transform="translate(${num(cx)} ${num(
+        cy - size * 0.7
+      )}) scale(${num(size / 36)})"/>`,
+      `<text x="${num(cx)}" y="${num(cy + size * 1.4)}" text-anchor="middle" font-family="sans-serif" font-size="${num(
+        size
+      )}" fill="#ffffff">${escapeXml(name)}</text>`,
+    ].join("")
+  );
 }
 
 function shapeSvg(shape: Extract<DesignLayer, { kind: "shape" }>): string {
@@ -361,6 +400,8 @@ export function designLayerSvg(
       return labelSvg(layer, measure, reveal);
     case "picture":
       return pictureSvg(layer, images);
+    case "media":
+      return mediaSvg(layer, images);
     case "shape":
       return shapeSvg(layer);
     case "line": {
@@ -412,7 +453,7 @@ export function designBackgroundSvg(scene: DesignScene): string {
     if (src === undefined || src === "") return rect("#1a1a2e");
     const ratio =
       bg.fit === "cover" ? "xMinYMin slice" : bg.fit === "contain" ? "xMinYMin meet" : "none";
-    const filter = filtersSvg(bg.filters, "cover-background-filter", Math.max(width, height));
+    const filter = designFilterSvg(bg.filters, "cover-background-filter", Math.max(width, height));
     const attrs = [
       `href="${escapeXml(src)}"`,
       'x="0"',
@@ -431,6 +472,12 @@ export function designBackgroundSvg(scene: DesignScene): string {
 export interface DesignSvgOptions {
   reveal?: DesignReveal;
   idPrefix?: string;
+  layers?: readonly DesignLayer[];
+  background?: boolean;
+}
+
+function drawnOnPage(layer: DesignLayer): boolean {
+  return layer.kind !== "media" || layer.mediaType === "video" || layer.controls;
 }
 
 function prefixIds(svg: string, prefix: string): string {
@@ -440,7 +487,7 @@ function prefixIds(svg: string, prefix: string): string {
 export function designSceneSvg(
   scene: DesignScene,
   measure: DesignMeasure,
-  { reveal, idPrefix }: DesignSvgOptions = {}
+  { reveal, idPrefix, layers = scene.layers, background = true }: DesignSvgOptions = {}
 ): string {
   const { width, height } = scene.doc;
   const faces = designFillFaces(scene);
@@ -448,8 +495,10 @@ export function designSceneSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
-    designBackgroundSvg(scene),
-    ...scene.layers.map((layer) => designLayerSvg(layer, measure, scene.images, faces, reveal)),
+    background ? designBackgroundSvg(scene) : "",
+    ...layers
+      .filter(drawnOnPage)
+      .map((layer) => designLayerSvg(layer, measure, scene.images, faces, reveal)),
     "</svg>",
   ].join("");
   return idPrefix === undefined ? svg : prefixIds(svg, idPrefix);

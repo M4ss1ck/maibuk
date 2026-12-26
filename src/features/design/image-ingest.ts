@@ -1,4 +1,5 @@
 import { encodeCanvasImage, type EncodedCanvasImage } from "@/features/canvas/encodeCanvasImage";
+import { isAnimatedImage } from "@/lib/animated-image";
 import type { DesignDoc } from "@/features/design/scene/paint-types";
 import type { DesignScene } from "@/features/design/scene/model";
 
@@ -6,8 +7,10 @@ export function designImageCap(doc: DesignDoc): number {
   return Math.round(Math.max(doc.width, doc.height));
 }
 
-export function ingestDesignImage(source: Blob, doc: DesignDoc): Promise<EncodedCanvasImage> {
+export async function ingestDesignImage(source: Blob, doc: DesignDoc): Promise<EncodedCanvasImage> {
+  const animated = isAnimatedImage(new Uint8Array(await source.arrayBuffer()));
   return encodeCanvasImage(source, {
+    keepOriginal: animated,
     maxEdge: designImageCap(doc),
     passthroughUnderCap: true,
   });
@@ -28,6 +31,7 @@ export function pruneImages(scene: DesignScene): DesignScene {
   const refs = new Set<string>();
   for (const layer of scene.layers) {
     if (layer.kind === "picture") refs.add(layer.image);
+    if (layer.kind === "media" && layer.poster !== null) refs.add(layer.poster);
   }
   if (scene.background.type === "image") refs.add(scene.background.image);
   const ids = Object.keys(scene.images);

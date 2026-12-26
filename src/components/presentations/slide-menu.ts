@@ -232,6 +232,7 @@ function layerColorActions(context: SlideMenuContext, layer: DesignLayer): ItemA
         ),
       ];
     case "picture":
+    case "media":
       return [];
   }
 }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Maximize, MonitorSpeaker, NotebookText, X } from "lucide-react";
+import { MediaControls } from "@/components/presentations/MediaControls";
+import type { MediaStatus } from "@/features/presentations/media";
 import { AudienceStage } from "@/components/presentations/AudienceStage";
 import { StageMenu } from "@/components/design/StageMenu";
 import {
@@ -138,6 +140,20 @@ export function PresentationPresent() {
     setPosition((current) => (direction === 1 ? advance(doc, current) : retreat(doc, current)));
   }, []);
 
+  const players = useRef(new Map<string, HTMLMediaElement>());
+  const mediaRef = useRef<MediaStatus[]>([]);
+  const [media, setMedia] = useState<MediaStatus[]>([]);
+  const reportMedia = useCallback((next: MediaStatus[]) => {
+    mediaRef.current = next;
+    setMedia(next);
+    channel.current?.post({ type: "media", media: next } satisfies PlaybackMessage);
+  }, []);
+  const controlMedia = useCallback((id: string, action: "play" | "pause") => {
+    const player = players.current.get(id);
+    if (action === "pause") player?.pause();
+    else void player?.play()?.catch(() => {});
+  }, []);
+
   const exit = useCallback(() => {
     navigate(`/presentations/${presentationId}`, {
       replace: true,
@@ -154,7 +170,9 @@ export function PresentationPresent() {
       if (message.type === "hello" && deck) {
         post({ type: "deck", doc: deck.doc, title: deck.title, startedAt });
         post({ type: "position", position, startedAt });
+        post({ type: "media", media: mediaRef.current });
       } else if (message.type === "go") go(message.direction);
+      else if (message.type === "mediaControl") controlMedia(message.id, message.action);
       else if (message.type === "restartTimer") setStartedAt(Date.now());
     }).then((opened) => {
       if (closed) return opened.close();
@@ -168,7 +186,7 @@ export function PresentationPresent() {
       channel.current?.close();
       channel.current = null;
     };
-  }, [go]);
+  }, [go, controlMedia]);
 
   useEffect(() => {
     if (!deck) return;
@@ -210,7 +228,7 @@ export function PresentationPresent() {
   };
 
   const onKey = (run: () => void) => (event?: KeyboardEvent) => {
-    const onControl = (event?.target as HTMLElement | null)?.closest?.("button");
+    const onControl = (event?.target as HTMLElement | null)?.closest?.("button, audio, video");
     if (onControl && (event?.key === " " || event?.key === "Enter")) return;
     event?.preventDefault();
     run();
@@ -304,6 +322,7 @@ export function PresentationPresent() {
             data-testid="audience"
             className="h-full cursor-pointer touch-none select-none outline-none"
             onPointerDown={(event) => {
+              if ((event.target as HTMLElement).closest("button, audio, video[controls]")) return;
               if (event.button !== 0 || menuOpen) return;
               press.current = { x: event.clientX, y: event.clientY };
             }}
@@ -312,7 +331,14 @@ export function PresentationPresent() {
             }}
             onPointerUp={(event) => release(event.clientX, event.clientY)}
           >
-            {deck && <AudienceStage doc={deck.doc} position={position} />}
+            {deck && (
+              <AudienceStage
+                doc={deck.doc}
+                position={position}
+                players={players}
+                onMedia={reportMedia}
+              />
+            )}
           </div>
         </StageMenu>
       </div>
@@ -336,6 +362,7 @@ export function PresentationPresent() {
               {t("presentations.presenting.restartTimer")}
             </Button>
           </div>
+          <MediaControls media={media} onControl={controlMedia} />
           <p className="whitespace-pre-wrap">
             {slide.notes || t("presentations.presenting.noNotes")}
           </p>

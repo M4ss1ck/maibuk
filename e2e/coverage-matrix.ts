@@ -5476,6 +5476,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "presentations-media",
+    area: "presentations",
+    workflow:
+      "Insert a video, a file this device cannot play, and audio; set loop and playing over later Slides by keyboard, add a video background, reload and present; pause the video from Speaker View; asserts: what plays, the notice, controls in Speaker View; persists: yes",
+    edges: ["a file that cannot play here is still inserted"],
+    terms: ["Media Layer", "Media File", "Speaker View"],
+    shortcuts: [],
+    routes: ["/presentations/:presentationId", "/presentations/:presentationId/present"],
+    fixture: "oneBookThreeChapters",
+    tags: ["chromium-only"],
+    status: "accepted",
+  },
+  {
     id: "presentations-present",
     area: "presentations",
     workflow:

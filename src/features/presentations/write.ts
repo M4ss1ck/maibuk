@@ -57,7 +57,10 @@ export function isNewerStoredDoc(raw: string): boolean {
 }
 
 export function imageRefs(scene: DesignScene): string[] {
-  const refs = scene.layers.flatMap((layer) => (layer.kind === "picture" ? [layer.image] : []));
+  const refs = scene.layers.flatMap((layer) => {
+    if (layer.kind === "picture") return [layer.image];
+    return layer.kind === "media" && layer.poster !== null ? [layer.poster] : [];
+  });
   if (scene.background.type === "image") refs.push(scene.background.image);
   return refs;
 }

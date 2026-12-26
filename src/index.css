@@ -2179,9 +2179,34 @@ li.footnote-item,
   }
 }
 
-.slide-frame svg {
+.slide-fit {
+  container-type: size;
+  display: flex;
   width: 100%;
   height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.slide-page {
+  position: relative;
+  overflow: hidden;
+}
+
+.slide-drawing,
+.slide-drawing > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.slide-drawing {
+  pointer-events: none;
+}
+
+.slide-drawing > svg > * {
+  pointer-events: auto;
 }
 
 .slide-leaving {

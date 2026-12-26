@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Download, Play } from "lucide-react";
+import { BackgroundVideoSettings } from "@/components/presentations/BackgroundVideoSettings";
+import { MediaSettings } from "@/components/presentations/MediaSettings";
+import { importMedia, MEDIA_ACCEPT } from "@/features/presentations/media-import";
 import { DesignWorkspace } from "@/components/design/DesignWorkspace";
 import { ExportSlidesDialog } from "@/components/presentations/ExportSlidesDialog";
 import {
@@ -178,6 +181,25 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   const present = () =>
     navigate(`/presentations/${record.id}/present?slide=${index}`, { state: { returnTo } });
 
+  const insertMedia = useCallback(
+    async (file: File) => {
+      try {
+        const imported = await importMedia(file, deck.design.getSnapshot().scene.doc);
+        if (!imported) return null;
+        const { layer, poster, playable } = imported;
+        deck.design.dispatch({ type: "addMedia", layer, poster });
+        return {
+          inserted: true,
+          notice: playable ? null : t("presentations.media.cannotPlayHere"),
+        };
+      } catch (error) {
+        console.error("Could not insert a media file:", error);
+        return { notice: t("presentations.media.insertFailed") };
+      }
+    },
+    [deck, t]
+  );
+
   const [exporting, setExporting] = useState(false);
   const [compact] = useState(() => window.matchMedia?.(COMPACT_SCREEN).matches === true);
   const propertiesOpen = useSettingsStore((state) => state.slidePropertiesOpen) ?? !compact;
@@ -235,6 +257,18 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
             newLayerStyle={getTheme(doc.themeId)}
             propertiesOpen={propertiesOpen}
             onPropertiesOpenChange={setPropertiesOpen}
+            insertMedia={{
+              accept: MEDIA_ACCEPT,
+              label: t("presentations.media.insert"),
+              insert: insertMedia,
+            }}
+            extraSection={(layer) =>
+              layer === undefined ? (
+                <BackgroundVideoSettings deck={deck} slide={slide} />
+              ) : layer.kind === "media" ? (
+                <MediaSettings deck={deck} slide={slide} layer={layer} />
+              ) : null
+            }
             stageMenu={{
               label: (layer) =>
                 layer

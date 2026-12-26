@@ -108,10 +108,10 @@ function markupShape(svg: string, scale: number, offset?: [number, number]): Mar
     : { kind: "markup", svg, scale, offset };
 }
 
-type BoxLayer = Extract<DesignLayer, { kind: "label" | "picture" | "shape" }>;
+type BoxLayer = Extract<DesignLayer, { kind: "label" | "picture" | "shape" | "media" }>;
 
 function isBoxLayer(layer: DesignLayer): layer is BoxLayer {
-  return layer.kind === "label" || layer.kind === "picture" || layer.kind === "shape";
+  return layer.kind !== "line" && layer.kind !== "fill";
 }
 
 function paintColor(paint: Paint): string {
@@ -136,6 +136,7 @@ function hitPath(
       return boxPath({ ...layer, width: layout.width, height: layout.height }, dpi);
     }
     case "picture":
+    case "media":
     case "shape":
       return boxPath(layer, dpi);
     case "line":
@@ -206,6 +207,7 @@ function elementTransform(
   });
   switch (layer.kind) {
     case "picture":
+    case "media":
       return withBox(toTransformBox(layer), "corners");
     case "label": {
       const layout = labelLayout(layer, measure, placeholder);
@@ -249,6 +251,7 @@ function layerBoundsMm(
       break;
     }
     case "picture":
+    case "media":
     case "shape":
       box = layerBounds(layer);
       break;

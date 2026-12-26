@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BackdropVideo } from "@/components/presentations/BackdropVideo";
+import { FollowerVideo } from "@/components/presentations/FollowerVideo";
+import { MediaControls } from "@/components/presentations/MediaControls";
+import { type MediaStatus, slideVideo } from "@/features/presentations/media";
 import { SlideFrame } from "@/components/presentations/SlideFrame";
 import { Button } from "@/components/ui/Button";
 import { revealAt } from "@/features/presentations/builds";
@@ -18,6 +22,7 @@ export function SpeakerView() {
   const [deck, setDeck] = useState<{ doc: PresentationDoc; title: string } | null>(null);
   const [position, setPosition] = useState<Position>({ index: 0, step: 0 });
   const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [media, setMedia] = useState<MediaStatus[]>([]);
   const channel = useRef<SpeakerChannel | null>(null);
   const now = useNow(1000);
   const post = (message: PlaybackMessage) => channel.current?.post(message);
@@ -29,6 +34,7 @@ export function SpeakerView() {
       if (message.type === "deck") setDeck({ doc: message.doc, title: message.title });
       if (message.type === "deck" || message.type === "position") setStartedAt(message.startedAt);
       if (message.type === "position") setPosition(message.position);
+      if (message.type === "media") setMedia(message.media);
       if (message.type === "end") void closeSpeakerWindow();
     }).then((opened) => {
       if (closed) return opened.close();
@@ -65,6 +71,8 @@ export function SpeakerView() {
     () => (slide ? revealAt(slide, position.step) : undefined),
     [slide, position.step]
   );
+
+  const backdrop = slide ? slideVideo(slide) : null;
 
   if (!deck || !slide) {
     return (
@@ -107,13 +115,38 @@ export function SpeakerView() {
         >
           <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
+        <MediaControls
+          media={media}
+          onControl={(id, action) => post({ type: "mediaControl", id, action })}
+        />
       </header>
       <div className="grid min-h-0 gap-3 md:grid-cols-[3fr_2fr]">
         <section
           aria-label={t("presentations.presenting.current")}
           className="min-h-0 rounded-lg bg-black"
         >
-          <SlideFrame scene={slide.scene} reveal={reveal} />
+          <SlideFrame
+            scene={slide.scene}
+            reveal={reveal}
+            backdrop={
+              backdrop && (
+                <BackdropVideo
+                  key={backdrop.media}
+                  video={backdrop}
+                  background={slide.scene.background}
+                  frozen={false}
+                />
+              )
+            }
+            media={(layer) => (
+              <FollowerVideo
+                key={layer.media}
+                layer={layer}
+                poster={layer.poster === null ? undefined : slide.scene.images[layer.poster]}
+                status={media.find(({ id }) => id === `${slide.id}:${layer.id}`)}
+              />
+            )}
+          />
         </section>
         <div className="flex min-h-0 flex-col gap-3">
           <section

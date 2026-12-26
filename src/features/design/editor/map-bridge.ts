@@ -201,10 +201,11 @@ function otherToMap(layer: Exclude<DesignLayer, DesignLine | DesignFill>): MapEl
         halo: 0,
       };
     case "picture":
+    case "media":
       return {
         ...shared,
         kind: "image",
-        assetRef: layer.image,
+        assetRef: layer.kind === "media" ? layer.media : layer.image,
         transform: { x: 0, y: 0, size: 0, rotation: 0 },
         opacity: 1,
         exportable: true,

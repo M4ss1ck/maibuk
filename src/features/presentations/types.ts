@@ -23,12 +23,21 @@ export interface Build {
   withPrevious: boolean;
 }
 
+export interface SlideVideo {
+  media: string;
+  mime: string;
+  name: string;
+  size: number;
+  poster: string | null;
+}
+
 export interface Slide {
   id: string;
   scene: DesignScene;
   notes: string;
   transition: EffectSettings;
   builds: Build[];
+  video?: SlideVideo;
 }
 
 export interface PresentationDoc {

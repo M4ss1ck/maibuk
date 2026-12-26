@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { SlideFrame } from "@/components/presentations/SlideFrame";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BackdropVideo } from "@/components/presentations/BackdropVideo";
+import { MediaPlayer, type MediaPlayers } from "@/components/presentations/MediaPlayer";
+import { boxStyle, SlideFit, SlideFrame } from "@/components/presentations/SlideFrame";
 import { buildSteps, revealAt } from "@/features/presentations/builds";
 import { EFFECTS, type EffectSettings } from "@/features/presentations/effects/catalogue";
+import {
+  audioAt,
+  type MediaStatus,
+  slideVideo,
+  startedMedia,
+} from "@/features/presentations/media";
 import type { Position } from "@/features/presentations/playback";
 import type { PresentationDoc } from "@/features/presentations/types";
 
@@ -15,11 +23,31 @@ function playedBetween(doc: PresentationDoc, from: Position, to: Position): Effe
   );
 }
 
-export function AudienceStage({ doc, position }: { doc: PresentationDoc; position: Position }) {
+export interface AudienceStageProps {
+  doc: PresentationDoc;
+  position: Position;
+  players: MediaPlayers;
+  onMedia?: (media: MediaStatus[]) => void;
+}
+
+export function AudienceStage({ doc, position, players, onMedia }: AudienceStageProps) {
   const slide = doc.slides[position.index];
   const reveal = useMemo(() => revealAt(slide, position.step), [slide, position.step]);
+  const started = useMemo(() => startedMedia(slide, position.step), [slide, position.step]);
+  const audio = useMemo(() => audioAt(doc, position), [doc, position]);
   const shown = useRef(position);
   const [leaving, setLeaving] = useState<{ from: Position; settings: EffectSettings } | null>(null);
+  const statuses = useRef(new Map<string, MediaStatus>());
+
+  const report = useCallback(
+    (id: string, status: MediaStatus | null) => {
+      if (status === null && !statuses.current.has(id)) return;
+      if (status) statuses.current.set(id, status);
+      else statuses.current.delete(id);
+      onMedia?.([...statuses.current.values()]);
+    },
+    [onMedia]
+  );
 
   useEffect(() => {
     const from = shown.current;
@@ -40,14 +68,61 @@ export function AudienceStage({ doc, position }: { doc: PresentationDoc; positio
     () => (leaving ? revealAt(doc.slides[leaving.from.index], leaving.from.step) : undefined),
     [doc, leaving]
   );
+  const frozen = leaving !== null;
+  const video = slideVideo(slide);
+  const { scene } = slide;
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div key={slide.id} className="absolute inset-0">
-        <SlideFrame scene={slide.scene} reveal={reveal} />
+        <SlideFrame
+          scene={scene}
+          reveal={reveal}
+          interactive
+          backdrop={
+            video && (
+              <BackdropVideo
+                key={video.media}
+                video={video}
+                background={scene.background}
+                frozen={frozen}
+                players={players}
+              />
+            )
+          }
+          media={(layer, visible) => (
+            <MediaPlayer
+              key={layer.media}
+              id={`${slide.id}:${layer.id}`}
+              layer={layer}
+              poster={layer.poster === null ? undefined : scene.images[layer.poster]}
+              started={started.has(layer.id)}
+              frozen={frozen}
+              shown={visible}
+              players={players}
+              onStatus={report}
+            />
+          )}
+        />
       </div>
+      <SlideFit scene={scene} className="pointer-events-none absolute inset-0">
+        {audio.map(({ key, layer, here, started: playing }) => (
+          <div key={key} className="absolute" style={boxStyle(scene, layer)}>
+            <MediaPlayer
+              id={key}
+              layer={layer}
+              poster={undefined}
+              started={playing}
+              frozen={false}
+              shown={here && !reveal.hidden.has(layer.id)}
+              players={players}
+              onStatus={report}
+            />
+          </div>
+        ))}
+      </SlideFit>
       {departed && leaving && (
         <div
-          className="slide-leaving absolute inset-0"
+          className="slide-leaving pointer-events-none absolute inset-0"
           data-testid="effect"
           style={{ animationDuration: `${leaving.settings.duration}ms` }}
           aria-hidden="true"

@@ -1,8 +1,9 @@
 import { createDesignEditor, type DesignEditor } from "@/features/design/editor/design-editor";
+import { addToImagePool } from "@/features/design/image-ingest";
 import { createHistory } from "@/features/design/editor/history";
-import { applyTheme } from "@/features/presentations/themes";
+import { applyTheme, getTheme } from "@/features/presentations/themes";
 import type { EffectSettings } from "@/features/presentations/effects/catalogue";
-import type { Build, PresentationDoc, Slide } from "@/features/presentations/types";
+import type { Build, PresentationDoc, Slide, SlideVideo } from "@/features/presentations/types";
 
 export interface DeckSnapshot {
   readonly doc: PresentationDoc;
@@ -23,6 +24,7 @@ export interface DeckEditor {
   setNotes(id: string, notes: string): void;
   setTransition(id: string, transition: EffectSettings): void;
   setBuilds(id: string, builds: Build[]): void;
+  setVideo(id: string, video: Omit<SlideVideo, "poster"> | null, poster: string | null): void;
   setTheme(themeId: string): void;
   adopt(doc: PresentationDoc): void;
   undo(): void;
@@ -179,6 +181,34 @@ export function createDeckEditor(initial: PresentationDoc): DeckEditor {
     },
     setBuilds(id, builds) {
       apply(withSlide(id, (slide) => ({ ...slide, builds })));
+    },
+    setVideo(id, video, poster) {
+      apply(
+        withSlide(id, ({ video: previous, ...slide }) => {
+          const { scene } = slide;
+          const shown = scene.background;
+          const color = getTheme(history.current.themeId).background;
+          if (video === null) {
+            const isPoster = shown.type === "image" && shown.image === previous?.poster;
+            return isPoster
+              ? { ...slide, scene: { ...scene, background: { type: "solid", color } } }
+              : slide;
+          }
+          if (poster === null) return { ...slide, video: { ...video, poster } };
+          const { images, id: image } = addToImagePool(scene.images, poster, () =>
+            crypto.randomUUID()
+          );
+          return {
+            ...slide,
+            video: { ...video, poster: image },
+            scene: {
+              ...scene,
+              images,
+              background: { type: "image", image, fit: "cover", opacity: 1 },
+            },
+          };
+        })
+      );
     },
     setTheme(themeId) {
       apply(applyTheme(history.current, themeId));
