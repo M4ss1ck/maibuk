@@ -120,20 +120,22 @@ function EffectFields({
               />
             </PropertyField>
           )}
-          <PropertyField label={t("presentations.effectSettings.easing")}>
-            <Select
-              ariaLabel={`${label}: ${t("presentations.effectSettings.easing")}`}
-              value={settings.easing}
-              onChange={(easing) => onChange({ ...settings, easing })}
-              options={EFFECT_EASINGS.map((value) => ({
-                value,
-                label: t(`presentations.effectSettings.${value}`),
-              }))}
-              isDisabled={disabled}
-              className="w-full"
-              minWidth="none"
-            />
-          </PropertyField>
+          <div className="col-span-2">
+            <PropertyField label={t("presentations.effectSettings.easing")}>
+              <Select
+                ariaLabel={`${label}: ${t("presentations.effectSettings.easing")}`}
+                value={settings.easing}
+                onChange={(easing) => onChange({ ...settings, easing })}
+                options={EFFECT_EASINGS.map((value) => ({
+                  value,
+                  label: t(`presentations.effectSettings.${value}`),
+                }))}
+                isDisabled={disabled}
+                className="w-full"
+                minWidth="none"
+              />
+            </PropertyField>
+          </div>
         </div>
       )}
     </>
