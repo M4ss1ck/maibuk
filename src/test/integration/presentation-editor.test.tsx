@@ -167,6 +167,7 @@ describe("Slide editor", () => {
       expect(mockDownload).toHaveBeenCalledWith("Talk.pdf", expect.anything(), "a/b")
     );
     expect(mockExport.mock.calls[0][1]).toBe("pdf");
+    expect(mockExport.mock.calls[0][3]).toEqual({ perClick: false });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 

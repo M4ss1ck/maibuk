@@ -231,11 +231,9 @@ describe("Presenting", () => {
     await waitFor(() => expect(platform.setWindowAlwaysOnTop).toHaveBeenLastCalledWith(true));
   });
 
-  it("animates the Slide's transition and shows Speaker notes with a timer on request", async () => {
+  it("shows Speaker notes with a timer on request", async () => {
     await present();
-    await user.keyboard("{End}");
-    await screen.findByTestId("effect");
-    await user.keyboard("{Home}n");
+    await user.keyboard("n");
     const notes = await screen.findByRole("complementary", { name: "Speaker notes" });
     expect(notes).toHaveTextContent("breathe");
     expect(within(notes).getByRole("timer")).toHaveTextContent("00:00");
@@ -264,15 +262,6 @@ describe("Presenting", () => {
     await waitFor(() => expect(view.getByText("Slide 2 of 2")).toBeInTheDocument());
     expect(screen.getAllByText("Slide 2 of 2")).toHaveLength(2);
     expect(view.getByText("This is the last Slide.")).toBeInTheDocument();
-  });
-
-  it("keeps unrevealed Builds hidden on the Slide being left", async () => {
-    await present();
-    await user.keyboard("{End}");
-
-    const left = await screen.findByTestId("effect");
-    expect(left.innerHTML).toContain("One");
-    expect(left.innerHTML).not.toContain("alpha");
   });
 
   it("sends the deck to a Speaker View that said hello before it loaded", async () => {

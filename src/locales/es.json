@@ -3204,7 +3204,12 @@
       "unreadable": "No se pudo leer esta presentación.",
       "entrance": "Entrada",
       "exit": "Salida",
-      "newerReadOnly": "Esta presentación se creó con una versión más nueva de Maibuk. Puedes verla y presentarla aquí; actualiza Maibuk para editarla."
+      "newerReadOnly": "Esta presentación se creó con una versión más nueva de Maibuk. Puedes verla y presentarla aquí; actualiza Maibuk para editarla.",
+      "preview": "Previsualizar diapositiva",
+      "previewing": "Previsualizando la diapositiva",
+      "withPrevious": "Con la anterior",
+      "addExit": "Añadir salida",
+      "playsMedia": "Se reproduce"
     },
     "presenting": {
       "next": "Paso siguiente",
@@ -3229,7 +3234,8 @@
       "pdf": "PDF (una página por diapositiva)",
       "png": "Imágenes PNG (una por diapositiva)",
       "working": "Exportando…",
-      "failed": "No se pudo exportar"
+      "failed": "No se pudo exportar",
+      "perClick": "Una página por clic"
     },
     "media": {
       "insert": "Insertar imagen, vídeo o audio",
@@ -3258,6 +3264,31 @@
       "play": "Reproducir {{name}}",
       "pause": "Pausar {{name}}",
       "left": "Quedan {{time}}"
+    },
+    "effectPicker": {
+      "slide": "Elegir transición de la diapositiva",
+      "entrance": "Elegir entrada",
+      "exit": "Elegir salida",
+      "search": "Buscar efectos",
+      "empty": "Ningún efecto tiene ese nombre.",
+      "selectLayer": "Selecciona primero una capa.",
+      "current": "En uso"
+    },
+    "effectSettings": {
+      "effect": "Efecto",
+      "duration": "Duración (segundos)",
+      "direction": "Dirección",
+      "left": "Izquierda",
+      "right": "Derecha",
+      "up": "Arriba",
+      "down": "Abajo",
+      "easing": "Ritmo",
+      "linear": "Constante",
+      "easeIn": "Empieza despacio",
+      "easeOut": "Termina despacio",
+      "easeInOut": "Empieza y termina despacio",
+      "intensity": "Intensidad (%)",
+      "pieces": "Piezas"
     }
   }
 }

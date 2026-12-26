@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackdropVideo } from "@/components/presentations/BackdropVideo";
+import { type RefObject, useCallback, useImperativeHandle, useMemo, useRef } from "react";
+import { BACKDROP_ID, BackdropVideo } from "@/components/presentations/BackdropVideo";
 import { MediaPlayer, type MediaPlayers } from "@/components/presentations/MediaPlayer";
 import { boxStyle, SlideFit, SlideFrame } from "@/components/presentations/SlideFrame";
-import { buildSteps, revealAt } from "@/features/presentations/builds";
-import { EFFECTS, type EffectSettings } from "@/features/presentations/effects/catalogue";
+import { useEffectRun } from "@/components/presentations/useEffectRun";
 import {
   audioAt,
   type MediaStatus,
@@ -13,14 +12,8 @@ import {
 import type { Position } from "@/features/presentations/playback";
 import type { PresentationDoc } from "@/features/presentations/types";
 
-function playedBetween(doc: PresentationDoc, from: Position, to: Position): EffectSettings | null {
-  const slide = doc.slides[to.index];
-  if (to.index > from.index) return slide.transition;
-  if (to.index !== from.index || to.step !== from.step + 1) return null;
-  const actions = buildSteps(slide)[from.step] ?? [];
-  return (
-    actions.find(({ build }) => EFFECTS[build.settings.effect].duration > 0)?.build.settings ?? null
-  );
+export interface AudienceStageHandle {
+  finish(): boolean;
 }
 
 export interface AudienceStageProps {
@@ -28,16 +21,29 @@ export interface AudienceStageProps {
   position: Position;
   players: MediaPlayers;
   onMedia?: (media: MediaStatus[]) => void;
+  onSettled?: () => void;
+  handle?: RefObject<AudienceStageHandle | null>;
 }
 
-export function AudienceStage({ doc, position, players, onMedia }: AudienceStageProps) {
-  const slide = doc.slides[position.index];
-  const reveal = useMemo(() => revealAt(slide, position.step), [slide, position.step]);
-  const started = useMemo(() => startedMedia(slide, position.step), [slide, position.step]);
-  const audio = useMemo(() => audioAt(doc, position), [doc, position]);
-  const shown = useRef(position);
-  const [leaving, setLeaving] = useState<{ from: Position; settings: EffectSettings } | null>(null);
+export function AudienceStage({
+  doc,
+  position,
+  players,
+  onMedia,
+  onSettled,
+  handle,
+}: AudienceStageProps) {
+  const run = useEffectRun(doc, position, players, onSettled);
+  const { shown, reveal, busy } = run;
+  const slide = doc.slides[shown.index];
+  const started = useMemo(() => startedMedia(slide, shown.step), [slide, shown.step]);
+  const audio = useMemo(() => audioAt(doc, shown), [doc, shown]);
+  const ownParts = useMemo(
+    () => new Set(slide.builds.map((build) => build.layerId)),
+    [slide.builds]
+  );
   const statuses = useRef(new Map<string, MediaStatus>());
+  useImperativeHandle(handle, () => ({ finish: run.finish }), [run.finish]);
 
   const report = useCallback(
     (id: string, status: MediaStatus | null) => {
@@ -49,42 +55,26 @@ export function AudienceStage({ doc, position, players, onMedia }: AudienceStage
     [onMedia]
   );
 
-  useEffect(() => {
-    const from = shown.current;
-    shown.current = position;
-    if (from.index === position.index && from.step === position.step) return;
-    const settings = playedBetween(doc, from, position);
-    setLeaving(settings && settings.duration > 0 ? { from, settings } : null);
-  }, [doc, position]);
-
-  useEffect(() => {
-    if (leaving === null) return;
-    const timer = window.setTimeout(() => setLeaving(null), leaving.settings.duration);
-    return () => window.clearTimeout(timer);
-  }, [leaving]);
-
-  const departed = leaving ? doc.slides[leaving.from.index] : undefined;
-  const departedReveal = useMemo(
-    () => (leaving ? revealAt(doc.slides[leaving.from.index], leaving.from.step) : undefined),
-    [doc, leaving]
-  );
-  const frozen = leaving !== null;
   const video = slideVideo(slide);
   const { scene } = slide;
   return (
-    <div className="relative h-full w-full overflow-hidden">
+    <div className="relative h-full w-full overflow-hidden" data-effect-running={busy.size > 0}>
       <div key={slide.id} className="absolute inset-0">
         <SlideFrame
           scene={scene}
           reveal={reveal}
           interactive
+          ownParts={ownParts}
+          overLayer={(id) => run.canvasOver(id)}
+          overlay={run.canvasOver(null)}
           backdrop={
             video && (
               <BackdropVideo
                 key={video.media}
+                id={`${slide.id}:${BACKDROP_ID}`}
                 video={video}
                 background={scene.background}
-                frozen={frozen}
+                frozen={busy.has(null)}
                 players={players}
               />
             )
@@ -96,7 +86,7 @@ export function AudienceStage({ doc, position, players, onMedia }: AudienceStage
               layer={layer}
               poster={layer.poster === null ? undefined : scene.images[layer.poster]}
               started={started.has(layer.id)}
-              frozen={frozen}
+              frozen={busy.has(null) || busy.has(layer.id)}
               shown={visible}
               players={players}
               onStatus={report}
@@ -120,16 +110,6 @@ export function AudienceStage({ doc, position, players, onMedia }: AudienceStage
           </div>
         ))}
       </SlideFit>
-      {departed && leaving && (
-        <div
-          className="slide-leaving pointer-events-none absolute inset-0"
-          data-testid="effect"
-          style={{ animationDuration: `${leaving.settings.duration}ms` }}
-          aria-hidden="true"
-        >
-          <SlideFrame scene={departed.scene} reveal={departedReveal} />
-        </div>
-      )}
     </div>
   );
 }

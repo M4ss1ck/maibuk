@@ -7,26 +7,26 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import { effectLabel } from "@/components/presentations/effect-label";
-import { liveBuilds, withEffect } from "@/features/presentations/builds";
+import { liveBuilds } from "@/features/presentations/builds";
 import {
-  effectDefaults,
   effectsFor,
-  type EffectSettings,
+  type EffectId,
+  type EffectUse,
 } from "@/features/presentations/effects/catalogue";
-import type { Build, Slide } from "@/features/presentations/types";
+import type { Build, BuildPhase, Slide } from "@/features/presentations/types";
 import { useSettingsStore } from "@/features/settings/store";
 
 export interface SlidePanelProps {
   slide: Slide;
   onNotes: (notes: string) => void;
-  onTransition: (transition: EffectSettings) => void;
+  onPickEffect: (use: EffectUse, layerId: string | null, effect: EffectId | null) => void;
   onBuilds: (builds: Build[]) => void;
 }
 
 const TAB_CLASS =
   "cursor-pointer rounded-lg px-3 py-1.5 text-sm outline-none data-focus-visible:ring-2 data-focus-visible:ring-primary data-selected:bg-muted data-selected:font-medium";
 
-export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePanelProps) {
+export function SlidePanel({ slide, onNotes, onPickEffect, onBuilds }: SlidePanelProps) {
   const { t } = useTranslation();
   const [compact] = useState(() => window.matchMedia?.(COMPACT_SCREEN).matches === true);
   const open = useSettingsStore((state) => state.slideDetailsOpen) ?? !compact;
@@ -40,9 +40,12 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
       ? layer.text.split("\n")[0]
       : layer.name;
   };
-  const unused = slide.scene.layers.filter(
-    (layer) => !layer.hidden && !builds.some((build) => build.layerId === layer.id)
-  );
+  const without = (phase: BuildPhase) =>
+    slide.scene.layers.filter(
+      (layer) =>
+        !layer.hidden &&
+        !builds.some((build) => build.layerId === layer.id && build.phase === phase)
+    );
 
   const patch = (index: number, change: Partial<Build>) =>
     onBuilds(builds.map((build, at) => (at === index ? { ...build, ...change } : build)));
@@ -99,7 +102,7 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
               variant="chip-inline"
               ariaLabel={t("presentations.editor.transition")}
               value={slide.transition.effect}
-              onChange={(effect) => onTransition(effectDefaults(effect))}
+              onChange={(effect) => onPickEffect("slide", null, effect)}
               options={effectsFor("slide").map((value) => ({
                 value,
                 label: t("presentations.editor.transitionValue", {
@@ -107,28 +110,38 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
                 }),
               }))}
             />
-            <Select
-              variant="chip-inline"
-              ariaLabel={t("presentations.editor.addBuild")}
-              value=""
-              isDisabled={unused.length === 0}
-              onChange={(layerId) => {
-                if (layerId !== "") {
-                  onBuilds(withEffect(slide, layerId, "entrance", effectDefaults("appear")));
-                }
-              }}
-              options={[
-                { value: "", label: t("presentations.editor.addBuild") },
-                ...unused.map((layer) => ({ value: layer.id, label: layerName(layer.id) })),
-              ]}
-            />
+            {(["entrance", "exit"] as const).map((phase) => {
+              const label = t(
+                phase === "entrance"
+                  ? "presentations.editor.addBuild"
+                  : "presentations.editor.addExit"
+              );
+              const layers = without(phase);
+              return (
+                <Select
+                  key={phase}
+                  variant="chip-inline"
+                  ariaLabel={label}
+                  value=""
+                  isDisabled={layers.length === 0}
+                  onChange={(layerId) => {
+                    if (layerId !== "") onPickEffect(phase, layerId, "appear");
+                  }}
+                  options={[
+                    { value: "", label },
+                    ...layers.map((layer) => ({ value: layer.id, label: layerName(layer.id) })),
+                  ]}
+                />
+              );
+            })}
           </div>
           <ol aria-label={t("presentations.editor.builds")} className="mt-2 flex flex-col gap-1">
             {builds.map((build, index) => {
               const layer = layerOf(build.layerId);
               const name = layerName(build.layerId);
-              const phase = build.phase === "exit" ? "exit" : "entrance";
-              const isList = layer?.kind === "label" && layer.list !== undefined;
+              const { phase } = build;
+              const isList =
+                phase === "entrance" && layer?.kind === "label" && layer.list !== undefined;
               return (
                 <li
                   key={`${build.phase}-${build.layerId}`}
@@ -136,16 +149,33 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
                 >
                   <span className="w-5 text-muted-foreground tabular-nums">{index + 1}</span>
                   <span className="min-w-0 max-w-48 truncate">{name}</span>
-                  <Select
-                    variant="chip-inline"
-                    ariaLabel={t("presentations.editor.effectFor", { name })}
-                    value={build.settings.effect}
-                    onChange={(effect) => patch(index, { settings: effectDefaults(effect) })}
-                    options={effectsFor(phase, { text: layer?.kind === "label" }).map((value) => ({
-                      value,
-                      label: effectLabel(t, value, phase),
-                    }))}
-                  />
+                  {phase === "play" ? (
+                    <span className="text-muted-foreground">
+                      {t("presentations.editor.playsMedia")}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-muted-foreground">
+                        {t(`presentations.editor.${phase}`)}
+                      </span>
+                      <Select
+                        variant="chip-inline"
+                        ariaLabel={t("presentations.editor.effectFor", { name })}
+                        value={build.settings.effect}
+                        onChange={(effect) => onPickEffect(phase, build.layerId, effect)}
+                        options={effectsFor(phase, { text: layer?.kind === "label" }).map(
+                          (value) => ({ value, label: effectLabel(t, value, phase) })
+                        )}
+                      />
+                    </>
+                  )}
+                  {index > 0 && (
+                    <Switch
+                      label={t("presentations.editor.withPrevious")}
+                      checked={build.withPrevious}
+                      onChange={(withPrevious) => patch(index, { withPrevious })}
+                    />
+                  )}
                   {isList && (
                     <Switch
                       label={t("presentations.editor.byItem")}

@@ -3179,7 +3179,12 @@
       "unreadable": "This Presentation could not be read.",
       "entrance": "Entrance",
       "exit": "Exit",
-      "newerReadOnly": "This Presentation was made with a newer version of Maibuk. You can view and present it here; update Maibuk to edit it."
+      "newerReadOnly": "This Presentation was made with a newer version of Maibuk. You can view and present it here; update Maibuk to edit it.",
+      "preview": "Preview Slide",
+      "previewing": "Previewing the Slide",
+      "withPrevious": "With previous",
+      "addExit": "Add exit",
+      "playsMedia": "Plays"
     },
     "presenting": {
       "next": "Next step",
@@ -3204,7 +3209,8 @@
       "pdf": "PDF (one page per Slide)",
       "png": "PNG images (one per Slide)",
       "working": "Exporting…",
-      "failed": "The export failed"
+      "failed": "The export failed",
+      "perClick": "One page per click"
     },
     "media": {
       "insert": "Insert picture, video or audio",
@@ -3233,6 +3239,31 @@
       "play": "Play {{name}}",
       "pause": "Pause {{name}}",
       "left": "{{time}} left"
+    },
+    "effectPicker": {
+      "slide": "Set Slide Transition",
+      "entrance": "Set Entrance",
+      "exit": "Set Exit",
+      "search": "Search Effects",
+      "empty": "No Effect has that name.",
+      "selectLayer": "Select a layer first.",
+      "current": "In use"
+    },
+    "effectSettings": {
+      "effect": "Effect",
+      "duration": "Duration (seconds)",
+      "direction": "Direction",
+      "left": "Left",
+      "right": "Right",
+      "up": "Up",
+      "down": "Down",
+      "easing": "Pace",
+      "linear": "Steady",
+      "easeIn": "Starts slowly",
+      "easeOut": "Ends slowly",
+      "easeInOut": "Starts and ends slowly",
+      "intensity": "Intensity (%)",
+      "pieces": "Pieces"
     }
   }
 }

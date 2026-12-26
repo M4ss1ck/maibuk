@@ -5476,6 +5476,24 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "presentations-effects",
+    area: "presentations",
+    workflow:
+      "Pick a transition, an entrance and an exit from the searchable picker by shortcut; change the duration in Properties; replay the Slide with Preview Slide; reload and present it click by click; asserts: the preview, stored Effects, what each click shows; persists: yes",
+    edges: ["Next during an Effect finishes it"],
+    terms: ["Effect", "Build", "Slide"],
+    shortcuts: [
+      "presentationEditor.setTransition",
+      "presentationEditor.setEntrance",
+      "presentationEditor.setExit",
+      "presentationEditor.preview",
+    ],
+    routes: ["/presentations/:presentationId", "/presentations/:presentationId/present"],
+    fixture: "oneBookThreeChapters",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "presentations-media",
     area: "presentations",
     workflow:

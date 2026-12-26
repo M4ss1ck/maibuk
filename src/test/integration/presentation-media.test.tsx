@@ -8,6 +8,7 @@ import type { Slide } from "@/features/presentations/types";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { applyMotion } from "@/lib/motion";
 import { createTestDatabase } from "@/test/support/db-test-context";
+import { BlobReader } from "@/test/support/memory-media-files";
 import { fakeMediaElements } from "@/test/support/media-element";
 import { build, mediaLayer, slideNames } from "@/test/unit/features/presentations/support";
 
@@ -47,6 +48,7 @@ const { createPresentationDoc, createSlide } = await import("@/features/presenta
 const { resetMediaFilesForTests } = await import("@/features/media-files/media-files");
 
 const CLIP = "aaaaaaaa-1111-4111-8111-111111111111";
+const GIF = "dddddddd-1111-4111-8111-111111111111";
 const SONG = "bbbbbbbb-1111-4111-8111-111111111111";
 
 describe("Media in a talk", () => {
@@ -66,6 +68,7 @@ describe("Media in a talk", () => {
 
   afterEach(async () => {
     applyMotion(false);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     await db.close();
   });
@@ -198,14 +201,21 @@ describe("Media in a talk", () => {
   });
 
   it("does not redraw a moving picture when a Build plays", async () => {
-    const slide = slideOf([]);
+    vi.stubGlobal("FileReader", BlobReader);
+    const gif = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+    const { id, name, opacity, locked, hidden, x, y, width, height, rotation } = mediaLayer("wave");
+    const box = { id, name, opacity, locked, hidden, x, y, width, height, rotation };
+    const picture: DesignLayer = { ...box, kind: "picture", image: GIF };
+    const slide = slideOf([picture]);
     const [title] = slide.scene.layers;
+    slide.scene.images = { [GIF]: gif };
     await present({ ...slide, builds: [build(title.id)] });
-    const before = screen.getByTestId("slide-frame").querySelector("svg");
-    expect(before?.textContent).not.toContain("Hello");
+    const frame = screen.getByTestId("slide-frame");
+    const before = frame.querySelector("image");
+    expect(before?.getAttribute("href")).toBe(gif);
+    expect(frame.innerHTML).not.toContain("Hello");
     await user.keyboard("{ArrowRight}");
-    const after = screen.getByTestId("slide-frame").querySelector("svg");
-    expect(after?.textContent).toContain("Hello");
-    expect(after).toBe(before);
+    await waitFor(() => expect(frame.innerHTML).toContain("Hello"));
+    expect(frame.querySelector("image")).toBe(before);
   });
 });

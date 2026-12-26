@@ -2,7 +2,13 @@ import { createDesignEditor, type DesignEditor } from "@/features/design/editor/
 import { addToImagePool } from "@/features/design/image-ingest";
 import { createHistory } from "@/features/design/editor/history";
 import { applyTheme, getTheme } from "@/features/presentations/themes";
-import type { EffectSettings } from "@/features/presentations/effects/catalogue";
+import { withEffect } from "@/features/presentations/builds";
+import {
+  effectDefaults,
+  type EffectId,
+  type EffectSettings,
+  type EffectUse,
+} from "@/features/presentations/effects/catalogue";
 import type { Build, PresentationDoc, Slide, SlideVideo } from "@/features/presentations/types";
 
 export interface DeckSnapshot {
@@ -23,6 +29,7 @@ export interface DeckEditor {
   moveSlide(id: string, toIndex: number): void;
   setNotes(id: string, notes: string): void;
   setTransition(id: string, transition: EffectSettings): void;
+  setEffect(id: string, use: EffectUse, layerId: string | null, effect: EffectId | null): void;
   setBuilds(id: string, builds: Build[]): void;
   setVideo(id: string, video: Omit<SlideVideo, "poster"> | null, poster: string | null): void;
   setTheme(themeId: string): void;
@@ -177,6 +184,16 @@ export function createDeckEditor(initial: PresentationDoc): DeckEditor {
         withSlide(id, (slide) =>
           slide.transition === transition ? slide : { ...slide, transition }
         )
+      );
+    },
+    setEffect(id, use, layerId, effect) {
+      const settings = effect === null ? null : effectDefaults(effect, use);
+      apply(
+        withSlide(id, (slide) => {
+          if (use === "slide") return { ...slide, transition: settings ?? effectDefaults("none") };
+          if (layerId === null) return slide;
+          return { ...slide, builds: withEffect(slide, layerId, use, settings) };
+        })
       );
     },
     setBuilds(id, builds) {

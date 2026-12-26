@@ -80,6 +80,7 @@ export function designLabelLayout(
 export interface DesignReveal {
   hidden: ReadonlySet<string>;
   items: ReadonlyMap<string, number>;
+  only?: number;
 }
 
 function escapeXml(value: string): string {
@@ -188,7 +189,9 @@ function itemAttributes(
   reveal: DesignReveal | undefined
 ): string {
   const shown = reveal?.items.get(label.id);
-  const hidden = shown !== undefined && item >= shown ? ' visibility="hidden"' : "";
+  const isHidden =
+    reveal?.only === undefined ? shown !== undefined && item >= shown : item !== reveal.only;
+  const hidden = isHidden ? ' visibility="hidden"' : "";
   return label.list === undefined ? hidden : ` data-item="${item}"${hidden}`;
 }
 
@@ -542,27 +545,35 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+export async function drawDesignSvg(
+  context: CanvasRenderingContext2D,
+  svg: string,
+  width: number,
+  height: number
+): Promise<void> {
+  await ensureFontsLoaded(svgFontFamilies(svg));
+  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    context.drawImage(await loadImage(objectUrl), 0, 0, width, height);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function rasterizeDesignSvg(
   svg: string,
   width: number,
   height: number,
   options: { type?: "image/png" | "image/jpeg"; quality?: number } = {}
 ): Promise<string> {
-  await ensureFontsLoaded(svgFontFamilies(svg));
-  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  try {
-    const image = await loadImage(objectUrl);
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (ctx === null) throw new Error("Canvas 2D context is unavailable");
-    ctx.drawImage(image, 0, 0, width, height);
-    const type = options.type ?? "image/png";
-    return options.quality === undefined
-      ? canvas.toDataURL(type)
-      : canvas.toDataURL(type, options.quality);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (ctx === null) throw new Error("Canvas 2D context is unavailable");
+  await drawDesignSvg(ctx, svg, width, height);
+  const type = options.type ?? "image/png";
+  return options.quality === undefined
+    ? canvas.toDataURL(type)
+    : canvas.toDataURL(type, options.quality);
 }

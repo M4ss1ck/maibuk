@@ -15,11 +15,13 @@ export function BackdropVideo({
   background,
   frozen,
   players,
+  id,
 }: {
   video: SlideVideo;
   background: DesignBackground;
   frozen: boolean;
   players?: MediaPlayers;
+  id?: string;
 }) {
   const file = useMediaFile(video.media);
   const element = useRef<HTMLVideoElement>(null);
@@ -35,12 +37,12 @@ export function BackdropVideo({
   useEffect(() => {
     const node = element.current;
     const map = players?.current;
-    if (!node || !map || url === null) return;
-    map.set(BACKDROP_ID, node);
+    if (!node || !map || id === undefined || url === null) return;
+    map.set(id, node);
     return () => {
-      map.delete(BACKDROP_ID);
+      map.delete(id);
     };
-  }, [players, url]);
+  }, [players, url, id]);
   const filterId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const defs = useRef<SVGSVGElement>(null);
   const image = background.type === "image" ? background : null;

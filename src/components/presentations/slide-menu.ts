@@ -22,11 +22,11 @@ import { parseColor } from "react-aria-components";
 import { DEFAULT_COLOR_PRESETS } from "@/components/ui/ColorPickerControl";
 import type { ItemAction } from "@/components/ui/ItemActionsMenu";
 import type { DesignLayer, DesignScene } from "@/features/design/scene/model";
-import { buildFor, withEffect } from "@/features/presentations/builds";
+import { buildFor } from "@/features/presentations/builds";
 import {
-  effectDefaults,
   effectsFor,
   type EffectId,
+  type EffectUse,
 } from "@/features/presentations/effects/catalogue";
 import type { DeckEditor } from "@/features/presentations/deck-editor";
 import { effectLabel } from "@/components/presentations/effect-label";
@@ -39,11 +39,22 @@ export interface SlideMenuContext {
   deck: DeckEditor;
   slide: Slide;
   openProperties?: () => void;
+  onPickEffect?: (use: EffectUse, layerId: string | null, effect: EffectId | null) => void;
 }
 
 export interface SlideEditMenuContext extends SlideMenuContext {
   addSlide: (layout: SlideLayout) => void;
   openProperties: () => void;
+}
+
+function pickEffect(
+  { deck, slide, onPickEffect }: SlideMenuContext,
+  use: EffectUse,
+  layerId: string | null,
+  effect: EffectId | null
+): void {
+  if (onPickEffect) onPickEffect(use, layerId, effect);
+  else deck.setEffect(slide.id, use, layerId, effect);
 }
 
 type Paint = { type: string; color?: string };
@@ -116,7 +127,7 @@ export function slideStyleActions(context: SlideMenuContext): ItemAction[] {
         id: transition,
         label: t(`presentations.effects.${transition}`),
         isCurrent: slide.transition.effect === transition,
-        onAction: () => deck.setTransition(slide.id, effectDefaults(transition)),
+        onAction: () => pickEffect(context, "slide", null, transition),
       })),
     },
     colorAction(
@@ -258,16 +269,13 @@ function listAction({ t, deck }: SlideMenuContext, layer: DesignLayer): ItemActi
 }
 
 function buildAction(
-  { t, deck, slide }: SlideMenuContext,
+  context: SlideMenuContext,
   layer: DesignLayer,
   phase: "entrance" | "exit"
 ): ItemAction {
+  const { t, slide } = context;
   const build = buildFor(slide, layer.id, phase);
-  const choose = (effect: EffectId | null) =>
-    deck.setBuilds(
-      slide.id,
-      withEffect(slide, layer.id, phase, effect === null ? null : effectDefaults(effect))
-    );
+  const choose = (effect: EffectId | null) => pickEffect(context, phase, layer.id, effect);
   // command-exempt: a Build is a value of the layer under the menu
   return {
     id: phase,

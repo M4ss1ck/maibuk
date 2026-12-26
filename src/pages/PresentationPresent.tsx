@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Maximize, MonitorSpeaker, NotebookText, X } from "lucide-react";
 import { MediaControls } from "@/components/presentations/MediaControls";
 import type { MediaStatus } from "@/features/presentations/media";
-import { AudienceStage } from "@/components/presentations/AudienceStage";
+import { AudienceStage, type AudienceStageHandle } from "@/components/presentations/AudienceStage";
 import { StageMenu } from "@/components/design/StageMenu";
 import {
   layerStyleActions,
@@ -134,9 +134,12 @@ export function PresentationPresent() {
     });
   }, [editor, presentationId]);
 
+  const stage = useRef<AudienceStageHandle | null>(null);
   const go = useCallback((direction: 1 | -1) => {
     const doc = stateRef.current.deck?.doc;
     if (!doc) return;
+    const finished = stage.current?.finish() === true;
+    if (finished && direction === 1) return;
     setPosition((current) => (direction === 1 ? advance(doc, current) : retreat(doc, current)));
   }, []);
 
@@ -336,6 +339,7 @@ export function PresentationPresent() {
                 doc={deck.doc}
                 position={position}
                 players={players}
+                handle={stage}
                 onMedia={reportMedia}
               />
             )}

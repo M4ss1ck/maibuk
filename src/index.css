@@ -2173,12 +2173,6 @@ li.footnote-item,
   border: 1px dotted var(--color-foreground);
 }
 
-@keyframes slide-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
 .slide-fit {
   container-type: size;
   display: flex;
@@ -2207,12 +2201,4 @@ li.footnote-item,
 
 .slide-drawing > svg > * {
   pointer-events: auto;
-}
-
-.slide-leaving {
-  animation: slide-fade-out ease both;
-}
-
-[data-motion="reduce"] .slide-leaving {
-  display: none;
 }

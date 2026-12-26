@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Download, Play } from "lucide-react";
+import { Download, Clapperboard, Play } from "lucide-react";
 import { BackgroundVideoSettings } from "@/components/presentations/BackgroundVideoSettings";
 import { MediaSettings } from "@/components/presentations/MediaSettings";
 import { importMedia, MEDIA_ACCEPT } from "@/features/presentations/media-import";
+import { EffectPicker } from "@/components/presentations/EffectPicker";
+import { BuildSettings, TransitionSettings } from "@/components/presentations/EffectSettingsFields";
+import { type PreviewTarget, SlidePreview } from "@/components/presentations/SlidePreview";
+import { toast } from "@/components/ui/Toast";
+import { buildFor } from "@/features/presentations/builds";
+import { type EffectId, EFFECTS, type EffectUse } from "@/features/presentations/effects/catalogue";
+import { prefersReducedMotion } from "@/lib/motion";
 import { DesignWorkspace } from "@/components/design/DesignWorkspace";
 import { ExportSlidesDialog } from "@/components/presentations/ExportSlidesDialog";
 import {
@@ -204,7 +211,32 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   const [compact] = useState(() => window.matchMedia?.(COMPACT_SCREEN).matches === true);
   const propertiesOpen = useSettingsStore((state) => state.slidePropertiesOpen) ?? !compact;
   const setPropertiesOpen = useSettingsStore((state) => state.setSlidePropertiesOpen);
+  const [picker, setPicker] = useState<EffectUse | null>(null);
+  const [preview, setPreview] = useState<{ target: PreviewTarget; run: number } | null>(null);
+  const play = useCallback(
+    (target: PreviewTarget) => setPreview((last) => ({ target, run: (last?.run ?? 0) + 1 })),
+    []
+  );
+  const closePreview = useCallback(() => setPreview(null), []);
+  const pickEffect = useCallback(
+    (use: EffectUse, layerId: string | null, effect: EffectId | null) => {
+      deck.setEffect(deck.getSnapshot().slideId, use, layerId, effect);
+      const lasts = effect !== null && EFFECTS[effect].duration > 0;
+      if (lasts && !prefersReducedMotion()) play({ use, layerId });
+    },
+    [deck, play]
+  );
+  const selected = slide.scene.layers.find(
+    (layer) => layer.id === deck.design.getSnapshot().selectedId
+  );
+  const openPicker = (use: EffectUse) => {
+    const id = deck.design.getSnapshot().selectedId;
+    const layer = slide.scene.layers.find((entry) => entry.id === id);
+    if (use === "slide" || (layer && !layer.locked)) setPicker(use);
+    else toast.info(t("presentations.effectPicker.selectLayer"));
+  };
   const menu: SlideEditMenuContext = {
+    onPickEffect: pickEffect,
     t,
     locale: i18n.language,
     deck,
@@ -226,6 +258,18 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
     { id: "presentationEditor.previousSlide", onTrigger: () => go(-1), preventDefault: true },
     { id: "presentationEditor.nextSlide", onTrigger: () => go(1), preventDefault: true },
     { id: "presentationEditor.present", onTrigger: present, preventDefault: true },
+    {
+      id: "presentationEditor.setTransition",
+      onTrigger: () => openPicker("slide"),
+      preventDefault: true,
+    },
+    {
+      id: "presentationEditor.setEntrance",
+      onTrigger: () => openPicker("entrance"),
+      preventDefault: true,
+    },
+    { id: "presentationEditor.setExit", onTrigger: () => openPicker("exit"), preventDefault: true },
+    { id: "presentationEditor.preview", onTrigger: () => play("slide"), preventDefault: true },
     { id: "presentationEditor.export", onTrigger: () => setExporting(true), preventDefault: true },
   ]);
 
@@ -246,7 +290,7 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
         menuActions={slideActions(menu)}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1">
           <DesignWorkspace
             editor={deck.design}
             readOnly={false}
@@ -264,10 +308,27 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
             }}
             extraSection={(layer) =>
               layer === undefined ? (
-                <BackgroundVideoSettings deck={deck} slide={slide} />
-              ) : layer.kind === "media" ? (
-                <MediaSettings deck={deck} slide={slide} layer={layer} />
-              ) : null
+                <>
+                  <TransitionSettings deck={deck} slide={slide} onPick={pickEffect} />
+                  <BackgroundVideoSettings deck={deck} slide={slide} />
+                </>
+              ) : (
+                <>
+                  {layer.kind === "media" && (
+                    <MediaSettings deck={deck} slide={slide} layer={layer} />
+                  )}
+                  {(["entrance", "exit"] as const).map((phase) => (
+                    <BuildSettings
+                      key={phase}
+                      deck={deck}
+                      slide={slide}
+                      layer={layer}
+                      phase={phase}
+                      onPick={pickEffect}
+                    />
+                  ))}
+                </>
+              )
             }
             stageMenu={{
               label: (layer) =>
@@ -288,6 +349,16 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
                     label: t(`presentations.themes.${theme.id}`),
                   }))}
                 />
+                <Tooltip content={t("presentations.editor.preview")}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("presentations.editor.preview")}
+                    onClick={() => play("slide")}
+                  >
+                    <Clapperboard className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Tooltip>
                 <Tooltip content={t("presentations.editor.present")}>
                   <Button
                     variant="ghost"
@@ -318,14 +389,40 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
               </>
             }
           />
+          {preview && (
+            <SlidePreview
+              key={preview.run}
+              doc={doc}
+              index={index}
+              target={preview.target}
+              onClose={closePreview}
+            />
+          )}
         </div>
         <SlidePanel
           slide={slide}
           onNotes={(notes) => deck.setNotes(slide.id, notes)}
-          onTransition={(transition) => deck.setTransition(slide.id, transition)}
+          onPickEffect={pickEffect}
           onBuilds={(builds) => deck.setBuilds(slide.id, builds)}
         />
       </div>
+      {picker && (
+        <EffectPicker
+          use={picker}
+          current={
+            picker === "slide"
+              ? slide.transition.effect
+              : selected
+                ? (buildFor(slide, selected.id, picker)?.settings.effect ?? null)
+                : null
+          }
+          text={selected?.kind === "label"}
+          onPick={(effect) =>
+            pickEffect(picker, picker === "slide" ? null : (selected?.id ?? null), effect)
+          }
+          onClose={() => setPicker(null)}
+        />
+      )}
       {exporting && (
         <ExportSlidesDialog doc={doc} title={title} onClose={() => setExporting(false)} />
       )}

@@ -45,7 +45,7 @@ const BOLD = {
     uses: ALL,
     duration: 1400,
     easing: "easeIn",
-    directions: FOUR,
+    directions: ["down", "up", "left", "right"],
     intensity: true,
     extras: pieces(4, 24, 12),
   },
@@ -54,8 +54,8 @@ const BOLD = {
 export type BoldEffectId = keyof typeof BOLD;
 export type EffectId = keyof typeof BASIC | BoldEffectId;
 
-export const EFFECTS: Readonly<Record<EffectId, EffectSpec>> = { ...BASIC, ...BOLD };
 export const BOLD_EFFECT_IDS = Object.keys(BOLD) as BoldEffectId[];
+export const EFFECTS: Readonly<Record<EffectId, EffectSpec>> = { ...BASIC, ...BOLD };
 
 export interface EffectSettings {
   effect: EffectId;
@@ -66,12 +66,13 @@ export interface EffectSettings {
   extras?: Record<string, number>;
 }
 
-export function effectDefaults(effect: EffectId): EffectSettings {
+export function effectDefaults(effect: EffectId, use: EffectUse = "slide"): EffectSettings {
   const spec = EFFECTS[effect];
+  const settles = use === "entrance" && spec.easing === "easeIn";
   return {
     effect,
     duration: spec.duration,
-    easing: spec.easing,
+    easing: settles ? "easeOut" : spec.easing,
     ...(spec.directions ? { direction: spec.directions[0] } : {}),
     ...(spec.intensity ? { intensity: 1 } : {}),
     ...(spec.extras

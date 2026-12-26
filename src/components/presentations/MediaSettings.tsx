@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 import { NumberField } from "@/components/design/BackgroundFields";
 import { PropertyField } from "@/components/design/PropertyField";
 import { Select } from "@/components/ui/Select";
-import { Slider } from "@/components/ui/Slider";
-import { Switch } from "@/components/ui/Switch";
+import { SwitchRow } from "@/components/presentations/SwitchRow";
 import type { DesignMedia } from "@/features/design/scene/model";
 import { MAX_SYNCED_MEDIA_BYTES, mediaFileSize } from "@/features/media-files/media-files";
 import { buildFor, withEffect } from "@/features/presentations/builds";
@@ -34,20 +33,6 @@ export function MediaNotes({ media, size }: { media: string; size: number }) {
         <p className="text-xs text-muted-foreground">{t("presentations.media.staysHere")}</p>
       )}
     </>
-  );
-}
-
-function SwitchRow(props: {
-  label: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-sm font-medium">{props.label}</span>
-      <Switch {...props} />
-    </div>
   );
 }
 
@@ -91,11 +76,15 @@ export function MediaSettings({
           minWidth="none"
         />
       </PropertyField>
-      <Slider
+      <NumberField
+        key={`${id}-volume`}
         label={t("presentations.media.volume")}
         value={Math.round(layer.volume * 100)}
-        isDisabled={disabled || layer.muted}
-        onChange={(volume) => update({ volume: volume / 100 })}
+        min={0}
+        max={100}
+        isValid={(volume) => Number.isFinite(volume) && volume >= 0 && volume <= 100}
+        disabled={disabled || layer.muted}
+        onCommit={(volume) => update({ volume: volume / 100 })}
       />
       <SwitchRow
         label={t("presentations.media.mute")}

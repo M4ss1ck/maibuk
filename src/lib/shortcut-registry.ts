@@ -1459,6 +1459,26 @@ export const COMMANDS = {
     defaults: [["Mod+Enter"]],
     voice: { phrases: { en: ["start presenting"], es: ["iniciar presentación"] } },
   },
+  "presentationEditor.setTransition": {
+    labelKey: "presentations.effectPicker.slide",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+Shift+t"]],
+  },
+  "presentationEditor.setEntrance": {
+    labelKey: "presentations.effectPicker.entrance",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+Shift+e"]],
+  },
+  "presentationEditor.setExit": {
+    labelKey: "presentations.effectPicker.exit",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+Shift+x"]],
+  },
+  "presentationEditor.preview": {
+    labelKey: "presentations.editor.preview",
+    contexts: ["presentationEditor"],
+    defaults: [["Alt+Shift+p"]],
+  },
   "presentationEditor.export": {
     labelKey: "presentations.editor.export",
     contexts: ["presentationEditor"],
