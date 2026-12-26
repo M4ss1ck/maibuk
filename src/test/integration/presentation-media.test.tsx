@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import "@/i18n";
 import type { DesignLayer } from "@/features/design/scene/model";
+import type { SpriteRequest } from "@/features/presentations/effects/sprite";
 import type { Slide } from "@/features/presentations/types";
 import type { DatabaseAdapter } from "@/lib/platform/types";
+import { effectDefaults, type EffectUse } from "@/features/presentations/effects/catalogue";
 import { applyMotion } from "@/lib/motion";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { BlobReader } from "@/test/support/memory-media-files";
@@ -14,6 +16,7 @@ import { build, mediaLayer, slideNames } from "@/test/unit/features/presentation
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const files = vi.hoisted(() => new Map<string, Blob>());
+const drawnAt = vi.hoisted((): number[] => []);
 const peers = vi.hoisted(() => new Set<(message: unknown) => void>());
 
 vi.mock("@/lib/db", async (importOriginal) => ({
@@ -41,6 +44,16 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
   },
 }));
 
+vi.mock("@/features/presentations/effects/sprite", () => ({
+  makeSprite: async ({ frames }: SpriteRequest) => {
+    drawnAt.push(...[...frames.values()].map((video) => video.currentTime));
+    return { picture: {}, box: { x: 0, y: 0, width: 10, height: 10 } };
+  },
+}));
+vi.mock("@/features/presentations/effects/painter", () => ({
+  createEffectPainter: () => ({ draw: () => {}, release: () => {} }),
+}));
+
 const { PresentationPresent } = await import("@/pages/PresentationPresent");
 const { SpeakerView } = await import("@/pages/SpeakerView");
 const { insertPresentation } = await import("@/features/presentations/write");
@@ -57,6 +70,7 @@ describe("Media in a talk", () => {
 
   beforeEach(async () => {
     peers.clear();
+    drawnAt.length = 0;
     files.clear();
     files.set(CLIP, new Blob(["clip"], { type: "video/mp4" }));
     files.set(SONG, new Blob(["song"], { type: "audio/mpeg" }));
@@ -268,5 +282,51 @@ describe("Media in a talk", () => {
     await present(slide);
     await user.click(await screen.findByRole("button", { name: "Play Background picture" }));
     expect(screen.queryByRole("button", { name: "Play Background picture" })).toBeNull();
+  });
+
+  const slowEffect = (layerId: string, phase: Exclude<EffectUse, "slide">) =>
+    build(layerId, "appear", {
+      phase,
+      settings: { ...effectDefaults("rotate", phase), duration: 60_000 },
+    });
+
+  it("holds a video still while its entrance Effect runs, then plays it", async () => {
+    const layer = mediaLayer("clip", { media: CLIP });
+    await present(slideOf([layer], { builds: [slowEffect(layer.id, "entrance")] }));
+    await user.keyboard("{ArrowRight}");
+    await screen.findByTestId("effect");
+    expect((await clip()).paused).toBe(true);
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.queryByTestId("effect")).toBeNull();
+    await isPlaying(clip);
+  });
+
+  it("plays an exit Effect over the frame the video had reached", async () => {
+    const layer = mediaLayer("clip", { media: CLIP });
+    await present(slideOf([layer], { builds: [slowEffect(layer.id, "exit")] }));
+    await isPlaying(clip);
+    const video = await clip();
+    video.currentTime = 7;
+
+    await user.keyboard("{ArrowRight}");
+    await screen.findByTestId("effect");
+    expect(video.paused).toBe(true);
+    expect(drawnAt).toEqual([7]);
+  });
+
+  it("shows the result in Speaker View without playing the Effect", async () => {
+    const slide = slideOf([]);
+    const title = slide.scene.layers[0];
+    const audience = await present({ ...slide, builds: [slowEffect(title.id, "entrance")] });
+    const speaker = render(<SpeakerView />);
+    await within(speaker.container).findByText("Slide 1 of 1");
+    await waitFor(() => expect(peers.size).toBe(2));
+    expect(speaker.container.innerHTML).not.toContain("Hello");
+
+    await user.keyboard("{ArrowRight}");
+    await within(audience.container).findByTestId("effect");
+    await waitFor(() => expect(speaker.container.innerHTML).toContain("Hello"));
+    expect(within(speaker.container).queryByTestId("effect")).toBeNull();
   });
 });
