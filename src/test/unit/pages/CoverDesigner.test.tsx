@@ -499,7 +499,8 @@ describe("CoverDesigner", () => {
       await waitFor(() =>
         expect(mockIngestCoverImage).toHaveBeenCalledWith(
           expect.objectContaining({ type: "image/png" }),
-          expect.objectContaining({ width: expect.any(Number) })
+          expect.objectContaining({ width: expect.any(Number) }),
+          false
         )
       );
       await waitFor(() => expect(within(layerList()).getAllByRole("listitem")).toHaveLength(3));
