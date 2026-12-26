@@ -1,5 +1,6 @@
 import type { EffectSettings, EffectUse } from "@/features/presentations/effects/catalogue";
-import { buildMesh, VERTEX_FLOATS } from "@/features/presentations/effects/meshes";
+import { lettersIn } from "@/features/presentations/effects/letters";
+import { buildLetterMesh, buildMesh, VERTEX_FLOATS } from "@/features/presentations/effects/meshes";
 import {
   type EffectShader,
   FRAGMENT_MAIN,
@@ -67,6 +68,7 @@ function compile(gl: WebGLRenderingContext, shader: EffectShader): Program {
 class ShaderPainter {
   private readonly programs = new Map<string, Program>();
   private readonly meshes = new Map<string, { buffer: WebGLBuffer; count: number }>();
+  private readonly letters = new Map<Sprite, { buffer: WebGLBuffer; count: number }>();
   private readonly textures = new Map<Sprite, WebGLTexture>();
 
   constructor(
@@ -90,19 +92,32 @@ class ShaderPainter {
     return made;
   }
 
-  private mesh(settings: EffectSettings, shader: EffectShader, aspect: number) {
-    const { gl } = this;
+  private mesh(settings: EffectSettings, shader: EffectShader, sprite: Sprite) {
+    if (shader.mesh === "letters") return this.letterMesh(sprite);
+    const aspect = sprite.box.width / sprite.box.height;
     const { columns, rows } = shader.grid?.(settings, aspect) ?? { columns: 1, rows: 1 };
     const kind = shader.mesh ?? "sheet";
     const key = `${kind} ${columns} ${rows} ${kind === "hexagons" ? aspect : ""}`;
     const known = this.meshes.get(key);
     if (known) return known;
-    const floats = buildMesh(kind, columns, rows, aspect);
+    const made = this.upload(buildMesh(kind, columns, rows, aspect));
+    this.meshes.set(key, made);
+    return made;
+  }
+
+  private upload(floats: Float32Array) {
+    const { gl } = this;
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, floats, gl.STATIC_DRAW);
-    const made = { buffer, count: floats.length / VERTEX_FLOATS };
-    this.meshes.set(key, made);
+    return { buffer, count: floats.length / VERTEX_FLOATS };
+  }
+
+  private letterMesh(sprite: Sprite) {
+    const known = this.letters.get(sprite);
+    if (known) return known;
+    const made = this.upload(buildLetterMesh(lettersIn(sprite.picture)));
+    this.letters.set(sprite, made);
     return made;
   }
 
@@ -133,7 +148,7 @@ class ShaderPainter {
     const { gl, canvas } = this;
     const effect = settings.effect as keyof typeof SHADERS;
     const { box } = sprite;
-    const mesh = this.mesh(settings, SHADERS[effect], box.width / box.height);
+    const mesh = this.mesh(settings, SHADERS[effect], sprite);
     const { handle, uniform } = this.program(effect);
     const { width, height } = canvas;
     const [x, y] = TRAVEL[settings.direction ?? "left"];
@@ -195,6 +210,8 @@ class ShaderPainter {
   release(): void {
     for (const texture of this.textures.values()) this.gl.deleteTexture(texture);
     this.textures.clear();
+    for (const { buffer } of this.letters.values()) this.gl.deleteBuffer(buffer);
+    this.letters.clear();
   }
 
   dispose(): void {

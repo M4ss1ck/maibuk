@@ -1,4 +1,6 @@
-export type MeshKind = "sheet" | "tiles" | "shards" | "hexagons";
+import type { LetterCell } from "@/features/presentations/effects/letters";
+
+export type MeshKind = "sheet" | "tiles" | "shards" | "hexagons" | "letters";
 
 export const VERTEX_FLOATS = 8;
 
@@ -21,11 +23,11 @@ class Mesh {
   readonly floats: number[] = [];
   private readonly random = seededRandom(7);
 
-  piece(corners: readonly Point[], centre?: Point): void {
+  piece(corners: readonly Point[], centre?: Point, order?: number): void {
     const mean = (axis: 0 | 1) =>
       corners.reduce((sum, corner) => sum + corner[axis], 0) / corners.length;
     const [x, y] = centre ?? [mean(0), mean(1)];
-    const random = [this.random(), this.random(), this.random(), this.random()];
+    const random = [order ?? this.random(), this.random(), this.random(), this.random()];
     for (let index = 1; index < corners.length - 1; index += 1) {
       for (const corner of [corners[0], corners[index], corners[index + 1]]) {
         this.floats.push(corner[0], corner[1], x, y, ...random);
@@ -39,12 +41,14 @@ function tiles(mesh: Mesh, columns: number, rows: number): void {
     for (let column = 0; column < columns; column += 1) {
       const [left, right] = [column / columns, (column + 1) / columns];
       const [bottom, top] = [row / rows, (row + 1) / rows];
-      mesh.piece([
+      const corners: Point[] = [
         [left, bottom],
         [right, bottom],
         [right, top],
         [left, top],
-      ]);
+      ];
+      const splitsUpward = column < columns / 2 === row >= rows / 2;
+      mesh.piece(splitsUpward ? corners : [...corners.slice(1), corners[0]]);
     }
   }
 }
@@ -85,6 +89,20 @@ function hexagons(mesh: Mesh, columns: number, aspect: number): void {
       mesh.piece(corners, [x, y * aspect]);
     }
   }
+}
+
+export function buildLetterMesh(cells: readonly LetterCell[]): Float32Array {
+  const mesh = new Mesh();
+  for (const [index, { left, top, right, bottom }] of cells.entries()) {
+    const corners: Point[] = [
+      [left, 1 - bottom],
+      [right, 1 - bottom],
+      [right, 1 - top],
+      [left, 1 - top],
+    ];
+    mesh.piece(corners, undefined, (index + 1) / cells.length);
+  }
+  return new Float32Array(mesh.floats);
 }
 
 export function buildMesh(
