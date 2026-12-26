@@ -6,20 +6,20 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
-import { liveBuilds } from "@/features/presentations/builds";
+import { effectLabel } from "@/components/presentations/effect-label";
+import { liveBuilds, withEffect } from "@/features/presentations/builds";
 import {
-  TRANSITIONS,
-  type Build,
-  type BuildEffect,
-  type Slide,
-  type Transition,
-} from "@/features/presentations/types";
+  effectDefaults,
+  effectsFor,
+  type EffectSettings,
+} from "@/features/presentations/effects/catalogue";
+import type { Build, Slide } from "@/features/presentations/types";
 import { useSettingsStore } from "@/features/settings/store";
 
 export interface SlidePanelProps {
   slide: Slide;
   onNotes: (notes: string) => void;
-  onTransition: (transition: Transition) => void;
+  onTransition: (transition: EffectSettings) => void;
   onBuilds: (builds: Build[]) => void;
 }
 
@@ -52,11 +52,6 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
     next.splice(index + delta, 0, moved);
     onBuilds(next);
   };
-
-  const effects: { value: BuildEffect; label: string }[] = [
-    { value: "appear", label: t("presentations.effects.appear") },
-    { value: "fade", label: t("presentations.effects.fade") },
-  ];
 
   return (
     <section
@@ -103,12 +98,12 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
             <Select
               variant="chip-inline"
               ariaLabel={t("presentations.editor.transition")}
-              value={slide.transition}
-              onChange={onTransition}
-              options={TRANSITIONS.map((value) => ({
+              value={slide.transition.effect}
+              onChange={(effect) => onTransition(effectDefaults(effect))}
+              options={effectsFor("slide").map((value) => ({
                 value,
                 label: t("presentations.editor.transitionValue", {
-                  value: t(`presentations.transitions.${value}`),
+                  value: effectLabel(t, value, "slide"),
                 }),
               }))}
             />
@@ -119,7 +114,7 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
               isDisabled={unused.length === 0}
               onChange={(layerId) => {
                 if (layerId !== "") {
-                  onBuilds([...builds, { layerId, effect: "appear", byItem: false }]);
+                  onBuilds(withEffect(slide, layerId, "entrance", effectDefaults("appear")));
                 }
               }}
               options={[
@@ -132,17 +127,24 @@ export function SlidePanel({ slide, onNotes, onTransition, onBuilds }: SlidePane
             {builds.map((build, index) => {
               const layer = layerOf(build.layerId);
               const name = layerName(build.layerId);
+              const phase = build.phase === "exit" ? "exit" : "entrance";
               const isList = layer?.kind === "label" && layer.list !== undefined;
               return (
-                <li key={build.layerId} className="flex flex-wrap items-center gap-2 text-sm">
+                <li
+                  key={`${build.phase}-${build.layerId}`}
+                  className="flex flex-wrap items-center gap-2 text-sm"
+                >
                   <span className="w-5 text-muted-foreground tabular-nums">{index + 1}</span>
                   <span className="min-w-0 max-w-48 truncate">{name}</span>
                   <Select
                     variant="chip-inline"
                     ariaLabel={t("presentations.editor.effectFor", { name })}
-                    value={build.effect}
-                    onChange={(effect) => patch(index, { effect })}
-                    options={effects}
+                    value={build.settings.effect}
+                    onChange={(effect) => patch(index, { settings: effectDefaults(effect) })}
+                    options={effectsFor(phase, { text: layer?.kind === "label" }).map((value) => ({
+                      value,
+                      label: effectLabel(t, value, phase),
+                    }))}
                   />
                   {isList && (
                     <Switch

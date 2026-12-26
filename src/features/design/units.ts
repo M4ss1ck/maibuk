@@ -12,4 +12,9 @@ export function dataUrlToBytes(dataUrl: string): Uint8Array {
   return bytes;
 }
 
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const type = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? "application/octet-stream";
+  return new Blob([dataUrlToBytes(dataUrl) as Uint8Array<ArrayBuffer>], { type });
+}
+
 export const COMPACT_SCREEN = "(max-width: 767px), (max-height: 500px)";

@@ -41,8 +41,22 @@ fn tune_webkit_memory<R: tauri::Runtime>(win: &tauri::WebviewWindow<R>) {
     });
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn software_video_ranks(author_value: Option<String>) -> String {
+    const HARDWARE_DECODERS: &str = "vah264dec:NONE,vah265dec:NONE,vavp8dec:NONE,vavp9dec:NONE,vaav1dec:NONE,vaapidecodebin:NONE";
+    match author_value.filter(|value| !value.is_empty()) {
+        Some(value) => format!("{HARDWARE_DECODERS},{value}"),
+        None => HARDWARE_DECODERS.to_string(),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    std::env::set_var(
+        "GST_PLUGIN_FEATURE_RANK",
+        software_video_ranks(std::env::var("GST_PLUGIN_FEATURE_RANK").ok()),
+    );
     #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
     #[cfg(target_os = "linux")]
@@ -358,5 +372,13 @@ mod tests {
             Some("maibuk-dev")
         );
         assert_eq!(super::window_class_override("com.massick.maibuk"), None);
+    }
+
+    #[test]
+    fn a_rank_the_author_set_comes_after_ours_and_wins() {
+        let ranks = super::software_video_ranks(Some("vah264dec:MAX".into()));
+        assert!(ranks.starts_with("vah264dec:NONE,"));
+        assert!(ranks.ends_with(",vah264dec:MAX"));
+        assert!(!super::software_video_ranks(None).ends_with(','));
     }
 }

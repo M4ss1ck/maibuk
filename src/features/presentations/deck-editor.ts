@@ -1,7 +1,8 @@
 import { createDesignEditor, type DesignEditor } from "@/features/design/editor/design-editor";
 import { createHistory } from "@/features/design/editor/history";
 import { applyTheme } from "@/features/presentations/themes";
-import type { Build, PresentationDoc, Slide, Transition } from "@/features/presentations/types";
+import type { EffectSettings } from "@/features/presentations/effects/catalogue";
+import type { Build, PresentationDoc, Slide } from "@/features/presentations/types";
 
 export interface DeckSnapshot {
   readonly doc: PresentationDoc;
@@ -20,7 +21,7 @@ export interface DeckEditor {
   removeSlide(id: string): void;
   moveSlide(id: string, toIndex: number): void;
   setNotes(id: string, notes: string): void;
-  setTransition(id: string, transition: Transition): void;
+  setTransition(id: string, transition: EffectSettings): void;
   setBuilds(id: string, builds: Build[]): void;
   setTheme(themeId: string): void;
   undo(): void;

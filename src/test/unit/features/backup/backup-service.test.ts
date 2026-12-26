@@ -76,6 +76,7 @@ function createMockAdapter(): BackupAdapter {
   const store = new Map<string, { sql: Uint8Array; entry: BackupEntry }>();
   let counter = 0;
   return {
+    location: "memory",
     saveBackup: vi.fn(async (filename, sql) => {
       store.set(filename, {
         sql,
@@ -121,7 +122,11 @@ function createMockAdapter(): BackupAdapter {
 describe("BackupService", () => {
   let mockAdapter: BackupAdapter;
   let service: InstanceType<typeof BackupService>;
-  let mockDb: { execute: ReturnType<typeof vi.fn>; executeAtomic: ReturnType<typeof vi.fn> };
+  let mockDb: {
+    execute: ReturnType<typeof vi.fn>;
+    executeAtomic: ReturnType<typeof vi.fn>;
+    select: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -131,6 +136,7 @@ describe("BackupService", () => {
     mockDb = {
       execute: vi.fn().mockResolvedValue({ rowsAffected: 1 }),
       executeAtomic: vi.fn().mockResolvedValue(undefined),
+      select: vi.fn().mockResolvedValue([]),
     };
     mockGetDatabase.mockResolvedValue(mockDb);
     mockParseSqlStatements.mockImplementation((sql: string) => {

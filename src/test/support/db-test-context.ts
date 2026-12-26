@@ -33,6 +33,12 @@ export async function ensureTestSchema(adapter: DatabaseAdapter): Promise<void> 
       PRIMARY KEY (presentation_id, id)
     )
   `);
+  await adapter.execute(`
+    CREATE TABLE IF NOT EXISTS backup_media_refs (
+      backup TEXT PRIMARY KEY,
+      ids TEXT NOT NULL
+    )
+  `);
 
   await adapter.execute(`
     CREATE TABLE IF NOT EXISTS books (

@@ -117,3 +117,11 @@ export interface DesignFill extends DesignLayerBase {
 
 export type DesignLayer = DesignLabel | DesignPicture | DesignShape | DesignLine | DesignFill;
 export type DesignLayerKind = DesignLayer["kind"];
+
+export const DESIGN_LAYER_KINDS: readonly DesignLayerKind[] = [
+  "label",
+  "picture",
+  "shape",
+  "line",
+  "fill",
+];

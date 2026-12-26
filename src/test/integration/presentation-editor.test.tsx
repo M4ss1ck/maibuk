@@ -61,6 +61,7 @@ describe("Slide editor", () => {
     const router = createMemoryRouter(
       [
         { path: "/presentations/:presentationId", element: <PresentationEditor /> },
+        { path: "/presentations/:presentationId/present", element: <p>Presenting</p> },
         { path: "/presentations", element: <p>Gallery</p> },
         { path: "/canvas/:id", element: <p>Canvas</p> },
       ],
@@ -110,8 +111,8 @@ describe("Slide editor", () => {
     await waitFor(async () => expect((await stored()).themeId).toBe("ink"));
     const slide = (await stored()).slides[1];
     expect(slide.notes).toBe("say hello");
-    expect(slide.transition).toBe("push");
-    expect(slide.builds).toEqual([expect.objectContaining({ effect: "appear", byItem: true })]);
+    expect(slide.transition.effect).toBe("push");
+    expect(slide.builds).toEqual([expect.objectContaining({ phase: "entrance", byItem: true })]);
   });
 
   it("undoes a Slide operation with the undo Shortcut", async () => {
@@ -179,5 +180,19 @@ describe("Slide editor", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Talk" });
 
     expect(heading.closest("[data-owns-arrows]")).not.toBeNull();
+  });
+
+  it("shows a Presentation from a newer app read-only and presents it", async () => {
+    const [row] = await db.select<{ doc: string }[]>("SELECT doc FROM presentations");
+    await db.execute("UPDATE presentations SET doc = ?", [
+      JSON.stringify({ ...JSON.parse(row.doc), schemaVersion: 99 }),
+    ]);
+    const { router } = await openEditor();
+    expect(await screen.findByText(/newer version of Maibuk/)).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Present" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/present$/));
   });
 });

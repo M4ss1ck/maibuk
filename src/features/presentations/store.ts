@@ -2,10 +2,10 @@ import { clearLinkPreviewCache } from "@/features/links/link-preview";
 import { create } from "zustand";
 import {
   deletePresentationRow,
+  duplicatePresentationRow,
   insertPresentation,
   listPresentationRows,
   presentationWriteQueue,
-  readPresentation,
   updatePresentationRow,
   type PresentationSummary,
 } from "@/features/presentations/write";
@@ -57,11 +57,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => {
     renamePresentation: (id, title) => write(() => updatePresentationRow(id, { title })),
     setPinned: (id, pinned) => write(() => updatePresentationRow(id, { pinned })),
     attachBook: (id, bookId) => write(() => updatePresentationRow(id, { bookId })),
-    duplicatePresentation: (id, title) =>
-      write(async () => {
-        const source = await readPresentation(id);
-        if (source) await insertPresentation({ title, bookId: source.bookId, doc: source.doc });
-      }),
+    duplicatePresentation: (id, title) => write(() => duplicatePresentationRow(id, title)),
     deletePresentation: (id) => write(() => deletePresentationRow(id)),
   };
 });

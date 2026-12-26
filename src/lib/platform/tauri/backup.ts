@@ -133,6 +133,10 @@ async function buildMetaFromSql(
 class TauriBackupAdapter implements BackupAdapter {
   constructor(private backupDir: string) {}
 
+  get location(): string {
+    return this.backupDir;
+  }
+
   async saveBackup(filename: string, sql: Uint8Array): Promise<void> {
     const safeFilename = ensureSafeFilename(filename);
     const sqlPath = `${this.backupDir}/${safeFilename}`;

@@ -2794,9 +2794,10 @@ export const ROWS: MatrixRow[] = [
   {
     id: "database-export",
     area: "library-data",
-    workflow: "Export Database downloads file; asserts: [download] contents contain Books",
+    workflow:
+      "Export Database downloads a zip; asserts: [download] its library.sql contains Books and it holds the Media Files",
     edges: [],
-    terms: ["Database File", "Book"],
+    terms: ["Database File", "Media File", "Book"],
     shortcuts: [],
     routes: ["/settings"],
     fixture: "backupsPresent",
@@ -5467,7 +5468,7 @@ export const ROWS: MatrixRow[] = [
     workflow:
       "Shift+F10 on a Slide in the list, and on the stage, opens its menu; set a transition, a color and a Build; right-click a layer or the background; drag a Slide by keyboard and by mouse; resize the Slides list, collapse Properties and Slide details, reload; asserts: Slide order, stored transition, menus, widths and collapsed panels; persists: yes",
     edges: [],
-    terms: ["Slide", "Build", "Presentation"],
+    terms: ["Slide", "Build", "Effect", "Presentation"],
     shortcuts: [],
     routes: ["/presentations", "/presentations/:presentationId"],
     fixture: "oneBookThreeChapters",

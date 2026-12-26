@@ -51,6 +51,7 @@ export function PresentationPresent() {
     doc: PresentationDoc;
     title: string;
     editor: DeckEditor;
+    readOnly: boolean;
   } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -79,6 +80,7 @@ export function PresentationPresent() {
           doc: record.doc,
           title: record.title,
           editor: createDeckEditor(record.doc),
+          readOnly: record.readOnly,
         });
         setPosition(slideStart(record.doc, startSlide));
       })
@@ -233,7 +235,7 @@ export function PresentationPresent() {
 
   const slide = deck?.doc.slides[position.index];
   const menu: SlideMenuContext | null =
-    editor && slide ? { t, locale: i18n.language, deck: editor, slide } : null;
+    editor && slide && !deck.readOnly ? { t, locale: i18n.language, deck: editor, slide } : null;
   const control = (label: string, icon: React.ReactNode, onPress: () => void) => (
     <Button
       variant="ghost"

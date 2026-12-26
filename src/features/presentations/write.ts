@@ -1,12 +1,12 @@
+import { blobToDataUrl } from "@/components/editor/blob-image";
+import { dataUrlToBlob } from "@/features/design/units";
+import { mediaFileSize, readMediaFile, saveMediaFile } from "@/features/media-files/media-files";
 import { createAsyncQueue } from "@/lib/async-queue";
 import { getDatabase } from "@/lib/db";
 import { assertWritableId } from "@/features/tutorial/library-switch";
 import type { DesignScene } from "@/features/design/scene/model";
-import {
-  PRESENTATION_SCHEMA_VERSION,
-  type Presentation,
-  type PresentationDoc,
-} from "@/features/presentations/types";
+import { isNewerPresentationDoc, readStoredDoc } from "@/features/presentations/stored-doc";
+import { type Presentation, type PresentationDoc } from "@/features/presentations/types";
 
 export const presentationWriteQueue = createAsyncQueue();
 
@@ -21,23 +21,36 @@ export class PresentationDocError extends Error {
 }
 
 export interface PresentationRecord extends Presentation {
+  readOnly: boolean;
   images: Record<string, string>;
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-export function parsePresentationDoc(raw: unknown): PresentationDoc {
-  let doc: PresentationDoc;
+export interface ParsedDoc {
+  doc: PresentationDoc;
+  readOnly: boolean;
+}
+
+export function parsePresentationDoc(raw: unknown): ParsedDoc {
+  let stored: unknown;
   try {
-    doc = JSON.parse(String(raw)) as PresentationDoc;
+    stored = JSON.parse(String(raw));
   } catch {
     throw new PresentationDocError("unreadable");
   }
-  if (doc?.schemaVersion > PRESENTATION_SCHEMA_VERSION) throw new PresentationDocError("newer");
-  if (!Array.isArray(doc?.slides) || doc.slides.length === 0) {
-    throw new PresentationDocError("unreadable");
+  const readOnly = isNewerPresentationDoc(stored);
+  const doc = readStoredDoc(stored);
+  if (!doc) throw new PresentationDocError(readOnly ? "newer" : "unreadable");
+  return { doc, readOnly };
+}
+
+export function isNewerStoredDoc(raw: string): boolean {
+  try {
+    return isNewerPresentationDoc(JSON.parse(raw));
+  } catch {
+    return false;
   }
-  return doc;
 }
 
 export function imageRefs(scene: DesignScene): string[] {
@@ -94,14 +107,29 @@ export interface PresentationSummary extends Omit<Presentation, "doc"> {
   slideCount: number;
 }
 
-async function readImages(presentationId: string): Promise<Record<string, string>> {
+async function readImages(
+  presentationId: string,
+  ids: readonly string[]
+): Promise<Record<string, string>> {
+  const images: Record<string, string> = {};
+  const missing: string[] = [];
+  for (const id of new Set(ids)) {
+    const file = await readMediaFile(id);
+    if (file) images[id] = await blobToDataUrl(file);
+    else missing.push(id);
+  }
+  if (missing.length === 0) return images;
   const db = await getDatabase();
   const rows = await db.select<{ id: string; data: string }[]>(
-    "SELECT id, data FROM presentation_images WHERE presentation_id = ?",
-    [presentationId]
+    "SELECT id, data FROM presentation_images WHERE presentation_id = ? AND id IN (SELECT value FROM json_each(?))",
+    [presentationId, JSON.stringify(missing)]
   );
-  return Object.fromEntries(rows.map((row) => [row.id, row.data]));
+  for (const row of rows) images[row.id] = row.data;
+  return images;
 }
+
+const docImageRefs = (doc: PresentationDoc) =>
+  doc.slides.flatMap((slide) => imageRefs(slide.scene));
 
 export async function listPresentationRows(): Promise<PresentationSummary[]> {
   const db = await getDatabase();
@@ -114,10 +142,10 @@ export async function listPresentationRows(): Promise<PresentationSummary[]> {
       let cover: DesignScene | null = null;
       let slideCount = 0;
       try {
-        const doc = parsePresentationDoc(row.doc);
+        const { doc } = parsePresentationDoc(row.doc);
         slideCount = doc.slides.length;
         const first = doc.slides[0];
-        const images = imageRefs(first.scene).length > 0 ? await readImages(meta.id) : {};
+        const images = await readImages(meta.id, imageRefs(first.scene));
         cover = withImages({ ...doc, slides: [first] }, images).slides[0].scene;
       } catch (error) {
         if (!(error instanceof PresentationDocError)) throw error;
@@ -131,22 +159,16 @@ export async function readPresentation(id: string): Promise<PresentationRecord |
   const db = await getDatabase();
   const rows = await db.select<Row[]>("SELECT * FROM presentations WHERE id = ?", [id]);
   if (rows.length === 0) return null;
-  const images = await readImages(id);
-  const doc = withImages(parsePresentationDoc(rows[0].doc), images);
-  return { ...toMeta(rows[0]), doc, images };
+  const { doc: stored, readOnly } = parsePresentationDoc(rows[0].doc);
+  const images = await readImages(id, docImageRefs(stored));
+  const doc = withImages(stored, images);
+  return { ...toMeta(rows[0]), doc, images, readOnly };
 }
 
-function imageStatements(
-  presentationId: string,
-  images: Record<string, string>,
-  have: Set<string>
-) {
-  return Object.entries(images)
-    .filter(([id]) => !have.has(id))
-    .map(([id, data]) => ({
-      sql: "INSERT OR REPLACE INTO presentation_images (presentation_id, id, data) VALUES (?, ?, ?)",
-      params: [presentationId, id, data],
-    }));
+async function storeImages(images: Record<string, string>): Promise<void> {
+  for (const [id, data] of Object.entries(images)) {
+    if ((await mediaFileSize(id)) === null) await saveMediaFile(id, dataUrlToBlob(data));
+  }
 }
 
 export async function insertPresentation(input: {
@@ -158,41 +180,44 @@ export async function insertPresentation(input: {
   const id = crypto.randomUUID();
   const now = nowSeconds();
   const { doc, images } = splitImages(input.doc);
+  await storeImages(images);
+  await db.execute(
+    "INSERT INTO presentations (id, title, book_id, doc, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
+    [id, input.title, input.bookId, JSON.stringify(doc), now, now]
+  );
+  return id;
+}
+
+export async function duplicatePresentationRow(sourceId: string, title: string): Promise<void> {
+  const db = await getDatabase();
+  const id = crypto.randomUUID();
+  const now = nowSeconds();
   await db.executeAtomic([
     {
-      sql: "INSERT INTO presentations (id, title, book_id, doc, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
-      params: [id, input.title, input.bookId, JSON.stringify(doc), now, now],
+      sql: "INSERT INTO presentations (id, title, book_id, doc, pinned, created_at, updated_at) SELECT ?, ?, book_id, doc, 0, ?, ? FROM presentations WHERE id = ?",
+      params: [id, title, now, now, sourceId],
     },
-    ...imageStatements(id, images, new Set()),
+    {
+      sql: "INSERT INTO presentation_images (presentation_id, id, data) SELECT ?, id, data FROM presentation_images WHERE presentation_id = ?",
+      params: [id, sourceId],
+    },
   ]);
-  return id;
 }
 
 export async function savePresentationDoc(id: string, next: PresentationDoc): Promise<void> {
   assertWritableId(id);
   const db = await getDatabase();
-  const stored = await db.select<{ id: string }[]>(
-    "SELECT id FROM presentation_images WHERE presentation_id = ?",
-    [id]
-  );
   const { doc, images } = splitImages(next);
-  await db.executeAtomic([
-    {
-      sql: "UPDATE presentations SET doc = ?, updated_at = ? WHERE id = ?",
-      params: [JSON.stringify(doc), nowSeconds(), id],
-    },
-    ...imageStatements(id, images, new Set(stored.map((row) => row.id))),
+  await storeImages(images);
+  const stored = await db.select<{ doc: string }[]>("SELECT doc FROM presentations WHERE id = ?", [
+    id,
   ]);
-}
-
-export async function pruneStoredImages(id: string, doc: PresentationDoc): Promise<void> {
-  assertWritableId(id);
-  const used = JSON.stringify(doc.slides.flatMap((slide) => imageRefs(slide.scene)));
-  const db = await getDatabase();
-  await db.execute(
-    "DELETE FROM presentation_images WHERE presentation_id = ? AND id NOT IN (SELECT value FROM json_each(?))",
-    [id, used]
-  );
+  if (stored.length > 0 && isNewerStoredDoc(stored[0].doc)) throw new PresentationDocError("newer");
+  await db.execute("UPDATE presentations SET doc = ?, updated_at = ? WHERE id = ?", [
+    JSON.stringify(doc),
+    nowSeconds(),
+    id,
+  ]);
 }
 
 export async function updatePresentationRow(

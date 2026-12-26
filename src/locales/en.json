@@ -1159,7 +1159,7 @@
     "pdfFontDownloadFailed": "Download failed. Try again.",
     "advanced": "Advanced",
     "exportDatabase": "Export Database",
-    "exportDatabaseDescription": "Save your books, notes, canvases, and version history to a file",
+    "exportDatabaseDescription": "Save your books, notes, canvases, presentations with their media, and version history to a file",
     "exportDatabaseButton": "Export",
     "importDatabase": "Import Database",
     "importDatabaseDescription": "Add the contents of a file exported from Maibuk to this library",
@@ -3124,13 +3124,14 @@
       "blank": "Blank"
     },
     "effects": {
-      "appear": "Appear",
-      "fade": "Fade"
-    },
-    "transitions": {
       "none": "None",
+      "appear": "Appear",
+      "disappear": "Disappear",
       "fade": "Fade",
-      "push": "Push"
+      "push": "Push",
+      "rotate": "Rotate",
+      "dissolve": "Dissolve",
+      "shatter": "Shatter"
     },
     "editor": {
       "slides": "Slides",
@@ -3166,15 +3167,16 @@
       "color": "Color",
       "backgroundColor": "Background color",
       "moreColors": "More colors…",
-      "reveal": "Reveal on click",
-      "noReveal": "Shown from the start",
       "bringForward": "Bring forward",
       "sendBackward": "Send backward",
       "saving": "Saving…",
       "saveFailed": "Not saved",
       "missing": "This Presentation is not in this Library.",
       "newer": "This Presentation was made with a newer version of Maibuk.",
-      "unreadable": "This Presentation could not be read."
+      "unreadable": "This Presentation could not be read.",
+      "entrance": "Entrance",
+      "exit": "Exit",
+      "newerReadOnly": "This Presentation was made with a newer version of Maibuk. You can view and present it here; update Maibuk to edit it."
     },
     "presenting": {
       "next": "Next step",

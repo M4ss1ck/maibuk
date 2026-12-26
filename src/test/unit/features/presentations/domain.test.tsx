@@ -7,7 +7,7 @@ import { createPresentationDoc, createSlide } from "@/features/presentations/sli
 import { createFromTemplate, PRESENTATION_TEMPLATES } from "@/features/presentations/templates";
 import { applyTheme, PRESENTATION_THEMES, getTheme } from "@/features/presentations/themes";
 import { SLIDE_LAYOUTS, type Slide } from "@/features/presentations/types";
-import { slideNames } from "./support";
+import { build, slideNames } from "./support";
 
 const measure = (line: string) => line.length * 10;
 const labels = (slide: Slide) =>
@@ -93,9 +93,9 @@ describe("list Labels and Builds", () => {
     const slide = createSlide("titleBody", "paper", "16:9", slideNames, { body: "a\nb\nc" });
     const [title, body] = labels(slide);
     slide.builds = [
-      { layerId: body.id, effect: "appear", byItem: true },
-      { layerId: title.id, effect: "fade", byItem: false },
-      { layerId: "gone", effect: "fade", byItem: false },
+      build(body.id, "appear", { byItem: true }),
+      build(title.id, "fade"),
+      build("gone", "fade"),
     ];
     return { slide, title, body };
   };
@@ -112,7 +112,7 @@ describe("list Labels and Builds", () => {
 
   it("counts one click per list item, in the author's order", () => {
     const { slide } = listSlide();
-    expect(buildSteps(slide).map((step) => step.item)).toEqual([0, 1, 2, null]);
+    expect(buildSteps(slide).map(([action]) => action.item)).toEqual([0, 1, 2, null]);
   });
 
   it("reveals layers and items step by step without moving them", () => {
@@ -124,7 +124,37 @@ describe("list Labels and Builds", () => {
     expect(second).toMatch(/visibility="hidden">• b</);
     const last = svg(slide, 4);
     expect(last).not.toContain('visibility="hidden"');
-    expect(last).toContain(`<g data-reveal="fade" data-layer-id="${title.id}`);
+    expect(last).toContain(`data-layer-id="${title.id}`);
+  });
+
+  it("lets a layer leave on the click that brings another in", () => {
+    const { slide, title, body } = listSlide();
+    slide.builds = [
+      build(title.id, "fade", { phase: "exit" }),
+      build(body.id, "fade", { withPrevious: true }),
+      build(body.id, "fade", { phase: "exit" }),
+    ];
+    const shown = (step: number) =>
+      [title, body].filter(({ id }) => !revealAt(slide, step).hidden.has(id)).map(({ id }) => id);
+    expect(buildSteps(slide)).toHaveLength(2);
+    expect([0, 1, 2].map(shown)).toEqual([[title.id], [body.id], []]);
+  });
+
+  it("starts the first item together with the previous Build and removes a list whole", () => {
+    const { slide, title, body } = listSlide();
+    slide.builds = [
+      build(title.id),
+      build(body.id, "fade", { byItem: true, withPrevious: true }),
+      build(body.id, "fade", { phase: "exit", byItem: true }),
+    ];
+    expect(buildSteps(slide).map((step) => step.map((action) => action.item))).toEqual([
+      [null, 0],
+      [1],
+      [2],
+      [null],
+    ]);
+    expect(svg(slide, 1)).toContain("• a</tspan>");
+    expect(svg(slide, 4)).not.toContain(body.id);
   });
 
   it("shows everything without a reveal, as exports do", () => {

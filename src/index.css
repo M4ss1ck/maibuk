@@ -2173,21 +2173,9 @@ li.footnote-item,
   border: 1px dotted var(--color-foreground);
 }
 
-@keyframes slide-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes slide-push-in {
-  from {
-    transform: translateX(calc(100% * var(--slide-direction, 1)));
-  }
-}
-
-@keyframes slide-push-out {
+@keyframes slide-fade-out {
   to {
-    transform: translateX(calc(-100% * var(--slide-direction, 1)));
+    opacity: 0;
   }
 }
 
@@ -2196,19 +2184,10 @@ li.footnote-item,
   height: 100%;
 }
 
-.slide-frame [data-reveal="fade"],
-.slide-layer[data-transition="fade"] {
-  animation: slide-fade-in 0.4s ease both;
+.slide-leaving {
+  animation: slide-fade-out ease both;
 }
 
-.slide-layer[data-transition="push"] {
-  animation: slide-push-in 0.4s ease both;
-}
-
-.slide-layer[data-leaving="push"] {
-  animation: slide-push-out 0.4s ease both;
-}
-
-[data-motion="reduce"] .slide-layer[data-leaving] {
+[data-motion="reduce"] .slide-leaving {
   display: none;
 }

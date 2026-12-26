@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { unzipSync } from "fflate";
 import { expectFocusWithin, expectTabContained, tabTo } from "../support/keyboard";
 import { BACKUPS_BOOK, BACKUPS_CANVAS } from "../support/seed/backups-present";
 import { expect, test } from "../support/test";
@@ -38,7 +39,7 @@ async function exportDatabaseFile(page: Page, section: Locator): Promise<string>
     page.waitForEvent("download"),
     page.keyboard.press("Enter"),
   ]);
-  expect(download.suggestedFilename()).toMatch(/^maibuk-backup-\d{4}-\d{2}-\d{2}\.sql$/);
+  expect(download.suggestedFilename()).toMatch(/^maibuk-backup-\d{4}-\d{2}-\d{2}\.zip$/);
   return (await download.path()) as string;
 }
 
@@ -79,12 +80,14 @@ async function deleteCanvas(page: Page): Promise<void> {
 }
 
 test.describe("Export Database @wf:database-export", () => {
-  test("Export downloads a SQL dump that contains the Books", async ({ page }) => {
+  test("Export downloads a zip with the Books in it", async ({ page }) => {
     await openSettings(page);
     const section = await openAdvanced(page);
 
     const path = await exportDatabaseFile(page, section);
-    const sql = await readFile(path, "utf8");
+    const entries = unzipSync(new Uint8Array(await readFile(path)));
+    expect(Object.keys(entries)).toEqual(expect.arrayContaining(["library.sql", "media.json"]));
+    const sql = new TextDecoder().decode(entries["library.sql"]);
     expect(sql).toContain("-- Maibuk Database Export (SQL Dump)");
     expect(sql).toContain("-- Books");
     expect(sql).toContain('INSERT OR REPLACE INTO "books"');

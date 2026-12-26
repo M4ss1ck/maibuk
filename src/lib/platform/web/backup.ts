@@ -74,6 +74,8 @@ async function withDB<T>(fn: (db: IDBDatabase) => Promise<T>): Promise<T> {
 }
 
 class WebBackupAdapter implements BackupAdapter {
+  readonly location = DB_NAME;
+
   async saveBackup(filename: string, sql: Uint8Array): Promise<void> {
     const entry: StoredBackup = {
       filename,

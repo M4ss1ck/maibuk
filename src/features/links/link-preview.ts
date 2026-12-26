@@ -275,7 +275,7 @@ async function readTarget(parsed: ParsedLink): Promise<LinkPreviewData> {
       return {
         kind: "presentation",
         title: rows[0].title as string,
-        slideCount: parsePresentationDoc(rows[0].doc as string).slides.length,
+        slideCount: parsePresentationDoc(rows[0].doc as string).doc.slides.length,
       };
     }
     case "book": {

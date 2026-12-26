@@ -79,7 +79,6 @@ export function designLabelLayout(
 export interface DesignReveal {
   hidden: ReadonlySet<string>;
   items: ReadonlyMap<string, number>;
-  fade: { layerId: string; item: number | null } | null;
 }
 
 function escapeXml(value: string): string {
@@ -187,12 +186,8 @@ function itemAttributes(
   item: number,
   reveal: DesignReveal | undefined
 ): string {
-  if (reveal === undefined) return "";
-  const shown = reveal.items.get(label.id);
-  if (shown !== undefined && item >= shown) return ' visibility="hidden"';
-  return reveal.fade?.layerId === label.id && reveal.fade.item === item
-    ? ' data-reveal="fade"'
-    : "";
+  const shown = reveal?.items.get(label.id);
+  return shown !== undefined && item >= shown ? ' visibility="hidden"' : "";
 }
 
 function labelSvg(label: DesignLabel, measure: DesignMeasure, reveal?: DesignReveal): string {
@@ -438,12 +433,6 @@ export interface DesignSvgOptions {
   idPrefix?: string;
 }
 
-function fadeLayer(svg: string, layer: DesignLayer, reveal: DesignReveal | undefined): string {
-  return reveal?.fade?.layerId === layer.id && reveal.fade.item === null
-    ? svg.replace("<g ", '<g data-reveal="fade" ')
-    : svg;
-}
-
 function prefixIds(svg: string, prefix: string): string {
   return svg.replace(/(id="|url\(#|href="#)cover-/g, `$1${prefix}cover-`);
 }
@@ -460,9 +449,7 @@ export function designSceneSvg(
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
     designBackgroundSvg(scene),
-    ...scene.layers.map((layer) =>
-      fadeLayer(designLayerSvg(layer, measure, scene.images, faces, reveal), layer, reveal)
-    ),
+    ...scene.layers.map((layer) => designLayerSvg(layer, measure, scene.images, faces, reveal)),
     "</svg>",
   ].join("");
   return idPrefix === undefined ? svg : prefixIds(svg, idPrefix);

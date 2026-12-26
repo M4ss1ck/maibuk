@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignMeasure } from "@/features/design/scene/svg";
 import { exportPresentation } from "@/features/presentations/export";
 import { createPresentationDoc, createSlide } from "@/features/presentations/slides";
-import { slideNames } from "@/test/unit/features/presentations/support";
+import { build, slideNames } from "@/test/unit/features/presentations/support";
 
 const mockRasterize = vi.hoisted(() => vi.fn());
 
@@ -58,9 +58,7 @@ describe("Presentation export", () => {
 
   it("shows every Build in the exported picture", async () => {
     const built = slide("first\nsecond");
-    built.builds = [
-      { layerId: built.scene.layers[built.scene.layers.length - 1].id, effect: "appear" },
-    ] as typeof built.builds;
+    built.builds = [build(built.scene.layers[built.scene.layers.length - 1].id)];
     const doc = createPresentationDoc("paper", "16:9", [built]);
 
     await exportPresentation(doc, "png", measure);

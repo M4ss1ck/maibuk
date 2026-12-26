@@ -9,6 +9,7 @@ import {
   slideActions,
   type SlideEditMenuContext,
 } from "@/components/presentations/slide-menu";
+import { ReadOnlyPresentation } from "@/components/presentations/ReadOnlyPresentation";
 import { SlidePanel } from "@/components/presentations/SlidePanel";
 import { SlideSorter } from "@/components/presentations/SlideSorter";
 import { useSlideNames } from "@/components/presentations/useSlideNames";
@@ -24,7 +25,6 @@ import type { PresentationDoc, SlideLayout } from "@/features/presentations/type
 import {
   PresentationDocError,
   presentationWriteQueue,
-  pruneStoredImages,
   readPresentation,
   savePresentationDoc,
   type PresentationRecord,
@@ -44,11 +44,7 @@ async function save(doc: PresentationDoc, id: string): Promise<PresentationDoc> 
 
 async function open(id: string): Promise<Loaded> {
   try {
-    const record = await presentationWriteQueue.enqueue(async () => {
-      const found = await readPresentation(id);
-      if (found) await pruneStoredImages(id, found.doc);
-      return found;
-    });
+    const record = await presentationWriteQueue.enqueue(() => readPresentation(id));
     return record
       ? { state: "ready", record, deck: createDeckEditor(record.doc) }
       : { state: "missing" };
@@ -77,6 +73,9 @@ export function PresentationEditor() {
   }, [presentationId]);
 
   const value: Loaded = loaded.id === presentationId ? loaded.value : { state: "loading" };
+  if (value.state === "ready" && value.record.readOnly) {
+    return <ReadOnlyEditor key={presentationId} record={value.record} />;
+  }
   if (value.state === "ready") {
     return <Editor key={presentationId} record={value.record} deck={value.deck} />;
   }
@@ -86,6 +85,19 @@ export function PresentationEditor() {
         {value.state === "loading" ? t("common.loading") : t(`presentations.editor.${value.state}`)}
       </p>
     </div>
+  );
+}
+
+function ReadOnlyEditor({ record }: { record: PresentationRecord }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo;
+  return (
+    <ReadOnlyPresentation
+      doc={record.doc}
+      title={record.title || t("presentations.untitled")}
+      onPresent={() => navigate(`/presentations/${record.id}/present`, { state: { returnTo } })}
+    />
   );
 }
 

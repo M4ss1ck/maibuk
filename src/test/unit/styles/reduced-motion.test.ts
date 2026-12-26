@@ -37,8 +37,6 @@ describe("reduced motion reset", () => {
   });
 
   it("drops the Slide being left, so a transition is an instant cut", () => {
-    expect(ruleBody('[data-motion="reduce"] .slide-layer[data-leaving]')).toMatch(
-      /display:\s*none;/
-    );
+    expect(ruleBody('[data-motion="reduce"] .slide-leaving')).toMatch(/display:\s*none;/);
   });
 });

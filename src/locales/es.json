@@ -1159,7 +1159,7 @@
     "pdfFontDownloadFailed": "La descarga falló. Inténtalo de nuevo.",
     "advanced": "Avanzado",
     "exportDatabase": "Exportar Base de Datos",
-    "exportDatabaseDescription": "Guarda en un archivo tus libros, notas, lienzos e historial de versiones",
+    "exportDatabaseDescription": "Guarda en un archivo tus libros, notas, lienzos, presentaciones con sus archivos multimedia e historial de versiones",
     "exportDatabaseButton": "Exportar",
     "importDatabase": "Importar Base de Datos",
     "importDatabaseDescription": "Añade a esta biblioteca el contenido de un archivo exportado desde Maibuk",
@@ -3149,13 +3149,14 @@
       "blank": "En blanco"
     },
     "effects": {
+      "none": "Ninguno",
       "appear": "Aparecer",
-      "fade": "Fundido"
-    },
-    "transitions": {
-      "none": "Ninguna",
+      "disappear": "Desaparecer",
       "fade": "Fundido",
-      "push": "Empujar"
+      "push": "Empujar",
+      "rotate": "Rotar",
+      "dissolve": "Disolver",
+      "shatter": "Romper"
     },
     "editor": {
       "slides": "Diapositivas",
@@ -3178,7 +3179,7 @@
       "transition": "Transición",
       "transitionValue": "Transición: {{value}}",
       "addBuild": "Mostrar al hacer clic…",
-      "builds": "Animaciones de entrada, en orden",
+      "builds": "Animaciones, en orden",
       "effectFor": "Efecto de {{name}}",
       "byItem": "Un elemento por clic",
       "buildEarlier": "Mostrar {{name}} antes",
@@ -3191,15 +3192,16 @@
       "color": "Color",
       "backgroundColor": "Color del fondo",
       "moreColors": "Más colores…",
-      "reveal": "Mostrar al hacer clic",
-      "noReveal": "Visible desde el principio",
       "bringForward": "Traer adelante",
       "sendBackward": "Enviar atrás",
       "saving": "Guardando…",
       "saveFailed": "Sin guardar",
       "missing": "Esta presentación no está en esta biblioteca.",
       "newer": "Esta presentación se hizo con una versión más reciente de Maibuk.",
-      "unreadable": "No se pudo leer esta presentación."
+      "unreadable": "No se pudo leer esta presentación.",
+      "entrance": "Entrada",
+      "exit": "Salida",
+      "newerReadOnly": "Esta presentación se creó con una versión más nueva de Maibuk. Puedes verla y presentarla aquí; actualiza Maibuk para editarla."
     },
     "presenting": {
       "next": "Paso siguiente",

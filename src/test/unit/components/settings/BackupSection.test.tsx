@@ -21,6 +21,7 @@ const {
   mockCreateBackup,
 } = vi.hoisted(() => ({
   mockAdapter: {
+    location: "memory",
     saveBackup: vi.fn(),
     listBackups: vi.fn().mockResolvedValue([]),
     listBackupsPage: vi.fn().mockResolvedValue({

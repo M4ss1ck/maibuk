@@ -7,10 +7,10 @@ import {
   type Position,
 } from "@/features/presentations/playback";
 import { createPresentationDoc, createSlide } from "@/features/presentations/slides";
-import { slideNames } from "./support";
+import { build, slideNames } from "./support";
 
 const first = createSlide("titleBody", "paper", "16:9", slideNames, { body: "a\nb" });
-first.builds = [{ layerId: first.scene.layers[1].id, effect: "appear", byItem: true }];
+first.builds = [build(first.scene.layers[1].id, "appear", { byItem: true })];
 const doc = createPresentationDoc("paper", "16:9", [
   first,
   createSlide("blank", "paper", "16:9", slideNames),

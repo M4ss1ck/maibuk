@@ -338,6 +338,13 @@ export async function initializeSchema(db: DatabaseAdapter): Promise<void> {
   `);
 
   await db.execute(`
+    CREATE TABLE IF NOT EXISTS backup_media_refs (
+      backup TEXT PRIMARY KEY,
+      ids TEXT NOT NULL
+    )
+  `);
+
+  await db.execute(`
     CREATE TABLE IF NOT EXISTS links (
       id TEXT PRIMARY KEY,
       source_type TEXT NOT NULL,
