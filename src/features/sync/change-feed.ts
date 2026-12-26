@@ -1,4 +1,4 @@
-export type ChangeEntity = "book" | "note" | "canvas";
+export type ChangeEntity = "book" | "note" | "canvas" | "presentation";
 export type ChangeOrigin = "local" | "remote";
 export type ChangeKind = "content" | "metadata";
 

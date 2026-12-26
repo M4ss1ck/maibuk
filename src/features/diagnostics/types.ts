@@ -7,7 +7,13 @@ import type {
   SyncTrigger,
 } from "@/features/sync/types";
 
-export const SYNC_ITEM_ENTITY_TYPES = ["book", "chapter", "note", "canvas"] as const;
+export const SYNC_ITEM_ENTITY_TYPES = [
+  "book",
+  "chapter",
+  "note",
+  "canvas",
+  "presentation",
+] as const;
 export type DiagnosticSyncEntityType = (typeof SYNC_ITEM_ENTITY_TYPES)[number];
 
 export const SYNC_ITEM_DECISIONS = [
@@ -38,6 +44,7 @@ export const SYNC_RUN_SCOPES = [
   "books",
   "notes",
   "canvases",
+  "presentations",
   "metrics",
 ] as const satisfies readonly SyncScope[];
 export type DiagnosticSyncScope = (typeof SYNC_RUN_SCOPES)[number];

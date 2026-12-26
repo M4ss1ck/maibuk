@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import "@/i18n";
+import type { PresentationDoc } from "@/features/presentations/types";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { slideNames } from "@/test/unit/features/presentations/support";
@@ -24,7 +25,13 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 
 const { PresentationEditor } = await import("@/pages/PresentationEditor");
-const { insertPresentation, readPresentation } = await import("@/features/presentations/write");
+const {
+  applyPresentationSnapshotData,
+  insertPresentation,
+  readPresentation,
+  readPresentationRow,
+  removePresentationRow,
+} = await import("@/features/presentations/write");
 const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
 
 describe("Slide editor", () => {
@@ -194,5 +201,30 @@ describe("Slide editor", () => {
     expect(screen.getByRole("button", { name: "Present" })).toHaveFocus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toMatch(/\/present$/));
+  });
+
+  const arrive = async (change: (doc: PresentationDoc) => PresentationDoc) => {
+    const row = await readPresentationRow(id);
+    if (!row) throw new Error("missing");
+    await applyPresentationSnapshotData({
+      presentation: { ...row, doc: change(JSON.parse(row.doc)) },
+    });
+  };
+
+  it("shows what sync brings to the open Presentation, and saves the next edit on top of it", async () => {
+    await openEditor();
+    await screen.findByRole("grid", { name: "Slides" });
+    await arrive((doc) => ({ ...doc, slides: [...doc.slides, { ...doc.slides[1], id: "far" }] }));
+    await waitFor(() => expect(slideOptions()).toHaveLength(3));
+    await user.keyboard("{Control>}m{/Control}");
+    await waitFor(async () => expect((await stored()).slides).toHaveLength(4));
+    expect((await stored()).slides.some((slide) => slide.id === "far")).toBe(true);
+  });
+
+  it("closes an open Presentation that was deleted on another device", async () => {
+    await openEditor();
+    await screen.findByRole("grid", { name: "Slides" });
+    await removePresentationRow(id);
+    await waitFor(() => expect(screen.queryByRole("grid", { name: "Slides" })).toBeNull());
   });
 });

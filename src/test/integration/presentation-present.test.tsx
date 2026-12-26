@@ -47,7 +47,8 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 
 const { PresentationPresent } = await import("@/pages/PresentationPresent");
 const { SpeakerView } = await import("@/pages/SpeakerView");
-const { insertPresentation, readPresentation } = await import("@/features/presentations/write");
+const { applyPresentationSnapshotData, insertPresentation, readPresentation, readPresentationRow } =
+  await import("@/features/presentations/write");
 const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
 
 describe("Presenting", () => {
@@ -295,5 +296,19 @@ describe("Presenting", () => {
     await user.keyboard("f");
     expect(platform.setWindowFullscreen).toHaveBeenCalledWith(true);
     expect(screen.getByRole("button", { name: "Enter full screen" })).toBeInTheDocument();
+  });
+
+  it("keeps the talk as it is when sync brings a change, and never saves over that change", async () => {
+    await present();
+    const row = await readPresentationRow(id);
+    if (!row) throw new Error("missing");
+    await act(() =>
+      applyPresentationSnapshotData({
+        presentation: { ...row, title: "From another device", doc: JSON.parse(row.doc) },
+      })
+    );
+    await position(1);
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });

@@ -3,7 +3,9 @@ import {
   base64ToUint8Array,
   computeChecksum,
   decrypt,
+  decryptBytes,
   encrypt,
+  encryptBytes,
   uint8ArrayToBase64,
 } from "@/features/sync/crypto";
 import {
@@ -11,6 +13,7 @@ import {
   normalizeBookSnapshotJson,
   normalizeCanvasSnapshotJson,
   normalizeNoteSnapshotJson,
+  normalizePresentationSnapshotJson,
   parseJsonValue,
   stringifySnapshot,
   toOwnedBuffer,
@@ -55,6 +58,15 @@ export async function runCodecRequest(msg: CodecRequest): Promise<CodecSuccessOu
       return { message: { id, ok: true, json: normalizeBookSnapshotJson(msg.json) } };
     case "normalizeCanvas":
       return { message: { id, ok: true, json: normalizeCanvasSnapshotJson(msg.json) } };
+    case "normalizePresentation":
+      return { message: { id, ok: true, json: normalizePresentationSnapshotJson(msg.json) } };
+    case "encryptBytes":
+    case "decryptBytes": {
+      const run = msg.op === "encryptBytes" ? encryptBytes : decryptBytes;
+      const result = await run(new Uint8Array(msg.buffer), msg.passphrase);
+      const buffer = result.buffer as ArrayBuffer;
+      return { message: { id, ok: true, buffer }, transfer: [buffer] };
+    }
     case "encrypt": {
       const encrypted = await encrypt(msg.plaintext, msg.passphrase);
       const buffer = toOwnedBuffer(encrypted);

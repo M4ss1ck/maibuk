@@ -2,6 +2,8 @@ import {
   deleteRemoteBook,
   deleteRemoteCanvas,
   deleteRemoteNote,
+  listDeletedObjects,
+  listObjects,
   listObjectsByKey,
   listRemoteBooks,
   listRemoteCanvases,
@@ -12,13 +14,16 @@ import {
   pullBookBlob,
   pullCanvasBlob,
   pullNoteBlob,
+  pullObjectContent,
   pushBookBlob,
   pushCanvasBlob,
   pushNoteBlob,
+  pushObject,
+  softDeleteObject,
 } from "@/features/sync/client";
-import type { RemoteDeletionMeta } from "@/features/sync/types";
+import type { RemoteDeletionMeta, SyncEntityType } from "@/features/sync/types";
 
-export type EntityRemoteKind = "book" | "note" | "canvas";
+export type EntityRemoteKind = SyncEntityType | "media";
 
 export interface RemoteItemMeta {
   remoteId: string;
@@ -82,16 +87,29 @@ export const pocketBaseRemote: EntityRemote = {
     if (kind === "note") {
       return (await listRemoteNotes()).map((row) => toItemMeta(row, row.noteId));
     }
-    return (await listRemoteCanvases()).map((row) => toItemMeta(row, row.canvasId));
+    if (kind === "canvas") {
+      return (await listRemoteCanvases()).map((row) => toItemMeta(row, row.canvasId));
+    }
+    return (await listObjects(kind)).map((row) => toItemMeta(row, row.key));
   },
 
   async listDeleted(kind) {
     if (kind === "book") return listRemoteDeletedBooks();
     if (kind === "note") return listRemoteDeletedNotes();
-    return listRemoteDeletedCanvases();
+    if (kind === "canvas") return listRemoteDeletedCanvases();
+    return (await listDeletedObjects(kind)).map((row) => ({
+      remoteId: row.remoteId,
+      entityId: row.key,
+      updatedAt: row.updatedAt,
+    }));
   },
 
   async pullBlob(kind, entityId, remoteId) {
+    if (kind === "presentation" || kind === "media") {
+      const row = remoteId ?? (await this.find(kind, entityId)).remotes[0]?.remoteId;
+      const data = row ? await pullObjectContent(row) : null;
+      return data ? { data, checksum: "" } : null;
+    }
     const pulled =
       kind === "book"
         ? await pullBookBlob(entityId, remoteId)
@@ -102,7 +120,9 @@ export const pocketBaseRemote: EntityRemote = {
   },
 
   async pushBlob(kind, entityId, data, checksum, remoteId) {
-    if (kind === "book") {
+    if (kind === "presentation" || kind === "media") {
+      await pushObject({ kind, key: entityId, checksum, content: data, remoteId });
+    } else if (kind === "book") {
       if (remoteId === undefined) {
         await pushBookBlob(entityId, data, checksum);
       } else {
@@ -128,8 +148,10 @@ export const pocketBaseRemote: EntityRemote = {
       await deleteRemoteBook(entityId);
     } else if (kind === "note") {
       await deleteRemoteNote(entityId);
-    } else {
+    } else if (kind === "canvas") {
       await deleteRemoteCanvas(entityId);
+    } else {
+      await softDeleteObject(kind, entityId);
     }
   },
 };

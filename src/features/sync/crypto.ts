@@ -137,9 +137,12 @@ async function deriveKey(passphrase: string, salt: Uint8Array): Promise<CryptoKe
 }
 
 export async function encrypt(plaintext: string, passphrase: string): Promise<Uint8Array> {
+  return encryptBytes(new TextEncoder().encode(plaintext), passphrase);
+}
+
+export async function encryptBytes(plaintext: Uint8Array, passphrase: string): Promise<Uint8Array> {
   assertPassphrase(passphrase);
 
-  const encoder = new TextEncoder();
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
   const key = await deriveKey(passphrase, salt);
@@ -147,7 +150,7 @@ export async function encrypt(plaintext: string, passphrase: string): Promise<Ui
   const ciphertext = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv },
     key,
-    encoder.encode(plaintext)
+    plaintext as Uint8Array<ArrayBuffer>
   );
 
   const result = new Uint8Array(SALT_LENGTH + IV_LENGTH + ciphertext.byteLength);
@@ -159,6 +162,10 @@ export async function encrypt(plaintext: string, passphrase: string): Promise<Ui
 }
 
 export async function decrypt(blob: Uint8Array, passphrase: string): Promise<string> {
+  return new TextDecoder().decode(await decryptBytes(blob, passphrase));
+}
+
+export async function decryptBytes(blob: Uint8Array, passphrase: string): Promise<Uint8Array> {
   assertPassphrase(passphrase);
 
   const minPayloadLength = SALT_LENGTH + IV_LENGTH + GCM_TAG_LENGTH;
@@ -172,9 +179,7 @@ export async function decrypt(blob: Uint8Array, passphrase: string): Promise<str
   const key = await deriveKey(passphrase, salt);
 
   try {
-    const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
-
-    return new TextDecoder().decode(decrypted);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext));
   } catch {
     throw new SyncCryptoError("INVALID_PASSPHRASE", "Invalid passphrase or corrupted synced data");
   }

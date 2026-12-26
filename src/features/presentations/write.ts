@@ -4,6 +4,9 @@ import { mediaFileSize, readMediaFile, saveMediaFile } from "@/features/media-fi
 import { createAsyncQueue } from "@/lib/async-queue";
 import { getDatabase } from "@/lib/db";
 import { assertWritableId } from "@/features/tutorial/library-switch";
+import { type ChangeKind, emitChange, STORE_VIEW } from "@/features/sync/change-feed";
+import { recordTombstone } from "@/features/sync/tombstones";
+import type { PresentationSnapshot } from "@/features/sync/types";
 import type { DesignScene } from "@/features/design/scene/model";
 import { isNewerPresentationDoc, readStoredDoc } from "@/features/presentations/stored-doc";
 import { type Presentation, type PresentationDoc } from "@/features/presentations/types";
@@ -171,6 +174,10 @@ async function storeImages(images: Record<string, string>): Promise<void> {
   }
 }
 
+function announceLocal(id: string, kind: ChangeKind = "content"): Promise<void> {
+  return emitChange({ entity: "presentation", id, origin: "local", kind }, STORE_VIEW);
+}
+
 export async function insertPresentation(input: {
   title: string;
   bookId: string | null;
@@ -185,6 +192,7 @@ export async function insertPresentation(input: {
     "INSERT INTO presentations (id, title, book_id, doc, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
     [id, input.title, input.bookId, JSON.stringify(doc), now, now]
   );
+  await announceLocal(id);
   return id;
 }
 
@@ -202,6 +210,7 @@ export async function duplicatePresentationRow(sourceId: string, title: string):
       params: [id, sourceId],
     },
   ]);
+  await announceLocal(id);
 }
 
 export async function savePresentationDoc(id: string, next: PresentationDoc): Promise<void> {
@@ -218,6 +227,7 @@ export async function savePresentationDoc(id: string, next: PresentationDoc): Pr
     nowSeconds(),
     id,
   ]);
+  await announceLocal(id);
 }
 
 export async function updatePresentationRow(
@@ -235,15 +245,62 @@ export async function updatePresentationRow(
     `UPDATE presentations SET ${columns.map(([name]) => `${name} = ?`).join(", ")} WHERE id = ?`,
     [...columns.map(([, value]) => value), id]
   );
+  const contentChanged = patch.title !== undefined || patch.bookId !== undefined;
+  await announceLocal(id, contentChanged ? "content" : "metadata");
 }
 
 export async function deletePresentationRow(id: string): Promise<void> {
   assertWritableId(id);
   const db = await getDatabase();
-  await db.executeAtomic([
+  const rows = await db.select<{ title: string }[]>(
+    "SELECT title FROM presentations WHERE id = ?",
+    [id]
+  );
+  if (rows.length > 0) {
+    await recordTombstone({ entityType: "presentation", entityId: id, title: rows[0].title });
+  }
+  await db.executeAtomic(deleteStatements(id));
+  await announceLocal(id);
+}
+
+function deleteStatements(id: string) {
+  return [
     { sql: "DELETE FROM presentation_images WHERE presentation_id = ?", params: [id] },
     { sql: "DELETE FROM presentations WHERE id = ?", params: [id] },
-  ]);
+  ];
+}
+
+export async function readPresentationRow(
+  id: string
+): Promise<(Omit<PresentationSnapshot["presentation"], "doc"> & { doc: string }) | null> {
+  const db = await getDatabase();
+  const rows = await db.select<Row[]>("SELECT * FROM presentations WHERE id = ?", [id]);
+  if (rows.length === 0) return null;
+  const { order: _order, ...meta } = toMeta(rows[0]);
+  return { ...meta, doc: rows[0].doc as string };
+}
+
+export async function removePresentationRow(id: string): Promise<void> {
+  assertWritableId(id);
+  await (await getDatabase()).executeAtomic(deleteStatements(id));
+  await emitChange({ entity: "presentation", id, origin: "remote", kind: "content" });
+}
+
+export async function applyPresentationSnapshotData({
+  presentation,
+}: PresentationSnapshot): Promise<void> {
+  const { id, title, bookId, doc, pinned, createdAt, updatedAt } = presentation;
+  assertWritableId(id);
+  const db = await getDatabase();
+  await db.execute(
+    `INSERT INTO presentations (id, title, book_id, doc, pinned, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET title = excluded.title, book_id = excluded.book_id,
+       doc = excluded.doc, pinned = excluded.pinned, created_at = excluded.created_at,
+       updated_at = excluded.updated_at`,
+    [id, title, bookId, JSON.stringify(doc), pinned ? 1 : 0, createdAt, updatedAt]
+  );
+  await emitChange({ entity: "presentation", id, origin: "remote", kind: "content" });
 }
 
 export interface SourceChapterRow {

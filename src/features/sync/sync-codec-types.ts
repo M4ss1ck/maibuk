@@ -6,8 +6,11 @@ export type CodecRequest =
   | { id: number; op: "normalizeNote"; json: string }
   | { id: number; op: "normalizeBook"; json: string }
   | { id: number; op: "normalizeCanvas"; json: string }
+  | { id: number; op: "normalizePresentation"; json: string }
   | { id: number; op: "encrypt"; plaintext: string; passphrase: string }
   | { id: number; op: "decrypt"; buffer: ArrayBuffer; passphrase: string }
+  | { id: number; op: "encryptBytes"; buffer: ArrayBuffer; passphrase: string }
+  | { id: number; op: "decryptBytes"; buffer: ArrayBuffer; passphrase: string }
   | { id: number; op: "encryptToBase64"; plaintext: string; passphrase: string }
   | { id: number; op: "decryptBase64"; base64: string; passphrase: string }
   | { id: number; op: "checksum"; text: string }

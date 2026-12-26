@@ -29,6 +29,7 @@ import {
   savePresentationDoc,
   type PresentationRecord,
 } from "@/features/presentations/write";
+import { isEntityChange, onChange } from "@/features/sync/change-feed";
 import { useSettingsStore } from "@/features/settings/store";
 import { useShortcuts } from "@/lib/shortcuts";
 
@@ -71,6 +72,24 @@ export function PresentationEditor() {
       stale = true;
     };
   }, [presentationId]);
+
+  useEffect(
+    () =>
+      onChange(async (signal) => {
+        if (!isEntityChange(signal) || signal.entity !== "presentation") return;
+        if (signal.origin !== "remote" || signal.id !== presentationId) return;
+        const next = await open(presentationId);
+        setLoaded((current) => {
+          if (current.id !== presentationId) return current;
+          const shown = current.value;
+          if (shown.state !== "ready" || next.state !== "ready" || shown.record.readOnly) {
+            return { id: presentationId, value: next };
+          }
+          return { id: presentationId, value: { ...next, deck: shown.deck } };
+        });
+      }),
+    [presentationId]
+  );
 
   const value: Loaded = loaded.id === presentationId ? loaded.value : { state: "loading" };
   if (value.state === "ready" && value.record.readOnly) {
@@ -119,11 +138,10 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
   );
   const slide = doc.slides[index];
   const title = record.title || t("presentations.untitled");
-  const savedDoc = useRef(record.doc);
 
-  const { sessionRef, status } = useEditSession<PresentationDoc>({
+  const { sessionRef, status, editorContent } = useEditSession<PresentationDoc>({
     sessionKey: record.id,
-    content: savedDoc.current,
+    content: record.doc,
     save,
     queue: presentationWriteQueue,
   });
@@ -136,6 +154,13 @@ function Editor({ record, deck }: { record: PresentationRecord; deck: DeckEditor
       }),
     [deck, sessionRef]
   );
+
+  const adopted = useRef(editorContent);
+  useEffect(() => {
+    if (adopted.current === editorContent) return;
+    adopted.current = editorContent;
+    deck.adopt(editorContent);
+  }, [deck, editorContent]);
 
   const addSlide = useCallback(
     (layout: SlideLayout) => {

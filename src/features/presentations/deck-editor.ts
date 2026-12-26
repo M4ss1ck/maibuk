@@ -24,6 +24,7 @@ export interface DeckEditor {
   setTransition(id: string, transition: EffectSettings): void;
   setBuilds(id: string, builds: Build[]): void;
   setTheme(themeId: string): void;
+  adopt(doc: PresentationDoc): void;
   undo(): void;
   redo(): void;
 }
@@ -181,6 +182,9 @@ export function createDeckEditor(initial: PresentationDoc): DeckEditor {
     },
     setTheme(themeId) {
       apply(applyTheme(history.current, themeId));
+    },
+    adopt(doc) {
+      apply(doc, slideIn(doc, slideId)?.id ?? doc.slides[0].id);
     },
     undo() {
       travel("undo");

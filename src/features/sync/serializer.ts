@@ -12,7 +12,17 @@ import {
 } from "@/features/sync/sync-codec-handlers";
 import { stringifySnapshotAsync } from "@/features/sync/sync-codec";
 import type { ChangeOrigin } from "@/features/sync/change-feed";
-import type { BookSnapshot, CanvasSnapshot, NoteSnapshot } from "@/features/sync/types";
+import type {
+  BookSnapshot,
+  CanvasSnapshot,
+  NoteSnapshot,
+  PresentationSnapshot,
+} from "@/features/sync/types";
+import {
+  applyPresentationSnapshotData,
+  readPresentationRow,
+  removePresentationRow,
+} from "@/features/presentations/write";
 import type { Note } from "@/features/notes/types";
 import type { Canvas } from "@/features/canvas/types";
 
@@ -243,4 +253,25 @@ export async function removeLocalCanvas(canvasId: string): Promise<void> {
 
 export async function removeLocalBook(bookId: string): Promise<void> {
   await removeBookRow(bookId, "remote");
+}
+
+export async function serializePresentation(presentationId: string): Promise<string> {
+  const row = await readPresentationRow(presentationId);
+  if (!row) throw new Error(`Presentation not found: ${presentationId}`);
+  let doc: unknown;
+  try {
+    doc = JSON.parse(row.doc);
+  } catch {
+    throw new Error(`Presentation document is corrupt: ${presentationId}`);
+  }
+  const snapshot: PresentationSnapshot = { presentation: { ...row, doc } };
+  return stringifySnapshotAsync(snapshot);
+}
+
+export async function applyPresentationSnapshot(snapshot: PresentationSnapshot): Promise<void> {
+  await applyPresentationSnapshotData(snapshot);
+}
+
+export async function removeLocalPresentation(presentationId: string): Promise<void> {
+  await removePresentationRow(presentationId);
 }

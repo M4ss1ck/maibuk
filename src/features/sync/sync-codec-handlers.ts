@@ -1,5 +1,10 @@
 import { parseSqlStatements } from "@/lib/db/sql-parser";
-import type { BookSnapshot, CanvasSnapshot, NoteSnapshot } from "@/features/sync/types";
+import type {
+  BookSnapshot,
+  CanvasSnapshot,
+  NoteSnapshot,
+  PresentationSnapshot,
+} from "@/features/sync/types";
 
 export { uint8ArrayToBase64, base64ToUint8Array } from "@/features/sync/crypto";
 
@@ -46,6 +51,12 @@ export function normalizeCanvasSnapshotJson(json: string): string {
     ...canvas
   } = snapshot.canvas;
   return JSON.stringify({ ...snapshot, canvas });
+}
+
+export function normalizePresentationSnapshotJson(json: string): string {
+  const snapshot = JSON.parse(json) as PresentationSnapshot;
+  const { updatedAt: _updatedAt, pinned: _pinned, ...presentation } = snapshot.presentation;
+  return JSON.stringify({ ...snapshot, presentation });
 }
 
 const INSERT_PATTERN = /^INSERT\s/i;

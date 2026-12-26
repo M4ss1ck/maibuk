@@ -35,6 +35,7 @@ import {
   readPresentation,
   savePresentationDoc,
 } from "@/features/presentations/write";
+import { isEntityChange, onChange } from "@/features/sync/change-feed";
 import { useShortcuts } from "@/lib/shortcuts";
 import { resumeAlwaysOnTop, suspendAlwaysOnTop } from "@/lib/window/alwaysOnTop";
 
@@ -90,6 +91,19 @@ export function PresentationPresent() {
     };
   }, [presentationId, startSlide]);
 
+  const outdated = useRef(false);
+  useEffect(() => {
+    outdated.current = false;
+    return onChange((signal) => {
+      if (!isEntityChange(signal) || signal.entity !== "presentation") return;
+      if (signal.origin !== "remote" || signal.id !== presentationId) return;
+      if (signal.kind !== "content") return;
+      outdated.current = true;
+      setMenuOpen(false);
+      setDeck((current) => current && { ...current, readOnly: true });
+    });
+  }, [presentationId]);
+
   const editor = deck?.editor;
   const currentSlideId = deck?.doc.slides[position.index].id;
   useEffect(() => {
@@ -101,7 +115,7 @@ export function PresentationPresent() {
     let shown = editor.getSnapshot().doc;
     return editor.subscribe(() => {
       const { doc } = editor.getSnapshot();
-      if (doc === shown) return;
+      if (doc === shown || outdated.current) return;
       shown = doc;
       setDeck((current) => current && { ...current, doc });
       setPosition(({ index, step }) => ({

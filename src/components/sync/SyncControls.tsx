@@ -38,7 +38,9 @@ export function SyncControls({
       ? t("sync.entityNote")
       : entityType === "canvas"
         ? t("sync.entityCanvas")
-        : t("sync.entityBook");
+        : entityType === "presentation"
+          ? t("sync.entityPresentation")
+          : t("sync.entityBook");
 
   const scopeOptions = useMemo(
     () => [
@@ -46,6 +48,7 @@ export function SyncControls({
       { value: "books" as const, label: t("sync.scopeBooks") },
       { value: "notes" as const, label: t("sync.scopeNotes") },
       { value: "canvases" as const, label: t("sync.scopeCanvases") },
+      { value: "presentations" as const, label: t("sync.scopePresentations") },
       { value: "metrics" as const, label: t("sync.scopeMetrics") },
     ],
     [t]

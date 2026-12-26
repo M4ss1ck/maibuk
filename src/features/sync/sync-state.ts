@@ -1,7 +1,7 @@
 import { getDatabase } from "@/lib/db";
 import type { SyncBase } from "@/features/sync/sync-decision";
 
-export type SyncStateEntity = "book" | "note" | "canvas";
+export type SyncStateEntity = "book" | "note" | "canvas" | "presentation";
 
 interface SyncStateRow {
   local_checksum: string;
