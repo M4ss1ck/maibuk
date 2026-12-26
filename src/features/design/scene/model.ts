@@ -115,5 +115,32 @@ export interface DesignFill extends DesignLayerBase {
   color: string;
 }
 
-export type DesignLayer = DesignLabel | DesignPicture | DesignShape | DesignLine | DesignFill;
+export interface DesignMedia extends DesignLayerBase, DesignBox {
+  kind: "media";
+  media: string;
+  mediaType: "video" | "audio";
+  mime: string;
+  size: number;
+  duration: number | null;
+  poster: string | null;
+  loop: boolean;
+  muted: boolean;
+  volume: number;
+  trimStart: number;
+  trimEnd: number | null;
+  controls: boolean;
+  acrossSlides: boolean;
+}
+
+export type DesignLayer =
+  DesignLabel | DesignPicture | DesignShape | DesignLine | DesignFill | DesignMedia;
 export type DesignLayerKind = DesignLayer["kind"];
+
+export const DESIGN_LAYER_KINDS: readonly DesignLayerKind[] = [
+  "label",
+  "picture",
+  "shape",
+  "line",
+  "fill",
+  "media",
+];

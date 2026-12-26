@@ -34,7 +34,11 @@ import { CommandPaletteButton } from "@/components/command-palette/CommandPalett
 import { DesignChrome } from "@/components/design/DesignChrome";
 import { DesignStage } from "@/components/design/DesignStage";
 import { LayersCard } from "@/components/design/LayersCard";
-import { PropertiesCard, type DesignToolDefaults } from "@/components/design/PropertiesCard";
+import {
+  PropertiesCard,
+  type DesignToolDefaults,
+  type PropertiesCardProps,
+} from "@/components/design/PropertiesCard";
 import { StageMenu, type StageMenuOptions } from "@/components/design/StageMenu";
 import { BackIcon } from "@/components/icons";
 import { Button } from "@/components/ui";
@@ -105,6 +109,14 @@ export interface DesignWorkspaceProps {
   propertiesOpen?: boolean;
   onPropertiesOpenChange?: (open: boolean) => void;
   stageMenu?: StageMenuOptions;
+  insertMedia?: InsertMediaOptions;
+  extraSection?: PropertiesCardProps["extraSection"];
+}
+
+export interface InsertMediaOptions {
+  accept: string;
+  label: string;
+  insert: (file: File) => Promise<{ notice: string | null } | null>;
 }
 
 export function DesignWorkspace({
@@ -120,6 +132,8 @@ export function DesignWorkspace({
   propertiesOpen: controlledPropertiesOpen,
   onPropertiesOpenChange,
   stageMenu,
+  insertMedia,
+  extraSection,
 }: DesignWorkspaceProps) {
   const { t } = useTranslation();
   const [tool, setTool] = useState<DesignTool>("select");
@@ -211,8 +225,14 @@ export function DesignWorkspace({
 
   const handleInsertFile = useCallback(
     async (file: File) => {
+      const media = await insertMedia?.insert(file);
+      if (media) {
+        setInsertError(media.notice);
+        setTool(media.notice === null ? "select" : "insert");
+        return;
+      }
       try {
-        const image = await ingestDesignImage(file, doc);
+        const image = await ingestDesignImage(file, doc, insertMedia !== undefined);
         setInsertError(null);
         dispatch({ type: "addPicture", ...image });
         setTool("select");
@@ -221,7 +241,7 @@ export function DesignWorkspace({
         setInsertError(t("cover.svg.insertFailed"));
       }
     },
-    [dispatch, doc, t]
+    [dispatch, doc, insertMedia, t]
   );
 
   useShortcuts([
@@ -421,7 +441,7 @@ export function DesignWorkspace({
     { id: "rectangle", label: t("cover.svg.toolRectangle"), Icon: Square },
     { id: "polygon", label: t("cover.svg.toolPolygon"), Icon: Pentagon },
     { id: "eraser", label: t("cover.svg.toolEraser"), Icon: Eraser },
-    { id: "insert", label: t("cover.svg.toolInsert"), Icon: ImagePlus },
+    { id: "insert", label: insertMedia?.label ?? t("cover.svg.toolInsert"), Icon: ImagePlus },
   ] satisfies { id: DesignTool; label: string; Icon: typeof MousePointer2 }[];
 
   return (
@@ -548,6 +568,7 @@ export function DesignWorkspace({
             ) : (
               <PropertiesCard
                 listOption={subject === "slide"}
+                extraSection={extraSection}
                 editor={editor}
                 snapshot={snapshot}
                 readOnly={readOnly}
@@ -629,7 +650,7 @@ export function DesignWorkspace({
       <input
         ref={insertInputRef}
         type="file"
-        accept="image/*"
+        accept={insertMedia ? `image/*,${insertMedia.accept}` : "image/*"}
         data-testid={`${testIdPrefix}-insert-input`}
         className="hidden"
         tabIndex={-1}

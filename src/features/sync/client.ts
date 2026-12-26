@@ -3,7 +3,8 @@ import i18n from "i18next";
 import type { SyncItemMeta, NoteSyncItemMeta, RemoteDeletionMeta } from "@/features/sync/types";
 import { encryptMeta, decryptMeta } from "@/features/sync/crypto";
 
-export type ObjectKind = "book" | "note" | "canvas" | "version" | "metric";
+export type ObjectKind =
+  "book" | "note" | "canvas" | "presentation" | "media" | "version" | "metric";
 export const APP_NAME = "maibuk";
 
 export interface RemoteObject {

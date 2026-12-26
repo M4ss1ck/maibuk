@@ -1,6 +1,7 @@
 import type { DesignScene } from "@/features/design/scene/model";
+import type { EffectSettings } from "@/features/presentations/effects/catalogue";
 
-export const PRESENTATION_SCHEMA_VERSION = 1;
+export const PRESENTATION_SCHEMA_VERSION = 2;
 
 export const SLIDE_SIZES = {
   "16:9": { width: 1920, height: 1080 },
@@ -12,23 +13,31 @@ export type SlideSize = keyof typeof SLIDE_SIZES;
 export const SLIDE_LAYOUTS = ["title", "titleBody", "image", "quote", "blank"] as const;
 export type SlideLayout = (typeof SLIDE_LAYOUTS)[number];
 
-export const TRANSITIONS = ["none", "fade", "push"] as const;
-export type Transition = (typeof TRANSITIONS)[number];
-
-export type BuildEffect = "appear" | "fade";
+export type BuildPhase = "entrance" | "exit" | "play";
 
 export interface Build {
   layerId: string;
-  effect: BuildEffect;
+  phase: BuildPhase;
+  settings: EffectSettings;
   byItem: boolean;
+  withPrevious: boolean;
+}
+
+export interface SlideVideo {
+  media: string;
+  mime: string;
+  name: string;
+  size: number;
+  poster: string | null;
 }
 
 export interface Slide {
   id: string;
   scene: DesignScene;
   notes: string;
-  transition: Transition;
+  transition: EffectSettings;
   builds: Build[];
+  video?: SlideVideo;
 }
 
 export interface PresentationDoc {

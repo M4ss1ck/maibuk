@@ -1,6 +1,6 @@
+import { createMemoryBackupAdapter } from "@/test/support/memory-backups";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BackupAdapter, BackupEntry, DatabaseAdapter } from "@/lib/platform/types";
-import { parseTriggerFromFilename } from "@/features/backup/utils";
+import type { DatabaseAdapter } from "@/lib/platform/types";
 import { isBulkSignal, onBeforeBulkReplace, onChange } from "@/features/sync/change-feed";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
@@ -23,49 +23,6 @@ const { BackupService, resetBackupQueueForTests } = await import(
   "@/features/backup/backup-service"
 );
 const { importDatabase, resetDatabase, closeDatabase } = await import("@/lib/db");
-
-function createMemoryBackupAdapter(): BackupAdapter & { files: Map<string, Uint8Array> } {
-  const files = new Map<string, Uint8Array>();
-  let counter = 0;
-  const entries = new Map<string, BackupEntry>();
-  const list = () =>
-    [...entries.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  return {
-    files,
-    async saveBackup(filename, sql) {
-      files.set(filename, sql);
-      entries.set(filename, {
-        filename,
-        trigger: parseTriggerFromFilename(filename),
-        createdAt: new Date(1_700_000_000_000 + counter++ * 1000),
-        sizeBytes: sql.length,
-        checksum: "test",
-      });
-    },
-    async listBackups() {
-      return list();
-    },
-    async listBackupsPage({ page, pageSize }) {
-      const all = list();
-      return {
-        entries: all.slice((page - 1) * pageSize, page * pageSize),
-        totalCount: all.length,
-        totalSizeBytes: all.reduce((sum, entry) => sum + entry.sizeBytes, 0),
-        page,
-        pageSize,
-      };
-    },
-    async readBackup(filename) {
-      const sql = files.get(filename);
-      if (!sql) throw new Error("Not found");
-      return new TextDecoder().decode(sql);
-    },
-    async deleteBackup(filename) {
-      files.delete(filename);
-      entries.delete(filename);
-    },
-  };
-}
 
 async function insertBook(db: DatabaseAdapter, id: string, title: string): Promise<void> {
   await db.execute(

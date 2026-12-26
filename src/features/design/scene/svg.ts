@@ -9,6 +9,7 @@ import {
   type DesignFill,
   type DesignLabel,
   type DesignLayer,
+  type DesignMedia,
   type DesignPicture,
   type DesignPictureFilters,
   type DesignScene,
@@ -79,7 +80,7 @@ export function designLabelLayout(
 export interface DesignReveal {
   hidden: ReadonlySet<string>;
   items: ReadonlyMap<string, number>;
-  fade: { layerId: string; item: number | null } | null;
+  only?: number;
 }
 
 function escapeXml(value: string): string {
@@ -187,12 +188,11 @@ function itemAttributes(
   item: number,
   reveal: DesignReveal | undefined
 ): string {
-  if (reveal === undefined) return "";
-  const shown = reveal.items.get(label.id);
-  if (shown !== undefined && item >= shown) return ' visibility="hidden"';
-  return reveal.fade?.layerId === label.id && reveal.fade.item === item
-    ? ' data-reveal="fade"'
-    : "";
+  const shown = reveal?.items.get(label.id);
+  const isHidden =
+    reveal?.only === undefined ? shown !== undefined && item >= shown : item !== reveal.only;
+  const hidden = isHidden ? ' visibility="hidden"' : "";
+  return label.list === undefined ? hidden : ` data-item="${item}"${hidden}`;
 }
 
 function labelSvg(label: DesignLabel, measure: DesignMeasure, reveal?: DesignReveal): string {
@@ -260,7 +260,11 @@ function labelSvg(label: DesignLabel, measure: DesignMeasure, reveal?: DesignRev
   return layerGroup(label, defs, [], text);
 }
 
-function filtersSvg(filters: DesignPictureFilters | undefined, id: string, size: number): string {
+export function designFilterSvg(
+  filters: DesignPictureFilters | undefined,
+  id: string,
+  size: number
+): string {
   if (filters === undefined) return "";
   const primitives: string[] = [];
   const channels = (body: (channel: string) => string): string =>
@@ -301,7 +305,7 @@ function pictureSvg(picture: DesignPicture, images: DesignScene["images"]): stri
   const src = images[picture.image];
   if (src === undefined || src === "") return "";
   const defs: string[] = [];
-  const filter = filtersSvg(
+  const filter = designFilterSvg(
     picture.filters,
     layerId(picture, "filter"),
     Math.max(picture.width, picture.height)
@@ -319,6 +323,39 @@ function pictureSvg(picture: DesignPicture, images: DesignScene["images"]): stri
     attrs.push(`filter="${url(layerId(picture, "filter"))}"`);
   }
   return layerGroup(picture, defs, [], `<image ${attrs.join(" ")}/>`);
+}
+
+const MEDIA_ICONS = {
+  video: "M-20-26 28 0-20 26Z",
+  audio: "M-8 22V-22L22-30V14A11 9 0 1 1 14 6V-14L0-10V22A11 9 0 1 1-8 14Z",
+} as const;
+
+function mediaSvg(media: DesignMedia, images: DesignScene["images"]): string {
+  const { x, y, width, height } = media;
+  const box = `x="${num(x)}" y="${num(y)}" width="${num(width)}" height="${num(height)}"`;
+  const poster = media.poster === null ? undefined : images[media.poster];
+  if (poster) {
+    const image = `<image href="${escapeXml(poster)}" ${box} preserveAspectRatio="none"/>`;
+    return layerGroup(media, [], [], image);
+  }
+  const size = Math.max(12, Math.min(36, height / 5, width / 12));
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  const name = [...media.name].slice(0, Math.floor(width / (size * 0.6))).join("");
+  return layerGroup(
+    media,
+    [],
+    [],
+    [
+      `<rect ${box} rx="${num(size / 2)}" fill="#262626"/>`,
+      `<path d="${MEDIA_ICONS[media.mediaType]}" fill="#ffffff" transform="translate(${num(cx)} ${num(
+        cy - size * 0.7
+      )}) scale(${num(size / 36)})"/>`,
+      `<text x="${num(cx)}" y="${num(cy + size * 1.4)}" text-anchor="middle" font-family="sans-serif" font-size="${num(
+        size
+      )}" fill="#ffffff">${escapeXml(name)}</text>`,
+    ].join("")
+  );
 }
 
 function shapeSvg(shape: Extract<DesignLayer, { kind: "shape" }>): string {
@@ -366,6 +403,8 @@ export function designLayerSvg(
       return labelSvg(layer, measure, reveal);
     case "picture":
       return pictureSvg(layer, images);
+    case "media":
+      return mediaSvg(layer, images);
     case "shape":
       return shapeSvg(layer);
     case "line": {
@@ -417,7 +456,7 @@ export function designBackgroundSvg(scene: DesignScene): string {
     if (src === undefined || src === "") return rect("#1a1a2e");
     const ratio =
       bg.fit === "cover" ? "xMinYMin slice" : bg.fit === "contain" ? "xMinYMin meet" : "none";
-    const filter = filtersSvg(bg.filters, "cover-background-filter", Math.max(width, height));
+    const filter = designFilterSvg(bg.filters, "cover-background-filter", Math.max(width, height));
     const attrs = [
       `href="${escapeXml(src)}"`,
       'x="0"',
@@ -436,12 +475,12 @@ export function designBackgroundSvg(scene: DesignScene): string {
 export interface DesignSvgOptions {
   reveal?: DesignReveal;
   idPrefix?: string;
+  layers?: readonly DesignLayer[];
+  background?: boolean;
 }
 
-function fadeLayer(svg: string, layer: DesignLayer, reveal: DesignReveal | undefined): string {
-  return reveal?.fade?.layerId === layer.id && reveal.fade.item === null
-    ? svg.replace("<g ", '<g data-reveal="fade" ')
-    : svg;
+function drawnOnPage(layer: DesignLayer): boolean {
+  return layer.kind !== "media" || layer.mediaType === "video" || layer.controls;
 }
 
 function prefixIds(svg: string, prefix: string): string {
@@ -451,7 +490,7 @@ function prefixIds(svg: string, prefix: string): string {
 export function designSceneSvg(
   scene: DesignScene,
   measure: DesignMeasure,
-  { reveal, idPrefix }: DesignSvgOptions = {}
+  { reveal, idPrefix, layers = scene.layers, background = true }: DesignSvgOptions = {}
 ): string {
   const { width, height } = scene.doc;
   const faces = designFillFaces(scene);
@@ -459,10 +498,10 @@ export function designSceneSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${num(width)}" height="${num(
       height
     )}" viewBox="0 0 ${num(width)} ${num(height)}">`,
-    designBackgroundSvg(scene),
-    ...scene.layers.map((layer) =>
-      fadeLayer(designLayerSvg(layer, measure, scene.images, faces, reveal), layer, reveal)
-    ),
+    background ? designBackgroundSvg(scene) : "",
+    ...layers
+      .filter(drawnOnPage)
+      .map((layer) => designLayerSvg(layer, measure, scene.images, faces, reveal)),
     "</svg>",
   ].join("");
   return idPrefix === undefined ? svg : prefixIds(svg, idPrefix);
@@ -506,27 +545,40 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+async function loadDesignSvg(svg: string): Promise<HTMLImageElement> {
+  await ensureFontsLoaded(svgFontFamilies(svg));
+  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    return await loadImage(objectUrl);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function drawDesignSvg(
+  context: CanvasRenderingContext2D,
+  svg: string,
+  width: number,
+  height: number
+): Promise<void> {
+  context.drawImage(await loadDesignSvg(svg), 0, 0, width, height);
+}
+
 export async function rasterizeDesignSvg(
   svg: string,
   width: number,
   height: number,
   options: { type?: "image/png" | "image/jpeg"; quality?: number } = {}
 ): Promise<string> {
-  await ensureFontsLoaded(svgFontFamilies(svg));
-  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  try {
-    const image = await loadImage(objectUrl);
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (ctx === null) throw new Error("Canvas 2D context is unavailable");
-    ctx.drawImage(image, 0, 0, width, height);
-    const type = options.type ?? "image/png";
-    return options.quality === undefined
-      ? canvas.toDataURL(type)
-      : canvas.toDataURL(type, options.quality);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+  const image = await loadDesignSvg(svg);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (ctx === null) throw new Error("Canvas 2D context is unavailable");
+  ctx.drawImage(image, 0, 0, width, height);
+  const type = options.type ?? "image/png";
+  return options.quality === undefined
+    ? canvas.toDataURL(type)
+    : canvas.toDataURL(type, options.quality);
 }

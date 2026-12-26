@@ -16,6 +16,7 @@ import type {
   DesignLayer,
   DesignLine,
   DesignLineShape,
+  DesignMedia,
   DesignPicture,
   DesignScene,
   DesignShape,
@@ -51,6 +52,7 @@ export type DesignLayerPatch =
   | LayerPatch<DesignLabel>
   | LayerPatch<DesignPicture>
   | LayerPatch<DesignShape>
+  | LayerPatch<DesignMedia>
   | (Omit<LayerPatch<DesignLine>, "shape"> & { shape?: Partial<DesignLineShape> })
   | LayerPatch<DesignFill>;
 
@@ -72,6 +74,7 @@ export type DesignAction =
   | { type: "add"; layer: DesignLayer }
   | { type: "update"; id: string; patch: DesignLayerPatch }
   | { type: "addPicture"; src: string; width: number; height: number }
+  | { type: "addMedia"; layer: DesignMedia; poster: string | null }
   | { type: "setBackground"; background: DesignBackground }
   | { type: "setBackgroundImage"; src: string }
   | { type: "erase"; path: [number, number][]; radius: number }
@@ -671,6 +674,16 @@ export function createDesignEditor(
         };
         commit({ ...scene, images, layers: [...scene.layers, picture] });
         selectedId = id;
+        break;
+      }
+      case "addMedia": {
+        const pool =
+          action.poster === null
+            ? { images: scene.images, id: null }
+            : addToImagePool(scene.images, action.poster, () => crypto.randomUUID());
+        const layer = { ...action.layer, poster: pool.id };
+        commit({ ...scene, images: pool.images, layers: [...scene.layers, layer] });
+        selectedId = layer.id;
         break;
       }
       case "setBackground":

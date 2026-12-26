@@ -1,7 +1,15 @@
 import { createDesignEditor, type DesignEditor } from "@/features/design/editor/design-editor";
+import { imageRefs, addToImagePool } from "@/features/design/image-ingest";
 import { createHistory } from "@/features/design/editor/history";
-import { applyTheme } from "@/features/presentations/themes";
-import type { Build, PresentationDoc, Slide, Transition } from "@/features/presentations/types";
+import { applyTheme, getTheme } from "@/features/presentations/themes";
+import { withEffect } from "@/features/presentations/builds";
+import {
+  effectDefaults,
+  type EffectId,
+  type EffectSettings,
+  type EffectUse,
+} from "@/features/presentations/effects/catalogue";
+import type { Build, PresentationDoc, Slide, SlideVideo } from "@/features/presentations/types";
 
 export interface DeckSnapshot {
   readonly doc: PresentationDoc;
@@ -20,11 +28,29 @@ export interface DeckEditor {
   removeSlide(id: string): void;
   moveSlide(id: string, toIndex: number): void;
   setNotes(id: string, notes: string): void;
-  setTransition(id: string, transition: Transition): void;
+  setTransition(id: string, transition: EffectSettings): void;
+  setEffect(id: string, use: EffectUse, layerId: string | null, effect: EffectId | null): void;
   setBuilds(id: string, builds: Build[]): void;
+  setVideo(id: string, video: Omit<SlideVideo, "poster"> | null, poster: string | null): void;
   setTheme(themeId: string): void;
+  adopt(doc: PresentationDoc): void;
   undo(): void;
   redo(): void;
+}
+
+const withoutImages = (doc: PresentationDoc) =>
+  JSON.stringify(doc, (key, value) => (key === "images" ? undefined : value));
+
+function withArrivedImages(entry: PresentationDoc, arrived: PresentationDoc): PresentationDoc {
+  const images = Object.assign({}, ...arrived.slides.map(({ scene }) => scene.images));
+  return {
+    ...entry,
+    slides: entry.slides.map((slide) => {
+      const own = { ...slide.scene.images };
+      for (const id of imageRefs(slide.scene)) own[id] ??= images[id];
+      return { ...slide, scene: { ...slide.scene, images: own } };
+    }),
+  };
 }
 
 export function createDeckEditor(initial: PresentationDoc): DeckEditor {
@@ -175,11 +201,58 @@ export function createDeckEditor(initial: PresentationDoc): DeckEditor {
         )
       );
     },
+    setEffect(id, use, layerId, effect) {
+      const settings = effect === null ? null : effectDefaults(effect, use);
+      apply(
+        withSlide(id, (slide) => {
+          if (use === "slide") return { ...slide, transition: settings ?? effectDefaults("none") };
+          if (layerId === null) return slide;
+          return { ...slide, builds: withEffect(slide, layerId, use, settings) };
+        })
+      );
+    },
     setBuilds(id, builds) {
       apply(withSlide(id, (slide) => ({ ...slide, builds })));
     },
+    setVideo(id, video, poster) {
+      apply(
+        withSlide(id, ({ video: previous, ...slide }) => {
+          const { scene } = slide;
+          const shown = scene.background;
+          const color = getTheme(history.current.themeId).background;
+          if (video === null) {
+            const isPoster = shown.type === "image" && shown.image === previous?.poster;
+            return isPoster
+              ? { ...slide, scene: { ...scene, background: { type: "solid", color } } }
+              : slide;
+          }
+          if (poster === null) return { ...slide, video: { ...video, poster } };
+          const { images, id: image } = addToImagePool(scene.images, poster, () =>
+            crypto.randomUUID()
+          );
+          return {
+            ...slide,
+            video: { ...video, poster: image },
+            scene: {
+              ...scene,
+              images,
+              background: { type: "image", image, fit: "cover", opacity: 1 },
+            },
+          };
+        })
+      );
+    },
     setTheme(themeId) {
       apply(applyTheme(history.current, themeId));
+    },
+    adopt(doc) {
+      if (withoutImages(doc) === withoutImages(history.current)) {
+        history.rewrite(doc, (entry) => withArrivedImages(entry, doc));
+        publish();
+        design.refresh();
+        return;
+      }
+      apply(doc, slideIn(doc, slideId)?.id ?? doc.slides[0].id);
     },
     undo() {
       travel("undo");

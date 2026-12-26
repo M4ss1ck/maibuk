@@ -310,6 +310,9 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Presentation Theme": "Presentations have no Tutorial Section in v1",
   "Speaker Notes": "Presentations have no Tutorial Section in v1",
   Build: "Presentations have no Tutorial Section in v1",
+  Effect: "Presentations have no Tutorial Section in v1",
+  "Media Layer": "Presentations have no Tutorial Section in v1",
+  "Media File": "Presentations have no Tutorial Section in v1",
   "Speaker View": "Presentations have no Tutorial Section in v1",
 };
 

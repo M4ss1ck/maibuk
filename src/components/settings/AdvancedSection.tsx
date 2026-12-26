@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Button, Modal } from "@/components/ui";
 import { toast } from "@/components/ui/Toast";
 import { ChevronDownIcon } from "@/components/icons";
-import { exportDatabase, importDatabase, resetDatabase } from "@/lib/db";
+import { exportDatabase, resetDatabase } from "@/lib/db";
+import { loadLibraryFile, packLibraryFile } from "@/features/backup/library-file";
 import { flushPendingEdits } from "@/features/sync/pending-edits";
 import { getFileSystem, IS_TAURI, getDialog, getWebDialog } from "@/lib/platform";
 import { createPreRestoreBackupOrThrow } from "@/features/backup/lifecycle";
@@ -35,14 +36,14 @@ export function AdvancedSection() {
   const handleExportDatabase = async () => {
     setIsExporting(true);
     try {
-      const data = await exportDatabase();
-      const filename = `maibuk-backup-${new Date().toISOString().split("T")[0]}.sql`;
+      const data = await packLibraryFile(await exportDatabase());
+      const filename = `maibuk-backup-${new Date().toISOString().split("T")[0]}.zip`;
 
       if (IS_TAURI) {
         const dialog = await getDialog();
         const path = await dialog.save({
           defaultPath: filename,
-          filters: [{ name: "SQL File", extensions: ["sql"] }],
+          filters: [{ name: "ZIP", extensions: ["zip"] }],
         });
         if (path) {
           const fs = await getFileSystem();
@@ -50,7 +51,7 @@ export function AdvancedSection() {
         }
       } else {
         const fs = await getFileSystem();
-        fs.downloadFile(filename, data, "text/plain");
+        fs.downloadFile(filename, data, "application/zip");
       }
     } catch (error) {
       console.error("Failed to export database:", error);
@@ -62,32 +63,31 @@ export function AdvancedSection() {
   const handleImportDatabase = async () => {
     setIsImporting(true);
     try {
-      let sqlContent: string | null = null;
+      let content: Uint8Array | null = null;
 
       if (IS_TAURI) {
         const dialog = await getDialog();
         const path = await dialog.open({
-          filters: [{ name: "SQL File", extensions: ["sql"] }],
+          filters: [{ name: t("settings.exportDatabase"), extensions: ["zip", "sql"] }],
         });
         if (path) {
           const fs = await getFileSystem();
-          const data = await fs.readFile(path);
-          sqlContent = new TextDecoder().decode(data);
+          content = await fs.readFile(path);
         }
       } else {
         const webDialog = await getWebDialog();
         const file = await webDialog.openWithData({
-          filters: [{ name: "SQL File", extensions: ["sql"] }],
+          filters: [{ name: t("settings.exportDatabase"), extensions: ["zip", "sql"] }],
         });
         if (file) {
-          sqlContent = new TextDecoder().decode(file.data);
+          content = file.data;
         }
       }
 
-      if (sqlContent) {
+      if (content) {
         await flushPendingEdits();
         await createPreRestoreBackupOrThrow();
-        await importDatabase(sqlContent);
+        await loadLibraryFile(content);
         window.location.reload();
       }
     } catch (error) {

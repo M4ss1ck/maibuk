@@ -5,6 +5,7 @@ import type {
   OSAdapter,
   WebDialogAdapter,
   BackupAdapter,
+  MediaFileAdapter,
   ClipboardAdapter,
   SystemNotificationAdapter,
   EndpointAdapter,
@@ -47,6 +48,8 @@ export type {
   FileWithData,
   BackupAdapter,
   BackupEntry,
+  MediaFileAdapter,
+  MediaFileInfo,
   ClipboardAdapter,
   SystemNotificationAdapter,
   SystemNotificationPermission,
@@ -83,6 +86,15 @@ export async function getFileSystem(): Promise<FileSystemAdapter> {
     const { tauriFileSystem } = await import("@/lib/platform/tauri/filesystem");
     return tauriFileSystem;
   }
+}
+
+export async function createMediaFiles(): Promise<MediaFileAdapter> {
+  if (IS_WEB) {
+    const { createWebMediaFiles } = await import("@/lib/platform/web/media-files");
+    return createWebMediaFiles();
+  }
+  const { createTauriMediaFiles } = await import("@/lib/platform/tauri/media-files");
+  return createTauriMediaFiles();
 }
 
 export async function getDialog(): Promise<DialogAdapter> {

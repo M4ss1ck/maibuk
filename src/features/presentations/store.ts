@@ -2,10 +2,10 @@ import { clearLinkPreviewCache } from "@/features/links/link-preview";
 import { create } from "zustand";
 import {
   deletePresentationRow,
+  duplicatePresentationRow,
   insertPresentation,
   listPresentationRows,
   presentationWriteQueue,
-  readPresentation,
   updatePresentationRow,
   type PresentationSummary,
 } from "@/features/presentations/write";
@@ -20,8 +20,10 @@ export interface CreatePresentationInput {
 interface PresentationState {
   presentations: PresentationSummary[];
   isLoading: boolean;
+  loaded: boolean;
   error: string | null;
   loadPresentations: () => Promise<void>;
+  refreshPresentations: () => Promise<void>;
   createPresentation: (input: CreatePresentationInput) => Promise<string>;
   renamePresentation: (id: string, title: string) => Promise<void>;
   setPinned: (id: string, pinned: boolean) => Promise<void>;
@@ -41,6 +43,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => {
   return {
     presentations: [],
     isLoading: false,
+    loaded: false,
     error: null,
     loadPresentations: async () => {
       set({ isLoading: true, error: null });
@@ -48,20 +51,21 @@ export const usePresentationStore = create<PresentationState>((set, get) => {
         set({
           presentations: await presentationWriteQueue.enqueue(listPresentationRows),
           isLoading: false,
+          loaded: true,
         });
       } catch (error) {
         set({ isLoading: false, error: error instanceof Error ? error.message : String(error) });
       }
     },
+    refreshPresentations: async () => {
+      clearLinkPreviewCache();
+      if (get().loaded) await get().loadPresentations();
+    },
     createPresentation: (input) => write(() => insertPresentation(input)),
     renamePresentation: (id, title) => write(() => updatePresentationRow(id, { title })),
     setPinned: (id, pinned) => write(() => updatePresentationRow(id, { pinned })),
     attachBook: (id, bookId) => write(() => updatePresentationRow(id, { bookId })),
-    duplicatePresentation: (id, title) =>
-      write(async () => {
-        const source = await readPresentation(id);
-        if (source) await insertPresentation({ title, bookId: source.bookId, doc: source.doc });
-      }),
+    duplicatePresentation: (id, title) => write(() => duplicatePresentationRow(id, title)),
     deletePresentation: (id) => write(() => deletePresentationRow(id)),
   };
 });

@@ -8,7 +8,8 @@ import {
   EyeOff,
   List,
   Lock,
-  MousePointerClick,
+  LogIn,
+  LogOut,
   Palette,
   Plus,
   SendToBack,
@@ -21,16 +22,16 @@ import { parseColor } from "react-aria-components";
 import { DEFAULT_COLOR_PRESETS } from "@/components/ui/ColorPickerControl";
 import type { ItemAction } from "@/components/ui/ItemActionsMenu";
 import type { DesignLayer, DesignScene } from "@/features/design/scene/model";
-import { liveBuilds } from "@/features/presentations/builds";
-import type { DeckEditor } from "@/features/presentations/deck-editor";
-import { getTheme } from "@/features/presentations/themes";
+import { buildFor } from "@/features/presentations/builds";
 import {
-  SLIDE_LAYOUTS,
-  TRANSITIONS,
-  type BuildEffect,
-  type Slide,
-  type SlideLayout,
-} from "@/features/presentations/types";
+  effectsFor,
+  type EffectId,
+  type EffectUse,
+} from "@/features/presentations/effects/catalogue";
+import type { DeckEditor } from "@/features/presentations/deck-editor";
+import { effectLabel } from "@/components/presentations/effect-label";
+import { getTheme } from "@/features/presentations/themes";
+import { SLIDE_LAYOUTS, type Slide, type SlideLayout } from "@/features/presentations/types";
 
 export interface SlideMenuContext {
   t: TFunction;
@@ -38,11 +39,22 @@ export interface SlideMenuContext {
   deck: DeckEditor;
   slide: Slide;
   openProperties?: () => void;
+  onPickEffect?: (use: EffectUse, layerId: string | null, effect: EffectId | null) => void;
 }
 
 export interface SlideEditMenuContext extends SlideMenuContext {
   addSlide: (layout: SlideLayout) => void;
   openProperties: () => void;
+}
+
+function pickEffect(
+  { deck, slide, onPickEffect }: SlideMenuContext,
+  use: EffectUse,
+  layerId: string | null,
+  effect: EffectId | null
+): void {
+  if (onPickEffect) onPickEffect(use, layerId, effect);
+  else deck.setEffect(slide.id, use, layerId, effect);
 }
 
 type Paint = { type: string; color?: string };
@@ -111,11 +123,11 @@ export function slideStyleActions(context: SlideMenuContext): ItemAction[] {
       label: t("presentations.editor.transition"),
       icon: WandSparkles,
       // command-exempt: a transition is a value of the Slide under the menu
-      children: TRANSITIONS.map((transition) => ({
+      children: effectsFor("slide").map((transition) => ({
         id: transition,
-        label: t(`presentations.transitions.${transition}`),
-        isCurrent: slide.transition === transition,
-        onAction: () => deck.setTransition(slide.id, transition),
+        label: t(`presentations.effects.${transition}`),
+        isCurrent: slide.transition.effect === transition,
+        onAction: () => pickEffect(context, "slide", null, transition),
       })),
     },
     colorAction(
@@ -231,6 +243,7 @@ function layerColorActions(context: SlideMenuContext, layer: DesignLayer): ItemA
         ),
       ];
     case "picture":
+    case "media":
       return [];
   }
 }
@@ -255,41 +268,33 @@ function listAction({ t, deck }: SlideMenuContext, layer: DesignLayer): ItemActi
   ];
 }
 
-function revealAction({ t, deck, slide }: SlideMenuContext, layer: DesignLayer): ItemAction {
-  const builds = liveBuilds(slide);
-  const build = builds.find((entry) => entry.layerId === layer.id);
-  const reveal = (effect: BuildEffect) =>
-    deck.setBuilds(
-      slide.id,
-      build
-        ? builds.map((entry) => (entry === build ? { ...build, effect } : entry))
-        : [...builds, { layerId: layer.id, effect, byItem: false }]
-    );
+function buildAction(
+  context: SlideMenuContext,
+  layer: DesignLayer,
+  phase: "entrance" | "exit"
+): ItemAction {
+  const { t, slide } = context;
+  const build = buildFor(slide, layer.id, phase);
+  const choose = (effect: EffectId | null) => pickEffect(context, phase, layer.id, effect);
   // command-exempt: a Build is a value of the layer under the menu
   return {
-    id: "reveal",
-    label: t("presentations.editor.reveal"),
-    icon: MousePointerClick,
+    id: phase,
+    label: t(`presentations.editor.${phase}`),
+    icon: phase === "entrance" ? LogIn : LogOut,
     children: [
       // command-exempt: a Build is a value of the layer under the menu
       {
         id: "none",
-        label: t("presentations.editor.noReveal"),
+        label: t("presentations.effects.none"),
         isCurrent: build === undefined,
-        onAction: () => {
-          if (build)
-            deck.setBuilds(
-              slide.id,
-              builds.filter((entry) => entry !== build)
-            );
-        },
+        onAction: () => choose(null),
       },
       // command-exempt: a Build is a value of the layer under the menu
-      ...(["appear", "fade"] as const).map((effect) => ({
+      ...effectsFor(phase, { text: layer.kind === "label" }).map((effect) => ({
         id: effect,
-        label: t(`presentations.effects.${effect}`),
-        isCurrent: build?.effect === effect,
-        onAction: () => reveal(effect),
+        label: effectLabel(t, effect, phase),
+        isCurrent: build?.settings.effect === effect,
+        onAction: () => choose(effect),
       })),
     ],
   };
@@ -299,7 +304,8 @@ export function layerStyleActions(context: SlideMenuContext, layer: DesignLayer)
   return [
     ...layerColorActions(context, layer),
     ...listAction(context, layer),
-    revealAction(context, layer),
+    buildAction(context, layer, "entrance"),
+    buildAction(context, layer, "exit"),
   ];
 }
 

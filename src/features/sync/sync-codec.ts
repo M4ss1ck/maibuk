@@ -179,6 +179,37 @@ export async function normalizeCanvasSnapshotAsync(json: string): Promise<string
   return requiredJson(await dispatch({ op: "normalizeCanvas", json }), "normalizeCanvas");
 }
 
+export async function normalizePresentationSnapshotAsync(json: string): Promise<string> {
+  return requiredJson(
+    await dispatch({ op: "normalizePresentation", json }),
+    "normalizePresentation"
+  );
+}
+
+export async function encryptBytesToBuffer(
+  data: Uint8Array<ArrayBuffer>,
+  passphrase: string
+): Promise<ArrayBuffer> {
+  const buffer = data.buffer;
+  return requiredBuffer(
+    await dispatch({ op: "encryptBytes", buffer, passphrase }, [buffer]),
+    "encryptBytes"
+  );
+}
+
+export async function decryptBufferToBytes(
+  data: Uint8Array,
+  passphrase: string
+): Promise<Uint8Array<ArrayBuffer>> {
+  const buffer = toOwnedBuffer(data);
+  return new Uint8Array(
+    requiredBuffer(
+      await dispatch({ op: "decryptBytes", buffer, passphrase }, [buffer]),
+      "decryptBytes"
+    )
+  );
+}
+
 export async function encryptToBuffer(plaintext: string, passphrase: string): Promise<ArrayBuffer> {
   return requiredBuffer(await dispatch({ op: "encrypt", plaintext, passphrase }), "encrypt");
 }

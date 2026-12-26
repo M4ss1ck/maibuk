@@ -1,3 +1,4 @@
+import { effectDefaults } from "@/features/presentations/effects/catalogue";
 import {
   DESIGN_SCHEMA_VERSION,
   type DesignLabel,
@@ -196,7 +197,7 @@ export function createSlide(
   return {
     id: crypto.randomUUID(),
     notes: "",
-    transition: "none",
+    transition: effectDefaults("none"),
     builds: [],
     scene: {
       schemaVersion: DESIGN_SCHEMA_VERSION,

@@ -22,6 +22,7 @@ import { AndroidBackNavigator } from "@/components/AndroidBackNavigator";
 import { TutorialBoundary, TutorialRunner } from "@/components/tutorial/TutorialRunner";
 import { TutorialOffer } from "@/components/tutorial/TutorialOffer";
 import { scheduleDailyBackup } from "@/features/backup/lifecycle";
+import { scheduleMediaFileUpkeep } from "@/features/media-files/upkeep";
 import { scheduleVersionStorageUpgrade } from "@/features/versions/upgrade";
 import { installDictationFieldTracker } from "@/features/dictation/field-target";
 import { installTraySyncIndicator } from "@/features/sync/trayIndicator";
@@ -88,6 +89,7 @@ function App() {
     if (embedMode) return;
     scheduleDailyBackup();
     scheduleVersionStorageUpgrade();
+    scheduleMediaFileUpkeep();
     installAuthKeepAlive();
     installAutoSync();
     installViewRefresh();

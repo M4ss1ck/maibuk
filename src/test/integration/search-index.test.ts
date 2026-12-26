@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
+import { createMemoryBackupAdapter } from "@/test/support/memory-backups";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BackupAdapter, BackupEntry, DatabaseAdapter } from "@/lib/platform/types";
-import { parseTriggerFromFilename } from "@/features/backup/utils";
+import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createDefaultCanvasDoc } from "@/features/canvas/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
@@ -120,49 +120,6 @@ async function setting(key: string): Promise<string | null> {
     key,
   ]);
   return rows[0]?.value ?? null;
-}
-
-function createMemoryBackupAdapter(): BackupAdapter & { files: Map<string, Uint8Array> } {
-  const files = new Map<string, Uint8Array>();
-  const entries = new Map<string, BackupEntry>();
-  let counter = 0;
-  const list = () =>
-    [...entries.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  return {
-    files,
-    async saveBackup(filename, sql) {
-      files.set(filename, sql);
-      entries.set(filename, {
-        filename,
-        trigger: parseTriggerFromFilename(filename),
-        createdAt: new Date(1_700_000_000_000 + counter++ * 1000),
-        sizeBytes: sql.length,
-        checksum: "test",
-      });
-    },
-    async listBackups() {
-      return list();
-    },
-    async listBackupsPage({ page, pageSize }) {
-      const all = list();
-      return {
-        entries: all.slice((page - 1) * pageSize, page * pageSize),
-        totalCount: all.length,
-        totalSizeBytes: all.reduce((sum, entry) => sum + entry.sizeBytes, 0),
-        page,
-        pageSize,
-      };
-    },
-    async readBackup(filename) {
-      const sql = files.get(filename);
-      if (!sql) throw new Error("Not found");
-      return new TextDecoder().decode(sql);
-    },
-    async deleteBackup(filename) {
-      files.delete(filename);
-      entries.delete(filename);
-    },
-  };
 }
 
 async function seedChapter(bookId: string, content: string) {

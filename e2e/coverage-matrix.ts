@@ -2794,9 +2794,10 @@ export const ROWS: MatrixRow[] = [
   {
     id: "database-export",
     area: "library-data",
-    workflow: "Export Database downloads file; asserts: [download] contents contain Books",
+    workflow:
+      "Export Database downloads a zip; asserts: [download] its library.sql contains Books and it holds the Media Files",
     edges: [],
-    terms: ["Database File", "Book"],
+    terms: ["Database File", "Media File", "Book"],
     shortcuts: [],
     routes: ["/settings"],
     fixture: "backupsPresent",
@@ -5467,11 +5468,42 @@ export const ROWS: MatrixRow[] = [
     workflow:
       "Shift+F10 on a Slide in the list, and on the stage, opens its menu; set a transition, a color and a Build; right-click a layer or the background; drag a Slide by keyboard and by mouse; resize the Slides list, collapse Properties and Slide details, reload; asserts: Slide order, stored transition, menus, widths and collapsed panels; persists: yes",
     edges: [],
-    terms: ["Slide", "Build", "Presentation"],
+    terms: ["Slide", "Build", "Effect", "Presentation"],
     shortcuts: [],
     routes: ["/presentations", "/presentations/:presentationId"],
     fixture: "oneBookThreeChapters",
     tags: [],
+    status: "accepted",
+  },
+  {
+    id: "presentations-effects",
+    area: "presentations",
+    workflow:
+      "Pick a transition, an entrance and an exit from the searchable picker by shortcut; change the duration in Properties; replay the Slide with Preview Slide; reload and present it click by click; asserts: the preview, stored Effects, what each click shows; persists: yes",
+    edges: ["Next during an Effect finishes it"],
+    terms: ["Effect", "Build", "Slide"],
+    shortcuts: [
+      "presentationEditor.setTransition",
+      "presentationEditor.setEntrance",
+      "presentationEditor.setExit",
+      "presentationEditor.preview",
+    ],
+    routes: ["/presentations/:presentationId", "/presentations/:presentationId/present"],
+    fixture: "oneBookThreeChapters",
+    tags: [],
+    status: "accepted",
+  },
+  {
+    id: "presentations-media",
+    area: "presentations",
+    workflow:
+      "Insert a video, a file this device cannot play, and audio; set loop and playing over later Slides by keyboard, add a video background, reload and present; pause the video from Speaker View; asserts: what plays, the notice, controls in Speaker View; persists: yes",
+    edges: ["a file that cannot play here is still inserted"],
+    terms: ["Media Layer", "Media File", "Speaker View"],
+    shortcuts: [],
+    routes: ["/presentations/:presentationId", "/presentations/:presentationId/present"],
+    fixture: "oneBookThreeChapters",
+    tags: ["chromium-only"],
     status: "accepted",
   },
   {

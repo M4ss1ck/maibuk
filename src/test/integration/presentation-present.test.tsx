@@ -1,3 +1,4 @@
+import { effectDefaults } from "@/features/presentations/effects/catalogue";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,7 @@ import "@/i18n";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { useSettingsStore } from "@/features/settings/store";
-import { slideNames } from "@/test/unit/features/presentations/support";
+import { build, slideNames } from "@/test/unit/features/presentations/support";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const platform = vi.hoisted(() => ({
@@ -46,7 +47,8 @@ vi.mock("@/lib/platform", async (importOriginal) => ({
 
 const { PresentationPresent } = await import("@/pages/PresentationPresent");
 const { SpeakerView } = await import("@/pages/SpeakerView");
-const { insertPresentation, readPresentation } = await import("@/features/presentations/write");
+const { applyPresentationSnapshotData, insertPresentation, readPresentation, readPresentationRow } =
+  await import("@/features/presentations/write");
 const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
 
 describe("Presenting", () => {
@@ -66,9 +68,9 @@ describe("Presenting", () => {
       body: "alpha\nbeta",
     });
     first.notes = "breathe";
-    first.builds = [{ layerId: first.scene.layers[1].id, effect: "fade", byItem: true }];
+    first.builds = [build(first.scene.layers[1].id, "fade", { byItem: true })];
     const second = createSlide("title", "paper", "16:9", slideNames, { title: "Two" });
-    second.transition = "push";
+    second.transition = effectDefaults("push");
     id = await insertPresentation({
       title: "Talk",
       bookId: null,
@@ -167,7 +169,7 @@ describe("Presenting", () => {
     await screen.findByRole("menu", { name: "Actions for this Slide" });
     expect(screen.queryByRole("menuitem", { name: "Delete Slide" })).toBeNull();
     await choose("Transition", "Fade");
-    await waitFor(async () => expect((await saved()).transition).toBe("fade"));
+    await waitFor(async () => expect((await saved()).transition.effect).toBe("fade"));
     expect((await saved()).scene.layers[0]).toMatchObject({
       fill: { type: "solid", color: "#ef4444" },
     });
@@ -229,13 +231,9 @@ describe("Presenting", () => {
     await waitFor(() => expect(platform.setWindowAlwaysOnTop).toHaveBeenLastCalledWith(true));
   });
 
-  it("animates the Slide's transition and shows Speaker notes with a timer on request", async () => {
+  it("shows Speaker notes with a timer on request", async () => {
     await present();
-    await user.keyboard("{End}");
-    await waitFor(() =>
-      expect(document.querySelector('[data-leaving="push"]')).toBeInTheDocument()
-    );
-    await user.keyboard("{Home}n");
+    await user.keyboard("n");
     const notes = await screen.findByRole("complementary", { name: "Speaker notes" });
     expect(notes).toHaveTextContent("breathe");
     expect(within(notes).getByRole("timer")).toHaveTextContent("00:00");
@@ -266,16 +264,6 @@ describe("Presenting", () => {
     expect(view.getByText("This is the last Slide.")).toBeInTheDocument();
   });
 
-  it("keeps unrevealed Builds hidden on the Slide being left", async () => {
-    await present();
-    await user.keyboard("{End}");
-
-    await waitFor(() => expect(document.querySelector("[data-leaving]")).toBeInTheDocument());
-    const left = document.querySelector("[data-leaving]");
-    expect(left?.innerHTML).toContain("One");
-    expect(left?.innerHTML).not.toContain("alpha");
-  });
-
   it("sends the deck to a Speaker View that said hello before it loaded", async () => {
     const speaker = render(
       <RouterProvider
@@ -297,5 +285,19 @@ describe("Presenting", () => {
     await user.keyboard("f");
     expect(platform.setWindowFullscreen).toHaveBeenCalledWith(true);
     expect(screen.getByRole("button", { name: "Enter full screen" })).toBeInTheDocument();
+  });
+
+  it("keeps the talk as it is when sync brings a change, and never saves over that change", async () => {
+    await present();
+    const row = await readPresentationRow(id);
+    if (!row) throw new Error("missing");
+    await act(() =>
+      applyPresentationSnapshotData({
+        presentation: { ...row, title: "From another device", doc: JSON.parse(row.doc) },
+      })
+    );
+    await position(1);
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });

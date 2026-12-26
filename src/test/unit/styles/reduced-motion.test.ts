@@ -35,10 +35,4 @@ describe("reduced motion reset", () => {
       /@custom-variant\s+motion-safe\s*\(&:where\(:not\(\[data-motion="reduce"\],\s*\[data-motion="reduce"\]\s*\*\)\)\)/
     );
   });
-
-  it("drops the Slide being left, so a transition is an instant cut", () => {
-    expect(ruleBody('[data-motion="reduce"] .slide-layer[data-leaving]')).toMatch(
-      /display:\s*none;/
-    );
-  });
 });

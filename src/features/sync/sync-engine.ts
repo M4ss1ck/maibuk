@@ -12,6 +12,7 @@ import {
   normalizeNoteSnapshotAsync,
   normalizeBookSnapshotAsync,
   normalizeCanvasSnapshotAsync,
+  normalizePresentationSnapshotAsync,
 } from "@/features/sync/sync-codec";
 import {
   serializeBook,
@@ -20,6 +21,9 @@ import {
   applyNoteSnapshot,
   serializeCanvas,
   applyCanvasSnapshot,
+  serializePresentation,
+  applyPresentationSnapshot,
+  removeLocalPresentation,
   removeLocalBook,
   removeLocalNote,
   removeLocalCanvas,
@@ -33,6 +37,7 @@ import type {
   BookSnapshot,
   CanvasSnapshot,
   NoteSnapshot,
+  PresentationSnapshot,
   SingleSyncResult,
   BatchSyncResult,
   SyncOptions,
@@ -46,6 +51,8 @@ import type { SyncAction, ConflictResolver } from "@/features/sync/types";
 import { createBackup } from "@/lib/platform";
 import { BackupService } from "@/features/backup/backup-service";
 import { isReadOnlySchemaVersion } from "@/features/canvas/write";
+import { isNewerStoredDoc, readPresentationRow } from "@/features/presentations/write";
+import { syncPresentations } from "@/features/sync/media-sync";
 import { useSettingsStore } from "@/features/settings/store";
 import { useSyncStore } from "@/features/sync/store";
 import { useVersionStore } from "@/features/versions/store";
@@ -118,7 +125,8 @@ function includesScope(scope: SyncScope, entity: SyncEntityType | "metrics"): bo
     scope === entity ||
     (entity === "book" && scope === "books") ||
     (entity === "note" && scope === "notes") ||
-    (entity === "canvas" && scope === "canvases")
+    (entity === "canvas" && scope === "canvases") ||
+    (entity === "presentation" && scope === "presentations")
   );
 }
 
@@ -325,10 +333,65 @@ export const canvasAdapter: EntitySyncAdapter<CanvasSnapshot> = {
   },
 };
 
+export const presentationAdapter: EntitySyncAdapter<PresentationSnapshot> = {
+  entityType: "presentation",
+  label: "Presentation",
+
+  async listLocal() {
+    const db = await getDatabase();
+    const rows = await db.select<LocalIdRow[]>("SELECT id, updated_at FROM presentations");
+    return rows.map((row) => ({ id: row.id, updatedAt: row.updated_at }));
+  },
+
+  async getLocalUpdatedAt(id) {
+    return (await readPresentationRow(id))?.updatedAt ?? 0;
+  },
+
+  async getTitle(id) {
+    return (await readPresentationRow(id))?.title ?? id;
+  },
+
+  async snapshotChecksums(id) {
+    const json = await serializePresentation(id);
+    return {
+      json,
+      checksum: await computeChecksumAsync(await normalizePresentationSnapshotAsync(json)),
+    };
+  },
+
+  async legacyRawChecksum() {
+    return null;
+  },
+
+  titleOfSnapshot(snapshot) {
+    return snapshot.presentation.title;
+  },
+
+  async applySnapshot(snapshot) {
+    await applyPresentationSnapshot(snapshot);
+  },
+
+  async removeLocal(id) {
+    await removeLocalPresentation(id);
+  },
+
+  async currentChecksum(id) {
+    return (await this.snapshotChecksums(id)).checksum;
+  },
+
+  async canPush(id) {
+    const row = await readPresentationRow(id);
+    return row === null || !isNewerStoredDoc(row.doc);
+  },
+};
+
 const deletionRegistry: EntityDeletionRegistry = {
   book: { deleteRemote: (entityId) => pocketBaseRemote.deleteRemote("book", entityId) },
   note: { deleteRemote: (entityId) => pocketBaseRemote.deleteRemote("note", entityId) },
   canvas: { deleteRemote: (entityId) => pocketBaseRemote.deleteRemote("canvas", entityId) },
+  presentation: {
+    deleteRemote: (entityId) => pocketBaseRemote.deleteRemote("presentation", entityId),
+  },
 };
 
 function entityContext(
@@ -711,6 +774,7 @@ async function syncAllBooksInternal(
     if (includesScope(options.scope, "book")) deletionScopes.push("book");
     if (includesScope(options.scope, "note")) deletionScopes.push("note");
     if (includesScope(options.scope, "canvas")) deletionScopes.push("canvas");
+    if (includesScope(options.scope, "presentation")) deletionScopes.push("presentation");
     const deletionResult = await processPendingDeletions(
       deletionRegistry,
       deletionScopes,
@@ -767,6 +831,19 @@ async function syncAllBooksInternal(
       const canvasBatch = await syncEntityBatch(canvasAdapter, ctx);
       actions.push(...canvasBatch.actions);
       if (canvasBatch.cancelled) {
+        await syncMetrics(passphrase, options);
+        return {
+          outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",
+          actions,
+          ...pendingDeletionsField(pendingDeletions),
+        };
+      }
+    }
+
+    if (includesScope(options.scope, "presentation")) {
+      const presentationBatch = await syncPresentations(presentationAdapter, ctx);
+      actions.push(...presentationBatch.actions);
+      if (presentationBatch.cancelled) {
         await syncMetrics(passphrase, options);
         return {
           outcome: actions.some((entry) => entry !== "cancelled") ? "partial" : "cancelled",

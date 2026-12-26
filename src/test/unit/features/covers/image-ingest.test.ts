@@ -96,7 +96,7 @@ describe("ingestDesignImage", () => {
   it("passes a Cover Picture at the cap through untouched", async () => {
     const source = new Blob(["jpeg"], { type: "image/jpeg" });
 
-    const result = await ingestDesignImage(source, DOC);
+    const result = await ingestDesignImage(source, DOC, true);
 
     expect(result).toEqual({ src: PASSTHROUGH_SRC, width: 1800, height: 2700 });
     expect(canvas).toBeUndefined();
@@ -106,13 +106,31 @@ describe("ingestDesignImage", () => {
     natural = { width: 4000, height: 6000 };
     const source = new Blob(["jpeg"], { type: "image/jpeg" });
 
-    const result = await ingestDesignImage(source, DOC);
+    const result = await ingestDesignImage(source, DOC, true);
 
     expect(canvas).toMatchObject({ width: 1800, height: 2700 });
     expect(rasterArgs).toEqual({ mimeType: "image/jpeg", quality: CANVAS_IMAGE_JPEG_QUALITY });
     expect(result.src).toBe("data:image/jpeg;base64,RASTER");
     expect(result.width).toBe(4000);
     expect(result.height).toBe(6000);
+  });
+});
+
+describe("animated pictures", () => {
+  const webp = () => {
+    const bytes = new Uint8Array(30);
+    bytes.set(new TextEncoder().encode("RIFF"), 0);
+    bytes.set(new TextEncoder().encode("WEBPVP8X"), 8);
+    bytes.set(new TextEncoder().encode("ANIM"), 20);
+    return new Blob([bytes], { type: "image/webp" });
+  };
+
+  it("stay whole on a Slide and are shrunk on a Cover", async () => {
+    natural = { width: 4000, height: 6000 };
+    await ingestDesignImage(webp(), DOC, true);
+    expect(canvas).toBeUndefined();
+    await ingestDesignImage(webp(), DOC, false);
+    expect(canvas).toMatchObject({ width: 1800, height: 2700 });
   });
 });
 

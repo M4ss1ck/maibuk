@@ -120,7 +120,7 @@ CI runs the Vitest suite in three shards (`--shard`, `--reporter=blob`) with the
 
 ### Synced entity writes
 
-Book, Chapter, Note, and Canvas mutations go through `src/features/books/write.ts`, `src/features/chapters/write.ts`, `src/features/notes/write.ts`, and `src/features/canvas/write.ts`. These paths own normalization, persistence, stored return values, and the Change Feed. Stores remain in-memory views. Restore, Import, and the sync serializer use the same paths.
+Book, Chapter, Note, Canvas, and Presentation mutations go through `src/features/books/write.ts`, `src/features/chapters/write.ts`, `src/features/notes/write.ts`, `src/features/canvas/write.ts`, and `src/features/presentations/write.ts`. These paths own normalization, persistence, stored return values, and the Change Feed. Stores remain in-memory views. Restore, Import, and the sync serializer use the same paths.
 
 A Chapter Change identifies its containing Book. Every local Change schedules Auto Sync, including metadata. Last Edited advances for content and title changes; pin, order, and status leave it unchanged. Publish only after persistence; tests must cover failed writes, partial multi-write failures, origin, and the resulting view refresh.
 
@@ -128,7 +128,7 @@ A Chapter Change identifies its containing Book. Every local Change schedules Au
 
 While the Tutorial runs, `getDatabase()` returns an in-memory Tutorial Library (`src/features/tutorial/library-switch.ts`). The author's own database is `getAuthorDatabase()`. Rules for every change:
 
-- **Every background job that touches the Library checks `isTutorialLibraryActive()` and does nothing while it is on**, with a test proving it. Today: Auto Sync (launch and idle), the sync store and sync engine, daily/background Backups and `BackupService.createBackup`, idle and close Checkpoints, `metricsService` (record, mark active, flush), Reading Position saves, Dictation Model downloads (`createModelStore` takes the check as `isTutorialActive`), and last-location tracking (`setLastPath`/`setLastNoteId` check `isTutorialRunInProgress()`). A new job joins this list in the same change.
+- **Every background job that touches the Library checks `isTutorialLibraryActive()` and does nothing while it is on**, with a test proving it. Today: Auto Sync (launch and idle), the sync store and sync engine, daily/background Backups and `BackupService.createBackup`, idle and close Checkpoints, `metricsService` (record, mark active, flush), Reading Position saves, Dictation Model downloads (`createModelStore` takes the check as `isTutorialActive`), Media File upkeep (`migratePresentationPictures`, `removeUnusedMediaFiles`), and last-location tracking (`setLastPath`/`setLastNoteId` check `isTutorialRunInProgress()`). A new job joins this list in the same change.
 - **Fire-and-forget work against the author's Library** (like the Book Editor's close Checkpoint) is wrapped in `trackAuthorLibraryWork()`, so a switch waits for it.
 - **A store that caches Library rows** is listed in `LIBRARY_VIEWS` (`src/features/tutorial/tutorial-library.ts`) with how it empties and re-reads on a switch.
 - **Sample ids start with `tutorial-`**. Every per-entity write path calls `assertWritableId()` on ids it did not generate; a new write path does the same.

@@ -740,6 +740,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         });
       } else if (isLibraryAvailable()) {
         if (isEntityChange(signal)) {
+          if (signal.entity === "presentation") continue;
           broker.emit("library.changed", {
             entity: signal.entity,
             id: signal.id,

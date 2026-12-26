@@ -19,6 +19,7 @@ export type ImageEncodingInput = {
 export type ImageEncodingOptions = {
   maxEdge?: number;
   passthroughUnderCap?: boolean;
+  keepOriginal?: boolean;
 };
 
 export type ImageEncodingPlan =
@@ -35,6 +36,7 @@ export function planImageEncoding(
   input: ImageEncodingInput,
   options?: ImageEncodingOptions
 ): ImageEncodingPlan {
+  if (options?.keepOriginal) return { kind: "passthrough" };
   const maxEdge = options?.maxEdge ?? CANVAS_IMAGE_MAX_EDGE;
   if (options?.passthroughUnderCap && Math.max(input.width, input.height) <= maxEdge) {
     return { kind: "passthrough" };

@@ -125,7 +125,20 @@ export interface BackupPage {
   pageSize: number;
 }
 
+export interface MediaFileInfo {
+  id: string;
+  size: number;
+}
+
+export interface MediaFileAdapter {
+  save(id: string, file: Blob): Promise<void>;
+  read(id: string): Promise<Blob | null>;
+  list(): Promise<MediaFileInfo[]>;
+  remove(id: string): Promise<void>;
+}
+
 export interface BackupAdapter {
+  readonly location: string;
   saveBackup(filename: string, sql: Uint8Array): Promise<void>;
   listBackups(): Promise<BackupEntry[]>;
   listBackupsPage(options: BackupPageOptions): Promise<BackupPage>;

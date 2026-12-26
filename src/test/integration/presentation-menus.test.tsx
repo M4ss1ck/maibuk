@@ -13,7 +13,7 @@ import {
   mockRect,
   waitForKeyboardDrag,
 } from "@/test/support/drag-events";
-import { slideNames } from "@/test/unit/features/presentations/support";
+import { build, slideNames } from "@/test/unit/features/presentations/support";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 
@@ -106,7 +106,7 @@ describe("Slide menus, order and panels", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
     await leave();
-    await waitFor(async () => expect((await stored()).slides[1].transition).toBe("push"));
+    await waitFor(async () => expect((await stored()).slides[1].transition.effect).toBe("push"));
     expect((await stored()).slides.map((slide) => slide.id)).toEqual(before);
   });
 
@@ -183,12 +183,10 @@ describe("Slide menus, order and panels", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
     await user.pointer({ keys: "[MouseRight]", target: layerNode(layer.id) });
-    await choose("Reveal on click", "Fade");
+    await choose("Entrance", "Fade");
     await leave();
     await waitFor(async () =>
-      expect((await stored()).slides[0].builds).toEqual([
-        { layerId: layer.id, effect: "fade", byItem: false },
-      ])
+      expect((await stored()).slides[0].builds).toEqual([build(layer.id, "fade")])
     );
     expect((await stored()).slides[0].scene.layers[0]).toMatchObject({
       fill: { type: "solid", color: "#ef4444" },
@@ -203,7 +201,7 @@ describe("Slide menus, order and panels", () => {
     await user.pointer({ keys: "[MouseRight]", target: stage() });
     await choose("Transition", "Fade");
     await leave();
-    await waitFor(async () => expect((await stored()).slides[0].transition).toBe("fade"));
+    await waitFor(async () => expect((await stored()).slides[0].transition.effect).toBe("fade"));
     expect((await stored()).slides[0].scene.background).toEqual({
       type: "solid",
       color: "#ffffff",

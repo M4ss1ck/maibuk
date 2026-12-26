@@ -18,7 +18,7 @@ import {
   tombstoneId,
 } from "@/features/sync/tombstones";
 import { decryptBufferToText, encryptToBuffer, parseJsonAsync } from "@/features/sync/sync-codec";
-import type { EntityRemote, EntityRemoteKind, RemoteItemMeta } from "@/features/sync/remote-port";
+import type { EntityRemote, RemoteItemMeta } from "@/features/sync/remote-port";
 import type {
   ConflictResolver,
   RemoteDeletionMeta,
@@ -36,7 +36,7 @@ export interface LocalEntry {
 }
 
 export interface EntitySyncAdapter<TSnapshot> {
-  entityType: EntityRemoteKind;
+  entityType: SyncEntityType;
   label: string;
   listLocal(): Promise<LocalEntry[]>;
   getLocalUpdatedAt(id: string): Promise<number>;
@@ -49,6 +49,7 @@ export interface EntitySyncAdapter<TSnapshot> {
   currentChecksum(id: string): Promise<string>;
   beforePull?(id: string): Promise<void>;
   canPush?(id: string): Promise<boolean>;
+  beforePush?(id: string, json: string): Promise<void>;
 }
 
 export interface EntitySyncContext {
@@ -392,6 +393,7 @@ export async function syncEntity<TSnapshot>(
         logPushRefused();
         return { action: "skipped", diagnostic: { decision: "deferred" } };
       }
+      await adapter.beforePush?.(id, json);
       const encrypted = await encryptToBuffer(json, ctx.passphrase);
       const blob = new Blob([encrypted]);
       try {

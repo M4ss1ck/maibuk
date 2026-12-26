@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Maximize, MonitorSpeaker, NotebookText, X } from "lucide-react";
-import { AudienceStage } from "@/components/presentations/AudienceStage";
+import { MediaControls } from "@/components/presentations/MediaControls";
+import type { MediaStatus } from "@/features/presentations/media";
+import { AudienceStage, type AudienceStageHandle } from "@/components/presentations/AudienceStage";
 import { StageMenu } from "@/components/design/StageMenu";
 import {
   layerStyleActions,
@@ -35,6 +37,7 @@ import {
   readPresentation,
   savePresentationDoc,
 } from "@/features/presentations/write";
+import { isEntityChange, onChange } from "@/features/sync/change-feed";
 import { useShortcuts } from "@/lib/shortcuts";
 import { resumeAlwaysOnTop, suspendAlwaysOnTop } from "@/lib/window/alwaysOnTop";
 
@@ -51,7 +54,9 @@ export function PresentationPresent() {
     doc: PresentationDoc;
     title: string;
     editor: DeckEditor;
+    readOnly: boolean;
   } | null>(null);
+  const basedOn = useRef<string | undefined>(undefined);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,10 +80,12 @@ export function PresentationPresent() {
       .then((record) => {
         if (stale) return;
         if (!record) return setFailed(true);
+        basedOn.current = record.stored;
         setDeck({
           doc: record.doc,
           title: record.title,
           editor: createDeckEditor(record.doc),
+          readOnly: record.readOnly,
         });
         setPosition(slideStart(record.doc, startSlide));
       })
@@ -87,6 +94,19 @@ export function PresentationPresent() {
       stale = true;
     };
   }, [presentationId, startSlide]);
+
+  const outdated = useRef(false);
+  useEffect(() => {
+    outdated.current = false;
+    return onChange((signal) => {
+      if (!isEntityChange(signal) || signal.entity !== "presentation") return;
+      if (signal.origin !== "remote" || signal.id !== presentationId) return;
+      if (signal.kind !== "content") return;
+      outdated.current = true;
+      setMenuOpen(false);
+      setDeck((current) => current && { ...current, readOnly: true });
+    });
+  }, [presentationId]);
 
   const editor = deck?.editor;
   const currentSlideId = deck?.doc.slides[position.index].id;
@@ -99,7 +119,7 @@ export function PresentationPresent() {
     let shown = editor.getSnapshot().doc;
     return editor.subscribe(() => {
       const { doc } = editor.getSnapshot();
-      if (doc === shown) return;
+      if (doc === shown || outdated.current) return;
       shown = doc;
       setDeck((current) => current && { ...current, doc });
       setPosition(({ index, step }) => ({
@@ -107,7 +127,9 @@ export function PresentationPresent() {
         step: Math.min(step, buildSteps(doc.slides[index]).length),
       }));
       presentationWriteQueue
-        .enqueue(() => savePresentationDoc(presentationId, doc))
+        .enqueue(async () => {
+          basedOn.current = await savePresentationDoc(presentationId, doc, basedOn.current);
+        })
         .then(() => setSaveFailed(false))
         .catch((error) => {
           console.error("Failed to save the Presentation while presenting:", error);
@@ -116,10 +138,27 @@ export function PresentationPresent() {
     });
   }, [editor, presentationId]);
 
+  const stage = useRef<AudienceStageHandle | null>(null);
   const go = useCallback((direction: 1 | -1) => {
     const doc = stateRef.current.deck?.doc;
     if (!doc) return;
+    const finished = stage.current?.finish() === true;
+    if (finished && direction === 1) return;
     setPosition((current) => (direction === 1 ? advance(doc, current) : retreat(doc, current)));
+  }, []);
+
+  const players = useRef(new Map<string, HTMLMediaElement>());
+  const mediaRef = useRef<MediaStatus[]>([]);
+  const [media, setMedia] = useState<MediaStatus[]>([]);
+  const reportMedia = useCallback((next: MediaStatus[]) => {
+    mediaRef.current = next;
+    setMedia(next);
+    channel.current?.post({ type: "media", media: next } satisfies PlaybackMessage);
+  }, []);
+  const controlMedia = useCallback((id: string, action: "play" | "pause") => {
+    const player = players.current.get(id);
+    if (action === "pause") player?.pause();
+    else void player?.play()?.catch(() => {});
   }, []);
 
   const exit = useCallback(() => {
@@ -138,7 +177,9 @@ export function PresentationPresent() {
       if (message.type === "hello" && deck) {
         post({ type: "deck", doc: deck.doc, title: deck.title, startedAt });
         post({ type: "position", position, startedAt });
+        post({ type: "media", media: mediaRef.current });
       } else if (message.type === "go") go(message.direction);
+      else if (message.type === "mediaControl") controlMedia(message.id, message.action);
       else if (message.type === "restartTimer") setStartedAt(Date.now());
     }).then((opened) => {
       if (closed) return opened.close();
@@ -152,7 +193,7 @@ export function PresentationPresent() {
       channel.current?.close();
       channel.current = null;
     };
-  }, [go]);
+  }, [go, controlMedia]);
 
   useEffect(() => {
     if (!deck) return;
@@ -194,7 +235,7 @@ export function PresentationPresent() {
   };
 
   const onKey = (run: () => void) => (event?: KeyboardEvent) => {
-    const onControl = (event?.target as HTMLElement | null)?.closest?.("button");
+    const onControl = (event?.target as HTMLElement | null)?.closest?.("button, audio, video");
     if (onControl && (event?.key === " " || event?.key === "Enter")) return;
     event?.preventDefault();
     run();
@@ -233,7 +274,7 @@ export function PresentationPresent() {
 
   const slide = deck?.doc.slides[position.index];
   const menu: SlideMenuContext | null =
-    editor && slide ? { t, locale: i18n.language, deck: editor, slide } : null;
+    editor && slide && !deck.readOnly ? { t, locale: i18n.language, deck: editor, slide } : null;
   const control = (label: string, icon: React.ReactNode, onPress: () => void) => (
     <Button
       variant="ghost"
@@ -288,6 +329,7 @@ export function PresentationPresent() {
             data-testid="audience"
             className="h-full cursor-pointer touch-none select-none outline-none"
             onPointerDown={(event) => {
+              if ((event.target as HTMLElement).closest("button, audio, video[controls]")) return;
               if (event.button !== 0 || menuOpen) return;
               press.current = { x: event.clientX, y: event.clientY };
             }}
@@ -296,7 +338,15 @@ export function PresentationPresent() {
             }}
             onPointerUp={(event) => release(event.clientX, event.clientY)}
           >
-            {deck && <AudienceStage doc={deck.doc} position={position} />}
+            {deck && (
+              <AudienceStage
+                doc={deck.doc}
+                position={position}
+                players={players}
+                handle={stage}
+                onMedia={reportMedia}
+              />
+            )}
           </div>
         </StageMenu>
       </div>
@@ -320,6 +370,7 @@ export function PresentationPresent() {
               {t("presentations.presenting.restartTimer")}
             </Button>
           </div>
+          <MediaControls media={media} onControl={controlMedia} />
           <p className="whitespace-pre-wrap">
             {slide.notes || t("presentations.presenting.noNotes")}
           </p>

@@ -151,9 +151,24 @@ _UI_: en "Speaker notes" / es "Notas del orador"
 _Avoid_: notes on its own (a Note is something else)
 
 **Build**:
-A Slide layer set to reveal on a click while presenting, with appear or fade. A list Label can reveal one item per click.
-_UI_: en "Build" / es "Animación de entrada"
-_Avoid_: animation on its own, motion effect
+A Slide layer's entrance or exit while presenting, on a click or together with the previous Build. A list Label can enter one item per click; it leaves as a whole.
+_UI_: en "Build" / es "Animación"
+_Avoid_: motion effect
+
+**Effect**:
+How a transition between Slides or a Build looks: fade, shatter, page curl. Its duration, direction, easing, and intensity are its settings.
+_UI_: en "Effect" / es "Efecto"
+_Avoid_: animation (that is a Build in Spanish), style
+
+**Media Layer**:
+A video or an audio recording placed on a Slide as a layer.
+_UI_: en "Media Layer" / es "Capa multimedia"
+_Avoid_: clip, embed
+
+**Media File**:
+A stored file that a Presentation references: a picture, a GIF, a video, or audio. It is kept once, beside the Library and its Backups, and never changes; a different file is a new Media File.
+_UI_: en "Media File" / es "Archivo multimedia"
+_Avoid_: asset, attachment, blob
 
 **Speaker View**:
 The presenter's own view while presenting: the current and next Slide, the Speaker Notes, and a timer.
@@ -318,7 +333,7 @@ Where Backups are kept on desktop: the app's own data folder by default, or a fo
 _UI_: en "Backup directory" / es "Carpeta de copias"
 
 **Database File**:
-A copy of the Library's writing and settings (not its metrics) saved to a file the author chooses, kept outside Backups and Backup Retention; loading one adds its contents to this Library, overwriting items that already exist, instead of clearing it first.
+A copy of the Library's writing and settings (not its metrics) with the Media Files its Presentations use, saved as a zip the author chooses, kept outside Backups and Backup Retention; loading one adds its contents to this Library, overwriting items that already exist, instead of clearing it first.
 _UI_: en "Export Database", "Import Database"
 _Avoid_: "backup" and "restore" for this file
 
@@ -364,11 +379,11 @@ The author's sign-in on the sync server, separate from the Passphrase.
 _UI_: en "Account" / es "Cuenta"
 
 **Synced Item**:
-A Book, Note, or Canvas as Sync sees it: one thing that is pushed, pulled, or in Conflict as a whole.
+A Book, Note, Canvas, or Presentation as Sync sees it: one thing that is pushed, pulled, or in Conflict as a whole.
 _Avoid_: object, record, entity (in UI copy)
 
 **Sync Scope**:
-Which kinds of data a sync run covers: all, Books, Notes, Canvases, or metrics.
+Which kinds of data a sync run covers: all, Books, Notes, Canvases, Presentations, or metrics.
 
 **Sync Direction**:
 Which way a sync run moves changes: two-way, pull only, or push only.
@@ -402,7 +417,7 @@ _Avoid_: collision, merge
 A Synced Item a sync run set aside, such as a Conflict during Auto Sync or an item edited mid-run, until a manual sync settles it.
 
 **Delete**:
-The author getting rid of a Book, Chapter, Note, or Canvas; for a Synced Item, the next sync carries it to the other devices once the author confirms it in a Deletion Review.
+The author getting rid of a Book, Chapter, Note, Canvas, or Presentation; for a Synced Item, the next sync carries it to the other devices once the author confirms it in a Deletion Review.
 _Avoid_: remove, trash, erase
 
 **Tombstone**:
@@ -829,14 +844,15 @@ A Custom Shortcut or custom Voice Command under `plugin.<pluginId>.` kept on thi
 ## Relationships
 
 - A **Library** holds many **Books**, **Notes**, **Canvases**, and **Presentations**.
-- A **Presentation** has one or more **Slides** and is attached to zero or one **Book**; it does not sync.
+- A **Presentation** has one or more **Slides** and is attached to zero or one **Book**; it references zero or more **Media Files**.
+- A **Media File** stays while any **Presentation** or **Backup** uses it; without it, the layer shows as missing.
 - A **Book** has ordered **Chapters**, one **Cover**, and many **Versions**.
 - A **Note** belongs to zero or one **Book**: a **Book Note** or an **Unfiled Note**.
 - A **Canvas** holds **Text Boxes**, **Canvas References**, **Canvas Images**, **Connections**, and **Drawings**; a **Canvas Reference** points at one **Note**, **Book**, **Chapter**, **Canvas**, **Presentation**, or Plugin item.
 - A **Version** saves one **Book**; a **Backup** saves the whole **Library**.
 - A **Database File** is not a **Backup**, and loading one is not a **Restore**.
-- **Books**, **Notes**, and **Canvases** are **Synced Items**; each has one **Sync Base** per device.
-- Deleting a **Book**, **Note**, or **Canvas** leaves a **Tombstone** here; after a **Deletion Review** it becomes **Deleted Elsewhere** on the other devices, where a second **Deletion Review** confirms it; if the item was also edited there, a **Conflict** lets the author **Keep** it instead.
+- **Books**, **Notes**, **Canvases**, and **Presentations** are **Synced Items**; each has one **Sync Base** per device.
+- Deleting a **Book**, **Note**, **Canvas**, or **Presentation** leaves a **Tombstone** here; after a **Deletion Review** it becomes **Deleted Elsewhere** on the other devices, where a second **Deletion Review** confirms it; if the item was also edited there, a **Conflict** lets the author **Keep** it instead.
 - Open editors **Flush** before a **Sync** reads the **Library**.
 - A **Command** has zero or more **Shortcuts**: its **Fixed Shortcuts**, plus its **Custom Shortcuts** or else its **Default Shortcuts**.
 - The **Tutorial** runs in a **Tutorial Library**, never in the author's **Library**; ending it brings back the author's own.

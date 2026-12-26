@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignMeasure } from "@/features/design/scene/svg";
 import { exportPresentation } from "@/features/presentations/export";
 import { createPresentationDoc, createSlide } from "@/features/presentations/slides";
-import { slideNames } from "@/test/unit/features/presentations/support";
+import { build, mediaLayer, slideNames } from "@/test/unit/features/presentations/support";
 
 const mockRasterize = vi.hoisted(() => vi.fn());
 
@@ -56,15 +56,61 @@ describe("Presentation export", () => {
     expect(result).toMatchObject({ ext: "png", mimeType: "image/png" });
   });
 
-  it("shows every Build in the exported picture", async () => {
-    const built = slide("first\nsecond");
+  const talk = () => {
+    const built = slide("alpha\nbeta");
+    const [title, body] = built.scene.layers;
     built.builds = [
-      { layerId: built.scene.layers[built.scene.layers.length - 1].id, effect: "appear" },
-    ] as typeof built.builds;
+      build(body.id, "fade", { byItem: true }),
+      build(title.id, "fade", { phase: "exit" }),
+    ];
+    return createPresentationDoc("paper", "16:9", [built, slide("plain")]);
+  };
+
+  const visible = () =>
+    mockRasterize.mock.calls.map(([svg]) => {
+      const shown = String(svg).replace(
+        /<(g|text|tspan)[^>]*visibility="hidden"[^>]*>.*?<\/\1>/gs,
+        ""
+      );
+      return [">T", "alpha", "beta", "plain"].filter((text) => shown.includes(text));
+    });
+
+  it("shows each Slide after its last click", async () => {
+    await exportPresentation(talk(), "png", measure);
+
+    expect(visible()).toEqual([
+      ["alpha", "beta"],
+      [">T", "plain"],
+    ]);
+  });
+
+  it("writes one page per click only when asked", async () => {
+    const result = await exportPresentation(talk(), "png", measure, { perClick: true });
+
+    expect(visible()).toEqual([
+      [">T"],
+      [">T", "alpha"],
+      [">T", "alpha", "beta"],
+      ["alpha", "beta"],
+      [">T", "plain"],
+    ]);
+    expect(Object.keys(unzipSync(result.bytes))).toEqual([
+      "slide-01-01.png",
+      "slide-01-02.png",
+      "slide-01-03.png",
+      "slide-01-04.png",
+      "slide-02-01.png",
+    ]);
+  });
+
+  it("does not add a page for a click that only plays media", async () => {
+    const built = slide("alpha");
+    built.scene.layers.push(mediaLayer("clip"));
+    built.builds = [build("clip", "appear", { phase: "play" })];
     const doc = createPresentationDoc("paper", "16:9", [built]);
 
-    await exportPresentation(doc, "png", measure);
+    await exportPresentation(doc, "png", measure, { perClick: true });
 
-    expect(mockRasterize.mock.calls[0][0]).toContain("second");
+    expect(mockRasterize).toHaveBeenCalledTimes(1);
   });
 });

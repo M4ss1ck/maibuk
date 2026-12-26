@@ -30,6 +30,9 @@ async function refreshViews(change: Change): Promise<void> {
     if (notes.currentNote?.id === change.id && !notes.notes.some((note) => note.id === change.id)) {
       useNoteStore.setState({ currentNote: null });
     }
+  } else if (change.entity === "presentation") {
+    const { usePresentationStore } = await import("@/features/presentations/store");
+    await usePresentationStore.getState().refreshPresentations();
   } else {
     await useCanvasStore.getState().refreshCanvases();
     const canvases = useCanvasStore.getState();

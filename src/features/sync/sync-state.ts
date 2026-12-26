@@ -1,7 +1,7 @@
 import { getDatabase } from "@/lib/db";
 import type { SyncBase } from "@/features/sync/sync-decision";
 
-export type SyncStateEntity = "book" | "note" | "canvas";
+export type SyncStateEntity = "book" | "note" | "canvas" | "presentation";
 
 interface SyncStateRow {
   local_checksum: string;
@@ -49,4 +49,15 @@ export async function clearSyncBase(entityType: SyncStateEntity, entityId: strin
     entityType,
     entityId,
   ]);
+}
+
+export async function requireConflictOnNextSync(
+  entityType: SyncStateEntity,
+  entityId: string
+): Promise<void> {
+  const db = await getDatabase();
+  await db.execute(
+    "UPDATE sync_state SET local_checksum = '', remote_checksum = '' WHERE entity_type = ? AND entity_id = ?",
+    [entityType, entityId]
+  );
 }

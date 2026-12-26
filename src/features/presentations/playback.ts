@@ -1,4 +1,5 @@
 import { buildSteps } from "@/features/presentations/builds";
+import type { MediaStatus } from "@/features/presentations/media";
 import type { PresentationDoc } from "@/features/presentations/types";
 
 export interface Position {
@@ -36,5 +37,7 @@ export type PlaybackMessage =
   | { type: "deck"; doc: PresentationDoc; title: string; startedAt: number }
   | { type: "position"; position: Position; startedAt: number }
   | { type: "go"; direction: 1 | -1 }
+  | { type: "media"; media: MediaStatus[] }
+  | { type: "mediaControl"; id: string; action: "play" | "pause" }
   | { type: "restartTimer" }
   | { type: "end" };

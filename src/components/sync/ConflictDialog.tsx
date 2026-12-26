@@ -18,7 +18,9 @@ export function ConflictDialog({ conflict, onResolve }: ConflictDialogProps) {
       ? t("sync.entityNote")
       : conflict.entityType === "canvas"
         ? t("sync.entityCanvas")
-        : t("sync.entityBook");
+        : conflict.entityType === "presentation"
+          ? t("sync.entityPresentation")
+          : t("sync.entityBook");
   const rawTitle = conflict.entityTitle ?? conflict.bookTitle;
   const title = rawTitle?.trim() ? rawTitle : t("sync.untitledItem", { entity: entityLabel });
   const deleted = conflict.remoteDeleted === true;

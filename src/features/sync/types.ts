@@ -5,9 +5,9 @@ export type SyncStatus =
 
 export type SyncAction = "pushed" | "pulled" | "skipped" | "cancelled" | "deferred";
 export type SyncOutcome = "success" | "cancelled" | "partial";
-export type SyncScope = "all" | "books" | "notes" | "canvases" | "metrics";
+export type SyncScope = "all" | "books" | "notes" | "canvases" | "presentations" | "metrics";
 export type SyncDirection = "bidirectional" | "pull" | "push";
-export type SyncEntityType = "book" | "note" | "canvas";
+export type SyncEntityType = "book" | "note" | "canvas" | "presentation";
 
 export type SyncTrigger = "manual" | "auto";
 
@@ -175,6 +175,18 @@ export interface NoteSnapshot {
     createdAt: number;
     updatedAt: number;
     contentUpdatedAt?: number;
+  };
+}
+
+export interface PresentationSnapshot {
+  presentation: {
+    id: string;
+    title: string;
+    bookId: string | null;
+    doc: unknown;
+    pinned: boolean;
+    createdAt: number;
+    updatedAt: number;
   };
 }
 

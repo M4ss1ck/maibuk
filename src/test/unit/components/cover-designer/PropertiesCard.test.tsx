@@ -626,7 +626,7 @@ describe("PropertiesCard", () => {
 
     await user.upload(screen.getByLabelText("cover.svg.props.choosePicture"), file);
 
-    await waitFor(() => expect(mockIngestCoverImage).toHaveBeenCalledWith(file, DOC));
+    await waitFor(() => expect(mockIngestCoverImage).toHaveBeenCalledWith(file, DOC, false));
     const background = () => editor.getSnapshot().scene.background;
     await waitFor(() => expect(background().type).toBe("image"));
     expect(

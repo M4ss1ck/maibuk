@@ -14,5 +14,6 @@ Each Version used to store a full copy of its Book, cover included, so 101 Check
 
 ## Consequences
 
+- Exception (ADR 0096): Media Files stay out of a Backup. It references them in a store beside it, and only the Database File carries them.
 - A Backup or Database File made by this Release is forward-only: an older app refuses it with a "made by a newer version" message from the dump header instead of failing on unknown tables.
 - The sync wire format is unchanged: a pushed Version is still one whole Book, and a pulled one is split into the manifest on arrival.

@@ -22,6 +22,7 @@ import { useCanvasStore } from "@/features/canvas/store";
 import { usePresentationStore } from "@/features/presentations/store";
 import { parseCanvasDoc, serializeCanvasDoc } from "@/features/canvas/serialization";
 import { withVersionWrites } from "@/features/versions/content-store";
+import { mediaFilesInPresentations, saveBackupWithMediaRefs } from "@/features/media-files/refs";
 import { generateSqlDump } from "@/features/backup/generate-sql-dump";
 import { dumpHasDataAsync } from "@/features/sync/sync-codec";
 import { createAsyncQueue } from "@/lib/async-queue";
@@ -252,21 +253,23 @@ export class BackupService {
 
   private async saveBackupSnapshot(
     trigger: BackupEntry["trigger"],
-    sql: Uint8Array
+    sql: Uint8Array,
+    mediaIds: ReadonlySet<string>
   ): Promise<string> {
     const filename = buildFilename(trigger);
-    await this.adapter.saveBackup(filename, sql);
+    await saveBackupWithMediaRefs(this.adapter, filename, sql, mediaIds);
     return filename;
   }
 
   async createBackup(trigger: BackupEntry["trigger"]): Promise<string> {
     return backupQueue.enqueue(async () => {
       if (isTutorialLibraryActive()) throw new Error("BACKUP_TUTORIAL_ACTIVE");
+      const mediaIds = await mediaFilesInPresentations();
       const sql = await generateSqlDump();
       if (!(await dumpHasDataAsync(sql))) {
         throw new Error("BACKUP_EMPTY");
       }
-      return this.saveBackupSnapshot(trigger, sql);
+      return this.saveBackupSnapshot(trigger, sql, mediaIds);
     });
   }
 
@@ -321,9 +324,10 @@ export class BackupService {
 
   private async restoreBackupInner(filename: string): Promise<void> {
     await flushPendingEdits();
+    const mediaIds = await mediaFilesInPresentations();
     const currentSql = await generateSqlDump();
     if (await dumpHasDataAsync(currentSql)) {
-      await this.saveBackupSnapshot("pre-restore", currentSql);
+      await this.saveBackupSnapshot("pre-restore", currentSql, mediaIds);
     }
 
     let sql: string;

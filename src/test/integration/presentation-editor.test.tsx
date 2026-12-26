@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import "@/i18n";
+import type { PresentationDoc } from "@/features/presentations/types";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { createTestDatabase } from "@/test/support/db-test-context";
 import { slideNames } from "@/test/unit/features/presentations/support";
@@ -24,7 +25,13 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 
 const { PresentationEditor } = await import("@/pages/PresentationEditor");
-const { insertPresentation, readPresentation } = await import("@/features/presentations/write");
+const {
+  applyPresentationSnapshotData,
+  insertPresentation,
+  readPresentation,
+  readPresentationRow,
+  removePresentationRow,
+} = await import("@/features/presentations/write");
 const { createPresentationDoc, createSlide } = await import("@/features/presentations/slides");
 
 describe("Slide editor", () => {
@@ -61,6 +68,7 @@ describe("Slide editor", () => {
     const router = createMemoryRouter(
       [
         { path: "/presentations/:presentationId", element: <PresentationEditor /> },
+        { path: "/presentations/:presentationId/present", element: <p>Presenting</p> },
         { path: "/presentations", element: <p>Gallery</p> },
         { path: "/canvas/:id", element: <p>Canvas</p> },
       ],
@@ -110,8 +118,8 @@ describe("Slide editor", () => {
     await waitFor(async () => expect((await stored()).themeId).toBe("ink"));
     const slide = (await stored()).slides[1];
     expect(slide.notes).toBe("say hello");
-    expect(slide.transition).toBe("push");
-    expect(slide.builds).toEqual([expect.objectContaining({ effect: "appear", byItem: true })]);
+    expect(slide.transition.effect).toBe("push");
+    expect(slide.builds).toEqual([expect.objectContaining({ phase: "entrance", byItem: true })]);
   });
 
   it("undoes a Slide operation with the undo Shortcut", async () => {
@@ -159,6 +167,7 @@ describe("Slide editor", () => {
       expect(mockDownload).toHaveBeenCalledWith("Talk.pdf", expect.anything(), "a/b")
     );
     expect(mockExport.mock.calls[0][1]).toBe("pdf");
+    expect(mockExport.mock.calls[0][3]).toEqual({ perClick: false });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
@@ -179,5 +188,44 @@ describe("Slide editor", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Talk" });
 
     expect(heading.closest("[data-owns-arrows]")).not.toBeNull();
+  });
+
+  it("shows a Presentation from a newer app read-only and presents it", async () => {
+    const [row] = await db.select<{ doc: string }[]>("SELECT doc FROM presentations");
+    await db.execute("UPDATE presentations SET doc = ?", [
+      JSON.stringify({ ...JSON.parse(row.doc), schemaVersion: 99 }),
+    ]);
+    const { router } = await openEditor();
+    expect(await screen.findByText(/newer version of Maibuk/)).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Present" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/present$/));
+  });
+
+  const arrive = async (change: (doc: PresentationDoc) => PresentationDoc) => {
+    const row = await readPresentationRow(id);
+    if (!row) throw new Error("missing");
+    await applyPresentationSnapshotData({
+      presentation: { ...row, doc: change(JSON.parse(row.doc)) },
+    });
+  };
+
+  it("shows what sync brings to the open Presentation, and saves the next edit on top of it", async () => {
+    await openEditor();
+    await screen.findByRole("grid", { name: "Slides" });
+    await arrive((doc) => ({ ...doc, slides: [...doc.slides, { ...doc.slides[1], id: "far" }] }));
+    await waitFor(() => expect(slideOptions()).toHaveLength(3));
+    await user.keyboard("{Control>}m{/Control}");
+    await waitFor(async () => expect((await stored()).slides).toHaveLength(4));
+    expect((await stored()).slides.some((slide) => slide.id === "far")).toBe(true);
+  });
+
+  it("closes an open Presentation that was deleted on another device", async () => {
+    await openEditor();
+    await screen.findByRole("grid", { name: "Slides" });
+    await removePresentationRow(id);
+    await waitFor(() => expect(screen.queryByRole("grid", { name: "Slides" })).toBeNull());
   });
 });

@@ -227,4 +227,19 @@ describe("sync scope — canvases", () => {
     expect(mockPushCanvasBlob).not.toHaveBeenCalled();
     expect(mockListRemoteCanvases).not.toHaveBeenCalled();
   });
+
+  it("'presentations' syncs only Presentations, and other scopes leave them out", async () => {
+    mockListObjects.mockClear();
+    const result = await syncAllBooks("pass", noopConflict, { scope: "presentations" });
+    expect(result.outcome).toBe("success");
+    expect(mockListObjects).toHaveBeenCalledWith("presentation");
+    expect(mockListRemoteCanvases).not.toHaveBeenCalled();
+    expect(mockListRemoteBooks).not.toHaveBeenCalled();
+
+    mockListObjects.mockClear();
+    await syncAllBooks("pass", noopConflict, { scope: "canvases" });
+    expect(mockListObjects).not.toHaveBeenCalledWith("presentation");
+    await syncAllBooks("pass", noopConflict, { scope: "all" });
+    expect(mockListObjects).toHaveBeenCalledWith("presentation");
+  });
 });

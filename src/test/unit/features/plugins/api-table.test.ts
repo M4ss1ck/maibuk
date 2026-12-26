@@ -22,7 +22,7 @@ import {
 } from "@/features/plugins/api-codegen";
 import { createPluginBroker } from "@/features/plugins/broker";
 import { PLUGIN_PERMISSION_NAMES } from "@/features/plugins/manifest-validate";
-import type { BulkSignal, Change } from "@/features/sync/change-feed";
+import type { BulkSignal, Change, ChangeEntity } from "@/features/sync/change-feed";
 import type {
   PluginApiEventId,
   PluginApiEventRow,
@@ -786,6 +786,13 @@ describe("generated types", () => {
   });
 
   it("pass the Change Feed's own shapes through library.changed, so they cannot drift", () => {
-    expectTypeOf<PluginApiEventPayloadOf<"library.changed">>().toEqualTypeOf<Change | BulkSignal>();
+    expectTypeOf<PluginApiEventPayloadOf<"library.changed">>().toEqualTypeOf<
+      | {
+          [K in keyof Change]: K extends "entity"
+            ? Exclude<ChangeEntity, "presentation">
+            : Change[K];
+        }
+      | BulkSignal
+    >();
   });
 });
