@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
+import { chromium, firefox } from "@playwright/test";
 import { build, preview } from "vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -17,9 +17,54 @@ const PROSE =
 const TYPE_FOR_MS = 30_000;
 const TYPE_EVERY_MS = 111;
 
-function wavFor(spec) {
-  return join(audioDir, spec.languages[0] === "es" ? "quijote_es_16k.wav" : "two_cities_16k.wav");
+const AUDIO = { en: "two_cities_16k.wav", es: "quijote_es_16k.wav" };
+
+function languageRuns(spec) {
+  return spec.languages.map((language) => ({
+    modelId: spec.id,
+    runId: spec.languages.length > 1 ? `${spec.id}-${language}` : spec.id,
+    language,
+    audio: AUDIO[language],
+  }));
 }
+
+function playWavAsMicrophone(url) {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const context = new AudioContext();
+    const bytes = await (await fetch(url)).arrayBuffer();
+    const source = context.createBufferSource();
+    source.buffer = await context.decodeAudioData(bytes);
+    const microphone = context.createMediaStreamDestination();
+    source.connect(microphone);
+    await context.resume();
+    source.start();
+    return microphone.stream;
+  };
+}
+
+const BROWSERS = {
+  chromium: {
+    backend: "web",
+    launch: (wav) =>
+      chromium.launch({
+        args: [
+          "--use-fake-ui-for-media-stream",
+          "--use-fake-device-for-media-stream",
+          `--use-file-for-fake-audio-capture=${wav}%noloop`,
+          "--autoplay-policy=no-user-gesture-required",
+        ],
+      }),
+    prepare: async () => {},
+  },
+  firefox: {
+    backend: "web-firefox",
+    launch: () =>
+      firefox.launch({
+        firefoxUserPrefs: { "media.autoplay.default": 0, "media.autoplay.blocking_policy": 0 },
+      }),
+    prepare: (page, audio) => page.addInitScript(playWavAsMicrophone, `/audio/${audio}`),
+  },
+};
 
 function wavSeconds(path) {
   const buf = readFileSync(path);
@@ -54,7 +99,13 @@ async function typeFor(page, ms) {
 async function main() {
   const catalog = JSON.parse(readFileSync(catalogPath, "utf8"));
   const args = process.argv.slice(2);
-  const ids = args.length ? args : catalog.map((m) => m.id);
+  const useFirefox = args.includes("--firefox");
+  const browserUnderTest = BROWSERS[useFirefox ? "firefox" : "chromium"];
+  const named = args.filter((arg) => arg !== "--firefox");
+  const ids = named.length
+    ? named
+    : catalog.filter((m) => m.platforms.includes("web")).map((m) => m.id);
+  const runs = [];
 
   const missing = [];
   for (const id of ids) {
@@ -64,8 +115,11 @@ async function main() {
       process.exit(1);
     }
     if (!existsSync(join(modelsDir, id))) missing.push(`vendor/moonshine/models/${id}`);
-    const wav = wavFor(spec);
-    if (!existsSync(wav)) missing.push(`vendor/moonshine/audio/${wav.split("/").pop()}`);
+    for (const run of languageRuns(spec)) {
+      runs.push(run);
+      if (!existsSync(join(audioDir, run.audio)))
+        missing.push(`vendor/moonshine/audio/${run.audio}`);
+    }
   }
   if (missing.length) {
     console.error(`missing: ${missing.join(", ")}`);
@@ -76,42 +130,42 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   await build({ configFile });
   symlinkSync(modelsDir, join(outDir, "harness-dist/models"), "dir");
+  symlinkSync(audioDir, join(outDir, "harness-dist/audio"), "dir");
   const server = await preview({ configFile });
   const pageUrl =
     process.env.CONFORMANCE_URL ?? new URL("harness.html", server.resolvedUrls.local[0]).href;
   console.log(`harness at ${pageUrl}`);
 
   try {
-    for (const id of ids) {
-      const spec = catalog.find((m) => m.id === id);
-      const wav = wavFor(spec);
-      const seconds = wavSeconds(wav);
-      const browser = await chromium.launch({
-        args: [
-          "--use-fake-ui-for-media-stream",
-          "--use-fake-device-for-media-stream",
-          `--use-file-for-fake-audio-capture=${wav}%noloop`,
-          "--autoplay-policy=no-user-gesture-required",
-        ],
-      });
+    for (const run of runs) {
+      const wav = join(audioDir, run.audio);
+      const input = { ...run, backend: browserUnderTest.backend, audioSeconds: wavSeconds(wav) };
+      const browser = await browserUnderTest.launch(wav);
       try {
         const page = await browser.newPage();
         page.on("console", (m) => {
           if (m.type() === "error") console.error(`  [console] ${m.text()}`);
         });
         page.on("pageerror", (e) => console.error(`  [pageerror] ${e.message}`));
-        await page.goto(pageUrl);
-        const runPromise = page.evaluate(
-          (input) => window.__conformance.run(input.id, input.seconds),
-          { id, seconds }
+        await page.route(/\/models\/.+\.gz$/, (route) =>
+          route.fulfill({
+            path: join(modelsDir, new URL(route.request().url()).pathname.replace("/models/", "")),
+            contentType: "application/gzip",
+          })
         );
+        await browserUnderTest.prepare(page, run.audio);
+        await page.goto(pageUrl);
+        const runPromise = page.evaluate((value) => window.__conformance.run(value), input);
         await typeFor(page, TYPE_FOR_MS);
         await runPromise;
         const result = await page.evaluate(() => window.__conformance.result);
-        writeFileSync(join(outDir, `web-${id}.json`), `${JSON.stringify(result, null, 2)}\n`);
+        writeFileSync(
+          join(outDir, `${input.backend}-${run.runId}.json`),
+          `${JSON.stringify(result, null, 2)}\n`
+        );
         const s = result.summary;
         console.log(
-          `${id}: load ${s.loadMs} ms, finals ${result.trace.length}, ` +
+          `${input.backend} ${run.runId}: load ${s.loadMs} ms, finals ${result.trace.length}, ` +
             `longTasks>50 ${s.longTasksOver50}, typing max ${s.typingEventMaxMs} ms, ` +
             `violations ${s.contractViolations.length}`
         );

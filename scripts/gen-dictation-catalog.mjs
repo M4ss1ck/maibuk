@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCrc32c } from "../src/features/dictation/crc32c.ts";
 
@@ -71,8 +71,25 @@ function pinned(repo, sha, names) {
 
 const HF = [
   {
+    id: "tinyasr-en-es-it-pt-0b8ad96",
+    name: "TinyASR",
+    engine: "tinyasr",
+    languages: ["en", "es"],
+    recommendedFor: ["en", "es"],
+    tier: "accurate",
+    platforms: ["web", "tauri-linux", "tauri-windows"],
+    source: "https://huggingface.co/TelegramMessenger/TinyASR",
+    capabilities: { casing: true, punctuation: true, streaming: true },
+    engineOptions: { model: "en-es-it-pt.tzf.gz", vad: "silero_vad.onnx.gz" },
+    pins: pinned("TelegramMessenger/TinyASR", "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239", [
+      "models/en-es-it-pt.tzf.gz",
+      "models/silero_vad.onnx.gz",
+    ]),
+  },
+  {
     id: "canary-180m-flash-int8-9077164",
     name: "Canary 180M Flash",
+    engine: "sherpa",
     languages: ["en", "es"],
     tier: "accurate",
     platforms: ["tauri-linux"],
@@ -99,6 +116,7 @@ const HF = [
   {
     id: "nemotron-3.5-streaming-160ms-int8-b3a4dbd",
     name: "Nemotron 3.5 Streaming",
+    engine: "sherpa",
     languages: ["en", "es"],
     tier: "accurate",
     platforms: ["tauri-linux"],
@@ -120,8 +138,9 @@ const HF = [
 ];
 
 async function measure(id, pin) {
+  const name = basename(pin.name);
   const url = `https://huggingface.co/${pin.repo}/resolve/${pin.sha}/${pin.name}`;
-  const local = join(ROOT, "vendor/moonshine/models", id, pin.name);
+  const local = join(ROOT, "vendor/moonshine/models", id, name);
   let chunks;
   if (existsSync(local)) {
     chunks = createReadStream(local);
@@ -136,18 +155,19 @@ async function measure(id, pin) {
     crc.update(chunk);
     bytes += chunk.length;
   }
-  return { name: pin.name, url, bytes, checksum: { algo: "crc32c", value: crc.digestBase64() } };
+  return { name, url, bytes, checksum: { algo: "crc32c", value: crc.digestBase64() } };
 }
 
-const sherpa = [];
+const pinnedModels = [];
 for (const entry of HF) {
   const files = [];
   for (const pin of entry.pins) files.push(await measure(entry.id, pin));
-  sherpa.push({
+  pinnedModels.push({
     id: entry.id,
     name: entry.name,
-    engine: "sherpa",
+    engine: entry.engine,
     languages: entry.languages,
+    ...(entry.recommendedFor ? { recommendedFor: entry.recommendedFor } : {}),
     tier: entry.tier,
     platforms: entry.platforms,
     files: files.sort((a, b) => a.name.localeCompare(b.name)),
@@ -157,7 +177,9 @@ for (const entry of HF) {
   });
 }
 
-const specs = [...moonshine, ...sherpa];
+const recommended = pinnedModels.filter((spec) => spec.recommendedFor);
+const others = pinnedModels.filter((spec) => !spec.recommendedFor);
+const specs = [...recommended, ...moonshine, ...others];
 const out = join(ROOT, "src/features/dictation/catalog.json");
 writeFileSync(out, `${JSON.stringify(specs, null, 2)}\n`);
 execFileSync(join(ROOT, "node_modules/.bin/biome"), ["format", "--write", out], {

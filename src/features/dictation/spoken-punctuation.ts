@@ -1,4 +1,4 @@
-import { MODEL_CATALOG } from "@/features/dictation/catalog";
+import { isRecommendedFor, MODEL_CATALOG } from "@/features/dictation/catalog";
 import { normalizePhrase } from "@/features/dictation/normalize";
 import { EN_ENTRIES } from "@/features/dictation/phrases-en";
 import { ES_ENTRIES } from "@/features/dictation/phrases-es";
@@ -70,9 +70,9 @@ export function defaultEntryEnabled(
   return !entry.punctuation || !(capabilities ?? NO_PUNCTUATION_CAPABILITIES).punctuation;
 }
 
-export function catalogCapabilities(language: DictationLanguage): ModelSpec["capabilities"] {
+export function recommendedCapabilities(language: DictationLanguage): ModelSpec["capabilities"] {
   return (
-    MODEL_CATALOG.find((spec) => spec.languages.includes(language))?.capabilities ??
+    MODEL_CATALOG.find((spec) => isRecommendedFor(spec, language))?.capabilities ??
     NO_PUNCTUATION_CAPABILITIES
   );
 }

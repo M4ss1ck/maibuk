@@ -37,7 +37,7 @@ fn validate_spec(spec: &ModelSpec) -> Result<(), DictationError> {
 }
 
 fn io_error(e: std::io::Error) -> DictationError {
-    if e.raw_os_error() == Some(28) {
+    if e.kind() == std::io::ErrorKind::StorageFull {
         DictationError::new(ErrorCode::DiskFull, e.to_string())
     } else {
         DictationError::new(ErrorCode::DownloadFailed, e.to_string())
@@ -247,6 +247,7 @@ mod tests {
             name: "Model".into(),
             engine: "moonshine".into(),
             languages: vec!["en".into()],
+            recommended_for: Vec::new(),
             tier: "fast".into(),
             platforms: vec!["tauri-linux".into()],
             files,
@@ -291,6 +292,13 @@ mod tests {
         let err = install(&dir, &s, &AtomicBool::new(false), &mut |_, _| {}).unwrap_err();
         assert_eq!(err.code, ErrorCode::DownloadFailed);
         assert!(!model_dir(&dir, "m1").exists());
+    }
+
+    #[test]
+    fn a_full_disk_is_disk_full_on_every_platform() {
+        let code = if cfg!(windows) { 112 } else { 28 };
+        let error = io_error(std::io::Error::from_raw_os_error(code));
+        assert_eq!(error.code, ErrorCode::DiskFull);
     }
 
     #[test]

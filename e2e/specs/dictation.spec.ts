@@ -157,6 +157,76 @@ test.describe("@wf:dictation-settings @chromium-only", () => {
     await expect(row.getByRole("button", { name: "Download" })).toBeVisible();
   });
 
+  test("TinyASR comes first, tagged Recommended, in both languages", async ({ page }) => {
+    await page.goto("/settings#dictation");
+    const names = page.locator('[data-tutorial="dictation.models"]').getByRole("heading", {
+      level: 4,
+    });
+    const tinyAsr = page.getByRole("group", { name: "TinyASR, Accurate, Recommended" });
+    await names.first().waitFor();
+    await capture(page, "settings-dictation-recommended", {
+      around: [page.locator("#dictation")],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await names.first().scrollIntoViewIfNeeded();
+    await capture(page, "settings-dictation-recommended-narrow");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(names).toHaveText([
+      "TinyASR",
+      "Moonshine Tiny English",
+      "Moonshine Small English",
+    ]);
+    await expect(tinyAsr.getByText("Recommended")).toBeVisible();
+
+    await tabTo(page, page.getByRole("tab", { name: "English" }), { max: 200 });
+    await pressUntilFocused(page, "ArrowRight", page.getByRole("tab", { name: "Spanish" }));
+    await expect(names).toHaveText([
+      "TinyASR",
+      "Moonshine Tiny Spanish",
+      "Moonshine Small Spanish",
+    ]);
+    await expect(tinyAsr.getByText("Recommended")).toBeVisible();
+  });
+
+  test("downloading TinyASR leaves the model in use alone until the author picks it", async ({
+    page,
+  }) => {
+    const moonshine = await downloadEnglishFast(page);
+    const tinyAsr = page.getByRole("group", { name: "TinyASR, Accurate, Recommended" });
+    await tabTo(page, tinyAsr.getByRole("button", { name: "Download" }), {
+      backwards: true,
+      max: 200,
+    });
+    await page.keyboard.press("Enter");
+    const useIt = tinyAsr.getByRole("button", { name: "Use for English" });
+    await expect(useIt).toBeVisible({ timeout: 60_000 });
+    await expect(moonshine.getByText("Used for English")).toBeVisible();
+    await page.reload();
+    await expect(moonshine.getByText("Used for English")).toBeVisible();
+
+    await tabTo(page, useIt, { max: 200 });
+    await page.keyboard.press("Enter");
+    await expect(tinyAsr.getByText("Used for English")).toBeVisible();
+    await expect(moonshine.getByRole("button", { name: "Use for English" })).toBeVisible();
+  });
+
+  test("TinyASR types punctuated English into a Chapter", async ({ page }) => {
+    await page.goto("/settings#dictation");
+    const tinyAsr = page.getByRole("group", { name: "TinyASR, Accurate, Recommended" });
+    await tabTo(page, tinyAsr.getByRole("button", { name: "Download" }), { max: 200 });
+    await page.keyboard.press("Enter");
+    await expect(tinyAsr.getByText("Used for English")).toBeVisible({ timeout: 60_000 });
+    await openChapter(page);
+    await page.keyboard.press("ControlOrMeta+Shift+Space");
+    await expect(announcement(page)).toHaveText(/Dictation on, English/);
+    await expect(editorText(page)).toContainText(/worst of times\./, {
+      timeout: 30_000,
+    });
+    await page.keyboard.press("Escape");
+    await expect(announcement(page)).toHaveText("Dictation off");
+    await expect(editorText(page)).toContainText(/worst of times\./);
+  });
+
   test("turning Dictation off removes the bar and the toggle does nothing; turning it on restores both", async ({
     page,
   }) => {

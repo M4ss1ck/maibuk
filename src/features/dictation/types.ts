@@ -1,11 +1,11 @@
 import type { Language } from "@/features/settings/types";
 
 export type DictationLanguage = Language;
-export type EngineId = "moonshine" | "sherpa";
+export type EngineId = "moonshine" | "sherpa" | "tinyasr";
 export type ModelTier = "fast" | "accurate";
 export const DICTATION_BAR_SIZES = ["hidden", "compact", "full"] as const;
 export type DictationBarSize = (typeof DICTATION_BAR_SIZES)[number];
-export type DictationPlatform = "web" | "tauri-linux";
+export type DictationPlatform = "web" | "tauri-linux" | "tauri-windows";
 
 export interface ModelFile {
   name: string;
@@ -19,6 +19,7 @@ export interface ModelSpec {
   name: string;
   engine: EngineId;
   languages: DictationLanguage[];
+  recommendedFor?: DictationLanguage[];
   tier: ModelTier;
   platforms: DictationPlatform[];
   files: ModelFile[];

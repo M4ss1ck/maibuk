@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import catalogData from "@/features/dictation/catalog.json";
 import {
+  isRecommendedFor,
   MODEL_CATALOG,
   modelsFor,
   parseModelCatalog,
@@ -72,6 +73,23 @@ describe("MODEL_CATALOG", () => {
     }
   });
 
+  it("lists TinyASR first and recommends it in both Dictation Languages", () => {
+    const [first, ...others] = MODEL_CATALOG;
+    expect(first).toMatchObject({
+      name: "TinyASR",
+      engine: "tinyasr",
+      tier: "accurate",
+      languages: ["en", "es"],
+      recommendedFor: ["en", "es"],
+      platforms: ["web", "tauri-linux", "tauri-windows"],
+    });
+    expect(others.filter((m) => m.recommendedFor)).toEqual([]);
+  });
+
+  it("offers only TinyASR on Windows", () => {
+    expect(modelsFor(MODEL_CATALOG, "tauri-windows").map((m) => m.name)).toEqual(["TinyASR"]);
+  });
+
   it("marks Canary as offline and Nemotron as streaming", () => {
     const canary = MODEL_CATALOG.find((m) => m.name === "Canary 180M Flash");
     const nemotron = MODEL_CATALOG.find((m) => m.name === "Nemotron 3.5 Streaming");
@@ -132,6 +150,8 @@ describe("parseModelCatalog()", () => {
     ["wrong-typed installedBytes", { ...fixture, installedBytes: "big" }, "installedBytes"],
     ["unknown platform", { ...fixture, platforms: ["android"] }, "platforms[0]"],
     ["unknown language", { ...fixture, languages: ["fr"] }, "languages[0]"],
+    ["unknown recommended language", { ...fixture, recommendedFor: ["fr"] }, "recommendedFor[0]"],
+    ["wrong-typed recommendedFor", { ...fixture, recommendedFor: true }, "recommendedFor"],
     ["unknown key", { ...fixture, extra: true }, "extra"],
   ])("rejects %s", (_name, entry, field) => {
     expect(() => parseModelCatalog([entry])).toThrow(`${fixture.id}: ${field}`);
@@ -143,6 +163,15 @@ describe("modelsFor()", () => {
     const desktopOnly: ModelSpec = { ...fixture, id: "desktop", platforms: ["tauri-linux"] };
     expect(modelsFor([fixture, desktopOnly], "web").map((m) => m.id)).toEqual(["fake-tiny-pt-1"]);
     expect(modelsFor([fixture, desktopOnly], "tauri-linux").map((m) => m.id)).toEqual(["desktop"]);
+  });
+});
+
+describe("isRecommendedFor()", () => {
+  it("answers per Dictation Language, not per model", () => {
+    const bilingual: ModelSpec = { ...fixture, languages: ["en", "es"], recommendedFor: ["es"] };
+    expect(isRecommendedFor(bilingual, "es")).toBe(true);
+    expect(isRecommendedFor(bilingual, "en")).toBe(false);
+    expect(isRecommendedFor(fixture, "en")).toBe(false);
   });
 });
 
@@ -176,6 +205,19 @@ describe("validateCatalog()", () => {
     ],
     ["no language", [{ ...fixture, languages: [] }], "fake-tiny-pt-1: no languages"],
     ["no platform", [{ ...fixture, platforms: [] }], "fake-tiny-pt-1: no platforms"],
+    [
+      "a recommendation for a language the model lacks",
+      [{ ...fixture, recommendedFor: ["es"] }],
+      "fake-tiny-pt-1: recommended for es, which it does not serve",
+    ],
+    [
+      "two recommendations for one language on one platform",
+      [
+        { ...fixture, recommendedFor: ["en"] },
+        { ...fixture, id: "other", recommendedFor: ["en"] },
+      ],
+      "other: en on web already recommends fake-tiny-pt-1",
+    ],
     ["no name", [{ ...fixture, name: "" }], "fake-tiny-pt-1: no name"],
     ["http source", [{ ...fixture, source: "http://x" }], "fake-tiny-pt-1: source must be https"],
   ])("reports %s", (_name, catalog, message) => {

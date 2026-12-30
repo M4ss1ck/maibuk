@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MODEL_CATALOG } from "@/features/dictation/catalog";
 import type { LineStatsSummary } from "@/features/dictation/stats";
+import type { DictationPlatform } from "@/features/dictation/types";
 import i18n from "@/i18n";
 import "@/i18n";
 
@@ -10,7 +11,7 @@ const install = vi.fn(async () => {});
 const remove = vi.fn(async () => {});
 const cancelInstall = vi.fn();
 const openExternal = vi.fn(async (_url: string) => {});
-let platformName: "web" | "tauri-linux" = "web";
+let platformName: DictationPlatform = "web";
 const defaultSummary: LineStatsSummary = {
   lines: 3,
   medianLatencyMs: 120,
@@ -69,6 +70,7 @@ beforeEach(() => {
     enabled: true,
     support: { supported: true },
     installed: [],
+    orphans: [],
     downloads: {},
     selectedModel: {},
     languageOverride: null,
@@ -557,5 +559,75 @@ describe("DictationSection model rows", () => {
     await tabToFocused(user, () => source);
     await user.keyboard("{Enter}");
     expect(openExternal).toHaveBeenCalledWith(canary.source);
+  });
+});
+
+describe("DictationSection recommended model", () => {
+  const recommended = MODEL_CATALOG.find((m) => m.name === "TinyASR")!;
+
+  it.each([
+    ["en", "web", "TinyASR, Accurate, Recommended"],
+    ["es", "web", "TinyASR, Accurate, Recommended"],
+    ["en", "tauri-linux", "TinyASR, Accurate, Recommended"],
+    ["es", "tauri-linux", "TinyASR, Accurate, Recommended"],
+  ] as const)("lists TinyASR first and tags only it, in %s on %s", (language, platform, name) => {
+    platformName = platform;
+    useDictationStore.setState({ languageOverride: language });
+    render(<DictationSection />);
+    const rows = screen
+      .getAllByRole("group")
+      .filter((row) => within(row).queryByRole("heading", { level: 4 }));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows[0]).toHaveAccessibleName(name);
+    expect(within(rows[0]).getByText("Recommended")).toBeVisible();
+    expect(screen.getAllByText("Recommended")).toHaveLength(1);
+  });
+
+  it("offers only TinyASR on Windows, in both languages", async () => {
+    platformName = "tauri-windows";
+    const user = userEvent.setup();
+    render(<DictationSection />);
+    const models = () =>
+      screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+    expect(models()).toEqual(["TinyASR"]);
+    await tabToFocused(user, () => screen.getByRole("tab", { name: "English" }));
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Spanish" })).toHaveAttribute("aria-selected", "true");
+    expect(models()).toEqual(["TinyASR"]);
+  });
+
+  it("tags the row in Spanish", async () => {
+    onSpanish();
+    await act(() => i18n.changeLanguage("es"));
+    render(<DictationSection />);
+    expect(screen.getByRole("group", { name: "TinyASR, Preciso, Recomendado" })).toBeVisible();
+  });
+
+  it("reaches the recommended model's Download first by Tab, and Enter downloads it", async () => {
+    const user = userEvent.setup();
+    render(<DictationSection />);
+    const row = screen.getByRole("group", { name: /TinyASR/ });
+    const downloads = screen.getAllByRole("button", { name: "Download" });
+    expect(within(row).getByRole("button", { name: "Download" })).toBe(downloads[0]);
+    await tabToFocused(user, () => downloads[0]);
+    await user.keyboard("{Enter}");
+    expect(install).toHaveBeenCalledWith(recommended);
+  });
+
+  it("keeps the model in use when TinyASR is installed beside it, and Use this switches by keyboard", async () => {
+    const user = userEvent.setup();
+    useDictationStore.setState({
+      installed: [enFast.id, recommended.id],
+      selectedModel: { en: enFast.id },
+    });
+    render(<DictationSection />);
+    const moonshine = screen.getByRole("group", { name: `${enFast.name}, Fast` });
+    const tiny = screen.getByRole("group", { name: /TinyASR/ });
+    expect(within(moonshine).getByText(/^Used for English$/)).toBeVisible();
+    await tabToFocused(user, () => within(tiny).getByRole("button", { name: "Use for English" }));
+    await user.keyboard("{Enter}");
+    expect(useDictationStore.getState().selectedModel).toEqual({ en: recommended.id });
+    expect(within(tiny).getByText(/^Used for English$/)).toBeVisible();
+    expect(within(tiny).getByRole("button", { name: /remove/i })).toHaveFocus();
   });
 });

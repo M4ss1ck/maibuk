@@ -8,9 +8,9 @@ import { DictationLanguageTabs } from "@/components/dictation/DictationLanguageT
 import { DictationBarSizeRow } from "@/components/settings/DictationBarSizeRow";
 import { DictationVocabularySection } from "@/components/settings/DictationVocabularySection";
 import { SpokenPunctuationSection } from "@/components/settings/SpokenPunctuationSection";
-import { MODEL_CATALOG, modelsFor } from "@/features/dictation/catalog";
+import { isRecommendedFor, MODEL_CATALOG, modelsFor } from "@/features/dictation/catalog";
 import { getDictation } from "@/features/dictation/runtime";
-import { catalogCapabilities } from "@/features/dictation/spoken-punctuation";
+import { recommendedCapabilities } from "@/features/dictation/spoken-punctuation";
 import type { LineStatsSummary } from "@/features/dictation/stats";
 import { dictationLanguageFor, pickModel, useDictationStore } from "@/features/dictation/store";
 import type { DictationLanguage, ModelSpec } from "@/features/dictation/types";
@@ -102,15 +102,19 @@ export function DictationSection() {
             {(language) => {
               const specs = byLanguage.get(language) ?? [];
               const picked = pickModel(language, specs, installed, selected);
-              const capabilities =
-                (picked ?? specs[0])?.capabilities ?? catalogCapabilities(language);
+              const capabilities = picked?.capabilities ?? recommendedCapabilities(language);
               return (
                 <div className={SETTINGS_ROWS_CLASS}>
                   <SettingRow id="dictationModels" visuallyHiddenLabel className="py-3">
                     <div className="space-y-2" data-tutorial="dictation.models">
                       <h3 className="font-medium">{t("dictation.section.models")}</h3>
                       {specs.map((spec) => {
-                        const name = `${spec.name}, ${t(`dictation.section.${spec.tier}`)}`;
+                        const recommended = isRecommendedFor(spec, language);
+                        const name = [
+                          spec.name,
+                          t(`dictation.section.${spec.tier}`),
+                          ...(recommended ? [t("dictation.section.recommended")] : []),
+                        ].join(", ");
                         const languageList = new Intl.ListFormat(i18n.language, {
                           style: "long",
                           type: "conjunction",
@@ -127,7 +131,14 @@ export function DictationSection() {
                             className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3"
                           >
                             <div className="min-w-48 flex-1">
-                              <h4 className="font-medium">{spec.name}</h4>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="font-medium">{spec.name}</h4>
+                                {recommended && (
+                                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                                    {t("dictation.section.recommended")}
+                                  </span>
+                                )}
+                              </div>
                               <div>
                                 {t(`dictation.section.${spec.tier}`)} ·{" "}
                                 {t("dictation.section.size", { size: sizeMb(spec) })}

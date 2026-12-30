@@ -3,10 +3,12 @@ use crate::dictation::protocol::{
 };
 use tauri::ipc::Channel;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod imp {
     use super::*;
-    use crate::dictation::engine::{create_engine, moonshine_ffi};
+    use crate::dictation::engine::create_engine;
+    #[cfg(target_os = "linux")]
+    use crate::dictation::engine::moonshine_ffi;
     use crate::dictation::models;
     use crate::dictation::runner::{Microphone, Runner, SharedEngine};
     use std::collections::HashMap;
@@ -31,15 +33,16 @@ mod imp {
 
     #[tauri::command]
     pub fn dictation_is_supported() -> SupportReport {
-        match moonshine_ffi::api() {
-            Ok(_) => SupportReport {
-                supported: true,
-                reason: None,
-            },
-            Err(_) => SupportReport {
+        #[cfg(target_os = "linux")]
+        if moonshine_ffi::api().is_err() {
+            return SupportReport {
                 supported: false,
                 reason: Some("library_missing"),
-            },
+            };
+        }
+        SupportReport {
+            supported: true,
+            reason: None,
         }
     }
 
@@ -219,7 +222,7 @@ mod imp {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
 mod imp {
     use super::*;
 

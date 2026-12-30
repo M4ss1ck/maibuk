@@ -95,6 +95,10 @@ export default defineConfig(() => ({
         find: /^moonshine-wasm\/(.*)$/,
         replacement: resolve(import.meta.dirname, "vendor/moonshine/wasm/dist/$1"),
       },
+      {
+        find: /^tinyasr-wasm\/(.*)$/,
+        replacement: resolve(import.meta.dirname, "vendor/tinyasr/wasm/$1"),
+      },
       ...pathShim,
     ],
   },

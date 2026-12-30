@@ -475,6 +475,31 @@ The Moonshine rows are earlier runs, not repeated here. Moonshine latency and CP
 - **Low-CPU mode, native, 1 thread**: 35% en, 89% es, so it costs no hits on these clips.
 - **sherpa-onnx's TinyASR export** was not measured: offline only, desktop only here, about 69 MB per language, and merged after sherpa-onnx 2.0.4.
 
-Not measured: slower laptops, Windows, a live microphone, the threaded WASM build. The runner was throwaway; the production engine should repeat these runs through the conformance lane.
+Not measured: slower laptops, Windows, a live microphone, the threaded WASM build. The runner was throwaway; the next section repeats these runs through the production engine.
 
 Decision (Andy, 2026-12-30): ship TinyASR as a third engine, Accurate, recommended in both Dictation Languages, on web, Linux and Windows.
+
+### The production engine (issue #1553, 2026-12-30)
+
+Same clips and laptop, through the shipped adapters and `pnpm conformance:dictation` / `conformance:dictation:phrases`. Native runs 2 threads and beam 4; the web runs one thread in low-CPU mode.
+
+| Phrase lane, native | Hit rate | Voice Commands | Spoken Punctuation | Misheard prose | Names |
+| --- | --- | --- | --- | --- | --- |
+| en | 33% | 26% | 83% | 0 | 11% |
+| es | 89% | 88% | 92% | 0 | 21% |
+
+| Control clips | Lang | First partial p50 / p95 | Finished line p50 / p95 | Long tasks > 50 ms | Slowest key event | Load | Contract |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Linux | en | 0.62 / 0.84 s | 41 / 94 ms | n/a | n/a | 0.22 s | clean |
+| Linux | es | 0.71 / 1.21 s | 39 / 98 ms | n/a | n/a | 0.34 s | clean |
+| Chromium | en | 0.40 / 0.40 s | 366 / 826 ms | 0 | under 16 ms | 0.40 s | clean |
+| Chromium | es | 0.82 / 0.94 s | 490 / 1104 ms | 0 | under 16 ms | 0.38 s | clean |
+| Firefox | en | 0.68 / 0.68 s | 350 / 868 ms | 0 | under 16 ms | 0.43 s | clean |
+| Firefox | es | 0.58 / 0.82 s | 442 / 1137 ms | 0 | under 16 ms | 0.44 s | clean |
+
+- **CPU, Linux**: 18% (en) and 21% (es) of one core.
+- **"Finished line" here is the time spent deciding the line**, not the wait after the last word.
+- **Two bars fail and stay as they are.** Spanish first partial misses 0.7 s on Linux and in Chromium. On the web, deciding a line misses 300 ms p50, because one thread decodes it; the work is in a worker, so typing is not delayed, and both browsers kept up with the clips.
+- **The latency figures are upper bounds, not a clean run.** An unrelated training job was found using about 13 of the laptop's 16 cores shortly after, and may have run during these measurements. They were not repeated. Andy accepted the two failing bars for this change (2026-12-30).
+- **Few browser lines match an onset**: the browser first-partial figures rest on 1 or 2 lines in English and 6 to 8 in Spanish, against 7 and 11 on Linux.
+- **Firefox** has no long task report, so late 10 ms timer ticks are counted instead, and its microphone is the test clip played through a stubbed `getUserMedia`.

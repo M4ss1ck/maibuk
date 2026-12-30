@@ -44,7 +44,7 @@ export {
   type VocabularySettings,
 } from "@/features/dictation/vocabulary";
 export {
-  catalogCapabilities,
+  recommendedCapabilities,
   defaultEntryEnabled,
   defaultSpokenPunctuationSettings,
   entriesFor,

@@ -11,11 +11,11 @@ import type {
 type Covers<Union, Tuple extends readonly Union[]> =
   Exclude<Union, Tuple[number]> extends never ? Tuple : never;
 
-const ENGINE_NAMES = ["moonshine", "sherpa"] as const;
+const ENGINE_NAMES = ["moonshine", "sherpa", "tinyasr"] as const;
 const ENGINES: Covers<EngineId, typeof ENGINE_NAMES> = ENGINE_NAMES;
 const TIER_NAMES = ["fast", "accurate"] as const;
 const TIERS: Covers<ModelTier, typeof TIER_NAMES> = TIER_NAMES;
-const PLATFORM_NAMES = ["web", "tauri-linux"] as const;
+const PLATFORM_NAMES = ["web", "tauri-linux", "tauri-windows"] as const;
 const PLATFORMS: Covers<DictationPlatform, typeof PLATFORM_NAMES> = PLATFORM_NAMES;
 const LANGUAGE_NAMES = ["en", "es"] as const;
 const LANGUAGES: Covers<DictationLanguage, typeof LANGUAGE_NAMES> = LANGUAGE_NAMES;
@@ -25,6 +25,7 @@ const MODEL_SPEC_KEYS = [
   "name",
   "engine",
   "languages",
+  "recommendedFor",
   "tier",
   "platforms",
   "files",
@@ -173,13 +174,21 @@ function parseCapabilities(value: unknown, id: string): ModelSpec["capabilities"
   };
 }
 
+function languagesField(
+  entry: Record<string, unknown>,
+  key: string,
+  id: string
+): DictationLanguage[] {
+  return arrayField(entry, key, id).map((item, at) =>
+    oneOf(stringValue(item, id, `${key}[${at}]`), LANGUAGES, id, `${key}[${at}]`)
+  );
+}
+
 function parseModelSpec(value: unknown, index: number): ModelSpec {
   const entry = asRecord(value, `#${index}`, "entry");
   const id = stringField(entry, "id", `#${index}`);
   checkKeys(entry, MODEL_SPEC_KEYS, id, "");
-  const languages = arrayField(entry, "languages", id).map((item, at) =>
-    oneOf(stringValue(item, id, `languages[${at}]`), LANGUAGES, id, `languages[${at}]`)
-  );
+  const languages = languagesField(entry, "languages", id);
   const platforms = arrayField(entry, "platforms", id).map((item, at) =>
     oneOf(stringValue(item, id, `platforms[${at}]`), PLATFORMS, id, `platforms[${at}]`)
   );
@@ -188,6 +197,8 @@ function parseModelSpec(value: unknown, index: number): ModelSpec {
     name: stringField(entry, "name", id),
     engine: oneOf(stringField(entry, "engine", id), ENGINES, id, "engine"),
     languages,
+    recommendedFor:
+      entry.recommendedFor === undefined ? undefined : languagesField(entry, "recommendedFor", id),
     tier: oneOf(stringField(entry, "tier", id), TIERS, id, "tier"),
     platforms,
     files: arrayField(entry, "files", id).map((file, at) =>
@@ -213,6 +224,7 @@ const CHECKSUM = /^[A-Za-z0-9+/]{6}==$/;
 export function validateCatalog(catalog: readonly ModelSpec[]): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
+  const recommended = new Map<string, string>();
   for (const spec of catalog) {
     if (seen.has(spec.id)) problems.push(`duplicate id ${spec.id}`);
     seen.add(spec.id);
@@ -221,6 +233,16 @@ export function validateCatalog(catalog: readonly ModelSpec[]): string[] {
     if (spec.languages.length === 0) problems.push(`${spec.id}: no languages`);
     if (spec.platforms.length === 0) problems.push(`${spec.id}: no platforms`);
     if (spec.files.length === 0) problems.push(`${spec.id}: no files`);
+    for (const language of spec.recommendedFor ?? []) {
+      if (!spec.languages.includes(language))
+        problems.push(`${spec.id}: recommended for ${language}, which it does not serve`);
+      for (const platform of spec.platforms) {
+        const place = `${language} on ${platform}`;
+        const taken = recommended.get(place);
+        if (taken) problems.push(`${spec.id}: ${place} already recommends ${taken}`);
+        else recommended.set(place, spec.id);
+      }
+    }
     for (const file of spec.files) {
       const at = `${spec.id}/${file.name}`;
       if (!file.url.startsWith("https://")) problems.push(`${at}: url must be https`);
@@ -235,4 +257,8 @@ export function validateCatalog(catalog: readonly ModelSpec[]): string[] {
 
 export function modelsFor(catalog: readonly ModelSpec[], platform: DictationPlatform): ModelSpec[] {
   return catalog.filter((spec) => spec.platforms.includes(platform));
+}
+
+export function isRecommendedFor(spec: ModelSpec, language: DictationLanguage): boolean {
+  return spec.recommendedFor?.includes(language) === true;
 }

@@ -1,11 +1,21 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   RUNTIMES,
+  TINYASR_WASM,
   crc32cBase64,
   fetchTestAssets,
+  fetchTinyAsrWasm,
   postinstall,
   runtimesFor,
   tarExtractArgs,
@@ -37,6 +47,36 @@ describe("fetch-dictation-runtime pins", () => {
   it("fetches every runtime without --web", () => {
     expect(runtimesFor(["node", "script"])).toEqual(RUNTIMES);
     expect(runtimesFor(["node", "script", "--test-assets"])).toEqual(RUNTIMES);
+  });
+});
+
+describe("fetchTinyAsrWasm()", () => {
+  let root: string;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (root) rmSync(root, { recursive: true, force: true });
+  });
+
+  it("pins the relaxed-SIMD build and its fallback to one library commit", () => {
+    expect(TINYASR_WASM.map(({ name }) => name)).toEqual(["tinyasr-relaxed.wasm", "tinyasr.wasm"]);
+    for (const { name, url, sha256 } of TINYASR_WASM) {
+      expect(url).toBe(
+        `https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/web/${name}`
+      );
+      expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
+  it("refuses a file that does not match its pin and writes nothing", async () => {
+    root = mkdtempSync(join(tmpdir(), "maibuk-tinyasr-"));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("not the pinned build"))
+    );
+
+    await expect(fetchTinyAsrWasm(root)).rejects.toThrow(/tinyasr-relaxed\.wasm: sha256/);
+    expect(existsSync(join(root, "vendor/tinyasr/wasm/tinyasr-relaxed.wasm"))).toBe(false);
   });
 });
 
@@ -208,10 +248,17 @@ describe("postinstall()", () => {
     if (root) rmSync(root, { recursive: true, force: true });
   });
 
-  it("skips the download when the pinned WASM runtime is already in place", async () => {
+  it("skips the download when the pinned WASM runtimes are already in place", async () => {
     root = mkdtempSync(join(tmpdir(), "maibuk-postinstall-"));
     mkdirSync(join(root, "vendor/moonshine/wasm"), { recursive: true });
     writeFileSync(join(root, "vendor/moonshine/wasm/.sha256"), wasm?.sha256 ?? "");
+    mkdirSync(join(root, "vendor/tinyasr/wasm"), { recursive: true });
+    for (const { name } of TINYASR_WASM) {
+      copyFileSync(
+        join(import.meta.dirname, "../../../../vendor/tinyasr/wasm", name),
+        join(root, "vendor/tinyasr/wasm", name)
+      );
+    }
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
@@ -220,7 +267,7 @@ describe("postinstall()", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("downloads only the WASM runtime", async () => {
+  it("downloads the WASM runtimes first and never the native one", async () => {
     root = mkdtempSync(join(tmpdir(), "maibuk-postinstall-"));
     const fetchSpy = vi.fn(async (_url: string): Promise<Response> => {
       throw new Error("offline");

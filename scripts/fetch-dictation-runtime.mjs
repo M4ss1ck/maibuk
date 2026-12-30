@@ -30,6 +30,21 @@ export const RUNTIMES = [
   },
 ];
 
+const TINYASR_COMMIT = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
+
+export const TINYASR_WASM = [
+  {
+    name: "tinyasr-relaxed.wasm",
+    url: `https://raw.githubusercontent.com/dkaraush/tinyasr/${TINYASR_COMMIT}/web/tinyasr-relaxed.wasm`,
+    sha256: "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d",
+  },
+  {
+    name: "tinyasr.wasm",
+    url: `https://raw.githubusercontent.com/dkaraush/tinyasr/${TINYASR_COMMIT}/web/tinyasr.wasm`,
+    sha256: "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
+  },
+];
+
 const CATALOG_PATH = "src/features/dictation/catalog.json";
 const AUDIO_DIR = "vendor/moonshine/audio";
 
@@ -51,16 +66,34 @@ const TWO_CITIES_URL =
 const QUIJOTE_URL =
   "https://archive.org/download/don_quijote_vol1_0706_librivox/quijote_vol1_02_cervantes_64kb.mp3";
 
+const sha256Hex = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+async function fetchPinned({ name, url, sha256 }) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const digest = sha256Hex(bytes);
+  if (digest !== sha256) throw new Error(`${name}: sha256 ${digest}, pinned ${sha256}`);
+  return bytes;
+}
+
+export async function fetchTinyAsrWasm(root) {
+  const dir = join(root, "vendor/tinyasr/wasm");
+  for (const file of TINYASR_WASM) {
+    const dest = join(dir, file.name);
+    if (existsSync(dest) && sha256Hex(readFileSync(dest)) === file.sha256) continue;
+    const bytes = await fetchPinned(file);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(dest, bytes);
+    console.log(relative(root, dest));
+  }
+}
+
 async function fetchRuntime(root, runtime) {
   const dir = join(root, "vendor/moonshine", runtime.name);
   const stamp = join(dir, ".sha256");
   if (existsSync(stamp) && readFileSync(stamp, "utf8") === runtime.sha256) return;
-  const res = await fetch(runtime.url);
-  if (!res.ok) throw new Error(`${runtime.url}: HTTP ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  if (digest !== runtime.sha256)
-    throw new Error(`${runtime.name}: sha256 ${digest}, pinned ${runtime.sha256}`);
+  const bytes = await fetchPinned(runtime);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const tgz = join(dir, "runtime.tar.gz");
@@ -239,6 +272,7 @@ export function runtimesFor(argv) {
 export async function postinstall(root, warn = console.warn) {
   try {
     for (const runtime of runtimesFor(["--web"])) await fetchRuntime(root, runtime);
+    await fetchTinyAsrWasm(root);
   } catch (error) {
     warn(
       `[fetch:dictation] Dictation WASM runtime not downloaded (${error instanceof Error ? error.message : error}).\n` +
@@ -253,6 +287,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     await postinstall(root);
   } else {
     for (const runtime of runtimesFor(process.argv)) await fetchRuntime(root, runtime);
+    await fetchTinyAsrWasm(root);
     if (process.argv.includes("--test-assets")) await fetchTestAssets(root);
   }
 }

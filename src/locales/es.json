@@ -2197,8 +2197,8 @@
     },
     "illustrations": {
       "dictation": {
-        "label": "El botón de dictado escuchando mientras se dice «hola coma abre interrogación cómo estás cierra interrogación», que aparece en el texto como «Hola, ¿cómo estás?»",
-        "spoken": "hola coma abre interrogación cómo estás cierra interrogación",
+        "label": "El botón de dictado escuchando mientras se dice «hola cómo estás», que el modelo recomendado escribe como «Hola, ¿cómo estás?»",
+        "spoken": "hola cómo estás",
         "written": "Hola, ¿cómo estás?"
       }
     },
@@ -2392,7 +2392,7 @@
       "dictation": {
         "overview": {
           "title": "Dictado",
-          "body": "El dictado convierte tu voz en texto en el editor donde está el cursor, sin conexión, en este dispositivo. Empieza una sesión de dictado con el micrófono de la barra de dictado al pie del editor, o con su atajo; sigue al cursor hasta que la detengas. Aquí abajo puedes hacer la barra compacta u ocultarla. Cada línea terminada pasa por reglas fijas que convierten palabras como «coma» en puntuación antes de llegar a tu texto."
+          "body": "El dictado convierte tu voz en texto en el editor donde está el cursor, sin conexión, en este dispositivo. Empieza una sesión de dictado con el micrófono de la barra de dictado al pie del editor, o con su atajo; sigue al cursor hasta que la detengas. Aquí abajo puedes hacer la barra compacta u ocultarla. Cada línea terminada pasa por reglas fijas que convierten palabras como «nuevo párrafo» en un salto antes de llegar a tu texto."
         },
         "models": {
           "title": "Modelos de dictado",
@@ -2404,7 +2404,7 @@
         },
         "punctuation": {
           "title": "Puntuación dictada",
-          "body": "Di «coma» o «punto y aparte» mientras dictas y obtienes el signo o el salto, no las palabras. «Borra eso» quita la última frase que dictaste, nunca lo que escribiste. Aquí desactivas cualquiera o le das frases extra."
+          "body": "Di «nuevo párrafo» o «nueva línea» mientras dictas y obtienes el salto, no las palabras. «Borra eso» quita la última frase que dictaste, nunca lo que escribiste. Con un modelo que puntúa solo, los signos dictados como «coma» empiezan desactivados: aquí activas o desactivas cualquiera, o le das frases extra."
         },
         "vocabulary": {
           "title": "Vocabulario de dictado",
@@ -2616,10 +2616,11 @@
       "title": "Dictado",
       "models": "Modelos",
       "description": "Habla y Maibuk escribe, sin conexión. Los modelos se descargan una vez y se quedan en este dispositivo.",
-      "unsupported": "El dictado funciona en Maibuk para Linux y en Chrome, Edge y Firefox.",
+      "unsupported": "El dictado funciona en Maibuk para Linux y Windows, y en Chrome, Edge y Firefox.",
       "libraryMissing": "Falta la biblioteca nativa del dictado. Vuelve a instalar Maibuk para Linux para restaurar el dictado.",
       "fast": "Rápido",
       "accurate": "Preciso",
+      "recommended": "Recomendado",
       "fastHint": "Más pequeño y ligero para el procesador.",
       "accurateHint": "Menos errores; usa más memoria.",
       "download": "Descargar",

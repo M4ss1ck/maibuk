@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::time::Instant;
 
 use crate::dictation::protocol::DictationEvent;
 
@@ -43,6 +44,50 @@ impl LineMapper {
             });
         }
     }
+}
+
+#[derive(Default)]
+pub struct Lines {
+    mapper: LineMapper,
+    current: u64,
+}
+
+impl Lines {
+    pub fn reset(&mut self) {
+        self.mapper.reset();
+        self.current = 0;
+    }
+
+    pub fn partial(&mut self, text: &str, latency_ms: u32, out: &mut Vec<DictationEvent>) {
+        self.mapper.map(
+            LineView {
+                id: self.current,
+                text,
+                is_complete: false,
+                has_text_changed: true,
+                latency_ms,
+            },
+            out,
+        );
+    }
+
+    pub fn finish(&mut self, text: &str, latency_ms: u32, out: &mut Vec<DictationEvent>) {
+        self.mapper.map(
+            LineView {
+                id: self.current,
+                text,
+                is_complete: true,
+                has_text_changed: true,
+                latency_ms,
+            },
+            out,
+        );
+        self.current += 1;
+    }
+}
+
+pub fn elapsed_ms(started: Instant) -> u32 {
+    u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

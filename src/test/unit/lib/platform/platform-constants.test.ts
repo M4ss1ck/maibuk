@@ -10,6 +10,7 @@ async function loadFlags(buildTarget: "web" | "tauri", platform?: string) {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
@@ -45,5 +46,19 @@ describe("platform constants", () => {
   it("defaults a platform-less Tauri build to desktop", async () => {
     const flags = await loadFlags("tauri");
     expect(flags.IS_DESKTOP).toBe(true);
+  });
+
+  it.each([
+    ["web", undefined, "web"],
+    ["tauri", "linux", "tauri-linux"],
+    ["tauri", "windows", "tauri-windows"],
+    ["tauri", "android", null],
+    ["tauri", "darwin", null],
+  ] as const)("names the Dictation platform of a %s build for %s", async (target, os, expected) => {
+    vi.stubGlobal("navigator", {
+      userAgent: os === "linux" || os === "android" ? "X11; Linux x86_64" : "Other",
+    });
+    const { dictationPlatform } = await loadFlags(target, os);
+    expect(dictationPlatform()).toBe(expected);
   });
 });

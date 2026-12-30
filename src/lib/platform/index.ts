@@ -321,6 +321,7 @@ export async function forgetBackupDirectory(): Promise<void> {
 
 export function dictationPlatform(): DictationPlatform | null {
   if (IS_WEB) return "web";
+  if (IS_DESKTOP && TAURI_PLATFORM === "windows") return "tauri-windows";
   if (IS_DESKTOP && typeof navigator !== "undefined" && /Linux/.test(navigator.userAgent))
     return "tauri-linux";
   return null;

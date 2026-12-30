@@ -30,6 +30,8 @@ pub struct ModelSpec {
     pub name: String,
     pub engine: String,
     pub languages: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recommended_for: Vec<String>,
     pub tier: String,
     pub platforms: Vec<String>,
     pub files: Vec<ModelFile>,

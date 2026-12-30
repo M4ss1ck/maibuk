@@ -2379,7 +2379,7 @@
         },
         "punctuation": {
           "title": "Spoken punctuation",
-          "body": "Say “new paragraph” or “new line” while dictating and you get the break, not the words. “Scratch that” removes the last sentence you dictated, never what you typed. English models punctuate on their own, so spoken marks like “comma” start off: switch any entry on or off here, or give it extra phrases."
+          "body": "Say “new paragraph” or “new line” while dictating and you get the break, not the words. “Scratch that” removes the last sentence you dictated, never what you typed. With a model that punctuates on its own, spoken marks like “comma” start off: switch any entry on or off here, or give it extra phrases."
         },
         "vocabulary": {
           "title": "Dictation vocabulary",
@@ -2591,10 +2591,11 @@
       "title": "Dictation",
       "models": "Models",
       "description": "Speak and Maibuk types, offline. Models download once and stay on this device.",
-      "unsupported": "Dictation works in Maibuk for Linux and in Chrome, Edge, and Firefox.",
+      "unsupported": "Dictation works in Maibuk for Linux and Windows, and in Chrome, Edge, and Firefox.",
       "libraryMissing": "Dictation's native library is missing. Reinstall Maibuk for Linux to restore Dictation.",
       "fast": "Fast",
       "accurate": "Accurate",
+      "recommended": "Recommended",
       "fastHint": "Smaller and lighter on the processor.",
       "accurateHint": "Fewer mistakes; uses more memory.",
       "download": "Download",
