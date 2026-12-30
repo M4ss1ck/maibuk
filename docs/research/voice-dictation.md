@@ -500,5 +500,6 @@ Same clips and laptop, through the shipped adapters and `pnpm conformance:dictat
 - **CPU, Linux**: 18% (en) and 21% (es) of one core.
 - **"Finished line" here is the time spent deciding the line**, not the wait after the last word.
 - **Two bars fail and stay as they are.** Spanish first partial misses 0.7 s on Linux and in Chromium. On the web, deciding a line misses 300 ms p50, because one thread decodes it; the work is in a worker, so typing is not delayed, and both browsers kept up with the clips.
+- **The latency figures are upper bounds, not a clean run.** An unrelated training job was found using about 13 of the laptop's 16 cores shortly after, and may have run during these measurements. They were not repeated. Andy accepted the two failing bars for this change (2026-12-30).
 - **Few browser lines match an onset**: the browser first-partial figures rest on 1 or 2 lines in English and 6 to 8 in Spanish, against 7 and 11 on Linux.
 - **Firefox** has no long task report, so late 10 ms timer ticks are counted instead, and its microphone is the test clip played through a stubbed `getUserMedia`.
