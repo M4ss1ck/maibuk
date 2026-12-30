@@ -1,5 +1,5 @@
 {
-  "$comment": "Phase 1 candidates for issue #663, read by sherpa_phrases.py and scripts/dictation-phrases/score.ts. Each run id is <id>-<language>; files live under vendor/moonshine/models/sherpa/<dir>/ at the pinned commit.",
+  "$comment": "Phase 1 candidates for issue #663, read by sherpa_phrases.py and scripts/dictation-phrases/score.ts. Each run id is <id>-<language>; files live under vendor/moonshine/models/sherpa/<dir>/ at the pinned commit. The kind tinyasr is not a sherpa-onnx model: its transcripts came from TinyASR's own library, see docs/research/voice-dictation.md.",
   "candidates": [
     {
       "id": "canary-180m-flash-int8",
@@ -17,6 +17,16 @@
       "repo": "csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-160ms-int8-2026-06-11",
       "sha": "b3a4dbde84fba1a13cb4270e6730b525ac6a2db6",
       "kind": "online-transducer",
+      "tier": "accurate",
+      "languages": ["en", "es"],
+      "capabilities": { "casing": true, "punctuation": true, "streaming": true }
+    },
+    {
+      "id": "tinyasr-en-es-it-pt",
+      "dir": "tinyasr",
+      "repo": "TelegramMessenger/TinyASR",
+      "sha": "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+      "kind": "tinyasr",
       "tier": "accurate",
       "languages": ["en", "es"],
       "capabilities": { "casing": true, "punctuation": true, "streaming": true }

@@ -449,3 +449,32 @@ Phase 1 measured the shortlist against Moonshine Small on the phrase lane (107 e
 - Measured peak RSS includes the Python process; Canary's int8 files are 207 MB.
 
 Result against the bar: Canary 180M Flash passes for English only; nothing passes for Spanish.
+
+## TinyASR (issue #1553, 2026-12-30)
+
+[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) measured on the same phrase and control clips, through its own Rust library rather than sherpa-onnx, on the same Linux laptop. Library [`c2e03f2`](https://github.com/dkaraush/tinyasr/commit/c2e03f26442ab2e4b9e14c3919a85eede2f86d84), model `models/en-es-it-pt.tzf.gz` at Hugging Face commit `0b8ad96`, 2 threads, beam 4, 100 ms chunks. One 32 MB download serves English, Spanish, Italian and Portuguese, plus 2 MB for its voice detector.
+
+| Model | Lang | Hit rate | Voice Commands | Spoken Punctuation | Misheard prose | Names | First partial p50 / p95 | CPU of one core |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TinyASR | en | 33% | 26% | 83% | 0 | 11% | 0.62 / 0.86 s | 17% |
+| Moonshine Small | en | 30% | 26% | 60% | 0 | 11% | 0.45 / 0.59 s | 57% |
+| Moonshine Tiny | en | 24% | 19% | 57% | 0 | 16% | 0.41 / 0.64 s | 38% |
+| TinyASR | es | 89% | 88% | 92% | 0 | 21% | 0.76 / 1.27 s | 20% |
+| Moonshine Small | es | 94% | 93% | 100% | 0 | 5% | 0.51 / 0.81 s | 31% |
+| Moonshine Tiny | es | 81% | 78% | 96% | 0 | 16% | 0.77 / 1.13 s | 7% |
+
+The Moonshine rows are earlier runs, not repeated here. Moonshine latency and CPU vary a few hundredths of a second and about one point between those runs.
+
+- **Text**: capitals and punctuation in both languages, which Moonshine Spanish lacks.
+- **Finished line**: 0.71 s (en) and 0.57 s (es) p50 from the end of the last word, 2.5 s at worst. Deciding the line itself takes under 40 ms p50.
+- **Memory**: 88 to 95 MB peak on the control clips.
+- **Spanish first partial misses the 0.7 s bar.** Moonshine Tiny Spanish misses it too.
+- **Two English clips produced no text**: "dark theme" and the name "Tadhg".
+- **Long sessions**: five minutes each of clean Spanish, Spanish with voices behind it at 10 dB, voices only, and reversed speech, fed faster than real time. Peak memory 97 to 136 MB and at most 0.18 s behind, with no growth, so the upstream reports ([#72](https://github.com/dkaraush/tinyasr/issues/72), [#127](https://github.com/dkaraush/tinyasr/issues/127)) did not reproduce here. Reversed speech produced 61 to 88 invented words a minute.
+- **Browser**, upstream's prebuilt relaxed-SIMD WASM on one thread: Chromium 0.47 and Firefox 0.47 of real time on the control clips, 92 MB of WASM memory. Low-CPU mode brings Chromium to 0.31 on the English clip. Of 27 sampled phrase clips per language, 24 to 26 gave the same text as native.
+- **Low-CPU mode, native, 1 thread**: 35% en, 89% es, so it costs no hits on these clips.
+- **sherpa-onnx's TinyASR export** was not measured: offline only, desktop only here, about 69 MB per language, and merged after sherpa-onnx 2.0.4.
+
+Not measured: slower laptops, Windows, a live microphone, the threaded WASM build. The runner was throwaway; the production engine should repeat these runs through the conformance lane.
+
+Decision (Andy, 2026-12-30): ship TinyASR as a third engine, Accurate, recommended in both Dictation Languages, on web, Linux and Windows.
