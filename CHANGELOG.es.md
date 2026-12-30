@@ -5,6 +5,32 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-30
+
+### Added
+- El Dictado ahora funciona en Windows
+- Las Presentaciones ahora pueden reproducir video y audio en las Diapositivas
+- Hay 28 Efectos nuevos disponibles para Diapositivas, entradas y salidas
+- Ahora puedes sincronizar la Nota abierta desde el panel de sincronización
+- La sincronización ahora pregunta cómo resolver los conflictos
+- Las Presentaciones y sus archivos multimedia ahora se sincronizan entre dispositivos
+- La Galería de Canvas ahora se puede ordenar y filtrar, con las Notas fijadas primero
+
+### Changed
+- TinyASR es ahora el modelo de Dictado recomendado, con inglés y español, mayúsculas y puntuación en una descarga de 34 MB
+- Instalar un modelo de Dictado ya no reemplaza al modelo que ya está en uso
+- Las imágenes de las Presentaciones ahora se almacenan con los archivos multimedia y se incluyen en las Copias de seguridad y en la sincronización
+- Los documentos de una versión más reciente se abren en solo lectura
+- Al exportar una Presentación ahora se muestra cada Diapositiva después de su último clic, o una página por clic
+
+### Fixed
+- Detener el Dictado conserva las últimas palabras que dijiste
+- El texto escrito mientras una sincronización realiza una copia de seguridad o descarga se conserva
+- Guardar una Presentación ya no falla cuando una de sus imágenes no se puede mover
+- Los videos de fondo y las imágenes en movimiento ahora explican cuál es el problema y se pueden reproducir
+- Los Plugins que abren una Nota ahora muestran el lugar solicitado en lugar de una posición guardada
+- Los Plugins pueden insertar contenido justo después de un Capítulo abierto incluso cuando se vuelve a abrir
+
 ## [0.33.2] - 2026-12-25
 
 ### Added

@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-30
+
+### Added
+- Dictation now works on Windows
+- Presentations can now play video and audio on Slides
+- 28 new Effects are available for Slides, entrances and exits
+- You can now sync the open Note from the sync panel
+- Sync now asks how to resolve conflicts
+- Presentations and their media now sync across devices
+- Canvas Gallery can now be sorted and filtered, with Pinned Notes kept first
+
+### Changed
+- TinyASR is now the recommended Dictation model, with English and Spanish, capitals and punctuation in a 34 MB download
+- Installing a Dictation model no longer replaces the model already in use
+- Pictures in Presentations are now stored with media files and included in Backups and sync
+- Documents from a newer release open read-only
+- Exporting a Presentation now shows each Slide after its last click, or one page per click
+
+### Fixed
+- Stopping Dictation keeps the last words you spoke
+- Text typed while a sync is backing up or downloading is kept
+- Saving a Presentation no longer fails when one of its pictures cannot be moved
+- Background videos and moving pictures now explain what is wrong and can be played
+- Plugins that open a Note now show the requested spot instead of a saved position
+- Plugins can insert content right after an opened Chapter even when it is reopened
+
 ## [0.33.2] - 2026-12-25
 
 ### Added
