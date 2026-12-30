@@ -1,0 +1,41 @@
+{
+  "steps": [
+    {
+      "events": [
+        { "type": "partial", "open": [], "tail": [{ "text": "Hello," }] },
+        { "type": "partial", "open": [], "tail": [{ "text": "Hello," }] }
+      ],
+      "expected": [{ "type": "partial", "text": "Hello," }]
+    },
+    {
+      "events": [
+        {
+          "type": "partial",
+          "open": [{ "text": "Hello," }, { "text": "how" }],
+          "tail": [{ "text": "are" }, { "text": "n't", "join": true }]
+        },
+        { "type": "eou", "at": 1.5, "p": 0.9 }
+      ],
+      "expected": [{ "type": "partial", "text": "Hello, how aren't" }]
+    },
+    {
+      "events": [
+        {
+          "type": "commit",
+          "words": [{ "text": "Hello," }, { "text": "how" }, { "text": "are" }, { "text": "you?" }]
+        },
+        { "type": "partial", "open": [], "tail": [] }
+      ],
+      "expected": [{ "type": "final", "text": "Hello, how are you?" }]
+    },
+    {
+      "events": [
+        { "type": "partial", "open": [{ "text": "Fine." }], "tail": [] },
+        { "type": "commit", "words": [] },
+        { "type": "commit", "words": [{ "text": "Fine." }] },
+        { "type": "replace", "words": [{ "text": "Hello," }, { "text": "Fine." }] }
+      ],
+      "expected": [{ "type": "partial", "text": "Fine." }, { "type": "final", "text": "Fine." }]
+    }
+  ]
+}

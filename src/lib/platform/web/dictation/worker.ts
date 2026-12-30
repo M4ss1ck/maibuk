@@ -37,6 +37,8 @@ function poll() {
   }
 }
 
+const queuedAudioDelivered = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 async function handle(msg: Request): Promise<void> {
   switch (msg.type) {
     case "load": {
@@ -70,6 +72,7 @@ async function handle(msg: Request): Promise<void> {
       return;
     }
     case "stop": {
+      await queuedAudioDelivered();
       running = false;
       port?.close();
       port = null;

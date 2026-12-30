@@ -10,7 +10,9 @@ import {
 import { defaultVocabularySettings } from "@/features/dictation/vocabulary";
 
 const ids = (tier: string, lang: string) =>
-  MODEL_CATALOG.find((m) => m.tier === tier && m.languages.includes(lang as "en"))!.id;
+  MODEL_CATALOG.find(
+    (m) => m.tier === tier && m.languages.length === 1 && m.languages.includes(lang as "en")
+  )!.id;
 
 const LEGACY_TIER_KEY = "preferredTier";
 

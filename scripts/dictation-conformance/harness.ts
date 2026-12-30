@@ -1,5 +1,5 @@
 import { MODEL_CATALOG } from "@/features/dictation/catalog";
-import type { DictationEvent } from "@/features/dictation/types";
+import type { DictationEvent, DictationLanguage } from "@/features/dictation/types";
 import { cacheModelFiles } from "@/lib/platform/web/dictation/cache-model-files";
 import { createWebRecognizerHost } from "@/lib/platform/web/dictation/host";
 
@@ -19,8 +19,20 @@ interface TraceEntry {
   text: string;
 }
 
+const LONG_TASK_MS = 50;
+const HEARTBEAT_MS = 10;
+
+interface RunInput {
+  modelId: string;
+  language: DictationLanguage;
+  audioSeconds: number;
+  audio: string;
+  runId: string;
+  backend: "web" | "web-firefox";
+}
+
 interface ConformanceResult {
-  backend: "web";
+  backend: RunInput["backend"];
   model: string;
   language: string;
   audio: string;
@@ -37,7 +49,34 @@ interface ConformanceResult {
 
 const status = document.getElementById("status");
 
-async function buildResult(modelId: string, audioSeconds: number): Promise<ConformanceResult> {
+function watchMainThread(since: number): () => number {
+  if (PerformanceObserver.supportedEntryTypes.includes("longtask")) {
+    let count = 0;
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        if (entry.startTime >= since && entry.duration > LONG_TASK_MS) count += 1;
+    });
+    observer.observe({ type: "longtask", buffered: true });
+    return () => {
+      observer.disconnect();
+      return count;
+    };
+  }
+  let count = 0;
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    if (now - last > LONG_TASK_MS + HEARTBEAT_MS) count += 1;
+    last = now;
+  }, HEARTBEAT_MS);
+  return () => {
+    clearInterval(timer);
+    return count;
+  };
+}
+
+async function buildResult(input: RunInput): Promise<ConformanceResult> {
+  const { modelId, language, audioSeconds } = input;
   const entry = MODEL_CATALOG.find((m) => m.id === modelId);
   if (!entry) throw new Error(`unknown model: ${modelId}`);
   const spec = {
@@ -58,14 +97,10 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
 
   const runStart = performance.now();
   const loadStart = runStart;
-  await host.load(spec);
+  await host.load(spec, language);
   const loadMs = performance.now() - loadStart;
 
-  const longTasks: PerformanceEntry[] = [];
-  const longTaskObserver = new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) if (entry.startTime >= runStart) longTasks.push(entry);
-  });
-  longTaskObserver.observe({ type: "longtask", buffered: true });
+  const stopWatching = watchMainThread(runStart);
   const typingEvents: PerformanceEventTiming[] = [];
   const eventObserver = new PerformanceObserver((list) => {
     for (const entry of list.getEntries() as PerformanceEventTiming[])
@@ -114,7 +149,7 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
   stopped = true;
   raw.push({ ts: stoppedAt, type: "stopped" });
   await host.dispose();
-  longTaskObserver.disconnect();
+  const longTasksOver50 = stopWatching();
   eventObserver.disconnect();
 
   const origin = audioT0 ?? 0;
@@ -142,16 +177,15 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
     }
   }
 
-  const longTasksOver50 = longTasks.filter((entry) => entry.duration > 50).length;
   const typingEventMaxMs = typingEvents.length
     ? Number(Math.max(...typingEvents.map((entry) => entry.duration)).toFixed(2))
     : 0;
 
   return {
-    backend: "web",
-    model: spec.id,
-    language: spec.languages[0],
-    audio: spec.languages[0] === "es" ? "quijote_es_16k.wav" : "two_cities_16k.wav",
+    backend: input.backend,
+    model: input.runId,
+    language,
+    audio: input.audio,
     summary: {
       loadMs: Math.round(loadMs),
       cpuPctOfOneCore: null,
@@ -166,8 +200,8 @@ async function buildResult(modelId: string, audioSeconds: number): Promise<Confo
 
 const conformance = {
   result: null as ConformanceResult | null,
-  async run(modelId: string, audioSeconds = 0): Promise<void> {
-    conformance.result = await buildResult(modelId, audioSeconds);
+  async run(input: RunInput): Promise<void> {
+    conformance.result = await buildResult(input);
   },
 };
 

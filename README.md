@@ -92,11 +92,13 @@ A cross-platform writing app for authors. Built with Tauri, React, and TypeScrip
 
 ### Dictation shortcuts and settings
 
-Dictation is available in the Linux desktop app and compatible web browsers.
-Web Dictation requires microphone access and cross-origin isolation; Safari/WebKit
-is currently unsupported. Native Windows and Android Dictation are not available.
+Dictation is available in the Linux and Windows desktop apps and compatible web
+browsers. Web Dictation requires microphone access and cross-origin isolation;
+Safari/WebKit is currently unsupported. Native Android Dictation is not available.
 
-In Settings → Dictation, download a Dictation Model for English or Spanish.
+In Settings → Dictation, download a Dictation Model for English or Spanish. The one
+tagged Recommended, TinyASR, covers both languages in one 34 MB download and is the
+only model on Windows.
 Start or stop Dictation with **Ctrl+Shift+Space** (**⌘+Shift+Space** on Mac);
 **Escape** stops it while writing. The floating language picker shows `auto`,
 `en`, or `es`; Auto follows the editor's Spell Check language, or the app
@@ -129,7 +131,7 @@ Android. A Plugin runs on Android when its manifest lists `"android"` in
 - **Canvas**: React Flow (`@xyflow/react`)
 - **Cover Designer**: Fabric.js
 - **Sync client**: PocketBase SDK
-- **Dictation**: Moonshine (vendored native and WebAssembly runtimes)
+- **Dictation**: TinyASR (Rust crate and WebAssembly), Moonshine (vendored native and WebAssembly runtimes), sherpa-onnx (Linux)
 - **Quality tools**: Vitest + Testing Library, Playwright, Biome
 
 ## Installation
@@ -203,7 +205,7 @@ Install JavaScript dependencies:
 pnpm install
 ```
 
-`pnpm install` also downloads the Dictation WASM runtime into `vendor/moonshine/wasm`, which typecheck and every build need. If the install was offline, run `pnpm fetch:dictation --web` once you are back online.
+`pnpm install` also downloads the Dictation WASM runtimes into `vendor/moonshine/wasm` and `vendor/tinyasr/wasm`, which typecheck and every build need. If the install was offline, run `pnpm fetch:dictation --web` once you are back online.
 
 For the native app, fetch the Dictation runtimes before starting Tauri:
 
@@ -586,6 +588,8 @@ covers workflow tests and screenshots for UI changes.
 ## License
 
 Licensed under the MIT License. See [LICENSE](LICENSE) for details.
+
+The Dictation engine TinyASR and its models are under the Apache License 2.0, and its voice detector, Silero VAD, is under the MIT License. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Author
 

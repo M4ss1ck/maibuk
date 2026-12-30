@@ -7,7 +7,7 @@ import {
   INITIAL_INTERPRETER_STATE,
   type PhraseTable,
 } from "@/features/dictation/interpreter";
-import { catalogCapabilities } from "@/features/dictation/spoken-punctuation";
+import { recommendedCapabilities } from "@/features/dictation/spoken-punctuation";
 import { attachSession } from "@/features/dictation/hub";
 import {
   createDictationSession,
@@ -141,7 +141,7 @@ async function build(): Promise<DictationRuntime> {
       capabilities:
         selectedLanguage === language && selectedModel
           ? selectedModel.capabilities
-          : catalogCapabilities(language),
+          : recommendedCapabilities(language),
     });
   let phraseTables: Record<DictationLanguage, PhraseTable> = {
     en: buildTable("en"),
@@ -249,15 +249,15 @@ async function build(): Promise<DictationRuntime> {
         );
         await models.install(spec, progress, controller.signal);
         useDictationStore.setState((state) => {
-          const installedModels = models
-            .available()
-            .filter((candidate) => state.installed.includes(candidate.id));
           const selectedModel = { ...state.selectedModel };
           for (const language of spec.languages) {
-            const hasInstalledModel = installedModels.some((candidate) =>
-              candidate.languages.includes(language)
+            const inUse = pickModel(
+              language,
+              models.available(),
+              state.installed,
+              state.selectedModel
             );
-            if (!hasInstalledModel) selectedModel[language] = spec.id;
+            selectedModel[language] = (inUse ?? spec).id;
           }
           return {
             installed: state.installed.includes(spec.id)

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { MODEL_CATALOG } from "@/features/dictation/catalog";
 import { INITIAL_INTERPRETER_STATE, interpret } from "@/features/dictation/interpreter";
-import { entriesFor, catalogCapabilities } from "@/features/dictation/spoken-punctuation";
-import type { DictationLanguage } from "@/features/dictation/types";
+import { entriesFor, recommendedCapabilities } from "@/features/dictation/spoken-punctuation";
+import type { DictationLanguage, ModelSpec } from "@/features/dictation/types";
 import { voiceThatPhrases } from "@/features/dictation/voice-commands";
 import {
   appClipHit,
@@ -25,6 +26,22 @@ import { clipSlug, parseNamesLine, phraseItems } from "@/test/support/dictation-
 const LANGUAGES: DictationLanguage[] = ["en", "es"];
 const NO_PUNCTUATION = { casing: false, punctuation: false, streaming: true };
 const PUNCTUATES = { casing: true, punctuation: true, streaming: true };
+
+const SHIPPED: [DictationLanguage, string, ModelSpec["capabilities"]][] = LANGUAGES.flatMap(
+  (language) =>
+    [PUNCTUATES, NO_PUNCTUATION]
+      .filter(({ punctuation }) =>
+        MODEL_CATALOG.some(
+          (spec) =>
+            spec.languages.includes(language) && spec.capabilities.punctuation === punctuation
+        )
+      )
+      .map((capabilities): (typeof SHIPPED)[number] => [
+        language,
+        capabilities.punctuation ? "punctuating model" : "bare model",
+        capabilities,
+      ])
+);
 
 const NEW_VOICE: Record<DictationLanguage, readonly string[]> = {
   en: ["make bold that", "remove italics that", "bold that", "underline that"],
@@ -99,75 +116,83 @@ describe("the recording script", () => {
     }
   });
 
-  it.each(LANGUAGES)("%s: every voice line runs its Command on its own text", (language) => {
-    for (const item of phraseItems(language).filter((entry) => entry.kind === "voice")) {
-      expect(voiceClipHit([item.say], item, catalogCapabilities(language)), item.say).toBe(true);
+  it.each(SHIPPED)(
+    "%s, %s: every voice line runs its Command on its own text",
+    (language, _, capabilities) => {
+      for (const item of phraseItems(language).filter((entry) => entry.kind === "voice")) {
+        expect(voiceClipHit([item.say], item, capabilities), item.say).toBe(true);
+      }
     }
-  });
+  );
 
-  it.each(LANGUAGES)("%s: new demonstrative lines run a mark with that:true", (language) => {
-    const capabilities = catalogCapabilities(language);
-    const table = defaultTable(language, capabilities);
-    for (const say of NEW_VOICE[language]) {
-      const item = phraseItems(language).find((entry) => entry.say === say);
-      expect(item, say).toBeDefined();
-      if (!item) continue;
-      expect(voiceClipHit([item.say], item, capabilities), say).toBe(true);
-      const result = interpret({
-        line: say,
-        before: "",
-        capabilities,
-        table,
-        state: INITIAL_INTERPRETER_STATE,
-      });
-      expect(result.result, say).toMatchObject({ kind: "voice_command", that: true });
+  it.each(SHIPPED)(
+    "%s, %s: new demonstrative lines run a mark with that:true",
+    (language, _, capabilities) => {
+      const table = defaultTable(language, capabilities);
+      for (const say of NEW_VOICE[language]) {
+        const item = phraseItems(language).find((entry) => entry.say === say);
+        expect(item, say).toBeDefined();
+        if (!item) continue;
+        expect(voiceClipHit([item.say], item, capabilities), say).toBe(true);
+        const result = interpret({
+          line: say,
+          before: "",
+          capabilities,
+          table,
+          state: INITIAL_INTERPRETER_STATE,
+        });
+        expect(result.result, say).toMatchObject({ kind: "voice_command", that: true });
+      }
     }
-  });
+  );
 
-  it.each(LANGUAGES)("%s: new prose lines stay text on their own words", (language) => {
-    for (const say of NEW_PROSE[language]) {
-      const item = phraseItems(language).find((entry) => entry.say === say);
-      expect(item, say).toBeDefined();
-      expect(proseTriggers([say], language, catalogCapabilities(language)), say).toBe(false);
+  it.each(SHIPPED)(
+    "%s, %s: new prose lines stay text on their own words",
+    (language, _, capabilities) => {
+      for (const say of NEW_PROSE[language]) {
+        const item = phraseItems(language).find((entry) => entry.say === say);
+        expect(item, say).toBeDefined();
+        expect(proseTriggers([say], language, capabilities), say).toBe(false);
+      }
     }
-  });
+  );
 
   it("records which prose sentences fire on their text alone", () => {
-    const firing = LANGUAGES.flatMap((language) =>
+    const firing = (language: DictationLanguage, capabilities: ModelSpec["capabilities"]) =>
       phraseItems(language)
         .filter((item) => item.kind === "prose")
-        .filter((item) => proseTriggers([item.say], language, catalogCapabilities(language)))
-        .map((item) => item.say)
-    );
-    expect(firing).toEqual([
-      "Use code.",
-      "Center text.",
-      "Stop list.",
+        .filter((item) => proseTriggers([item.say], language, capabilities))
+        .map((item) => item.say);
+    expect(firing("en", PUNCTUATES)).toEqual(["Use code.", "Center text.", "Stop list."]);
+    expect(firing("es", PUNCTUATES)).toEqual(["centrar el texto", "empezar la lista"]);
+    expect(firing("es", NO_PUNCTUATION)).toEqual([
       "Compré dos puntos y una lista",
       "centrar el texto",
       "empezar la lista",
     ]);
   });
 
-  it.each(LANGUAGES)("%s: every app line runs a command or a click on its own text", (language) => {
-    const capabilities = catalogCapabilities(language);
-    const table = defaultTable(language, capabilities);
-    for (const item of phraseItems(language).filter((entry) => entry.kind === "app")) {
-      const result = interpret({
-        line: item.say,
-        before: "",
-        capabilities,
-        table,
-        state: INITIAL_INTERPRETER_STATE,
-      }).result;
-      expect(
-        ["voice_command", "click", "click_number"].includes(result.kind),
-        `${item.say} runs ${result.kind}`
-      ).toBe(true);
-      expect(appExpectedLabel(item, capabilities), item.say).not.toBe("edits");
-      expect(appClipHit([item.say], item, capabilities), item.say).toBe(true);
+  it.each(SHIPPED)(
+    "%s, %s: every app line runs a command or a click on its own text",
+    (language, _, capabilities) => {
+      const table = defaultTable(language, capabilities);
+      for (const item of phraseItems(language).filter((entry) => entry.kind === "app")) {
+        const result = interpret({
+          line: item.say,
+          before: "",
+          capabilities,
+          table,
+          state: INITIAL_INTERPRETER_STATE,
+        }).result;
+        expect(
+          ["voice_command", "click", "click_number"].includes(result.kind),
+          `${item.say} runs ${result.kind}`
+        ).toBe(true);
+        expect(appExpectedLabel(item, capabilities), item.say).not.toBe("edits");
+        expect(appClipHit([item.say], item, capabilities), item.say).toBe(true);
+      }
     }
-  });
+  );
 
   it.each(LANGUAGES)("%s: app clips follow voice clips and keep unit coverage", (language) => {
     const items = phraseItems(language);
@@ -378,7 +403,7 @@ describe("scoreModel()", () => {
     const item = phraseItems("en").find((entry) => entry.say === "make bold that");
     expect(item).toBeDefined();
     if (!item) return;
-    const capabilities = catalogCapabilities("en");
+    const capabilities = recommendedCapabilities("en");
     expect(voiceClipHit(["make bold"], item, capabilities)).toBe(false);
     expect(voiceClipHit(["Make bold that."], item, capabilities)).toBe(true);
   });
@@ -433,7 +458,7 @@ describe("scoreModel()", () => {
     const item = phraseItems("en").find((entry) => entry.say === "go to notes");
     expect(item).toBeDefined();
     if (!item) return;
-    const capabilities = catalogCapabilities("en");
+    const capabilities = recommendedCapabilities("en");
     expect(appClipHit(["Go to settings."], item, capabilities)).toBe(false);
     expect(appClipHit(["Go to Notes."], item, capabilities)).toBe(true);
   });
@@ -476,7 +501,7 @@ describe("the names tier (issue #274)", () => {
   );
 
   it.each(LANGUAGES)("%s: a names line runs nothing on its own text", (language) => {
-    for (const capabilities of [catalogCapabilities(language), PUNCTUATES, NO_PUNCTUATION]) {
+    for (const capabilities of [recommendedCapabilities(language), PUNCTUATES, NO_PUNCTUATION]) {
       for (const item of namesOf(language)) {
         expect(proseTriggers([item.say], language, capabilities), item.say).toBe(false);
       }
@@ -484,7 +509,7 @@ describe("the names tier (issue #274)", () => {
   });
 
   it.each(LANGUAGES)("%s: every name is typed as written when heard as read", (language) => {
-    const capabilities = catalogCapabilities(language);
+    const capabilities = recommendedCapabilities(language);
     const table = defaultTable(language, capabilities);
     for (const item of namesOf(language)) {
       const typed = typedText([item.say], table, capabilities);

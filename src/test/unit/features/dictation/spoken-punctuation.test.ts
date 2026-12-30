@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MODEL_CATALOG } from "@/features/dictation/catalog";
+import { isRecommendedFor, MODEL_CATALOG } from "@/features/dictation/catalog";
 import { normalizePhrase } from "@/features/dictation/normalize";
 import {
   DICTATION_LANGUAGES,
-  catalogCapabilities,
+  recommendedCapabilities,
   defaultEntryEnabled,
   defaultSpokenPunctuationSettings,
   defaultTriggers,
@@ -133,10 +133,40 @@ describe("isEntryEnabled()", () => {
   });
 });
 
-describe("catalogCapabilities()", () => {
-  it("gives the catalog's model data, not the language name", () => {
-    expect(catalogCapabilities("en").punctuation).toBe(true);
-    expect(catalogCapabilities("es").punctuation).toBe(false);
+describe("recommendedCapabilities()", () => {
+  it.each(DICTATION_LANGUAGES)(
+    "%s: describes the model recommended for the language",
+    (language) => {
+      const recommended = MODEL_CATALOG.find((spec) => isRecommendedFor(spec, language));
+      expect(recommendedCapabilities(language)).toEqual(recommended?.capabilities);
+    }
+  );
+
+  it.each(DICTATION_LANGUAGES)(
+    "%s: punctuation words start off with TinyASR, breaks stay on",
+    (language) => {
+      const settings = defaultSpokenPunctuationSettings()[language];
+      const capabilities = recommendedCapabilities(language);
+      for (const entry of entriesFor(language)) {
+        expect(isEntryEnabled(entry, settings, capabilities), entry.id).toBe(!entry.punctuation);
+      }
+    }
+  );
+
+  it("Spanish punctuation words start on with a Moonshine model, which writes none", () => {
+    const moonshine = MODEL_CATALOG.find(
+      (spec) => spec.engine === "moonshine" && spec.languages.includes("es")
+    );
+    const settings = defaultSpokenPunctuationSettings().es;
+    for (const entry of entriesFor("es")) {
+      expect(isEntryEnabled(entry, settings, moonshine?.capabilities), entry.id).toBe(true);
+    }
+  });
+
+  it("an author's own switch wins over what the recommended model writes", () => {
+    const entry = entriesFor("es").find((candidate) => candidate.punctuation)!;
+    const settings = { ...defaultSpokenPunctuationSettings().es, entries: { [entry.id]: true } };
+    expect(isEntryEnabled(entry, settings, recommendedCapabilities("es"))).toBe(true);
   });
 });
 

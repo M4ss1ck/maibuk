@@ -7,7 +7,7 @@ use sherpa_onnx::{
     OnlineTransducerModelConfig, SileroVadModelConfig, VadModelConfig, VoiceActivityDetector,
 };
 
-use crate::dictation::engine::lines::{LineMapper, LineView};
+use crate::dictation::engine::lines::{elapsed_ms, Lines};
 use crate::dictation::engine::SpeechEngine;
 use crate::dictation::protocol::{DictationError, DictationEvent, ErrorCode, ModelSpec};
 
@@ -49,45 +49,6 @@ struct Transducer {
     stream: Option<OnlineStream>,
 }
 
-#[derive(Default)]
-struct Lines {
-    mapper: LineMapper,
-    current: u64,
-}
-
-impl Lines {
-    fn reset(&mut self) {
-        *self = Self::default();
-    }
-
-    fn partial(&mut self, text: &str, latency_ms: u32, out: &mut Vec<DictationEvent>) {
-        self.mapper.map(
-            LineView {
-                id: self.current,
-                text,
-                is_complete: false,
-                has_text_changed: true,
-                latency_ms,
-            },
-            out,
-        );
-    }
-
-    fn finish(&mut self, text: &str, latency_ms: u32, out: &mut Vec<DictationEvent>) {
-        self.mapper.map(
-            LineView {
-                id: self.current,
-                text,
-                is_complete: true,
-                has_text_changed: true,
-                latency_ms,
-            },
-            out,
-        );
-        self.current += 1;
-    }
-}
-
 fn invalid(detail: impl Into<String>) -> DictationError {
     DictationError::new(ErrorCode::ModelCorrupt, detail)
 }
@@ -115,10 +76,6 @@ fn number(spec: &ModelSpec, key: &str) -> Result<f32, DictationError> {
     option(spec, key)?
         .parse()
         .map_err(|_| invalid(format!("engine option {key} is not a number")))
-}
-
-fn elapsed_ms(started: Instant) -> u32 {
-    u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX)
 }
 
 fn decode(recognizer: &OfflineRecognizer, samples: &[f32]) -> String {
@@ -381,6 +338,7 @@ mod tests {
             name: "Test".into(),
             engine: "sherpa".into(),
             languages: vec!["en".into()],
+            recommended_for: Vec::new(),
             tier: "fast".into(),
             platforms: vec!["tauri-linux".into()],
             files: Vec::new(),

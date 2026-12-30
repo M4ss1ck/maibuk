@@ -1,5 +1,44 @@
 [
   {
+    "id": "tinyasr-en-es-it-pt-0b8ad96",
+    "name": "TinyASR",
+    "engine": "tinyasr",
+    "languages": ["en", "es"],
+    "recommendedFor": ["en", "es"],
+    "tier": "accurate",
+    "platforms": ["web", "tauri-linux", "tauri-windows"],
+    "files": [
+      {
+        "name": "en-es-it-pt.tzf.gz",
+        "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-es-it-pt.tzf.gz",
+        "bytes": 32201841,
+        "checksum": {
+          "algo": "crc32c",
+          "value": "BQDCcg=="
+        }
+      },
+      {
+        "name": "silero_vad.onnx.gz",
+        "url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/silero_vad.onnx.gz",
+        "bytes": 1936861,
+        "checksum": {
+          "algo": "crc32c",
+          "value": "4rRCGg=="
+        }
+      }
+    ],
+    "engineOptions": {
+      "model": "en-es-it-pt.tzf.gz",
+      "vad": "silero_vad.onnx.gz"
+    },
+    "capabilities": {
+      "casing": true,
+      "punctuation": true,
+      "streaming": true
+    },
+    "source": "https://huggingface.co/TelegramMessenger/TinyASR"
+  },
+  {
     "id": "moonshine-tiny-en-260821",
     "name": "Moonshine Tiny English",
     "engine": "moonshine",

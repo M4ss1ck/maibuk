@@ -4799,6 +4799,8 @@ export const ROWS: MatrixRow[] = [
       "a failed download (fixture 404) shows the error toast and a Download button again",
       "turning Dictation off removes the bar and Start or stop Dictation does nothing; turning it on restores both and keeps the downloaded models",
       "one Dictation Language tab list scopes the models, Spoken punctuation, and Dictation vocabulary",
+      "TinyASR is listed first and tagged Recommended in English and Spanish; its download by keyboard leaves a model already in use alone, and Use for English switches to it",
+      "TinyASR, downloaded into an empty profile, types punctuated English into a Chapter",
     ],
     terms: ["Dictation Model"],
     shortcuts: [],

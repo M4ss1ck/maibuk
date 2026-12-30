@@ -140,7 +140,7 @@ def analyze(doc, path):
 
 
 def _in_scope(bar, analysis):
-    if analysis["backend"] not in bar.get("backends", ()):
+    if analysis["backend"].split("-")[0] not in bar.get("backends", ()):
         return False
     if bar.get("only_prefix") and not analysis["model"].startswith(bar["only_prefix"]):
         return False

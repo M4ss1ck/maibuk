@@ -6,7 +6,7 @@ import {
   interpret,
   INITIAL_INTERPRETER_STATE,
 } from "@/features/dictation/interpreter";
-import { catalogCapabilities } from "@/features/dictation/spoken-punctuation";
+import { recommendedCapabilities } from "@/features/dictation/spoken-punctuation";
 import { normalizePhrase } from "@/features/dictation/normalize";
 import { buildVoiceCommandTable, matchVoiceCommand } from "@/features/dictation/voice-commands";
 import i18n from "@/i18n";
@@ -17,7 +17,7 @@ import es from "@/locales/es.json";
 const STATE = INITIAL_INTERPRETER_STATE;
 
 function run(language: "en" | "es", line: string, before = "") {
-  const capabilities = catalogCapabilities(language);
+  const capabilities = recommendedCapabilities(language);
   return interpret({
     line,
     before,
@@ -28,18 +28,13 @@ function run(language: "en" | "es", line: string, before = "") {
 }
 
 describe("the Dictation illustration's copy", () => {
-  it("writes the Spanish spoken line as the illustration's written line", () => {
-    const { spoken, written } = es.tutorial.illustrations.dictation;
-    expect(run("es", spoken).result).toEqual({
-      kind: "edits",
-      edits: [{ kind: "text", text: written }],
-    });
-  });
-
-  it("leaves the English model's line alone and says so where it punctuates itself", () => {
-    const { written } = en.tutorial.illustrations.dictation;
-    expect(catalogCapabilities("en").punctuation).toBe(true);
-    expect(run("en", written).result).toEqual({
+  it.each([
+    ["en", en],
+    ["es", es],
+  ] as const)("%s: leaves the line of a model that punctuates itself alone", (language, locale) => {
+    const { written } = locale.tutorial.illustrations.dictation;
+    expect(recommendedCapabilities(language).punctuation).toBe(true);
+    expect(run(language, written).result).toEqual({
       kind: "edits",
       edits: [{ kind: "text", text: written }],
     });
@@ -49,6 +44,14 @@ describe("the Dictation illustration's copy", () => {
     expect(run("en", "Hello, how are you? New paragraph.").result).toEqual({
       kind: "edits",
       edits: [{ kind: "text", text: "Hello, how are you?" }, { kind: "paragraph" }],
+    });
+  });
+
+  it("turns the Spanish break the Tutorial names into a paragraph, not the words", () => {
+    expect(es.tutorial.steps.dictation.punctuation.body).toContain("nuevo párrafo");
+    expect(run("es", "Hola, ¿cómo estás? Nuevo párrafo.").result).toEqual({
+      kind: "edits",
+      edits: [{ kind: "text", text: "Hola, ¿cómo estás?" }, { kind: "paragraph" }],
     });
   });
 

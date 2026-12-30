@@ -526,7 +526,7 @@ Governs: `scripts/fetch-sync-server.mjs`
 
 ### Pins both Dictation catalog sources and hand verifies vendored sherpa files
 
-scripts/gen-dictation-catalog.mjs regenerates src/features/dictation/catalog.json from Moonshine metadata at a pinned release tag and from sherpa-onnx files pinned by Hugging Face commit. measure in the same file hashes a sherpa file from vendor/moonshine/models/<id>/<name> when that copy exists and streams it from its URL otherwise. Sizes are cross-checked against the remote Content-Length when a copy is hand-verified, so an unverified local copy cannot silently set the catalog size.
+scripts/gen-dictation-catalog.mjs regenerates src/features/dictation/catalog.json from Moonshine metadata at a pinned release tag and from sherpa-onnx and TinyASR files pinned by Hugging Face commit. measure in the same file hashes such a file from vendor/moonshine/models/<id>/<name> when that copy exists and streams it from its URL otherwise. Sizes are cross-checked against the remote Content-Length when a copy is hand-verified, so an unverified local copy cannot silently set the catalog size.
 
 Governs: `scripts/gen-dictation-catalog.mjs`
 
@@ -1285,3 +1285,9 @@ Governs: `e2e/run-steps.mjs`, `src/features/plugins/builtin.ts`
 buildWeb in e2e/run-steps.mjs sets VITE_E2E_UPDATE_SEAM=1 for the E2E web build. The E2E only Update seam in src/features/update/e2e-seam.ts, which exposes window.__maibukUpdateSeam for the Update specs, compiles in only there, and every other build drops it. Gating the seam on the Built-in seed flag tied two unrelated test seams together and hid which build actually installs the updater seam.
 
 Governs: `e2e/run-steps.mjs`, `src/features/update/e2e-seam.ts`
+
+### TinyASR WASM is a pinned upstream file, checked by sha256
+
+`fetchTinyAsrWasm` in `scripts/fetch-dictation-runtime.mjs` downloads the relaxed SIMD and plain builds from the same library commit `src-tauri/Cargo.toml` pins, into git-ignored `vendor/tinyasr/wasm`, and rejects any other sha256. The two pins move together, or web and desktop run different recognizers. crates.io 0.1.0 predates the change to Apache-2.0, so neither pin may use it (#1553).
+
+Governs: `scripts/fetch-dictation-runtime.mjs`, `src-tauri/Cargo.toml`

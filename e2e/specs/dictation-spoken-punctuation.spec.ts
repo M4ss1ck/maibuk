@@ -202,10 +202,10 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
 
     const coma = page.getByRole("group", { name: "coma", exact: true });
     const comaSwitch = coma.getByRole("switch", { name: "coma", exact: true });
-    await expect(comaSwitch).toBeChecked();
+    await expect(comaSwitch).not.toBeChecked();
     await tabTo(page, comaSwitch, { max: 20 });
     await page.keyboard.press("Space");
-    await expect(comaSwitch).not.toBeChecked();
+    await expect(comaSwitch).toBeChecked();
 
     await chooseLanguage(page, "Spanish", "English");
     await expect(page.getByRole("group", { name: "comma", exact: true })).toHaveCount(0);
@@ -225,6 +225,6 @@ test.describe("@wf:dictation-spoken-punctuation @chromium-only", () => {
       page
         .getByRole("group", { name: "coma", exact: true })
         .getByRole("switch", { name: "coma", exact: true })
-    ).not.toBeChecked();
+    ).toBeChecked();
   });
 });

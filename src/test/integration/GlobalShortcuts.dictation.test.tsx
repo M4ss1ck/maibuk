@@ -23,8 +23,8 @@ const { useShortcutSettingsStore } = await import("@/features/settings/shortcut-
 const { MODEL_CATALOG } = await import("@/features/dictation/catalog");
 const i18n = (await import("@/i18n")).default;
 const { useTutorialStore } = await import("@/features/tutorial/store");
-const en = MODEL_CATALOG.find((m) => m.languages[0] === "en")!.id;
-const es = MODEL_CATALOG.find((m) => m.languages[0] === "es")!.id;
+const en = MODEL_CATALOG.find((m) => m.languages.join() === "en")!.id;
+const es = MODEL_CATALOG.find((m) => m.languages.join() === "es")!.id;
 
 beforeEach(async () => {
   toggle.mockClear();

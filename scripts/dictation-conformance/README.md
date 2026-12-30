@@ -46,6 +46,14 @@ One model, web only:
 node scripts/dictation-conformance/web.mjs moonshine-tiny-en-260821
 ```
 
+Firefox instead of Chromium. It plays the test WAV as the microphone through a
+stubbed `getUserMedia`, and counts late 10 ms timer ticks as long tasks because
+Firefox does not report them:
+
+```bash
+node scripts/dictation-conformance/web.mjs --firefox tinyasr-en-es-it-pt-0b8ad96
+```
+
 One model, native only:
 
 ```bash
@@ -60,13 +68,15 @@ python3 scripts/dictation-conformance/report.py
 ```
 
 `web.mjs` accepts several ids (`node scripts/dictation-conformance/web.mjs a b`)
-and defaults to every catalog id.
+and defaults to every catalog id that runs on the web.
 
 ## Output
 
 - `vendor/moonshine/conformance/harness-dist/`: the built harness page, with `models/` linked to `vendor/moonshine/models/`
   so the page installs models same-origin.
-- `vendor/moonshine/conformance/web-<modelId>.json`: the web trace.
+- `vendor/moonshine/conformance/web-<modelId>.json`: the web trace
+  (`web-firefox-<modelId>.json` from Firefox). A multilingual model runs once per
+  Dictation Language, as `<modelId>-<language>`, on both halves.
 - `vendor/moonshine/conformance/native-<modelId>.json`: the native trace.
 
 All of `vendor/` is git-ignored, so none of these are committed.

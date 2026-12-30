@@ -46,7 +46,7 @@ export async function makeHermetic(context: BrowserContext): Promise<void> {
   await context.route("https://api.github.com/repos/M4ss1ck/maibuk/tags*", (route) =>
     route.fulfill({ json: [] })
   );
-  await context.route(/^https:\/\/download\.moonshine\.ai\//, (route) => {
+  await context.route(/^https:\/\/(download\.moonshine\.ai|huggingface\.co)\//, (route) => {
     const file = MODEL_FILES.get(route.request().url());
     return file && existsSync(file)
       ? route.fulfill({ path: file })

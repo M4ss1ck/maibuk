@@ -5,6 +5,12 @@ export interface DictationRuntime {
   stripComponents: number;
 }
 
+export interface PinnedFile {
+  name: string;
+  url: string;
+  sha256: string;
+}
+
 export interface DictationCatalogChecksum {
   algo: string;
   value: string;
@@ -41,6 +47,10 @@ export interface TarExtractArgsOptions {
 }
 
 export const RUNTIMES: DictationRuntime[];
+
+export const TINYASR_WASM: PinnedFile[];
+
+export function fetchTinyAsrWasm(root: string): Promise<void>;
 
 export function runtimesFor(argv: string[]): DictationRuntime[];
 

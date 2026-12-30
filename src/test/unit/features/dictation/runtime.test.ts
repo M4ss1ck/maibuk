@@ -32,7 +32,8 @@ const librarySwitch = await import("@/features/tutorial/library-switch");
 
 function catalogModel(language: DictationLanguage, tier: ModelTier): ModelSpec {
   const spec = MODEL_CATALOG.find(
-    (candidate) => candidate.languages[0] === language && candidate.tier === tier
+    ({ languages, tier: candidateTier }) =>
+      languages.length === 1 && languages[0] === language && candidateTier === tier
   );
   if (!spec) throw new Error(`no ${tier} ${language} model in the catalog`);
   return spec;
@@ -544,6 +545,84 @@ describe("install()", () => {
     expect(state.installed).toContain(fast.id);
     readGate.resolve();
     await Promise.all([accurateInstall, fastInstall]);
+  });
+
+  describe("after downloading the recommended model", () => {
+    const tinyAsr = MODEL_CATALOG.find((spec) => spec.engine === "tinyasr")!;
+
+    async function modelTheSessionLoads(
+      runtime: Awaited<ReturnType<typeof getDictation>>,
+      language: DictationLanguage
+    ) {
+      runtime.session.register({
+        id: "chapter",
+        language: () => language,
+        showPartial() {},
+        before: () => "",
+        apply() {},
+      });
+      runtime.session.focus("chapter");
+      await runtime.session.start();
+      const { modelId } = runtime.session.getSnapshot();
+      await runtime.session.stop();
+      return modelId;
+    }
+
+    it("keeps an installed model that has no stored selection", async () => {
+      const existing = catalogModel("es", "fast");
+      createRecognizerHost.mockResolvedValue({
+        ...listeningHost(),
+        isSupported: async () => ({ supported: true }),
+      });
+      getModelFiles.mockResolvedValue(fakeModelFiles([existing.id]).files);
+      const runtime = await getDictation();
+      expect(useDictationStore.getState().selectedModel).toEqual({});
+
+      await runtime.install(tinyAsr);
+
+      expect(useDictationStore.getState().selectedModel).toEqual({
+        en: tinyAsr.id,
+        es: existing.id,
+      });
+      expect(await modelTheSessionLoads(runtime, "es")).toBe(existing.id);
+    });
+
+    it("keeps an installed model that has a stored selection", async () => {
+      const existing = catalogModel("en", "accurate");
+      createRecognizerHost.mockResolvedValue({
+        ...listeningHost(),
+        isSupported: async () => ({ supported: true }),
+      });
+      getModelFiles.mockResolvedValue(
+        fakeModelFiles([catalogModel("en", "fast").id, existing.id]).files
+      );
+      useDictationStore.getState().setSelectedModel("en", existing.id);
+      const runtime = await getDictation();
+
+      await runtime.install(tinyAsr);
+
+      expect(useDictationStore.getState().selectedModel).toEqual({
+        en: existing.id,
+        es: tinyAsr.id,
+      });
+      expect(await modelTheSessionLoads(runtime, "en")).toBe(existing.id);
+    });
+
+    it("keeps the fallback in use when the stored selection was removed earlier", async () => {
+      const inUse = catalogModel("en", "fast");
+      createRecognizerHost.mockResolvedValue({
+        ...listeningHost(),
+        isSupported: async () => ({ supported: true }),
+      });
+      getModelFiles.mockResolvedValue(fakeModelFiles([inUse.id]).files);
+      useDictationStore.getState().setSelectedModel("en", catalogModel("en", "accurate").id);
+      const runtime = await getDictation();
+
+      await runtime.install(tinyAsr);
+
+      expect(useDictationStore.getState().selectedModel.en).toBe(inUse.id);
+      expect(await modelTheSessionLoads(runtime, "en")).toBe(inUse.id);
+    });
   });
 
   it("persists the automatic selection with the device's Dictation record", async () => {

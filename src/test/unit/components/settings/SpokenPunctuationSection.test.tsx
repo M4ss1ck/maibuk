@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  catalogCapabilities,
+  recommendedCapabilities,
   defaultSpokenPunctuationSettings,
   type SpokenPunctuationLanguageSettings,
 } from "@/features/dictation/spoken-punctuation";
@@ -58,7 +58,10 @@ async function tabToFocused(
 
 function renderCollapsed(language: "en" | "es" = "en") {
   return render(
-    <SpokenPunctuationSection language={language} capabilities={catalogCapabilities(language)} />
+    <SpokenPunctuationSection
+      language={language}
+      capabilities={recommendedCapabilities(language)}
+    />
   );
 }
 
