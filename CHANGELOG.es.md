@@ -5,6 +5,27 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-31
+
+### Added
+- Las Galerías incorporan los diseños Lista y Tarjetas pequeñas, con zoom mediante teclado, rueda y pellizco, y una misma ordenación para todas las galerías
+- Cada Lista de Galería ahora incluye un menú de encabezado y columnas que se pueden redimensionar
+- La Lista de Libros muestra Estado del Libro, recuento de palabras y fechas; la Lista de Notas muestra vista previa, Libro, Etiquetas y fechas
+- Las Listas de Lienzos y Presentaciones incluyen acciones para cada entrada
+
+### Changed
+- Las tarjetas de modelos de dictado ya no muestran la indicación de velocidad y memoria ni la línea de Idiomas
+
+### Fixed
+- Los elementos sin Libro ahora siguen la dirección de ordenación elegida en la Lista de Libros
+- El control Estado del Libro se muestra completo en la Lista de Libros y permanece completo en la ventana predeterminada
+- La barra de herramientas de Libros permanece en una sola fila
+- Los nombres largos de Libro y las Etiquetas permanecen dentro de sus celdas de Lista, y los nombres cortos de Libro permanecen completos
+- Las Etiquetas que no caben muestran un recuento +N en lugar de cortarse
+- El zoom ya no cambia la página en una Galería vacía ni dentro de menús abiertos
+- El espacio alrededor del anillo del Libro en Presentaciones ahora coincide con el tema
+- Redimensionar las columnas mantiene el foco en el título del Libro en la Lista de Libros
+
 ## [0.34.0] - 2026-12-30
 
 ### Added

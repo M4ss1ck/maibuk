@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-31
+
+### Added
+- Galleries gain List and Small cards layouts, with zoom by keyboard, wheel, and pinch, and one shared Sort for every gallery
+- Every Gallery List now includes a header menu and columns you can resize
+- Books List shows Book Status, word count, and dates; Notes List shows preview, Book, Tags, and dates
+- Canvases and Presentations Lists include actions for each entry
+
+### Changed
+- Dictation model cards no longer show the speed and memory hint or the Languages line
+
+### Fixed
+- Items with no Book now follow the chosen Sort direction in the Books List
+- The Book Status control shows in full in the Books List and stays whole in the default window
+- The Books toolbar stays on one row
+- Long Book names and Tags stay inside their List cells, and short Book names stay whole
+- Tags that do not fit show a +N count instead of being cut off
+- Zoom no longer changes the page on an empty Gallery or inside open menus
+- The gap around the Book ring in Presentations now matches the theme
+- Resizing columns keeps focus on the Book title in the Books List
+
 ## [0.34.0] - 2026-12-30
 
 ### Added
