@@ -16,14 +16,10 @@ import {
   NoteFilterCountBadge,
   NoteFilterFields,
 } from "@/components/notes/NoteFilterFields";
-import {
-  duplicateNoteInput,
-  filterNotes,
-  NOTES_SORT_COMMANDS,
-  notesSortOptions,
-  pinnedFirst,
-  sortNotesBy,
-} from "@/components/notes/notes-list-model";
+import { duplicateNoteInput, filterNotes } from "@/components/notes/notes-list-model";
+import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { NOTES_SORTS, sortGallery, type NotesGallerySort } from "@/features/gallery";
+import type { CommandId } from "@/lib/shortcut-registry";
 import type { ItemAction } from "@/components/ui";
 import { Button } from "@/components/ui/Button";
 import { SortSelect } from "@/components/ui/SortSelect";
@@ -38,6 +34,15 @@ import { useNoteFilter } from "@/hooks/useNoteFilter";
 import { useTextFileDrop } from "@/hooks/useTextFileDrop";
 import type { DroppedTextFile } from "@/hooks/useTextFileDrop";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
+
+const NOTES_GALLERY_SORT_COMMANDS: readonly { id: CommandId; sort: NotesGallerySort }[] = [
+  { id: "notes.sortTitleAsc", sort: "title-asc" },
+  { id: "notes.sortTitleDesc", sort: "title-desc" },
+  { id: "notes.sortDateNewest", sort: "date-desc" },
+  { id: "notes.sortDateOldest", sort: "date-asc" },
+  { id: "notes.sortBookAsc", sort: "book-asc" },
+  { id: "notes.sortBookDesc", sort: "book-desc" },
+];
 
 export const GALLERY_CARD_ESTIMATE = 176;
 
@@ -77,7 +82,7 @@ function useGalleryColumns(areaRef: RefObject<HTMLElement | null>, refreshKey: n
 }
 
 export function NotesGallery() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const notes = useNoteStore((s) => s.notes);
   const loadNotes = useNoteStore((s) => s.loadNotes);
@@ -93,7 +98,7 @@ export function NotesGallery() {
   const setLastNoteId = useSettingsStore((s) => s.setLastNoteId);
   const sort = useSettingsStore((s) => s.notesSort);
   const setSort = useSettingsStore((s) => s.setNotesSort);
-  const sortOptions = useMemo(() => notesSortOptions(t, { custom: false }), [t]);
+  const sortOptions = useMemo(() => gallerySortOptions(t, NOTES_SORTS), [t]);
   const currentSortLabel = (sortOptions.find((option) => option.value === sort) ?? sortOptions[0])
     .label;
   const notesFilters = useSettingsStore((s) => s.notesFilters);
@@ -149,19 +154,37 @@ export function NotesGallery() {
 
   const filteredNotes = useMemo(
     () =>
-      pinnedFirst(
-        sortNotesBy(
-          filterNotes(notes, {
-            query: search,
-            tags: filter.tags,
-            excludeTags: filter.excludeTags,
-            dateFrom: filter.dateFrom,
-            dateTo: filter.dateTo,
-          }),
-          sort
-        )
+      sortGallery(
+        filterNotes(notes, {
+          query: search,
+          tags: filter.tags,
+          excludeTags: filter.excludeTags,
+          dateFrom: filter.dateFrom,
+          dateTo: filter.dateTo,
+        }),
+        sort,
+        {
+          language: i18n.language,
+          read: {
+            title: (note) => note.title,
+            date: (note) => note.contentUpdatedAt,
+            book: (note) => (note.bookId ? (bookTitleById.get(note.bookId) ?? null) : null),
+          },
+          isPinned: (note) => note.pinned,
+          byDefault: (a, b) => a.order - b.order,
+        }
       ),
-    [notes, search, filter.tags, filter.excludeTags, filter.dateFrom, filter.dateTo, sort]
+    [
+      notes,
+      search,
+      filter.tags,
+      filter.excludeTags,
+      filter.dateFrom,
+      filter.dateTo,
+      sort,
+      bookTitleById,
+      i18n.language,
+    ]
   );
 
   const hasFilters = Boolean(search.trim() || filter.hasFilter);
@@ -319,9 +342,10 @@ export function NotesGallery() {
         enabled: hasFilters,
         onTrigger: clearFilters,
       },
-      ...NOTES_SORT_COMMANDS.flatMap(({ id, sort: commandSort }) =>
-        commandSort === "custom" ? [] : [{ id, onTrigger: () => setSort(commandSort) }]
-      ),
+      ...NOTES_GALLERY_SORT_COMMANDS.map(({ id, sort: commandSort }) => ({
+        id,
+        onTrigger: () => setSort(commandSort),
+      })),
     ],
     { enabled: notes.length > 0 }
   );
@@ -423,7 +447,7 @@ export function NotesGallery() {
         <div className="row-start-2 flex items-center gap-2 @xl:col-start-2 @xl:row-start-1 @xl:ml-auto">
           {notes.length > 0 && (
             <SortSelect
-              look="labeled"
+              look="responsive"
               value={sort}
               options={sortOptions}
               onChange={setSort}

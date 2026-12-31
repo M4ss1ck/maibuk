@@ -13,7 +13,7 @@ export interface SortSelectProps<T extends string> {
   options: readonly SortSelectOption<T>[];
   onChange: (value: T) => void;
   triggerLabel: string;
-  look: "icon" | "labeled";
+  look: "icon" | "labeled" | "responsive";
 }
 
 const TRIGGER_BASE =
@@ -22,6 +22,7 @@ const TRIGGER_BASE =
 const TRIGGER_LOOK: Record<SortSelectProps<string>["look"], string> = {
   icon: `inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground pointer-coarse:h-11 pointer-coarse:w-11 ${TRIGGER_BASE}`,
   labeled: `inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground ${TRIGGER_BASE}`,
+  responsive: `inline-flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-border bg-background text-sm font-medium text-foreground pointer-coarse:h-11 pointer-coarse:w-11 @xl:w-auto @xl:px-4 pointer-coarse:@xl:w-auto ${TRIGGER_BASE}`,
 };
 
 export function SortSelect<T extends string>({
@@ -53,12 +54,18 @@ export function SortSelect<T extends string>({
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </>
             )}
+            {look === "responsive" && (
+              <>
+                <span className="hidden truncate @xl:inline">{current.label}</span>
+                <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground @xl:block" />
+              </>
+            )}
           </Button>
         </Tooltip>
 
         <Popover
           placement="bottom end"
-          className="z-50 mt-1 w-52 overflow-auto rounded-lg border border-border bg-background shadow-lg focus:outline-none"
+          className="z-50 mt-1 w-64 overflow-auto rounded-lg border border-border bg-background shadow-lg focus:outline-none"
         >
           <ListBox items={options}>
             {(option) => (

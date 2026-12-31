@@ -26,6 +26,10 @@ import { benchMarksEnabled } from "@/lib/bench-marks";
 import { scanEpubForImport } from "@/features/import/epub-import-service";
 import type { CompatibilityReport, ImportPreview } from "@/features/import";
 import { BOOK_STATUSES, type Book, type BookStatus } from "@/features/books/types";
+import { SortSelect } from "@/components/ui/SortSelect";
+import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { BOOKS_SORTS, sortGallery, type BooksSort } from "@/features/gallery";
+import type { CommandId } from "@/lib/shortcut-registry";
 
 interface EpubImportState {
   bytes: Uint8Array;
@@ -33,6 +37,18 @@ interface EpubImportState {
   report: CompatibilityReport;
   preview: ImportPreview;
 }
+
+const BOOK_SORT_COMMANDS: readonly { id: CommandId; sort: BooksSort }[] = [
+  { id: "bookList.sortOpened", sort: "opened-desc" },
+  { id: "bookList.sortTitleAsc", sort: "title-asc" },
+  { id: "bookList.sortTitleDesc", sort: "title-desc" },
+  { id: "bookList.sortDateNewest", sort: "date-desc" },
+  { id: "bookList.sortDateOldest", sort: "date-asc" },
+  { id: "bookList.sortWordsDesc", sort: "words-desc" },
+  { id: "bookList.sortWordsAsc", sort: "words-asc" },
+  { id: "bookList.sortStatusAsc", sort: "status-asc" },
+  { id: "bookList.sortStatusDesc", sort: "status-desc" },
+];
 
 let galleryFirstRenderMarked = false;
 
@@ -55,13 +71,38 @@ export function Home() {
 
   const { books, isLoading, error, loadBooks, updateBook } = useBookStore();
   const statusCounts = useMemo(() => countBooksByStatus(books), [books]);
+  const language = useSettingsStore((state) => state.language);
+  const sort = useSettingsStore((state) => state.booksSort);
+  const setSort = useSettingsStore((state) => state.setBooksSort);
+  const sortOptions = useMemo(() => gallerySortOptions(t, BOOKS_SORTS), [t]);
+  const currentSortLabel = (sortOptions.find((option) => option.value === sort) ?? sortOptions[0])
+    .label;
   const visibleBooks = useMemo(
-    () => filterBooksByStatus(books, statusFilter),
-    [books, statusFilter]
+    () =>
+      sortGallery(filterBooksByStatus(books, statusFilter), sort, {
+        language,
+        read: {
+          title: (book) => book.title,
+          date: (book) => book.contentUpdatedAt.getTime(),
+          words: (book) => book.wordCount,
+          status: (book) => BOOK_STATUSES.indexOf(book.status),
+        },
+      }),
+    [books, statusFilter, sort, language]
   );
   const gridRef = useRef<HTMLDivElement>(null);
   const previousBookIdsRef = useRef<string[]>([]);
   const activatedBookIdsRef = useRef(new Set<string>());
+  const pendingFocusRef = useRef<string | null>(null);
+  const changeSort = useCallback(
+    (next: BooksSort) => {
+      const active = document.activeElement as HTMLElement | null;
+      pendingFocusRef.current =
+        active && gridRef.current?.contains(active) ? (active.dataset.key ?? null) : null;
+      setSort(next);
+    },
+    [setSort]
+  );
 
   const focusBook = useCallback((bookId: string) => {
     const rows = gridRef.current?.querySelectorAll<HTMLElement>("[data-key]");
@@ -120,7 +161,18 @@ export function Home() {
 
   useBoundShortcutIds(["bookList.openSelected"], visibleBooks.length > 0);
 
+  useEffect(() => {
+    const bookId = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    if (bookId) focusBook(bookId);
+  }, [sort, focusBook]);
+
   useShortcuts([
+    ...BOOK_SORT_COMMANDS.map(({ id, sort: next }) => ({
+      id,
+      enabled: books.length > 0,
+      onTrigger: () => changeSort(next),
+    })),
     {
       id: "bookList.moveSelectionNext",
       preventDefault: false,
@@ -268,6 +320,15 @@ export function Home() {
                 value={statusFilter}
                 counts={statusCounts}
                 onChange={setStatusFilter}
+              />
+            )}
+            {books.length > 0 && (
+              <SortSelect
+                look="responsive"
+                value={sort}
+                options={sortOptions}
+                onChange={changeSort}
+                triggerLabel={t("books.sortTrigger", { sort: currentSortLabel })}
               />
             )}
             {IS_WEB && (

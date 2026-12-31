@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Plus, Presentation } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -12,6 +12,22 @@ import { useBookStore } from "@/features/books/store";
 import { usePresentationStore } from "@/features/presentations/store";
 import type { PresentationSummary } from "@/features/presentations/write";
 import { useShortcuts } from "@/lib/shortcuts";
+import type { CommandId } from "@/lib/shortcut-registry";
+import { SortSelect } from "@/components/ui/SortSelect";
+import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { PRESENTATIONS_SORTS, sortGallery, type PresentationsSort } from "@/features/gallery";
+import { useSettingsStore } from "@/features/settings/store";
+
+const PRESENTATION_SORT_COMMANDS: readonly { id: CommandId; sort: PresentationsSort }[] = [
+  { id: "presentations.sortTitleAsc", sort: "title-asc" },
+  { id: "presentations.sortTitleDesc", sort: "title-desc" },
+  { id: "presentations.sortDateNewest", sort: "date-desc" },
+  { id: "presentations.sortDateOldest", sort: "date-asc" },
+  { id: "presentations.sortSlidesDesc", sort: "slides-desc" },
+  { id: "presentations.sortSlidesAsc", sort: "slides-asc" },
+  { id: "presentations.sortBookAsc", sort: "book-asc" },
+  { id: "presentations.sortBookDesc", sort: "book-desc" },
+];
 
 export function PresentationGallery() {
   const { t } = useTranslation();
@@ -20,6 +36,28 @@ export function PresentationGallery() {
   const { presentations, loadPresentations } = store;
   const books = useBookStore((state) => state.books);
   const loadBooks = useBookStore((state) => state.loadBooks);
+  const language = useSettingsStore((state) => state.language);
+  const sort = useSettingsStore((state) => state.presentationsSort);
+  const setSort = useSettingsStore((state) => state.setPresentationsSort);
+  const sortOptions = useMemo(() => gallerySortOptions(t, PRESENTATIONS_SORTS), [t]);
+  const currentSortLabel = (sortOptions.find((option) => option.value === sort) ?? sortOptions[0])
+    .label;
+  const bookTitleById = useMemo(() => new Map(books.map((book) => [book.id, book.title])), [books]);
+  const sortedPresentations = useMemo(
+    () =>
+      sortGallery(presentations, sort, {
+        language,
+        read: {
+          title: (presentation) => presentation.title,
+          date: (presentation) => presentation.updatedAt,
+          slides: (presentation) => presentation.slideCount,
+          book: (presentation) =>
+            presentation.bookId ? (bookTitleById.get(presentation.bookId) ?? null) : null,
+        },
+        isPinned: (presentation) => presentation.pinned,
+      }),
+    [presentations, sort, language, bookTitleById]
+  );
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<PresentationSummary | null>(null);
   const [draft, setDraft] = useState("");
@@ -31,7 +69,14 @@ export function PresentationGallery() {
     void loadBooks();
   }, [loadPresentations, loadBooks]);
 
-  useShortcuts([{ id: "presentations.newPresentation", onTrigger: () => setCreating(true) }]);
+  useShortcuts([
+    { id: "presentations.newPresentation", onTrigger: () => setCreating(true) },
+    ...PRESENTATION_SORT_COMMANDS.map(({ id, sort: next }) => ({
+      id,
+      enabled: presentations.length > 0,
+      onTrigger: () => setSort(next),
+    })),
+  ]);
 
   const newButton = (
     <Button onClick={() => setCreating(true)} aria-label={t("presentations.newPresentation")}>
@@ -46,7 +91,18 @@ export function PresentationGallery() {
         <h1 data-route-heading className="text-xl font-semibold tracking-tight sm:text-2xl">
           {t("presentations.title")}
         </h1>
-        {newButton}
+        <div className="flex items-center gap-2">
+          {presentations.length > 0 && (
+            <SortSelect
+              look="responsive"
+              value={sort}
+              options={sortOptions}
+              onChange={setSort}
+              triggerLabel={t("presentations.sortTrigger", { sort: currentSortLabel })}
+            />
+          )}
+          {newButton}
+        </div>
       </div>
 
       {store.error && (
@@ -67,7 +123,7 @@ export function PresentationGallery() {
         <GridList
           aria-label={t("presentations.collectionLabel")}
           data-focus-pane-entry=""
-          items={presentations}
+          items={sortedPresentations}
           layout="grid"
           selectionMode="none"
           onAction={(key) => navigate(`/presentations/${key}`)}

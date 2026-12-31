@@ -157,6 +157,7 @@
     "wordsCount": "{{formattedCount}} words"
   },
   "books": {
+    "sortTrigger": "Sort books: {{sort}}",
     "title": "My Books",
     "collectionLabel": "Books",
     "actions": "Book actions",
@@ -3060,6 +3061,7 @@
     "noData": "No data"
   },
   "presentations": {
+    "sortTrigger": "Sort presentations: {{sort}}",
     "title": "Presentations",
     "newPresentation": "New Presentation",
     "untitled": "Untitled Presentation",
@@ -3290,6 +3292,64 @@
       "easeInOut": "Starts and ends slowly",
       "intensity": "Intensity (%)",
       "pieces": "Pieces"
+    }
+  },
+  "gallery": {
+    "sort": {
+      "opened-desc": "Last opened",
+      "title-asc": "Title (A–Z)",
+      "title-desc": "Title (Z–A)",
+      "date-desc": "Date (newest first)",
+      "date-asc": "Date (oldest first)",
+      "words-desc": "Words (most first)",
+      "words-asc": "Words (fewest first)",
+      "status-asc": "Status (Draft first)",
+      "status-desc": "Status (Archived first)",
+      "book-asc": "Book (A–Z)",
+      "book-desc": "Book (Z–A)",
+      "slides-desc": "Slides (most first)",
+      "slides-asc": "Slides (fewest first)",
+      "nodes-desc": "Nodes (most first)",
+      "nodes-asc": "Nodes (fewest first)",
+      "edges-desc": "Connections (most first)",
+      "edges-asc": "Connections (fewest first)",
+      "size-desc": "Size (largest first)",
+      "size-asc": "Size (smallest first)"
+    },
+    "sortCommand": {
+      "books": {
+        "opened-desc": "Sort books: last opened",
+        "title-asc": "Sort books: A to Z",
+        "title-desc": "Sort books: Z to A",
+        "date-desc": "Sort books: newest first",
+        "date-asc": "Sort books: oldest first",
+        "words-desc": "Sort books: most words first",
+        "words-asc": "Sort books: fewest words first",
+        "status-asc": "Sort books: draft first",
+        "status-desc": "Sort books: archived first"
+      },
+      "notes": {
+        "book-asc": "Sort notes: Book A to Z",
+        "book-desc": "Sort notes: Book Z to A"
+      },
+      "canvas": {
+        "nodes-desc": "Sort canvases: most nodes first",
+        "nodes-asc": "Sort canvases: fewest nodes first",
+        "edges-desc": "Sort canvases: most connections first",
+        "edges-asc": "Sort canvases: fewest connections first",
+        "size-desc": "Sort canvases: largest first",
+        "size-asc": "Sort canvases: smallest first"
+      },
+      "presentations": {
+        "title-asc": "Sort presentations: A to Z",
+        "title-desc": "Sort presentations: Z to A",
+        "date-desc": "Sort presentations: newest first",
+        "date-asc": "Sort presentations: oldest first",
+        "slides-desc": "Sort presentations: most slides first",
+        "slides-asc": "Sort presentations: fewest slides first",
+        "book-asc": "Sort presentations: Book A to Z",
+        "book-desc": "Sort presentations: Book Z to A"
+      }
     }
   }
 }

@@ -34,6 +34,7 @@ vi.mock("@/features/books/store", () => ({
 }));
 
 vi.mock("@/lib/platform", () => ({
+  IS_ANDROID: false,
   IS_WEB: false,
   isMac: () => false,
   getOS: async () => ({ locale: async () => "en-US" }),

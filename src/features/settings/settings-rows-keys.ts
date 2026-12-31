@@ -49,6 +49,8 @@ export const SETTINGS_KEY_ROWS = {
   notesSort: "internal",
   notesFilters: "internal",
   booksStatusFilter: "internal",
+  booksSort: "internal",
+  presentationsSort: "internal",
   canvasSearch: "internal",
   canvasSort: "internal",
   canvasFilters: "internal",

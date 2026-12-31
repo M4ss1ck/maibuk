@@ -9,7 +9,8 @@ import {
   NOTE_FILTER_ACTIVE_CLASS,
   NoteFilterCountBadge,
 } from "@/components/notes/NoteFilterFields";
-import { notesSortOptions, type NotesSortOption } from "@/components/notes/notes-list-model";
+import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { CANVAS_SORTS, type CanvasSort } from "@/features/gallery";
 import { Button } from "@/components/ui/Button";
 import { SortSelect } from "@/components/ui/SortSelect";
 import { Switch } from "@/components/ui/Switch";
@@ -24,15 +25,21 @@ import { DEFAULT_CANVAS_FILTERS } from "@/features/settings/types";
 import { useShortcuts } from "@/lib/shortcuts";
 import type { CommandId } from "@/lib/shortcut-registry";
 
-const CANVAS_SORT_COMMANDS: readonly { id: CommandId; sort: NotesSortOption }[] = [
+const CANVAS_SORT_COMMANDS: readonly { id: CommandId; sort: CanvasSort }[] = [
   { id: "canvas.sortTitleAsc", sort: "title-asc" },
   { id: "canvas.sortTitleDesc", sort: "title-desc" },
   { id: "canvas.sortDateNewest", sort: "date-desc" },
   { id: "canvas.sortDateOldest", sort: "date-asc" },
+  { id: "canvas.sortNodesDesc", sort: "nodes-desc" },
+  { id: "canvas.sortNodesAsc", sort: "nodes-asc" },
+  { id: "canvas.sortEdgesDesc", sort: "edges-desc" },
+  { id: "canvas.sortEdgesAsc", sort: "edges-asc" },
+  { id: "canvas.sortSizeDesc", sort: "size-desc" },
+  { id: "canvas.sortSizeAsc", sort: "size-asc" },
 ];
 
 export function CanvasGallery() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const canvases = useCanvasStore((state) => state.canvases);
   const loadCanvases = useCanvasStore((state) => state.loadCanvases);
@@ -46,7 +53,7 @@ export function CanvasGallery() {
   const setSort = useSettingsStore((state) => state.setCanvasSort);
   const filters = useSettingsStore((state) => state.canvasFilters);
   const setFilters = useSettingsStore((state) => state.setCanvasFilters);
-  const sortOptions = useMemo(() => notesSortOptions(t, { custom: false }), [t]);
+  const sortOptions = useMemo(() => gallerySortOptions(t, CANVAS_SORTS), [t]);
   const currentSortLabel = (sortOptions.find((option) => option.value === sort) ?? sortOptions[0])
     .label;
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -70,8 +77,8 @@ export function CanvasGallery() {
   }, [loadCanvases]);
 
   const filteredCanvases = useMemo(
-    () => listCanvases(canvases, { search, filters, sort }),
-    [canvases, search, filters, sort]
+    () => listCanvases(canvases, { search, filters, sort, language: i18n.language }),
+    [canvases, search, filters, sort, i18n.language]
   );
   const activeFilterCount = countCanvasFilters(filters);
   const hasFilters = Boolean(search.trim()) || activeFilterCount > 0;
@@ -250,7 +257,7 @@ export function CanvasGallery() {
         <div className="row-start-2 flex flex-wrap items-center gap-2 @3xl:col-start-2 @3xl:row-start-1 @3xl:ml-auto">
           {canvases.length > 0 && (
             <SortSelect
-              look="labeled"
+              look="responsive"
               value={sort}
               options={sortOptions}
               onChange={setSort}

@@ -17,6 +17,7 @@ vi.mock("react-router-dom", async () => {
 });
 
 vi.mock("@/lib/platform", () => ({
+  IS_ANDROID: false,
   IS_WEB: false,
   getOS: vi.fn(),
   isMac: () => false,

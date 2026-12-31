@@ -1560,6 +1560,131 @@ export const COMMANDS = {
     contexts: ["canvas"],
     defaults: [],
   },
+  "bookList.sortOpened": {
+    labelKey: "gallery.sortCommand.books.opened-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortTitleAsc": {
+    labelKey: "gallery.sortCommand.books.title-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortTitleDesc": {
+    labelKey: "gallery.sortCommand.books.title-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortDateNewest": {
+    labelKey: "gallery.sortCommand.books.date-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortDateOldest": {
+    labelKey: "gallery.sortCommand.books.date-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortWordsDesc": {
+    labelKey: "gallery.sortCommand.books.words-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortWordsAsc": {
+    labelKey: "gallery.sortCommand.books.words-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortStatusAsc": {
+    labelKey: "gallery.sortCommand.books.status-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortStatusDesc": {
+    labelKey: "gallery.sortCommand.books.status-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "notes.sortBookAsc": {
+    labelKey: "gallery.sortCommand.notes.book-asc",
+    contexts: ["notes"],
+    defaults: [],
+  },
+  "notes.sortBookDesc": {
+    labelKey: "gallery.sortCommand.notes.book-desc",
+    contexts: ["notes"],
+    defaults: [],
+  },
+  "canvas.sortNodesDesc": {
+    labelKey: "gallery.sortCommand.canvas.nodes-desc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortNodesAsc": {
+    labelKey: "gallery.sortCommand.canvas.nodes-asc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortEdgesDesc": {
+    labelKey: "gallery.sortCommand.canvas.edges-desc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortEdgesAsc": {
+    labelKey: "gallery.sortCommand.canvas.edges-asc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortSizeDesc": {
+    labelKey: "gallery.sortCommand.canvas.size-desc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortSizeAsc": {
+    labelKey: "gallery.sortCommand.canvas.size-asc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "presentations.sortTitleAsc": {
+    labelKey: "gallery.sortCommand.presentations.title-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortTitleDesc": {
+    labelKey: "gallery.sortCommand.presentations.title-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortDateNewest": {
+    labelKey: "gallery.sortCommand.presentations.date-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortDateOldest": {
+    labelKey: "gallery.sortCommand.presentations.date-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortSlidesDesc": {
+    labelKey: "gallery.sortCommand.presentations.slides-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortSlidesAsc": {
+    labelKey: "gallery.sortCommand.presentations.slides-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortBookAsc": {
+    labelKey: "gallery.sortCommand.presentations.book-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortBookDesc": {
+    labelKey: "gallery.sortCommand.presentations.book-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
   "canvas.sortTitleAsc": {
     labelKey: "canvas.sortCommandTitleAsc",
     contexts: ["canvas"],

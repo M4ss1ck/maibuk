@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -14,7 +14,10 @@ vi.mock("@/lib/db", async (importOriginal) => ({
 }));
 
 const { PresentationGallery } = await import("@/pages/PresentationGallery");
-const { readPresentation, listPresentationRows } = await import("@/features/presentations/write");
+const { readPresentation, listPresentationRows, insertPresentation, updatePresentationRow } =
+  await import("@/features/presentations/write");
+const { createPresentationDoc } = await import("@/features/presentations/slides");
+const { runCommand } = await import("@/lib/command-runner");
 const { useBookStore } = await import("@/features/books/store");
 
 function Where() {
@@ -115,5 +118,54 @@ describe("Presentation Gallery", () => {
     const confirm = await screen.findByRole("alertdialog");
     await user.click(within(confirm).getByRole("button", { name: "Delete Presentation" }));
     await waitFor(async () => expect(await listPresentationRows()).toHaveLength(0));
+  });
+
+  describe("Sort by Book", () => {
+    const titlesInOrder = () =>
+      screen
+        .getAllByRole("row")
+        .map((row) => ["Alpha", "Mike", "Zulu"].find((title) => row.textContent?.includes(title)))
+        .filter((title): title is string => title !== undefined);
+
+    const seed = async (pinnedTitle?: string) => {
+      await db.execute(
+        "INSERT INTO books (id, title, author_name, created_at, updated_at) VALUES ('b2', 'Arrakis', 'Frank', 1, 1)"
+      );
+      const blank = () => createPresentationDoc("paper", "16:9", []);
+      await insertPresentation({ title: "Zulu", bookId: "b1", doc: blank() });
+      const alpha = await insertPresentation({ title: "Alpha", bookId: null, doc: blank() });
+      await insertPresentation({ title: "Mike", bookId: "b2", doc: blank() });
+      if (pinnedTitle !== undefined) await updatePresentationRow(alpha, { pinned: true });
+    };
+
+    it("sorts by the Book title with Presentations that have no Book last, both ways", async () => {
+      await seed();
+      renderGallery();
+      await waitFor(() =>
+        expect(useBookStore.getState().books.map((book) => book.title)).toEqual(
+          expect.arrayContaining(["Dune", "Arrakis"])
+        )
+      );
+
+      await act(async () => {
+        await runCommand("presentations.sortBookAsc", { source: "palette" });
+      });
+      await waitFor(() => expect(titlesInOrder()).toEqual(["Mike", "Zulu", "Alpha"]));
+
+      await act(async () => {
+        await runCommand("presentations.sortBookDesc", { source: "palette" });
+      });
+      await waitFor(() => expect(titlesInOrder()).toEqual(["Zulu", "Mike", "Alpha"]));
+    });
+
+    it("keeps a pinned Presentation without a Book first", async () => {
+      await seed("Alpha");
+      renderGallery();
+
+      await act(async () => {
+        await runCommand("presentations.sortBookAsc", { source: "palette" });
+      });
+      await waitFor(() => expect(titlesInOrder()).toEqual(["Alpha", "Mike", "Zulu"]));
+    });
   });
 });

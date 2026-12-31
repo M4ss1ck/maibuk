@@ -1,9 +1,5 @@
-import {
-  lastEditedInRange,
-  pinnedFirst,
-  sortNotesBy,
-  type NotesSortOption,
-} from "@/components/notes/notes-list-model";
+import { lastEditedInRange } from "@/components/notes/notes-list-model";
+import { sortGallery, type CanvasSort } from "@/features/gallery";
 import type { Canvas } from "@/features/canvas/types";
 import { canvasBlocks } from "@/features/search/extract";
 import type { CanvasFilters } from "@/features/settings/types";
@@ -28,7 +24,12 @@ function textBoxText(doc: Canvas["doc"]): string {
 
 export function listCanvases(
   canvases: Canvas[],
-  { search, filters, sort }: { search: string; filters: CanvasFilters; sort: NotesSortOption }
+  {
+    search,
+    filters,
+    sort,
+    language,
+  }: { search: string; filters: CanvasFilters; sort: CanvasSort; language: string }
 ): Canvas[] {
   const query = search.trim().toLocaleLowerCase();
   const inRange = lastEditedInRange(filters.dateFrom, filters.dateTo);
@@ -39,5 +40,16 @@ export function listCanvases(
         canvas.title.toLocaleLowerCase().includes(query) ||
         (filters.searchTextBoxes && textBoxText(canvas.doc).includes(query)))
   );
-  return pinnedFirst(sortNotesBy(matching, sort));
+  return sortGallery(matching, sort, {
+    language,
+    read: {
+      title: (canvas) => canvas.title,
+      date: (canvas) => canvas.contentUpdatedAt,
+      nodes: (canvas) => canvas.doc.nodes.length,
+      edges: (canvas) => canvas.doc.edges.length,
+      size: (canvas) => canvas.sizeBytes,
+    },
+    isPinned: (canvas) => canvas.pinned,
+    byDefault: (a, b) => a.order - b.order,
+  });
 }

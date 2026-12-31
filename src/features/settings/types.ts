@@ -13,7 +13,12 @@ import type {
 
 export { DEFAULT_METRICS_SETTINGS };
 export type { MetricsCategory, MetricsSettings };
-import { DEFAULT_NOTES_SORT } from "@/components/notes/notes-list-model";
+import type {
+  BooksSort,
+  CanvasSort,
+  NotesGallerySort,
+  PresentationsSort,
+} from "@/features/gallery";
 
 export type { NotesListViewMode, NotesSidebarSort, NotesSortOption, NotesTreeGroupMode };
 
@@ -30,17 +35,6 @@ export const DEFAULT_CANVAS_FILTERS: CanvasFilters = {
   searchTextBoxes: false,
   showAdvanced: false,
 };
-
-const CANVAS_SORTS: readonly NotesSortOption[] = [
-  "title-asc",
-  "title-desc",
-  "date-desc",
-  "date-asc",
-];
-
-export function normalizeCanvasSort(value: unknown): NotesSortOption {
-  return CANVAS_SORTS.find((sort) => sort === value) ?? DEFAULT_NOTES_SORT;
-}
 
 export function normalizeCanvasFilters(value: unknown): CanvasFilters {
   const candidate = (value && typeof value === "object" ? value : {}) as Partial<
@@ -242,11 +236,13 @@ export interface Settings {
   notesListView: NotesListViewMode;
   notesListSort: NotesSidebarSort;
   notesTreeSort: NotesSidebarSort;
-  notesSort: NotesSortOption;
+  notesSort: NotesGallerySort;
   notesFilters: NotesFilters;
   booksStatusFilter: BookStatus[];
+  booksSort: BooksSort;
+  presentationsSort: PresentationsSort;
   canvasSearch: string;
-  canvasSort: NotesSortOption;
+  canvasSort: CanvasSort;
   canvasFilters: CanvasFilters;
   notesTreeGroupMode: NotesTreeGroupMode;
   notesCollapsedGroups: string[];
