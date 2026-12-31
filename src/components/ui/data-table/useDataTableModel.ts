@@ -42,7 +42,7 @@ export interface DataTableModel<Row> {
   columns: Array<DataTableModelColumn<Row>>;
 }
 
-const DEFAULT_COLUMN_WIDTH = 160;
+export const DEFAULT_COLUMN_WIDTH = 160;
 
 const features = tableFeatures({
   columnOrderingFeature,

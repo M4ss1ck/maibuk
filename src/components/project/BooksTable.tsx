@@ -87,14 +87,17 @@ function BookStatusCell({
         ref={triggerRef}
         aria-label={`${statusLabel}, ${t("books.changeStatus", { title: book.title })}`}
         onPress={() => setIsOpen(true)}
-        className="-ml-2 inline-flex h-8 items-center gap-[7px] rounded-lg px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:h-11"
+        className="-ml-2 inline-flex h-8 min-w-0 items-center gap-[7px] rounded-lg px-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:h-11"
       >
         <StatusIcon
           className={`h-[15px] w-[15px] shrink-0 ${bookStatusTextColors[book.status]}`}
           aria-hidden="true"
         />
-        <span className="text-foreground">{statusLabel}</span>
-        <ChevronDown className="h-[13px] w-[13px] text-muted-foreground" aria-hidden="true" />
+        <span className="truncate text-foreground">{statusLabel}</span>
+        <ChevronDown
+          className="h-[13px] w-[13px] shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
       </Button>
       <BookStatusMenu
         title={book.title}

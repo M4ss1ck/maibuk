@@ -3,6 +3,7 @@ import { expectNoAxeViolations } from "../support/axe";
 import { capture } from "../support/capture";
 import { galleryCollection } from "../support/gallery-layout";
 import { expectFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
+import { clippedBy } from "../support/layout";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
@@ -119,6 +120,8 @@ test.describe("the Books List @wf:gallery-books-list @sc:bookList.jumpBooks @sc:
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(status).toBeFocused();
+    await capture(page, "gallery-books-status-focus", { around: [row(page, DATE_ORDER.second)] });
+    expect(await clippedBy(status)).toEqual([]);
 
     await page.keyboard.press("Enter");
     await expect(menu).toBeVisible();

@@ -328,6 +328,13 @@ describe("Data Table control column", () => {
     expect(onRowAction).not.toHaveBeenCalled();
   });
 
+  it("puts a control straight in its cell, with no wrapper that clips its hover fill or focus ring", async () => {
+    renderTable({ columns: CONTROL_COLUMNS });
+    const grid = await findGrid();
+    const control = within(grid).getByRole("button", { name: "Menu for Charlie" });
+    expect(cellAt(grid, 1, 0).querySelector(".truncate")?.contains(control) ?? false).toBe(false);
+  });
+
   it("leaves the arrows and the click to the open menu", async () => {
     const user = userEvent.setup();
     const onRowAction = vi.fn();

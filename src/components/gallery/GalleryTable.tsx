@@ -73,6 +73,8 @@ function FocusedRowCommands<Row>({
 }
 
 const NO_MIN_WIDTHS: Readonly<Record<string, number>> = {};
+const TITLE_MIN_WIDTH = 160;
+const COLUMN_MIN_WIDTH = 64;
 const NARROW_WIDTH = 700;
 const SIDE_BLEED = 24;
 const NARROW_ROW_HEIGHT = 64;
@@ -124,6 +126,16 @@ export function fitWideColumns<Row>(
   }));
 }
 
+function withColumnLimits<Row>(
+  columns: readonly DataTableColumnDef<Row>[]
+): DataTableColumnDef<Row>[] {
+  return columns.map((column) =>
+    column.id === "title"
+      ? { ...column, minWidth: TITLE_MIN_WIDTH, alwaysVisible: true }
+      : { ...column, minWidth: COLUMN_MIN_WIDTH }
+  );
+}
+
 export function preloadGalleryTable(): void {
   void import("@/components/ui/data-table/DataTableGrid");
 }
@@ -168,7 +180,7 @@ export function GalleryTable<Row, S extends GallerySort>({
             measuredWidth,
             hasActions ? NARROW_ACTIONS_WIDTH : 0
           )
-        : withFirstSort(fitWideColumns(columns, measuredWidth, minWidths)),
+        : withColumnLimits(withFirstSort(fitWideColumns(columns, measuredWidth, minWidths))),
     [narrow, narrowColumns, columns, minWidths, measuredWidth, hasActions]
   );
   const sortState = useMemo(() => gallerySortState(sort), [sort]);
@@ -187,7 +199,7 @@ export function GalleryTable<Row, S extends GallerySort>({
           getRowId={getRowId}
           look="plain"
           toolbar={false}
-          columnControls={false}
+          columnControls={!narrow}
           fitColumns
           header={!narrow}
           headerHeight={36}

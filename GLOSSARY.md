@@ -210,7 +210,7 @@ _UI_: en "Custom" / es "Personalizado"
 _Avoid_: manual order
 
 **Sort**:
-The order in which Books, Notes, Canvases, or Presentations are shown: by title or by Last Edited in all four; by words or Book Status for Books, which start by last opened; by Book for Notes and Presentations; by slides for Presentations; by nodes, connections, or size for Canvases; and, in the Notes list only, by Custom Order. Each can run in either direction, except last opened and Custom Order. A Gallery has one Sort for its three layouts, so the Sort button and a List column header set the same thing. In a Gallery, Pinned items come first and each part is sorted on its own; items with no Book come last. A Sort keeps Notes in place as they are added, renamed, and edited. In the Notes list view it applies to Pinned Notes and the rest separately, and leaving it keeps the order it showed as the new Custom Order; in the tree view it applies inside each group. The list and tree views each keep their own Sort.
+The order in which Books, Notes, Canvases, or Presentations are shown: by title or by Last Edited in all four; by words or Book Status for Books, which start by last opened; by Book for Notes and Presentations; by slides for Presentations; by nodes, connections, or size for Canvases; and, in the Notes list only, by Custom Order. Each can run in either direction, except last opened and Custom Order. A Gallery has one Sort for its three layouts, so the Sort button and a List column header set the same thing. In a Gallery, Pinned items come first and each part is sorted on its own; items with no Book sort after every Book title, so they come last from A to Z and first from Z to A. A Sort keeps Notes in place as they are added, renamed, and edited. In the Notes list view it applies to Pinned Notes and the rest separately, and leaving it keeps the order it showed as the new Custom Order; in the tree view it applies inside each group. The list and tree views each keep their own Sort.
 _Avoid_: order by, arrange
 
 **Last Edited**:
@@ -764,7 +764,7 @@ Rows and columns of the author's data, or a Plugin's, that the author can sort, 
 _Avoid_: grid (a Gallery and an ARIA role), spreadsheet, list (a Notes or Chapters list has no columns)
 
 **Table View**:
-How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, pinned columns, and density. It is kept per Data Table, never syncs, and is in no Backup. A Gallery's List has none: its Sort and Filters are the Gallery's own, and its columns are fixed.
+How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, pinned columns, and density. It is kept per Data Table, never syncs, and is in no Backup. A Gallery's List keeps only its column order, widths, and visibility there: its Sort and Filters are the Gallery's own, it pins no columns, and its title always shows.
 _UI_: en "Reset view" / es "Restablecer vista"
 _Avoid_: layout, preset, saved view (a Notes list or Gallery is a view of the Library)
 

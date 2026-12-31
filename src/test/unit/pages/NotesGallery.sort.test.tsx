@@ -117,7 +117,7 @@ describe("NotesGallery Sort", () => {
     expect(useSettingsStore.getState().notesSort).toBe("title-asc");
   });
 
-  it("sorts Notes by their Book title, with Notes that have no Book last", async () => {
+  it("sorts Notes by their Book title, with Notes that have no Book last A to Z and first Z to A", async () => {
     const originalNotes = noteState.notes;
     noteState.notes = originalNotes.map((note) =>
       note.id === "n1"
@@ -139,7 +139,7 @@ describe("NotesGallery Sort", () => {
       await act(async () => {
         await runCommand("notes.sortBookDesc", { source: "palette" });
       });
-      expect(titles()).toEqual(["Beta", "Alpha", "Gamma"]);
+      expect(titles()).toEqual(["Gamma", "Beta", "Alpha"]);
     } finally {
       noteState.notes = originalNotes;
       bookState.books = [];

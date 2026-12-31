@@ -380,11 +380,27 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "gallery-header-menu",
+    area: "shell",
+    workflow:
+      "A Gallery List's header menu: Shift+F10 on a header opens it; Hide removes the column and focus moves to the next header; Show column brings it back; Resize moves the edge with the arrows; a drag on the edge does the same; the order, widths, and hidden columns survive a reload and never make the List scroll sideways; Reset view restores the designed columns; a right-click opens the menu without sorting",
+    edges: ["the title cannot be hidden", "the narrow List ignores the stored columns"],
+    terms: ["Gallery", "Table View", "Sort"],
+    shortcuts: ["dataTable.openColumnMenu", "dataTable.resetView"],
+    routes: ["/", "/notes"],
+    fixture: "fullGalleries",
+    tags: ["pointer"],
+    status: "accepted",
+  },
+  {
     id: "gallery-notes-list",
     area: "notes",
     workflow:
-      "Notes in List: the layout button chooses List; the Book header sorts both ways with no-Book Notes last and pinned Notes first, and the Sort button names the same Sort; the ⋯ menu moves a Note to a Book by keyboard, and Escape returns focus to ⋯; Delete asks, Cancel keeps the Note, and confirming lands focus on the neighbour; Ctrl+= steps List to Small cards to Cards and keeps the same Note focused; the List passes axe",
-    edges: ["no-Book Notes sort last both ways", "focus stays on the same Note across layouts"],
+      "Notes in List: the layout button chooses List; the Book header sorts both ways, with no-Book Notes last from A to Z and first from Z to A, and pinned Notes always on top, and the Sort button names the same Sort; the ⋯ menu moves a Note to a Book by keyboard, and Escape returns focus to ⋯; Delete asks, Cancel keeps the Note, and confirming lands focus on the neighbour; Ctrl+= steps List to Small cards to Cards and keeps the same Note focused; the List passes axe",
+    edges: [
+      "no-Book Notes follow the Sort direction",
+      "focus stays on the same Note across layouts",
+    ],
     terms: ["Note", "Book", "Gallery", "Sort", "Item Menu", "Pinned"],
     shortcuts: ["common.zoomIn", "noteItem.delete"],
     routes: ["/notes"],

@@ -172,11 +172,12 @@ export async function tooltipFor(page: Page, button: Locator): Promise<string | 
 export async function dragColumnResizeHandle(
   page: Page,
   header: Locator,
-  dx: number
+  dx: number,
+  during?: () => Promise<void>
 ): Promise<void> {
   await header.hover();
   const handle = header.locator("[data-resize-handle]");
-  await dragBoxBy(page, await boxOf(handle), dx, 0);
+  await dragBoxBy(page, await boxOf(handle), dx, 0, during);
 }
 
 export async function columnHeaderWidth(header: Locator): Promise<number> {

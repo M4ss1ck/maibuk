@@ -62,12 +62,12 @@ const REST_ASC = [
   "",
   "",
 ];
-const REST_DESC = [...REST_ASC.slice(0, 9).reverse(), "", "", ""];
+const REST_DESC = [...REST_ASC].reverse();
 
 test.describe("the Notes List @wf:gallery-notes-list @sc:common.zoomIn @sc:noteItem.delete", () => {
   test.use({ library: "fullGalleries" });
 
-  test("the Book header sorts both ways with no-Book Notes last, and the Sort button agrees", async ({
+  test("the Book header sorts both ways, with no-Book Notes last then first, and the Sort button agrees", async ({
     page,
   }) => {
     await openNotesList(page);
