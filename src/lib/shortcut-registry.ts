@@ -25,6 +25,8 @@ export const CORE_CONTEXTS = [
   "noteItem",
   "chapterItem",
   "canvasNode",
+  "canvasItem",
+  "presentationItem",
   "image",
   "footnoteItem",
   "symbolItem",
@@ -1054,6 +1056,48 @@ export const COMMANDS = {
     contexts: ["noteItem"],
     defaults: [],
     voice: { phrases: { en: ["delete note"], es: ["eliminar nota"] } },
+  },
+
+  "canvasItem.rename": {
+    labelKey: "common.rename",
+    contexts: ["canvasItem"],
+    defaults: [],
+    voice: { phrases: { en: ["rename canvas"], es: ["renombrar lienzo"] } },
+  },
+  "canvasItem.togglePinned": {
+    labelKey: "commands.canvasItem.togglePinned",
+    contexts: ["canvasItem"],
+    defaults: [],
+  },
+  "canvasItem.export": {
+    labelKey: "canvas.exportCanvas",
+    contexts: ["canvasItem"],
+    defaults: [],
+    voice: { phrases: { en: ["export this canvas"], es: ["exportar este lienzo"] } },
+  },
+  "canvasItem.delete": { labelKey: "canvas.deleteCanvas", contexts: ["canvasItem"], defaults: [] },
+
+  "presentationItem.rename": {
+    labelKey: "presentations.rename",
+    contexts: ["presentationItem"],
+    defaults: [],
+    voice: { phrases: { en: ["rename presentation"], es: ["renombrar presentación"] } },
+  },
+  "presentationItem.togglePinned": {
+    labelKey: "commands.presentationItem.togglePinned",
+    contexts: ["presentationItem"],
+    defaults: [],
+  },
+  "presentationItem.duplicate": {
+    labelKey: "presentations.duplicate",
+    contexts: ["presentationItem"],
+    defaults: [],
+    voice: { phrases: { en: ["duplicate presentation"], es: ["duplicar presentación"] } },
+  },
+  "presentationItem.delete": {
+    labelKey: "presentations.delete",
+    contexts: ["presentationItem"],
+    defaults: [],
   },
 
   "chapterItem.edit": { labelKey: "chapters.editChapter", contexts: ["chapterItem"], defaults: [] },
@@ -2493,7 +2537,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "symbolItem",
     "commandPalette",
   ],
-  "/canvas": ["canvas", "galleryLayout", "commandPalette"],
+  "/canvas": ["canvas", "galleryLayout", "canvasItem", "commandPalette"],
   "/canvas/:canvasId": ["canvas", "canvasNode", "editor", "symbolItem", "commandPalette"],
   "/ephemeral": ["ephemeral", "editor", "image", "footnoteItem", "symbolItem", "commandPalette"],
   "/metrics": ["commandPalette"],
@@ -2512,7 +2556,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "commandPalette",
   ],
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
-  "/presentations": ["presentations", "galleryLayout", "commandPalette"],
+  "/presentations": ["presentations", "galleryLayout", "presentationItem", "commandPalette"],
   "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
   "/presentations/:presentationId/present": ["presenting", "commandPalette"],
 };
@@ -2534,12 +2578,16 @@ export const SHORTCUT_SECTIONS = [
   {
     id: "presentations",
     labelKey: "shortcuts.sections.presentations",
-    contexts: ["presentations", "presentationEditor", "presenting"],
+    contexts: ["presentations", "presentationItem", "presentationEditor", "presenting"],
   },
   { id: "gallery", labelKey: "shortcuts.sections.gallery", contexts: ["galleryLayout"] },
   { id: "export", labelKey: "shortcuts.sections.export", contexts: ["export"] },
   { id: "notes", labelKey: "shortcuts.sections.notes", contexts: ["notes", "noteItem"] },
-  { id: "canvas", labelKey: "shortcuts.sections.canvas", contexts: ["canvas", "canvasNode"] },
+  {
+    id: "canvas",
+    labelKey: "shortcuts.sections.canvas",
+    contexts: ["canvas", "canvasNode", "canvasItem"],
+  },
   { id: "ephemeral", labelKey: "shortcuts.sections.ephemeral", contexts: ["ephemeral"] },
   {
     id: "editor",

@@ -30,7 +30,6 @@ import { LibraryLoadError } from "@/components/LibraryLoadError";
 import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
 import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
 import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
-import { preloadGalleryTable } from "@/components/gallery/GalleryTable";
 import { NotesTable } from "@/components/notes/NotesTable";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useSearchSwitchesStore } from "@/features/search/switches";
@@ -86,11 +85,6 @@ function useGalleryColumns(areaRef: RefObject<HTMLElement | null>, refreshKey: n
   return columns;
 }
 
-function firstFocusable(item: HTMLElement): HTMLElement {
-  if (!item.hasAttribute("data-row-id")) return item;
-  return item.querySelector<HTMLElement>('[role="gridcell"]') ?? item;
-}
-
 export function NotesGallery() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -130,11 +124,6 @@ export function NotesGallery() {
   const newNoteButtonRef = useRef<HTMLButtonElement>(null);
   const galleryDropRef = useRef<HTMLDivElement>(null);
   const activatedNoteIdsRef = useRef(new Set<string>());
-  const deleteFocusRef = useRef<{ row: HTMLElement | null; neighbor: HTMLElement | null }>({
-    row: null,
-    neighbor: null,
-  });
-  const pendingFocusRef = useRef<string | null>(null);
 
   const handleImportFiles = async (files: DroppedTextFile[]) => {
     const minOrder = notes.reduce((min, note) => Math.min(min, note.order), 0);
@@ -265,24 +254,8 @@ export function NotesGallery() {
   const pendingDeleteNote = notes.find((note) => note.id === pendingDeleteId) ?? null;
 
   const requestDelete = (noteId: string) => {
-    const rows = [
-      ...(gridAreaRef.current?.querySelectorAll<HTMLElement>(
-        '[data-key], [role="row"][data-row-id]'
-      ) ?? []),
-    ];
-    const index = rows.findIndex((row) => (row.dataset.key ?? row.dataset.rowId) === noteId);
-    deleteFocusRef.current = {
-      row: index === -1 ? null : rows[index],
-      neighbor: index === -1 ? null : (rows[index + 1] ?? rows[index - 1] ?? null),
-    };
+    rememberItem(noteId);
     setPendingDeleteId(noteId);
-  };
-
-  const getDeleteRestoreTarget = () => {
-    const { row, neighbor } = deleteFocusRef.current;
-    if (row?.isConnected) return firstFocusable(row);
-    if (neighbor?.isConnected) return firstFocusable(neighbor);
-    return newNoteButtonRef.current;
   };
 
   const confirmDelete = async () => {
@@ -337,32 +310,15 @@ export function NotesGallery() {
     [cardIndexById, galleryColumns]
   );
   const itemIds = useMemo(() => filteredNotes.map((note) => note.id), [filteredNotes]);
-  const { focusItem, focusedIdRef, onFocusCapture, tableHandleRef } = useGalleryFocus({
-    containerRef: gridAreaRef,
-    itemIds,
-    layout: galleryLayout,
-    revealCard,
-  });
-  const changeSort = useCallback(
-    (next: NotesGallerySort) => {
-      const active = document.activeElement;
-      pendingFocusRef.current =
-        active && gridAreaRef.current?.contains(active) ? focusedIdRef.current : null;
-      setSort(next);
-    },
-    [setSort, focusedIdRef]
-  );
-
-  useEffect(() => {
-    if (galleryLayout === "list") preloadGalleryTable();
-  }, [galleryLayout]);
-
-  useEffect(() => {
-    const id = pendingFocusRef.current;
-    pendingFocusRef.current = null;
-    if (id) focusItem(id);
-  }, [sort, focusItem]);
-
+  const { changeSort, rememberItem, rememberedTarget, onFocusCapture, tableHandleRef } =
+    useGalleryFocus({
+      containerRef: gridAreaRef,
+      itemIds,
+      layout: galleryLayout,
+      sort,
+      onSortChange: setSort,
+      revealCard,
+    });
   useShortcuts(
     [
       {
@@ -609,7 +565,7 @@ export function NotesGallery() {
         note={pendingDeleteNote}
         onCancel={() => setPendingDeleteId(null)}
         onConfirm={() => void confirmDelete()}
-        restoreFocusTarget={getDeleteRestoreTarget}
+        restoreFocusTarget={() => rememberedTarget(newNoteButtonRef.current)}
       />
     </div>
   );

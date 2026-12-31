@@ -7,12 +7,15 @@ import {
   useRef,
   useState,
 } from "react";
+import { preloadGalleryTable } from "@/components/gallery/GalleryTable";
 import type { DataTableHandle } from "@/components/ui/data-table/types";
 
-interface GalleryFocusOptions {
+interface GalleryFocusOptions<S extends string> {
   containerRef: RefObject<HTMLElement | null>;
   itemIds: readonly string[];
   layout: string;
+  sort: S;
+  onSortChange: (sort: S) => void;
   revealCard?: (id: string) => void;
 }
 
@@ -20,12 +23,24 @@ function itemIdOf(row: HTMLElement): string | null {
   return row.dataset.key ?? row.dataset.rowId ?? null;
 }
 
-export function useGalleryFocus({
+function firstFocusable(row: HTMLElement): HTMLElement {
+  if (row.dataset.rowId === undefined) return row;
+  return row.querySelector<HTMLElement>('[role="gridcell"]') ?? row;
+}
+
+interface RememberedItem {
+  row: HTMLElement | null;
+  neighbour: HTMLElement | null;
+}
+
+export function useGalleryFocus<S extends string>({
   containerRef,
   itemIds,
   layout,
+  sort,
+  onSortChange,
   revealCard,
-}: GalleryFocusOptions) {
+}: GalleryFocusOptions<S>) {
   const focusedIdRef = useRef<string | null>(null);
   const revealRef = useRef(revealCard);
   useLayoutEffect(() => {
@@ -167,7 +182,58 @@ export function useGalleryFocus({
     return () => cancelAnimationFrame(frame);
   }, [layout, focusItem, showItem]);
 
+  useEffect(() => {
+    if (layout === "list") preloadGalleryTable();
+  }, [layout]);
+
+  const heldForSortRef = useRef<string | null>(null);
+  const changeSort = useCallback(
+    (next: S) => {
+      const active = document.activeElement;
+      heldForSortRef.current =
+        active !== null && containerRef.current?.contains(active) ? focusedIdRef.current : null;
+      onSortChange(next);
+    },
+    [containerRef, onSortChange]
+  );
+  useEffect(() => {
+    const id = heldForSortRef.current;
+    heldForSortRef.current = null;
+    if (id !== null) focusItem(id);
+  }, [sort, focusItem]);
+
+  const rememberedRef = useRef<RememberedItem | null>(null);
+  const rememberItem = useCallback(
+    (id: string) => {
+      const rows = [
+        ...(containerRef.current?.querySelectorAll<HTMLElement>(
+          '[data-key], [role="row"][data-row-id]'
+        ) ?? []),
+      ];
+      const index = rows.findIndex((row) => itemIdOf(row) === id);
+      rememberedRef.current = {
+        row: rows[index] ?? null,
+        neighbour: index === -1 ? null : (rows[index + 1] ?? rows[index - 1] ?? null),
+      };
+    },
+    [containerRef]
+  );
+  const forgetItem = useCallback(() => {
+    rememberedRef.current = null;
+  }, []);
+  const rememberedTarget = useCallback((fallback: HTMLElement | null): HTMLElement | null => {
+    if (rememberedRef.current === null) return null;
+    const { row, neighbour } = rememberedRef.current;
+    if (row?.isConnected) return firstFocusable(row);
+    if (neighbour?.isConnected) return firstFocusable(neighbour);
+    return fallback;
+  }, []);
+
   return {
+    changeSort,
+    rememberItem,
+    forgetItem,
+    rememberedTarget,
     focusItem,
     focusedIdRef,
     currentItemId,

@@ -28,6 +28,12 @@
     "noteItem": {
       "togglePinned": "Fijar o desfijar la nota"
     },
+    "canvasItem": {
+      "togglePinned": "Fijar o desfijar el lienzo"
+    },
+    "presentationItem": {
+      "togglePinned": "Fijar o desfijar la presentación"
+    },
     "chapterItem": {
       "setStatusDraft": "Estado del capítulo: Borrador",
       "setStatusRevised": "Estado del capítulo: Revisado",
@@ -348,6 +354,12 @@
     "collectionLabel": "Lienzos",
     "newCanvas": "Nuevo lienzo",
     "untitled": "Lienzo sin título",
+    "columns": {
+      "title": "Título",
+      "nodes": "Nodos",
+      "edges": "Conexiones",
+      "size": "Tamaño"
+    },
     "empty": "Aún no hay lienzos",
     "emptyDescription": "Crea un lienzo para conectar notas, ideas y relaciones.",
     "addTextBox": "Añadir cuadro de texto",
@@ -3098,6 +3110,11 @@
     "noData": "Sin datos"
   },
   "presentations": {
+    "columns": {
+      "title": "Título",
+      "slides": "Diapositivas",
+      "book": "Libro"
+    },
     "sortTrigger": "Ordenar presentaciones: {{sort}}",
     "title": "Presentaciones",
     "newPresentation": "Nueva presentación",

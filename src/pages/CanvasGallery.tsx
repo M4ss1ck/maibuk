@@ -1,15 +1,31 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { FileUp, Network, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  FileDown,
+  FileUp,
+  Network,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { CanvasCard } from "@/components/canvas/CanvasCard";
+import { CanvasTable } from "@/components/canvas/CanvasTable";
 import {
   DateRangeFilterFields,
   NOTE_FILTER_ACTIVE_CLASS,
   NoteFilterCountBadge,
 } from "@/components/notes/NoteFilterFields";
 import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
+import { Modal } from "@/components/ui/Modal";
+import type { ItemAction } from "@/components/ui";
 import { CANVAS_SORTS, type CanvasSort } from "@/features/gallery";
 import { Button } from "@/components/ui/Button";
 import { SortSelect } from "@/components/ui/SortSelect";
@@ -18,6 +34,7 @@ import { toast } from "@/components/ui/Toast";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { exportStoredCanvasFile, importCanvasFile } from "@/features/canvas/canvasFileTransfer";
 import { countCanvasFilters, listCanvases } from "@/features/canvas/gallery-list-model";
+import type { Canvas } from "@/features/canvas/types";
 import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
@@ -138,6 +155,73 @@ export function CanvasGallery() {
     canvases.length > 0
   );
 
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const gridAreaRef = useRef<HTMLDivElement>(null);
+  const newCanvasButtonRef = useRef<HTMLButtonElement>(null);
+  const itemIds = useMemo(() => filteredCanvases.map((canvas) => canvas.id), [filteredCanvases]);
+  const { changeSort, rememberItem, rememberedTarget, onFocusCapture, tableHandleRef } =
+    useGalleryFocus({
+      containerRef: gridAreaRef,
+      itemIds,
+      layout: galleryLayout,
+      sort,
+      onSortChange: setSort,
+    });
+
+  useShortcuts(
+    CANVAS_SORT_COMMANDS.map(({ id, sort: commandSort }) => ({
+      id,
+      onTrigger: () => changeSort(commandSort),
+    })),
+    { enabled: canvases.length > 0 }
+  );
+
+  const pendingDeleteCanvas = canvases.find((canvas) => canvas.id === pendingDeleteId) ?? null;
+
+  const requestDelete = (id: string) => {
+    rememberItem(id);
+    setPendingDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    const id = pendingDeleteId;
+    if (id === null) return;
+    await deleteCanvas(id);
+    setPendingDeleteId(null);
+  };
+
+  const canvasActions = (canvas: Canvas, startRename: () => void): ItemAction[] => [
+    {
+      id: "export",
+      label: t("canvas.exportCanvas"),
+      icon: FileDown,
+      commandId: "canvasItem.export",
+      onAction: () => void handleExport(canvas.id),
+    },
+    {
+      id: "pin",
+      label: canvas.pinned ? t("canvas.unpinCanvas") : t("canvas.pinCanvas"),
+      icon: canvas.pinned ? PinOff : Pin,
+      commandId: "canvasItem.togglePinned",
+      onAction: () => void updateCanvas(canvas.id, { pinned: !canvas.pinned }),
+    },
+    {
+      id: "rename",
+      label: t("canvas.renameCanvas"),
+      icon: Pencil,
+      commandId: "canvasItem.rename",
+      onAction: startRename,
+    },
+    {
+      id: "delete",
+      label: t("canvas.deleteCanvas"),
+      icon: Trash2,
+      isDestructive: true,
+      commandId: "canvasItem.delete",
+      onAction: () => requestDelete(canvas.id),
+    },
+  ];
+
   useShortcuts([
     { id: "canvas.newCanvas", onTrigger: () => void handleCreate() },
     { id: "canvas.importCanvas", onTrigger: () => void handleImport() },
@@ -155,10 +239,6 @@ export function CanvasGallery() {
       },
       { id: "canvas.advancedFilters", allowInInput: true, onTrigger: openAdvancedFilters },
       { id: "canvas.clearFilters", enabled: hasFilters, onTrigger: clearFilters },
-      ...CANVAS_SORT_COMMANDS.map(({ id, sort: commandSort }) => ({
-        id,
-        onTrigger: () => setSort(commandSort),
-      })),
     ],
     { enabled: canvases.length > 0 }
   );
@@ -289,6 +369,7 @@ export function CanvasGallery() {
           </Tooltip>
           <Tooltip content={t("canvas.newCanvas")}>
             <Button
+              ref={newCanvasButtonRef}
               onClick={() => void handleCreate()}
               aria-label={t("canvas.newCanvas")}
               data-tutorial="canvas-gallery.new"
@@ -315,38 +396,74 @@ export function CanvasGallery() {
       ) : filteredCanvases.length === 0 ? (
         <p className="py-16 text-center text-muted-foreground">{t("canvas.noMatches")}</p>
       ) : (
-        <GridList
-          data-gallery-layout={galleryLayout}
-          aria-label={t("canvas.collectionLabel")}
-          data-focus-pane-entry=""
-          items={filteredCanvases}
-          dependencies={[filteredCanvases[0]?.id]}
-          layout="grid"
-          selectionMode="none"
-          onAction={(key) => navigate(`/canvas/${key}`)}
-          className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
-        >
-          {(canvas) => (
-            <GridListItem
-              id={canvas.id}
-              textValue={canvas.title || t("canvas.untitled")}
-              className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <CanvasCard
-                tutorialAnchor={
-                  canvas.id === filteredCanvases[0]?.id ? "canvas-gallery.canvas" : undefined
-                }
-                canvas={canvas}
-                onOpen={() => navigate(`/canvas/${canvas.id}`)}
-                onRename={(title) => void renameCanvas(canvas.id, title)}
-                onTogglePinned={() => void updateCanvas(canvas.id, { pinned: !canvas.pinned })}
-                onDelete={() => void deleteCanvas(canvas.id)}
-                onExport={() => void handleExport(canvas.id)}
+        <div ref={gridAreaRef} onFocusCapture={onFocusCapture}>
+          {galleryLayout === "list" ? (
+            <div data-gallery-layout="list" data-focus-pane-entry="">
+              <CanvasTable
+                canvases={filteredCanvases}
+                sort={sort}
+                onSortChange={changeSort}
+                onOpen={(canvas) => navigate(`/canvas/${canvas.id}`)}
+                onRename={(id, title) => void renameCanvas(id, title)}
+                canvasActions={canvasActions}
+                handleRef={tableHandleRef}
               />
-            </GridListItem>
+            </div>
+          ) : (
+            <GridList
+              data-gallery-layout={galleryLayout}
+              aria-label={t("canvas.collectionLabel")}
+              data-focus-pane-entry=""
+              items={filteredCanvases}
+              dependencies={[filteredCanvases[0]?.id]}
+              layout="grid"
+              selectionMode="none"
+              onAction={(key) => navigate(`/canvas/${key}`)}
+              className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
+            >
+              {(canvas) => (
+                <GridListItem
+                  id={canvas.id}
+                  textValue={canvas.title || t("canvas.untitled")}
+                  className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <CanvasCard
+                    tutorialAnchor={
+                      canvas.id === filteredCanvases[0]?.id ? "canvas-gallery.canvas" : undefined
+                    }
+                    canvas={canvas}
+                    onOpen={() => navigate(`/canvas/${canvas.id}`)}
+                    onRename={(title) => void renameCanvas(canvas.id, title)}
+                    onTogglePinned={() => void updateCanvas(canvas.id, { pinned: !canvas.pinned })}
+                    onDelete={() => void deleteCanvas(canvas.id)}
+                    onExport={() => void handleExport(canvas.id)}
+                  />
+                </GridListItem>
+              )}
+            </GridList>
           )}
-        </GridList>
+        </div>
       )}
+
+      <Modal
+        isOpen={pendingDeleteCanvas !== null}
+        onClose={() => setPendingDeleteId(null)}
+        title={t("canvas.deleteCanvas")}
+        role="alertdialog"
+        restoreFocusTarget={() => rememberedTarget(newCanvasButtonRef.current)}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setPendingDeleteId(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="destructive" onClick={() => void confirmDelete()}>
+              {t("canvas.deleteCanvas")}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-muted-foreground">{t("canvas.deleteCanvasConfirm")}</p>
+      </Modal>
 
       <WidgetRiskNotice
         isOpen={canvasAwaitingWidgetNotice !== null}

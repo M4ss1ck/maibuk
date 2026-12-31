@@ -53,7 +53,7 @@ export function NotesTable({
               data-tutorial={note.id === firstId ? "notes.card" : undefined}
             >
               <span className="truncate font-medium text-foreground">{note.title || untitled}</span>
-              {note.pinned && <Pin className="size-4 shrink-0 text-primary" aria-hidden="true" />}
+              {note.pinned && <Pin className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}
               {preview !== "" && (
                 <span className="ml-1 flex-[1_1_40%] truncate text-muted-foreground">
                   {preview}

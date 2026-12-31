@@ -43,7 +43,7 @@ interface SelectProps<T> {
   isDisabled?: boolean;
   ariaDescribedBy?: string;
   isInvalid?: boolean;
-  variant?: "default" | "chip" | "chip-inline";
+  variant?: "default" | "chip" | "chip-inline" | "cell";
 }
 
 export function selectTriggerClassName({
@@ -53,11 +53,13 @@ export function selectTriggerClassName({
 }: Pick<SelectProps<string>, "variant" | "minWidth" | "triggerClassName">): string {
   const minWidthClass = minWidth === "default" && variant === "default" ? "min-w-35" : "";
   const shape =
-    variant === "chip"
-      ? "flex flex-col items-center justify-center gap-0 rounded text-[10px] font-medium leading-none text-foreground hover:bg-muted/20 data-pressed:bg-muted/20"
-      : variant === "chip-inline"
-        ? "flex items-center justify-center gap-1 rounded text-[10px] font-medium leading-none text-foreground hover:bg-muted/20 data-pressed:bg-muted/20"
-        : `relative flex w-full ${minWidthClass} items-center gap-1 px-3 py-1.5 pr-8 text-sm text-left border border-border rounded-lg bg-background text-foreground`;
+    variant === "cell"
+      ? "-ml-2 inline-flex h-8 max-w-full items-center gap-[7px] rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground data-pressed:bg-muted pointer-coarse:h-11"
+      : variant === "chip"
+        ? "flex flex-col items-center justify-center gap-0 rounded text-[10px] font-medium leading-none text-foreground hover:bg-muted/20 data-pressed:bg-muted/20"
+        : variant === "chip-inline"
+          ? "flex items-center justify-center gap-1 rounded text-[10px] font-medium leading-none text-foreground hover:bg-muted/20 data-pressed:bg-muted/20"
+          : `relative flex w-full ${minWidthClass} items-center gap-1 px-3 py-1.5 pr-8 text-sm text-left border border-border rounded-lg bg-background text-foreground`;
   return `${shape} cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 data-disabled:cursor-not-allowed data-disabled:opacity-50 ${triggerClassName}`;
 }
 
@@ -78,7 +80,7 @@ export function Select<T extends string | number>({
   variant = "default",
 }: SelectProps<T>) {
   const chip = variant !== "default";
-  const inlineChip = variant === "chip-inline";
+  const inlineChip = variant === "chip-inline" || variant === "cell";
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -144,7 +146,9 @@ export function Select<T extends string | number>({
           }}
         </SelectValue>
         {endAdornment && <span className="shrink-0 text-muted-foreground">{endAdornment}</span>}
-        {chip ? (
+        {variant === "cell" ? (
+          <ChevronIcon className="h-[13px] w-[13px] shrink-0 text-muted-foreground" />
+        ) : chip ? (
           <ChevronIcon className="h-2.5 w-2.5" />
         ) : (
           <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">

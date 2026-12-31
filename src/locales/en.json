@@ -28,6 +28,12 @@
     "noteItem": {
       "togglePinned": "Pin or unpin note"
     },
+    "canvasItem": {
+      "togglePinned": "Pin or unpin canvas"
+    },
+    "presentationItem": {
+      "togglePinned": "Pin or unpin presentation"
+    },
     "chapterItem": {
       "setStatusDraft": "Chapter Status: Draft",
       "setStatusRevised": "Chapter Status: Revised",
@@ -348,6 +354,12 @@
     "collectionLabel": "Canvases",
     "newCanvas": "New canvas",
     "untitled": "Untitled canvas",
+    "columns": {
+      "title": "Title",
+      "nodes": "Nodes",
+      "edges": "Connections",
+      "size": "Size"
+    },
     "empty": "No canvases yet",
     "emptyDescription": "Create a canvas to map notes, ideas, and relationships.",
     "addTextBox": "Add text box",
@@ -3073,6 +3085,11 @@
     "noData": "No data"
   },
   "presentations": {
+    "columns": {
+      "title": "Title",
+      "slides": "Slides",
+      "book": "Book"
+    },
     "sortTrigger": "Sort presentations: {{sort}}",
     "title": "Presentations",
     "newPresentation": "New Presentation",

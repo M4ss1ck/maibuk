@@ -22,7 +22,6 @@ import { isTypingEvent } from "@/lib/keyboard";
 import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
 import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
 import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
-import { preloadGalleryTable } from "@/components/gallery/GalleryTable";
 import { BooksTable } from "@/components/project/BooksTable";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
@@ -96,32 +95,19 @@ export function Home() {
   );
   const collectionRef = useRef<HTMLDivElement>(null);
   const activatedBookIdsRef = useRef(new Set<string>());
-  const pendingFocusRef = useRef<string | null>(null);
   const visibleBookIds = useMemo(() => visibleBooks.map((book) => book.id), [visibleBooks]);
   const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
     "books",
     books.length > 0
   );
-  const { focusItem, focusedIdRef, currentItemId, onFocusCapture, tableHandleRef, tableMounted } =
+  const { changeSort, focusItem, currentItemId, onFocusCapture, tableHandleRef, tableMounted } =
     useGalleryFocus({
       containerRef: collectionRef,
       itemIds: visibleBookIds,
       layout: galleryLayout,
+      sort,
+      onSortChange: setSort,
     });
-  const changeSort = useCallback(
-    (next: BooksSort) => {
-      const active = document.activeElement;
-      pendingFocusRef.current =
-        active && collectionRef.current?.contains(active) ? focusedIdRef.current : null;
-      setSort(next);
-    },
-    [setSort, focusedIdRef]
-  );
-
-  useEffect(() => {
-    if (galleryLayout === "list") preloadGalleryTable();
-  }, [galleryLayout]);
-
   const activateBook = useCallback(
     (bookId: string) => {
       if (activatedBookIdsRef.current.has(bookId)) return;
@@ -163,12 +149,6 @@ export function Home() {
   }, [focusGalleryOnArrival, isLoading, visibleBooks, focusItem, navigate, location.pathname]);
 
   useBoundShortcutIds(["bookList.openSelected"], visibleBooks.length > 0);
-
-  useEffect(() => {
-    const bookId = pendingFocusRef.current;
-    pendingFocusRef.current = null;
-    if (bookId) focusItem(bookId);
-  }, [sort, focusItem]);
 
   useShortcuts([
     ...BOOK_SORT_COMMANDS.map(({ id, sort: next }) => ({

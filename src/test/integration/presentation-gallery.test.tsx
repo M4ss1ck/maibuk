@@ -193,7 +193,8 @@ describe("Presentation Gallery", () => {
         presentations: "list",
       });
       expect(useSettingsStore.getState().presentationsSort).toBe("title-asc");
-      expect(screen.getByRole("grid")).toHaveAttribute("data-gallery-layout", "list");
+      const table = await screen.findByRole("grid");
+      expect(table.closest("[data-gallery-layout]")).toHaveAttribute("data-gallery-layout", "list");
     });
   });
 });

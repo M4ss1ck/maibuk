@@ -1,13 +1,16 @@
-import { useEffect, useId, useMemo, useState } from "react";
-import { Plus, Presentation } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Copy, Pencil, Pin, PinOff, Plus, Presentation, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { NewPresentationDialog } from "@/components/presentations/NewPresentationDialog";
 import { PresentationCard } from "@/components/presentations/PresentationCard";
+import { PresentationsTable } from "@/components/presentations/PresentationsTable";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
+import type { ItemAction } from "@/components/ui";
+import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
 import { useBookStore } from "@/features/books/store";
 import { usePresentationStore } from "@/features/presentations/store";
 import type { PresentationSummary } from "@/features/presentations/write";
@@ -65,6 +68,8 @@ export function PresentationGallery() {
   const [draft, setDraft] = useState("");
   const [deleting, setDeleting] = useState<PresentationSummary | null>(null);
   const renameFormId = useId();
+  const gridAreaRef = useRef<HTMLDivElement>(null);
+  const newPresentationButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     void loadPresentations();
@@ -76,17 +81,81 @@ export function PresentationGallery() {
     presentations.length > 0
   );
 
+  const itemIds = useMemo(() => sortedPresentations.map((item) => item.id), [sortedPresentations]);
+  const { changeSort, rememberItem, forgetItem, rememberedTarget, onFocusCapture, tableHandleRef } =
+    useGalleryFocus({
+      containerRef: gridAreaRef,
+      itemIds,
+      layout: galleryLayout,
+      sort,
+      onSortChange: setSort,
+    });
+
   useShortcuts([
     { id: "presentations.newPresentation", onTrigger: () => setCreating(true) },
     ...PRESENTATION_SORT_COMMANDS.map(({ id, sort: next }) => ({
       id,
       enabled: presentations.length > 0,
-      onTrigger: () => setSort(next),
+      onTrigger: () => changeSort(next),
     })),
   ]);
 
+  const presentationActions = (presentation: PresentationSummary): ItemAction[] => [
+    {
+      id: "pin",
+      label: presentation.pinned ? t("presentations.unpin") : t("presentations.pin"),
+      icon: presentation.pinned ? PinOff : Pin,
+      commandId: "presentationItem.togglePinned",
+      onAction: () => void store.setPinned(presentation.id, !presentation.pinned),
+    },
+    {
+      id: "rename",
+      label: t("presentations.rename"),
+      icon: Pencil,
+      commandId: "presentationItem.rename",
+      onAction: () => {
+        rememberItem(presentation.id);
+        setDraft(presentation.title);
+        setRenaming(presentation);
+      },
+    },
+    {
+      id: "duplicate",
+      label: t("presentations.duplicate"),
+      icon: Copy,
+      commandId: "presentationItem.duplicate",
+      onAction: () =>
+        void store.duplicatePresentation(
+          presentation.id,
+          t("presentations.copyOf", {
+            title: presentation.title || t("presentations.untitled"),
+          })
+        ),
+    },
+    {
+      id: "delete",
+      label: t("presentations.delete"),
+      icon: Trash2,
+      isDestructive: true,
+      commandId: "presentationItem.delete",
+      onAction: () => {
+        rememberItem(presentation.id);
+        setDeleting(presentation);
+      },
+    },
+  ];
+
+  const confirmDelete = async () => {
+    if (deleting) await store.deletePresentation(deleting.id);
+    setDeleting(null);
+  };
+
   const newButton = (
-    <Button onClick={() => setCreating(true)} aria-label={t("presentations.newPresentation")}>
+    <Button
+      ref={newPresentationButtonRef}
+      onClick={() => setCreating(true)}
+      aria-label={t("presentations.newPresentation")}
+    >
       <Plus className="size-5" aria-hidden="true" />
       <span className="hidden @lg:inline">{t("presentations.newPresentation")}</span>
     </Button>
@@ -130,44 +199,67 @@ export function PresentationGallery() {
           </p>
         </div>
       ) : (
-        <GridList
-          data-gallery-layout={galleryLayout}
-          aria-label={t("presentations.collectionLabel")}
-          data-focus-pane-entry=""
-          items={sortedPresentations}
-          layout="grid"
-          selectionMode="none"
-          onAction={(key) => navigate(`/presentations/${key}`)}
-          className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
-        >
-          {(presentation) => (
-            <GridListItem
-              id={presentation.id}
-              textValue={presentation.title || t("presentations.untitled")}
-              className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <PresentationCard
-                presentation={presentation}
+        <div ref={gridAreaRef} onFocusCapture={onFocusCapture}>
+          {galleryLayout === "list" ? (
+            <div data-gallery-layout="list" data-focus-pane-entry="">
+              <PresentationsTable
+                presentations={sortedPresentations}
                 books={books}
-                onRename={() => {
-                  setDraft(presentation.title);
-                  setRenaming(presentation);
-                }}
-                onDelete={() => setDeleting(presentation)}
-                onDuplicate={() =>
-                  void store.duplicatePresentation(
-                    presentation.id,
-                    t("presentations.copyOf", {
-                      title: presentation.title || t("presentations.untitled"),
-                    })
-                  )
-                }
-                onTogglePinned={() => void store.setPinned(presentation.id, !presentation.pinned)}
-                onAttach={(bookId) => void store.attachBook(presentation.id, bookId)}
+                sort={sort}
+                onSortChange={changeSort}
+                onOpen={(presentation) => navigate(`/presentations/${presentation.id}`)}
+                onAttach={(id, bookId) => void store.attachBook(id, bookId)}
+                presentationActions={presentationActions}
+                handleRef={tableHandleRef}
               />
-            </GridListItem>
+            </div>
+          ) : (
+            <GridList
+              data-gallery-layout={galleryLayout}
+              aria-label={t("presentations.collectionLabel")}
+              data-focus-pane-entry=""
+              items={sortedPresentations}
+              layout="grid"
+              selectionMode="none"
+              onAction={(key) => navigate(`/presentations/${key}`)}
+              className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
+            >
+              {(presentation) => (
+                <GridListItem
+                  id={presentation.id}
+                  textValue={presentation.title || t("presentations.untitled")}
+                  className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <PresentationCard
+                    presentation={presentation}
+                    books={books}
+                    onRename={() => {
+                      forgetItem();
+                      setDraft(presentation.title);
+                      setRenaming(presentation);
+                    }}
+                    onDelete={() => {
+                      forgetItem();
+                      setDeleting(presentation);
+                    }}
+                    onDuplicate={() =>
+                      void store.duplicatePresentation(
+                        presentation.id,
+                        t("presentations.copyOf", {
+                          title: presentation.title || t("presentations.untitled"),
+                        })
+                      )
+                    }
+                    onTogglePinned={() =>
+                      void store.setPinned(presentation.id, !presentation.pinned)
+                    }
+                    onAttach={(bookId) => void store.attachBook(presentation.id, bookId)}
+                  />
+                </GridListItem>
+              )}
+            </GridList>
           )}
-        </GridList>
+        </div>
       )}
 
       <NewPresentationDialog
@@ -184,6 +276,7 @@ export function PresentationGallery() {
         isOpen={renaming !== null}
         onClose={() => setRenaming(null)}
         title={t("presentations.rename")}
+        restoreFocusTarget={() => rememberedTarget(newPresentationButtonRef.current)}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setRenaming(null)}>
@@ -217,18 +310,13 @@ export function PresentationGallery() {
         onClose={() => setDeleting(null)}
         title={t("presentations.delete")}
         role="alertdialog"
+        restoreFocusTarget={() => rememberedTarget(newPresentationButtonRef.current)}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setDeleting(null)}>
               {t("common.cancel")}
             </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (deleting) void store.deletePresentation(deleting.id);
-                setDeleting(null);
-              }}
-            >
+            <Button variant="destructive" onClick={() => void confirmDelete()}>
               {t("presentations.delete")}
             </Button>
           </div>
