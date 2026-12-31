@@ -96,7 +96,7 @@ export function Select<T extends string | number>({
       onChange={(key) => {
         if (key !== null) onChange(key as T);
       }}
-      className={`relative ${className}`}
+      className={`relative ${variant === "cell" ? "min-w-0 max-w-full" : ""} ${className}`}
       id={id}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
@@ -110,7 +110,7 @@ export function Select<T extends string | number>({
         aria-invalid={isInvalid || undefined}
         className={selectTriggerClassName({ variant, minWidth, triggerClassName })}
       >
-        <SelectValue>
+        <SelectValue className={variant === "cell" ? "min-w-0 truncate" : undefined}>
           {({ selectedItems, selectedText, isPlaceholder }) => {
             const selected = (selectedItems[0] ?? null) as SelectOption<T> | null;
             if (selected?.swatches?.length) {

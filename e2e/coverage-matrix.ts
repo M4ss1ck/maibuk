@@ -438,7 +438,7 @@ export const ROWS: MatrixRow[] = [
     id: "gallery-narrow",
     area: "shell",
     workflow:
-      "Each Gallery List at 390px: no visible header row, a second line and a short date per row; the Books toolbar buttons sit on one row in Spanish; on a phone the ⋯ opens the Item Menu by tap and by long press, a tap on the row opens the item, and the Books toolbar targets are at least 44px; in a 1200px window the Books toolbar is one row and the Status control is not cut, in both languages",
+      "Each Gallery List at 390px: no visible header row, a second line and a short date per row; the Books toolbar buttons sit on one row in Spanish; on a phone the ⋯ opens the Item Menu by tap and by long press, a tap on the row opens the item, and the Books toolbar targets are at least 44px; in a 1200px window the Books toolbar is one row and the Status control, the Book control and the Tags are not cut, in both languages",
     edges: [
       "the header row takes no height at 390px",
       "targets are at least 44px on a coarse pointer",

@@ -87,7 +87,7 @@ export function NotesTable({
         cell: (note) => (
           <div className="flex gap-1 overflow-hidden">
             {note.tags.map((tag) => (
-              <TagChip key={tag} tag={tag} look="table" className="shrink-0" />
+              <TagChip key={tag} tag={tag} look="table" className="min-w-6 truncate" />
             ))}
           </div>
         ),

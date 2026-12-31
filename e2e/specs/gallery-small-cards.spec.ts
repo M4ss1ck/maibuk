@@ -112,8 +112,8 @@ for (const gallery of GALLERIES) {
       await openGallery(page, gallery.route, "cards");
       await reachLayout(page, gallery.route, "Small cards");
       await expect(galleryCollection(page)).toHaveAttribute("data-gallery-layout", "small");
-      await capture(page, `gallery-small-cards-${gallery.name.toLowerCase()}`);
       await expectNoAxeViolations(page.mainFrame(), [], "[data-gallery-layout]");
+      await capture(page, `gallery-small-cards-${gallery.name.toLowerCase()}`);
     });
   });
 }

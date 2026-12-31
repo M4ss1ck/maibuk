@@ -100,3 +100,30 @@ for (const { language, inProgress } of [
     });
   });
 }
+
+test.describe("Long names in the default desktop window @wf:gallery-narrow", () => {
+  test.use({ library: "fullGalleries", viewport: { width: 1200, height: 800 } });
+
+  test("the Book control and the Tags stay inside their cells", async ({ page }) => {
+    await seedSettings(page, { galleryLayouts: ALL_LISTS });
+    await page.goto("/presentations");
+    const presentation = page.getByRole("row", { name: /Harbor Deck/ });
+    const control = presentation.getByRole("button", { name: /Lighthouse Keeper/ });
+    const chevron = await boxOf(control.locator("svg"));
+    const controlBox = await boxOf(control);
+    const bookCell = await boxOf(
+      presentation.getByRole("gridcell").filter({ hasText: "The Lighthouse Keeper" })
+    );
+    expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(bookCell.x + bookCell.width);
+    expect(chevron.x + chevron.width).toBeLessThanOrEqual(controlBox.x + controlBox.width);
+
+    await page.goto("/notes");
+    const tagsCell = page
+      .getByRole("row", { name: /Storm watch/ })
+      .getByRole("gridcell")
+      .filter({ hasText: "harbor" });
+    const tagsBox = await boxOf(tagsCell);
+    const lastTag = await boxOf(tagsCell.getByText("harbor", { exact: true }));
+    expect(lastTag.x + lastTag.width).toBeLessThanOrEqual(tagsBox.x + tagsBox.width);
+  });
+});
