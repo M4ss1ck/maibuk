@@ -348,6 +348,19 @@ export const ROWS: MatrixRow[] = [
     issue: "https://github.com/M4ss1ck/maibuk/issues/446",
   },
   {
+    id: "gallery-layout-zoom",
+    area: "shell",
+    workflow:
+      "Each Gallery steps through Cards, Small cards, and List by the layout button, Ctrl+-, Ctrl+=, Ctrl+0, and Ctrl+wheel, stops at both ends without page zoom, and keeps its own layout after a reload",
+    edges: ["page zoom does not fire at either end", "each Gallery keeps its own layout"],
+    terms: [],
+    shortcuts: ["common.zoomIn", "common.zoomOut", "galleryLayout.zoomReset"],
+    routes: ["/", "/notes", "/canvas", "/presentations"],
+    fixture: "notesWithLinksAndTags",
+    tags: ["pointer"],
+    status: "accepted",
+  },
+  {
     id: "shell-help-start-tutorial",
     area: "shell",
     workflow:

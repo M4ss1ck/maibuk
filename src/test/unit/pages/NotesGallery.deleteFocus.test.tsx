@@ -62,6 +62,7 @@ vi.mock("../../../features/settings/store", async () => {
   const { DEFAULT_NOTES_FILTERS } = await import("../../../components/notes/notes-list-model");
   const useSettingsStore = create(() => ({
     ...settingsState,
+    galleryLayouts: { books: "cards", notes: "cards", canvas: "cards", presentations: "cards" },
     notesFilters: DEFAULT_NOTES_FILTERS,
     setNotesFilters: () => {},
     loadBooks: vi.fn(),

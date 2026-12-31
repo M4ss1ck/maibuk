@@ -17,6 +17,7 @@ export const CORE_CONTEXTS = [
   "notes",
   "canvas",
   "presentations",
+  "galleryLayout",
   "presentationEditor",
   "presenting",
   "ephemeral",
@@ -465,13 +466,13 @@ export const COMMANDS = {
   },
   "common.zoomIn": {
     labelKey: "shortcuts.zoomIn",
-    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor", "galleryLayout"],
     defaults: [["Mod++"], ["Mod+="]],
     voice: { phrases: { en: ["zoom in"], es: ["acercar vista"] } },
   },
   "common.zoomOut": {
     labelKey: "shortcuts.zoomOut",
-    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor", "galleryLayout"],
     defaults: [["Mod+-"]],
     voice: { phrases: { en: ["zoom out"], es: ["alejar vista"] } },
   },
@@ -1412,6 +1413,26 @@ export const COMMANDS = {
     contexts: ["canvas"],
     defaults: [["Alt+ArrowLeft"]],
     navigates: true,
+  },
+  "galleryLayout.zoomReset": {
+    labelKey: "gallery.layoutCommand.reset",
+    contexts: ["galleryLayout"],
+    defaults: [["Mod+0"]],
+  },
+  "galleryLayout.cards": {
+    labelKey: "gallery.layoutCommand.cards",
+    contexts: ["galleryLayout"],
+    defaults: [],
+  },
+  "galleryLayout.small": {
+    labelKey: "gallery.layoutCommand.small",
+    contexts: ["galleryLayout"],
+    defaults: [],
+  },
+  "galleryLayout.list": {
+    labelKey: "gallery.layoutCommand.list",
+    contexts: ["galleryLayout"],
+    defaults: [],
   },
   "presentations.newPresentation": {
     labelKey: "presentations.newPresentation",
@@ -2460,8 +2481,8 @@ export function isNavigatingCommand(id: CommandId): boolean {
 }
 
 export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>> = {
-  "/": ["bookList", "commandPalette"],
-  "/notes": ["notes", "noteItem", "commandPalette"],
+  "/": ["bookList", "galleryLayout", "commandPalette"],
+  "/notes": ["notes", "galleryLayout", "noteItem", "commandPalette"],
   "/notes/:noteId": [
     "notes",
     "noteItem",
@@ -2472,7 +2493,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "symbolItem",
     "commandPalette",
   ],
-  "/canvas": ["canvas", "commandPalette"],
+  "/canvas": ["canvas", "galleryLayout", "commandPalette"],
   "/canvas/:canvasId": ["canvas", "canvasNode", "editor", "symbolItem", "commandPalette"],
   "/ephemeral": ["ephemeral", "editor", "image", "footnoteItem", "symbolItem", "commandPalette"],
   "/metrics": ["commandPalette"],
@@ -2491,7 +2512,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "commandPalette",
   ],
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
-  "/presentations": ["presentations", "commandPalette"],
+  "/presentations": ["presentations", "galleryLayout", "commandPalette"],
   "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
   "/presentations/:presentationId/present": ["presenting", "commandPalette"],
 };
@@ -2515,6 +2536,7 @@ export const SHORTCUT_SECTIONS = [
     labelKey: "shortcuts.sections.presentations",
     contexts: ["presentations", "presentationEditor", "presenting"],
   },
+  { id: "gallery", labelKey: "shortcuts.sections.gallery", contexts: ["galleryLayout"] },
   { id: "export", labelKey: "shortcuts.sections.export", contexts: ["export"] },
   { id: "notes", labelKey: "shortcuts.sections.notes", contexts: ["notes", "noteItem"] },
   { id: "canvas", labelKey: "shortcuts.sections.canvas", contexts: ["canvas", "canvasNode"] },

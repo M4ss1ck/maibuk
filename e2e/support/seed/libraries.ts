@@ -2,6 +2,8 @@ import { createBookRow, updateBookRow, updateBookWordCountRow } from "@/features
 import { createChapterRow, updateChapterRow } from "@/features/chapters/write";
 import { createNoteRow, updateNoteRow } from "@/features/notes/write";
 import { createCanvasRow, updateCanvasDocRow } from "@/features/canvas/write";
+import { insertPresentation } from "@/features/presentations/write";
+import { createPresentationDoc } from "@/features/presentations/slides";
 import { CURRENT_CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/features/canvas/types";
 import {
   createDefaultScene,
@@ -519,6 +521,14 @@ async function echoesLargeBook(): Promise<void> {
   await updateBookWordCountRow(book.id, words);
 }
 
+async function oneDeckPresentation(): Promise<void> {
+  await insertPresentation({
+    title: "Harbor Deck",
+    bookId: null,
+    doc: createPresentationDoc("paper", "16:9", []),
+  });
+}
+
 export const SEED_LIBRARIES = {
   empty: async () => {},
   oneBookThreeChapters,
@@ -535,6 +545,7 @@ export const SEED_LIBRARIES = {
   paletteLibrary,
   canvasWithNodes,
   canvasLongCards,
+  oneDeckPresentation,
   checkpointHistory,
   checkpointBacklog,
   backupsPresent,

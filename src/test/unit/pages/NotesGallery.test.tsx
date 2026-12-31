@@ -64,6 +64,7 @@ vi.mock("../../../features/settings/store", async () => {
 
   const useSettingsStore = create(() => ({
     ...settingsState,
+    galleryLayouts: { books: "cards", notes: "cards", canvas: "cards", presentations: "cards" },
     notesFilters: DEFAULT_NOTES_FILTERS,
     setNotesFilters: (filters: Record<string, unknown>) =>
       useSettingsStore.setState((state) => ({

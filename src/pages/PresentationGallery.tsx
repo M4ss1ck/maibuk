@@ -11,6 +11,8 @@ import { Modal } from "@/components/ui/Modal";
 import { useBookStore } from "@/features/books/store";
 import { usePresentationStore } from "@/features/presentations/store";
 import type { PresentationSummary } from "@/features/presentations/write";
+import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
+import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
 import { useShortcuts } from "@/lib/shortcuts";
 import type { CommandId } from "@/lib/shortcut-registry";
 import { SortSelect } from "@/components/ui/SortSelect";
@@ -69,6 +71,11 @@ export function PresentationGallery() {
     void loadBooks();
   }, [loadPresentations, loadBooks]);
 
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "presentations",
+    presentations.length > 0
+  );
+
   useShortcuts([
     { id: "presentations.newPresentation", onTrigger: () => setCreating(true) },
     ...PRESENTATION_SORT_COMMANDS.map(({ id, sort: next }) => ({
@@ -101,6 +108,9 @@ export function PresentationGallery() {
               triggerLabel={t("presentations.sortTrigger", { sort: currentSortLabel })}
             />
           )}
+          {presentations.length > 0 && (
+            <GalleryLayoutToggle layout={galleryLayout} onChange={setGalleryLayout} />
+          )}
           {newButton}
         </div>
       </div>
@@ -121,6 +131,7 @@ export function PresentationGallery() {
         </div>
       ) : (
         <GridList
+          data-gallery-layout={galleryLayout}
           aria-label={t("presentations.collectionLabel")}
           data-focus-pane-entry=""
           items={sortedPresentations}

@@ -1843,7 +1843,8 @@
       "dataTable": "Data Table",
       "focus": "Focus",
       "plugins": "Plugins",
-      "presentations": "Presentations"
+      "presentations": "Presentations",
+      "gallery": "Gallery"
     },
     "onThisScreen": "On this screen",
     "onOtherScreens": "On other screens",
@@ -3350,6 +3351,18 @@
         "book-asc": "Sort presentations: Book A to Z",
         "book-desc": "Sort presentations: Book Z to A"
       }
+    },
+    "layout": {
+      "group": "Layout",
+      "cards": "Cards",
+      "small": "Small cards",
+      "list": "List"
+    },
+    "layoutCommand": {
+      "reset": "Reset to cards",
+      "cards": "Show as cards",
+      "small": "Show as small cards",
+      "list": "Show as list"
     }
   }
 }

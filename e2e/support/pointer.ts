@@ -201,3 +201,17 @@ export async function dragOnto(page: Page, source: Locator, target: Locator): Pr
   await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 4 });
   await page.mouse.up();
 }
+
+export async function ctrlWheelNotches(page: Page, target: Locator, count: number): Promise<void> {
+  const box = await target.boundingBox();
+  if (box === null) throw new Error("the wheel target has no box on screen");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  try {
+    for (let index = 0; index < count; index += 1) {
+      await page.mouse.wheel(0, 100);
+    }
+  } finally {
+    await page.keyboard.up("Control");
+  }
+}

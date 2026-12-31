@@ -64,8 +64,11 @@ import {
   NOTES_SORTS,
   PRESENTATIONS_SORTS,
   normalizeGallerySort,
+  normalizeGalleryLayouts,
   type BooksSort,
   type CanvasSort,
+  type GalleryId,
+  type GalleryLayout,
   type NotesGallerySort,
   type PresentationsSort,
 } from "@/features/gallery";
@@ -175,6 +178,7 @@ interface SettingsStore extends Settings {
   setPresentationsSort: (sort: PresentationsSort) => void;
   setCanvasSearch: (search: string) => void;
   setCanvasSort: (sort: CanvasSort) => void;
+  setGalleryLayout: (gallery: GalleryId, layout: GalleryLayout) => void;
   setCanvasFilters: (filters: Partial<CanvasFilters>) => void;
   setNotesTreeGroupMode: (mode: NotesTreeGroupMode) => void;
   toggleNotesGroupCollapsed: (key: string) => void;
@@ -264,6 +268,7 @@ const defaultSettings: Settings = {
   presentationsSort: "date-desc",
   canvasSearch: "",
   canvasSort: DEFAULT_NOTES_SORT,
+  galleryLayouts: normalizeGalleryLayouts(undefined),
   canvasFilters: DEFAULT_CANVAS_FILTERS,
   notesTreeGroupMode: "book",
   notesCollapsedGroups: [],
@@ -514,6 +519,8 @@ export const useSettingsStore = create<SettingsStore>()(
       setPresentationsSort: (presentationsSort) => set({ presentationsSort }),
       setCanvasSearch: (canvasSearch) => set({ canvasSearch }),
       setCanvasSort: (canvasSort) => set({ canvasSort }),
+      setGalleryLayout: (gallery, layout) =>
+        set((state) => ({ galleryLayouts: { ...state.galleryLayouts, [gallery]: layout } })),
       setCanvasFilters: (filters) =>
         set((state) => ({ canvasFilters: { ...state.canvasFilters, ...filters } })),
       setNotesTreeGroupMode: (notesTreeGroupMode) => set({ notesTreeGroupMode }),
@@ -771,6 +778,7 @@ export const useSettingsStore = create<SettingsStore>()(
             "date-desc"
           ),
           canvasSort: normalizeGallerySort(persisted.canvasSort, CANVAS_SORTS, DEFAULT_NOTES_SORT),
+          galleryLayouts: normalizeGalleryLayouts(persisted.galleryLayouts),
           canvasFilters: normalizeCanvasFilters(persisted.canvasFilters),
         };
       },

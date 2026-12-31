@@ -74,6 +74,23 @@ describe("NotesGallery filter persistence", () => {
     expect(screen.getByPlaceholderText("notes.search")).toHaveValue("Second");
   });
 
+  it("stores the layout for Notes only and keeps the search", async () => {
+    const user = userEvent.setup();
+    render(<NotesGallery />);
+    await user.type(screen.getByRole("searchbox"), "Second");
+
+    await user.click(screen.getByRole("button", { name: "gallery.layout.small" }));
+
+    expect(useSettingsStore.getState().galleryLayouts).toEqual({
+      books: "cards",
+      notes: "small",
+      canvas: "cards",
+      presentations: "cards",
+    });
+    expect(screen.getByRole("searchbox")).toHaveValue("Second");
+    expect(document.querySelector('[data-gallery-layout="small"]')).not.toBeNull();
+  });
+
   it("names the filters button even where its label is visually hidden", () => {
     render(<NotesGallery />);
 

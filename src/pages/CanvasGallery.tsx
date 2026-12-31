@@ -22,6 +22,8 @@ import { WidgetRiskNotice } from "@/features/canvas/WidgetRiskNotice";
 import { useCanvasStore } from "@/features/canvas/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { DEFAULT_CANVAS_FILTERS } from "@/features/settings/types";
+import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
+import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
 import { useShortcuts } from "@/lib/shortcuts";
 import type { CommandId } from "@/lib/shortcut-registry";
 
@@ -130,6 +132,11 @@ export function CanvasGallery() {
     setCanvasAwaitingWidgetNotice(null);
     navigate(`/canvas/${canvasAwaitingWidgetNotice}`);
   };
+
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "canvas",
+    canvases.length > 0
+  );
 
   useShortcuts([
     { id: "canvas.newCanvas", onTrigger: () => void handleCreate() },
@@ -264,6 +271,9 @@ export function CanvasGallery() {
               triggerLabel={t("canvas.sortTrigger", { sort: currentSortLabel })}
             />
           )}
+          {canvases.length > 0 && (
+            <GalleryLayoutToggle layout={galleryLayout} onChange={setGalleryLayout} />
+          )}
           <Tooltip content={t("canvas.importCanvas")}>
             <Button
               variant="secondary"
@@ -306,6 +316,7 @@ export function CanvasGallery() {
         <p className="py-16 text-center text-muted-foreground">{t("canvas.noMatches")}</p>
       ) : (
         <GridList
+          data-gallery-layout={galleryLayout}
           aria-label={t("canvas.collectionLabel")}
           data-focus-pane-entry=""
           items={filteredCanvases}

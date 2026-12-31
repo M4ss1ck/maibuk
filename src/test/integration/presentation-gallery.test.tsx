@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import "@/i18n";
 import type { DatabaseAdapter } from "@/lib/platform/types";
+import { useSettingsStore } from "@/features/settings/store";
 import { createTestDatabase } from "@/test/support/db-test-context";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
@@ -166,6 +167,33 @@ describe("Presentation Gallery", () => {
         await runCommand("presentations.sortBookAsc", { source: "palette" });
       });
       await waitFor(() => expect(titlesInOrder()).toEqual(["Alpha", "Mike", "Zulu"]));
+    });
+  });
+
+  describe("Gallery layout", () => {
+    it("stores the layout for Presentations only and keeps the Sort", async () => {
+      await db.execute(
+        "INSERT INTO books (id, title, author_name, created_at, updated_at) VALUES ('b2', 'Arrakis', 'Frank', 1, 1)"
+      );
+      await insertPresentation({
+        title: "Zulu",
+        bookId: null,
+        doc: createPresentationDoc("paper", "16:9", []),
+      });
+      renderGallery();
+      await screen.findByRole("grid");
+      useSettingsStore.setState({ presentationsSort: "title-asc" });
+
+      await user.click(await screen.findByRole("button", { name: "List" }));
+
+      expect(useSettingsStore.getState().galleryLayouts).toEqual({
+        books: "cards",
+        notes: "cards",
+        canvas: "cards",
+        presentations: "list",
+      });
+      expect(useSettingsStore.getState().presentationsSort).toBe("title-asc");
+      expect(screen.getByRole("grid")).toHaveAttribute("data-gallery-layout", "list");
     });
   });
 });

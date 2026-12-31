@@ -53,6 +53,7 @@ export const SETTINGS_KEY_ROWS = {
   presentationsSort: "internal",
   canvasSearch: "internal",
   canvasSort: "internal",
+  galleryLayouts: "internal",
   canvasFilters: "internal",
   notesTreeGroupMode: "internal",
   notesCollapsedGroups: "internal",

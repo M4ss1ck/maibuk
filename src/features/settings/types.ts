@@ -16,6 +16,8 @@ export type { MetricsCategory, MetricsSettings };
 import type {
   BooksSort,
   CanvasSort,
+  GalleryId,
+  GalleryLayout,
   NotesGallerySort,
   PresentationsSort,
 } from "@/features/gallery";
@@ -243,6 +245,7 @@ export interface Settings {
   presentationsSort: PresentationsSort;
   canvasSearch: string;
   canvasSort: CanvasSort;
+  galleryLayouts: Record<GalleryId, GalleryLayout>;
   canvasFilters: CanvasFilters;
   notesTreeGroupMode: NotesTreeGroupMode;
   notesCollapsedGroups: string[];

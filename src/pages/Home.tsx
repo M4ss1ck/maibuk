@@ -19,6 +19,8 @@ import { displayNameFromPath } from "@/lib/platform/uri";
 import { DOWNLOAD_PAGE } from "@/constants";
 import { KeyboardShortcut, toast } from "@/components/ui";
 import { isTypingEvent } from "@/lib/keyboard";
+import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
+import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
 import { useCommandHint } from "@/lib/command-keys";
@@ -167,6 +169,11 @@ export function Home() {
     if (bookId) focusBook(bookId);
   }, [sort, focusBook]);
 
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "books",
+    books.length > 0
+  );
+
   useShortcuts([
     ...BOOK_SORT_COMMANDS.map(({ id, sort: next }) => ({
       id,
@@ -311,7 +318,7 @@ export function Home() {
     <div className="h-full min-h-0 overflow-x-hidden overflow-y-auto">
       <div className="@container min-h-full p-4 sm:p-8">
         <div className="flex flex-col @xl:flex-row @xl:items-center justify-between gap-4 mb-6 @xl:mb-8">
-          <h1 data-route-heading className="text-xl @xl:text-2xl font-semibold">
+          <h1 data-route-heading className="whitespace-nowrap text-xl @xl:text-2xl font-semibold">
             {t("books.title")}
           </h1>
           <Toolbar aria-label={t("books.actions")} className="flex flex-wrap items-center gap-2">
@@ -331,6 +338,9 @@ export function Home() {
                 triggerLabel={t("books.sortTrigger", { sort: currentSortLabel })}
               />
             )}
+            {books.length > 0 && (
+              <GalleryLayoutToggle layout={galleryLayout} onChange={setGalleryLayout} />
+            )}
             {IS_WEB && (
               <Button
                 variant="secondary"
@@ -339,7 +349,7 @@ export function Home() {
                 aria-label={t("nav.downloadApp")}
               >
                 <Download className="w-5 h-5" />
-                <span className="hidden @xl:inline">{t("nav.downloadApp")}</span>
+                <span className="hidden @7xl:inline">{t("nav.downloadApp")}</span>
               </Button>
             )}
             <Button
@@ -366,7 +376,7 @@ export function Home() {
               {newBookHint && (
                 <KeyboardShortcut
                   shortcut={newBookHint.formatted}
-                  className="hidden @3xl:inline-flex"
+                  className="hidden @5xl:inline-flex"
                 />
               )}
             </Button>
@@ -419,6 +429,7 @@ export function Home() {
             }}
           >
             <GridList
+              data-gallery-layout={galleryLayout}
               ref={gridRef}
               aria-label={t("books.collectionLabel")}
               data-focus-pane-entry=""

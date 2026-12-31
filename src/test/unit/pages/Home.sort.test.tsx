@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBook } from "@/test/support/fixtures";
+import { runCommand } from "@/lib/command-runner";
 
 const { mockLoadBooks, mockNavigate, storeState } = vi.hoisted(() => ({
   mockLoadBooks: vi.fn(),
@@ -99,5 +100,37 @@ describe("Home Sort", () => {
     });
 
     expect(document.activeElement?.textContent).toContain("Beta");
+  });
+
+  it("keeps focus on the same Book after a sort Command runs", async () => {
+    render(<Home />);
+    const beta = screen.getAllByRole("row").find((row) => row.textContent?.includes("Beta"));
+    if (!beta) throw new Error("Beta card missing");
+    act(() => {
+      beta.focus();
+    });
+
+    await act(async () => {
+      await runCommand("bookList.sortTitleDesc", { source: "palette" });
+    });
+
+    await waitFor(() => expect(cardOrder()).toEqual(["Gamma", "Beta", "Alpha"]));
+    expect(document.activeElement?.textContent).toContain("Beta");
+  });
+
+  it("stores the layout for Books only and keeps the Sort", async () => {
+    const user = userEvent.setup();
+    render(<Home />);
+
+    await user.click(screen.getByRole("button", { name: "gallery.layout.list" }));
+
+    expect(useSettingsStore.getState().galleryLayouts).toEqual({
+      books: "list",
+      notes: "cards",
+      canvas: "cards",
+      presentations: "cards",
+    });
+    expect(useSettingsStore.getState().booksSort).toBe("opened-desc");
+    expect(screen.getByRole("grid")).toHaveAttribute("data-gallery-layout", "list");
   });
 });

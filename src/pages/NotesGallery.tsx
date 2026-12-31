@@ -27,6 +27,8 @@ import { Tooltip } from "@/components/ui/Tooltip";
 import { FileDropImportStatus } from "@/components/ui/FileDropImportStatus";
 import { AddIcon, MaibukLogo } from "@/components/icons";
 import { LibraryLoadError } from "@/components/LibraryLoadError";
+import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
+import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useSearchSwitchesStore } from "@/features/search/switches";
 import { droppedTextToEditorHtml } from "@/features/markdown";
@@ -302,6 +304,11 @@ export function NotesGallery() {
     searchInput.select();
   }, []);
 
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "notes",
+    notes.length > 0
+  );
+
   useShortcuts(
     [
       {
@@ -454,6 +461,9 @@ export function NotesGallery() {
               triggerLabel={t("notes.sortTrigger", { sort: currentSortLabel })}
             />
           )}
+          {notes.length > 0 && (
+            <GalleryLayoutToggle layout={galleryLayout} onChange={setGalleryLayout} />
+          )}
           <Button
             ref={newNoteButtonRef}
             onClick={handleCreateNote}
@@ -499,6 +509,7 @@ export function NotesGallery() {
         <div ref={gridAreaRef} className="min-h-64 flex-1">
           <Virtualizer layout={GridLayout} layoutOptions={galleryLayoutOptions}>
             <GridList
+              data-gallery-layout={galleryLayout}
               ref={gridRef}
               data-tutorial="notes.gallery"
               aria-label={t("notes.collectionLabel")}
