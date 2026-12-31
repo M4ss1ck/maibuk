@@ -25,7 +25,11 @@ function itemIdOf(row: HTMLElement): string | null {
 
 function firstFocusable(row: HTMLElement): HTMLElement {
   if (row.dataset.rowId === undefined) return row;
-  return row.querySelector<HTMLElement>('[role="gridcell"]') ?? row;
+  return (
+    row.querySelector<HTMLElement>("[data-lead-cell]") ??
+    row.querySelector<HTMLElement>('[role="gridcell"]') ??
+    row
+  );
 }
 
 interface RememberedItem {

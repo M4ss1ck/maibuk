@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createRef, useState, type Ref } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GalleryTable } from "@/components/gallery/GalleryTable";
-import type { DataTableColumnDef } from "@/components/ui/data-table/types";
+import type { DataTableColumnDef, DataTableHandle } from "@/components/ui/data-table/types";
 import { useDataTableViewStore } from "@/features/data-table";
 import type { GallerySort } from "@/features/gallery";
 import { commandState, runCommand } from "@/lib/command-runner";
@@ -51,7 +51,13 @@ const COLUMNS: DataTableColumnDef<Row>[] = [
 
 const SORTS = ["title-asc", "title-desc", "words-desc", "words-asc"] as const;
 
-function Harness({ onSortChange = () => {} }: { onSortChange?: (sort: GallerySort) => void }) {
+function Harness({
+  onSortChange = () => {},
+  handleRef,
+}: {
+  onSortChange?: (sort: GallerySort) => void;
+  handleRef?: Ref<DataTableHandle>;
+}) {
   const [sort, setSort] = useState<GallerySort>("title-asc");
   return (
     <GalleryTable
@@ -69,6 +75,7 @@ function Harness({ onSortChange = () => {} }: { onSortChange?: (sort: GallerySor
         setSort(next);
       }}
       onOpen={() => {}}
+      handleRef={handleRef}
     />
   );
 }
@@ -190,6 +197,20 @@ describe("GalleryTable header menu", () => {
     await choose(user, "dataTable.resetView");
     await waitFor(() => expect(headerNames()).toEqual(["Title", "Status", "Words"]));
     expect(useDataTableViewStore.getState().views[TABLE_ID]).toBeUndefined();
+  });
+
+  it("still puts an item's focus on its title when another column comes first", async () => {
+    useDataTableViewStore.getState().setView(TABLE_ID, { columnOrder: ["status", "title"] });
+    const handleRef = createRef<DataTableHandle>();
+    render(<Harness handleRef={handleRef} />);
+    await screen.findByRole("grid", { name: "Books" });
+    expect(headerNames()).toEqual(["Status", "Title", "Words"]);
+    act(() => {
+      handleRef.current?.focusRow("b");
+    });
+    await waitFor(() =>
+      expect(screen.getByText("Bravo").closest('[role="gridcell"]')).toHaveFocus()
+    );
   });
 
   it("opens on a right-click without sorting", async () => {

@@ -50,7 +50,7 @@ async function expectNoSidewaysScroll(page: Page) {
 test.describe("a List's header menu @wf:gallery-header-menu @sc:dataTable.openColumnMenu @sc:dataTable.resetView", () => {
   test.use({ library: "fullGalleries" });
 
-  test("hides a column, keeps it hidden after a reload, shows it again, and resets the view", async ({
+  test("hides, shows, moves, and resets columns, and a digit still lands on the title", async ({
     page,
   }) => {
     await openList(page, "/", "Books");
@@ -81,6 +81,14 @@ test.describe("a List's header menu @wf:gallery-header-menu @sc:dataTable.openCo
       .poll(() => columnNames(grid(page)))
       .toEqual(["Title", "Words", "Status", "Last edited", "Shortcut"]);
     await expect(header(page, "Status")).toBeFocused();
+    await openMenu(page, "Status");
+    await choose(page, "Move left");
+    await openMenu(page, "Status");
+    await choose(page, "Move left");
+    await expect.poll(async () => (await columnNames(grid(page)))[0]).toBe("Status");
+    await page.keyboard.press("2");
+    await expect(grid(page).getByRole("row").nth(2).getByRole("gridcell").nth(1)).toBeFocused();
+
     await openMenu(page, "Status");
     await choose(page, "Reset view");
     await expect.poll(() => columnNames(grid(page))).toEqual(BOOK_COLUMNS);

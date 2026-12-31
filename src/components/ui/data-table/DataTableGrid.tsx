@@ -517,6 +517,7 @@ function GridCell({
       data-row-index={rowIndex}
       data-col-index={columnIndex}
       data-editing-cell={editing ? "" : undefined}
+      data-lead-cell={ringsRow ? "" : undefined}
       data-row-focus={ringsRow && isFocusVisible ? "" : undefined}
       aria-busy={busy ? true : undefined}
       tabIndex={readOnly ? undefined : focused ? 0 : -1}
@@ -1066,6 +1067,10 @@ export default function DataTableGrid<Row>({
     () => visibleColumns.findIndex((entry) => entry.column.id !== SELECTION_COLUMN_ID),
     [visibleColumns]
   );
+  const leadColumnIndex = useMemo(() => {
+    const index = visibleColumns.findIndex((entry) => entry.column.alwaysVisible === true);
+    return index === -1 ? firstDataColumnIndex : index;
+  }, [visibleColumns, firstDataColumnIndex]);
   const lastDataColumnId = useMemo(() => {
     for (let index = visibleColumns.length - 1; index >= 0; index -= 1) {
       const entry = visibleColumns[index];
@@ -1347,12 +1352,12 @@ export default function DataTableGrid<Row>({
         const bodyIndex = gridEntries.findIndex(
           (entry) => entry.type === "row" && entry.id === rowId
         );
-        if (bodyIndex === -1 || firstDataColumnIndex < 0) return false;
+        if (bodyIndex === -1 || leadColumnIndex < 0) return false;
         if (!virtualizer.getVirtualItems().some((item) => item.index === bodyIndex)) {
           virtualizer.scrollToIndex(bodyIndex, { align: "auto" });
         }
         pendingFocusRef.current = true;
-        setFocusedCell({ rowIndex: bodyIndex + 1, columnIndex: firstDataColumnIndex });
+        setFocusedCell({ rowIndex: bodyIndex + 1, columnIndex: leadColumnIndex });
         return true;
       },
       showRow: (rowId: RowId) => {
@@ -1364,7 +1369,7 @@ export default function DataTableGrid<Row>({
         return true;
       },
     }),
-    [gridEntries, firstDataColumnIndex, virtualizer]
+    [gridEntries, leadColumnIndex, virtualizer]
   );
 
   const focusedRowIdRef = useRef<RowId | null>(null);
@@ -2645,7 +2650,7 @@ export default function DataTableGrid<Row>({
                               afterEnd={startsAfterEnd(visibleColumns, columnIndex)}
                               plain={plain}
                               control={column.control === true}
-                              ringsRow={plain && columnIndex === firstDataColumnIndex}
+                              ringsRow={plain && columnIndex === leadColumnIndex}
                               onFocusCell={handleCellFocus}
                             >
                               {isSelectionCell || !hasContent ? null : (
@@ -2763,7 +2768,7 @@ export default function DataTableGrid<Row>({
                             afterEnd={startsAfterEnd(visibleColumns, columnIndex)}
                             plain={plain}
                             control={column.control === true}
-                            ringsRow={plain && columnIndex === firstDataColumnIndex}
+                            ringsRow={plain && columnIndex === leadColumnIndex}
                             rich={column.rich === true || activeEditing !== null}
                             editing={activeEditing !== null}
                             busy={activeEditing?.pending === true}
