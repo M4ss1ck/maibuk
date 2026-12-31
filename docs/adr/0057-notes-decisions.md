@@ -182,6 +182,12 @@ In src/pages/NotesGallery.tsx, GALLERY_GAP is 16 and feeds the GridLayout minSpa
 
 Governs: `src/pages/NotesGallery.tsx`
 
+### Small Note cards have their own height, gap and column constants.
+
+In src/pages/NotesGallery.tsx, GALLERY_SMALL_CARD_ESTIMATE is 96 for the h-24 Small card and GALLERY_SMALL_GAP is 14. smallColumnSpace feeds the GridLayout minSpace width, because GridLayout shares the space of n columns over n + 1 gaps: passing 14 draws a 9px gap with two columns. The grid gives back its outer gap with -mx-3.5 and -mt-3.5, so changing the gap without those margins moves the cards off the header's edge.
+
+Governs: `src/pages/NotesGallery.tsx`
+
 ### Gallery column minimums mirror the former container query breakpoints.
 
 In src/pages/NotesGallery.tsx, GALLERY_THREE_COLUMNS_MIN and GALLERY_FOUR_COLUMNS_MIN carry the 48rem and 64rem widths where the CSS grid used to add a column. GridLayout cannot express at least two columns, so galleryColumnsForWidth caps the columns at these widths.
@@ -200,11 +206,11 @@ In src/pages/NotesGallery.tsx, gridAreaRef wraps the Virtualizer and supplies th
 
 Governs: `src/pages/NotesGallery.tsx`
 
-### Gallery delete captures its focus row and neighbour before removal.
+### A Gallery remembers the neighbour before a delete.
 
-In src/pages/NotesGallery.tsx, deleteFocusRef stores the row from which deletion starts and its next or previous neighbour. Capturing them before the store removes the Note preserves a focus target after the row unmounts.
+In src/components/gallery/useGalleryFocus.ts, rememberItem stores the row from which deletion starts and its next or previous neighbour, and rememberedTarget gives the first one still on the page. Capturing them before the store removes the item preserves a focus target after the row unmounts, for every Gallery and layout.
 
-Governs: `src/pages/NotesGallery.tsx`
+Governs: `src/components/gallery/useGalleryFocus.ts`
 
 ### Gallery columns remeasure when the filtered result set changes.
 
@@ -220,7 +226,7 @@ Governs: `src/pages/NotesGallery.tsx`
 
 ### requestDelete remembers the deleted row and its neighbour first.
 
-In src/pages/NotesGallery.tsx, requestDelete stores the row and its next or previous neighbour in deleteFocusRef before opening the delete dialog. Remembering them before the row goes keeps focus restoration possible after the Note leaves the store.
+In src/pages/NotesGallery.tsx, requestDelete calls rememberItem before opening the delete dialog. Remembering the row and its neighbour before the row goes keeps focus restoration possible after the Note leaves the store.
 
 Governs: `src/pages/NotesGallery.tsx`
 

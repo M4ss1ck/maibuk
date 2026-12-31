@@ -13,7 +13,8 @@ Everything an author keeps in Maibuk on one device: Books, Notes, Canvases, Pres
 _Avoid_: database, workspace, and "account" for the Library
 
 **Gallery**:
-The browsable list of an author's Books, Notes, Canvases, or Presentations.
+The browsable list of an author's Books, Notes, Canvases, or Presentations. It has three layouts, from most to least zoomed in: Cards, Small cards, and List, where List is a Data Table. Each Gallery keeps its own layout on this device; a layout never syncs.
+_UI_: en "Cards", "Small cards", "List" / es "Tarjetas", "Tarjetas pequeñas", "Lista"
 _Avoid_: dashboard, home (for the Book Gallery)
 
 **Item Menu**:
@@ -209,7 +210,7 @@ _UI_: en "Custom" / es "Personalizado"
 _Avoid_: manual order
 
 **Sort**:
-How Notes or Canvases are shown: by title (A to Z, Z to A), by Last Edited (newest or oldest first), or, in the Notes list only, by Custom Order. In a Gallery, Pinned items come first and each part is sorted on its own. A Sort keeps Notes in place as they are added, renamed, and edited. In the Notes list view it applies to Pinned Notes and the rest separately, and leaving it keeps the order it showed as the new Custom Order; in the tree view it applies inside each group. The list and tree views each keep their own Sort.
+The order in which Books, Notes, Canvases, or Presentations are shown: by title or by Last Edited in all four; by words or Book Status for Books, which start by last opened; by Book for Notes and Presentations; by slides for Presentations; by nodes, connections, or size for Canvases; and, in the Notes list only, by Custom Order. Each can run in either direction, except last opened and Custom Order. A Gallery has one Sort for its three layouts, so the Sort button and a List column header set the same thing. In a Gallery, Pinned items come first and each part is sorted on its own; items with no Book come last. A Sort keeps Notes in place as they are added, renamed, and edited. In the Notes list view it applies to Pinned Notes and the rest separately, and leaving it keeps the order it showed as the new Custom Order; in the tree view it applies inside each group. The list and tree views each keep their own Sort.
 _Avoid_: order by, arrange
 
 **Last Edited**:
@@ -759,11 +760,11 @@ _UI_: en "Problem report" / es "Informe de problema"
 _Avoid_: crash report, bug report (it can describe a sync decision with nothing broken)
 
 **Data Table**:
-Rows and columns of the author's data, or a Plugin's, that the author can sort, filter, select from, and act on, in Settings or on a Plugin's page. Not the Table the author inserts into a Chapter's text.
+Rows and columns of the author's data, or a Plugin's, that the author can sort, filter, select from, and act on, in Settings, on a Plugin's page, or as the List layout of a Gallery. Not the Table the author inserts into a Chapter's text.
 _Avoid_: grid (a Gallery and an ARIA role), spreadsheet, list (a Notes or Chapters list has no columns)
 
 **Table View**:
-How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, pinned columns, and density. It is kept per Data Table, never syncs, and is in no Backup.
+How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, pinned columns, and density. It is kept per Data Table, never syncs, and is in no Backup. A Gallery's List has none: its Sort and Filters are the Gallery's own, and its columns are fixed.
 _UI_: en "Reset view" / es "Restablecer vista"
 _Avoid_: layout, preset, saved view (a Notes list or Gallery is a view of the Library)
 

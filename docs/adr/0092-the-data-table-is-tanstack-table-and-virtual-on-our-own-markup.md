@@ -1,12 +1,12 @@
 ---
-status: accepted (not implemented)
+status: accepted
 ---
 
 # The Data Table is TanStack Table and TanStack Virtual on our own markup, with a `maibuk-data-table` Plugin element
 
 Settings and Plugins draw tables by hand or through `maibuk-table`, which is read-only, one element per row, text cells only. The Backups list, the MCP activity table and the Echoes report cannot be sorted or filtered. One **Data Table** (GLOSSARY) replaces them, with one **Table View** per table. Decided in #1494 and its spike (#1496), and reopened once after the spike (below). The stack and the Plugin contract are hard to reverse, so this ADR needs a human review before it merges.
 
-Governs: `src/features/data-table/` (new), `src/components/ui/data-table/` (new), `src/plugin-sdk/ui-table.ts`, `src/features/plugins/remote-ui/components.tsx`, `src/components/settings/BackupSection.tsx`, `docs/plugins/host-rendered-ui.md`
+Governs: `src/features/data-table/` (new), `src/components/ui/data-table/` (new), `src/components/gallery/GalleryTable.tsx`, `src/plugin-sdk/ui-table.ts`, `src/features/plugins/remote-ui/components.tsx`, `src/components/settings/BackupSection.tsx`, `docs/plugins/host-rendered-ui.md`
 
 ## What the spike changed
 
@@ -35,6 +35,21 @@ TanStack itself was 3.8% of the React Aria profile; the cost was React committin
 - **Settings.** Each Data Table is one declared Settings row (ADR 0018). Its contents are not indexed in the Command Palette, and a Plugin's table in a Settings row stays inside that row.
 - **CSV export.** The selection if any, else every row passing the filter, in visible column order, as typed values (ISO dates, raw numbers). A cell starting with `=`, `+`, `-` or `@` gets a leading apostrophe. It goes through the platform dialog and file adapters with the author's approval; no extra Plugin Permission.
 - **Frame Plugins are excluded.** A Frame runs no host code, so the Reader's own table stays as it is.
+
+## A Gallery's List is a Data Table (#1558)
+
+The List layout of the four Galleries is drawn by `GalleryTable` (`src/components/gallery/GalleryTable.tsx`), a thin wrapper that sets the options below once. A second table renderer would have needed its own keyboard, focus and virtualizer code.
+
+- **The Gallery owns the state.** `sort` with `onSortChange` makes the table draw the owner's Sort and never sort rows itself: the Gallery sorts (Pinned first) and passes the rows in order. A header has two directions and no unsorted step, and `firstSort` names the first one. A List has no Table View (`toolbar={false}`, `columnControls={false}`).
+- **`look="plain"`** drops the box and fill so the List sits on the page. Focus on the lead cell rings the whole row, other cells ring themselves. A column that follows an `align: "end"` column starts 24px further in, so the numbers and the next text do not touch.
+- **`fitColumns`** reads widths as percentages of the table, so a List never scrolls sideways.
+- **`control`** marks a cell that holds one control (Book Status, Book): Enter and Space press it, and arrows still move between cells.
+- **`typeahead={false}`** in Galleries, because typeahead takes the digits, `j`, `k` and the `g` sequences that a Gallery page uses.
+- **`handleRef`** gives `focusRow` and `showRow`, so the page can put focus on an item that is not drawn yet.
+- **`rowActionsLabel`** names the ⋯ button after its item, and `actionsColumn={false}` keeps the Item Menu on right-click and long-press without a column (Books, whose Item Menu holds only Plugin actions).
+- **`header={false}`** below 700px of the Gallery's own width: `GalleryTable` swaps to `narrowColumns` (a two-line title and a short date), and the column names stay for screen readers only. The header is then no focus stop, and focus held there moves to the first row.
+
+Every option keeps today's behaviour by default, so the tables in Settings and in Plugins did not change. None of them is part of the Plugin contract.
 
 ## The `maibuk-data-table` Plugin contract
 

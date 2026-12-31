@@ -196,9 +196,9 @@ Governs: `src/pages/Home.tsx`
 
 ### Gallery focus tracking uses a ref to avoid grid rerenders.
 
-In src/pages/Home.tsx focusedBookIdRef stores the focused Book id outside React state. Storing it in state rerenders the grid on every focus change inside a card. That rerender lets the card row take focus back from the open status popover.
+In src/components/gallery/useGalleryFocus.ts focusedIdRef stores the focused item's id outside React state, for every Gallery and layout. Storing it in state rerenders the grid on every focus change inside a card. That rerender lets the card row take focus back from the open status popover.
 
-Governs: `src/pages/Home.tsx`
+Governs: `src/components/gallery/useGalleryFocus.ts`
 
 ### The gallery mark waits for content behind the bench gate.
 
@@ -232,9 +232,15 @@ Governs: `src/pages/Home.tsx`
 
 ### Only grid rows count as focused book rows.
 
-In src/pages/Home.tsx the grid focus capture accepts a data-key row only when gridRef contains it. React focus events bubble through portals, so a card status popover option also carries data-key outside the grid. Accepting portal rows corrupts focusedBookIdRef with popover options.
+In src/components/gallery/useGalleryFocus.ts the focus capture accepts a row (data-key on a card, data-row-id in the List) only when the Gallery container holds it. React focus events bubble through portals, so a status popover option also carries data-key outside the Gallery. Accepting portal rows corrupts focusedIdRef with popover options.
 
-Governs: `src/pages/Home.tsx`
+Governs: `src/components/gallery/useGalleryFocus.ts`
+
+### Gallery focus waits for a card that is not drawn yet.
+
+In src/components/gallery/useGalleryFocus.ts withCard watches the container with a MutationObserver when the card is missing, scrolls to it through revealCard, and stops as soon as focus moves elsewhere. A GridList draws its cards after the layout effect, and the Notes grid draws only the visible ones, so focusing at once loses focus to body when the author zooms from List to cards.
+
+Governs: `src/components/gallery/useGalleryFocus.ts`
 
 ### Single documents reuse the book PDF pipeline
 
