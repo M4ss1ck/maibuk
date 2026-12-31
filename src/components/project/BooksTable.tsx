@@ -94,7 +94,10 @@ function BookStatusCell({
           aria-hidden="true"
         />
         <span className="truncate text-foreground">{statusLabel}</span>
-        <ChevronDown className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden="true" />
+        <ChevronDown
+          className="h-[13px] w-[13px] shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
       </Button>
       <BookStatusMenu
         title={book.title}

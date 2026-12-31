@@ -384,7 +384,10 @@ export const ROWS: MatrixRow[] = [
     area: "notes",
     workflow:
       "Notes in List: the layout button chooses List; the Book header sorts both ways, with no-Book Notes last from A to Z and first from Z to A, and pinned Notes always on top, and the Sort button names the same Sort; the ⋯ menu moves a Note to a Book by keyboard, and Escape returns focus to ⋯; Delete asks, Cancel keeps the Note, and confirming lands focus on the neighbour; Ctrl+= steps List to Small cards to Cards and keeps the same Note focused; the List passes axe",
-    edges: ["no-Book Notes follow the Sort direction", "focus stays on the same Note across layouts"],
+    edges: [
+      "no-Book Notes follow the Sort direction",
+      "focus stays on the same Note across layouts",
+    ],
     terms: ["Note", "Book", "Gallery", "Sort", "Item Menu", "Pinned"],
     shortcuts: ["common.zoomIn", "noteItem.delete"],
     routes: ["/notes"],
