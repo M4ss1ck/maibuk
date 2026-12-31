@@ -32,6 +32,7 @@ export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   priority?: number;
   pinned?: "left" | "right";
   width?: number;
+  minWidth?: number;
   align?: "end";
   headerHidden?: boolean;
   firstSort?: "asc" | "desc";
