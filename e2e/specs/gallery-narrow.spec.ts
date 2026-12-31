@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { capture } from "../support/capture";
 import { galleryCollection } from "../support/gallery-layout";
-import { boxOf } from "../support/layout";
+import { boxOf, isCutShort } from "../support/layout";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
@@ -117,13 +117,20 @@ test.describe("Long names in the default desktop window @wf:gallery-narrow", () 
     expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(bookCell.x + bookCell.width);
     expect(chevron.x + chevron.width).toBeLessThanOrEqual(controlBox.x + controlBox.width);
 
+    for (const short of ["Workshop", "Reading Tour", "Fundraiser"]) {
+      const row = page.getByRole("row", { name: new RegExp(short) });
+      expect(await isCutShort(row.getByRole("button", { name: `Book of ${short}` }))).toBe(false);
+    }
+
     await page.goto("/notes");
     const tagsCell = page
       .getByRole("row", { name: /Storm watch/ })
       .getByRole("gridcell")
-      .filter({ hasText: "harbor" });
+      .filter({ hasText: "research" });
     const tagsBox = await boxOf(tagsCell);
-    const lastTag = await boxOf(tagsCell.getByText("harbor", { exact: true }));
-    expect(lastTag.x + lastTag.width).toBeLessThanOrEqual(tagsBox.x + tagsBox.width);
+    const firstTag = tagsCell.getByText("research", { exact: true }).first();
+    expect(await isCutShort(firstTag)).toBe(false);
+    const more = await boxOf(tagsCell.getByText(/^\+[1-5]$/));
+    expect(more.x + more.width).toBeLessThanOrEqual(tagsBox.x + tagsBox.width);
   });
 });

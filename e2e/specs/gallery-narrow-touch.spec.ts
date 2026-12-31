@@ -20,25 +20,24 @@ async function openNarrowList(page: Page, route: string) {
 test.describe("the narrow List by touch @touch @wf:gallery-narrow", () => {
   test.use({ library: "fullGalleries", viewport: NARROW });
 
-  test("⋯ opens the Item Menu by tap, a long press opens it too, and a tap on the row opens the Note", async ({
+  test("a tap on ⋯ opens the Item Menu", async ({ page }) => {
+    await openNarrowList(page, "/notes");
+    await page.getByRole("button", { name: "More actions for Keeper's Log", exact: true }).tap();
+    await expect(page.getByRole("menu", { name: "More actions for Keeper's Log" })).toBeVisible();
+  });
+
+  test("a long press on the row opens the Item Menu and does not open the Note", async ({
     page,
   }) => {
     await openNarrowList(page, "/notes");
-    const note = row(page, "Notes", "Keeper's Log");
-    const more = page.getByRole("button", { name: "More actions for Keeper's Log", exact: true });
-    const menu = page.getByRole("menu", { name: "More actions for Keeper's Log" });
+    await longPress(page, row(page, "Notes", "Keeper's Log"));
+    await expect(page.getByRole("menu", { name: "More actions for Keeper's Log" })).toBeVisible();
+    await expect(page).toHaveURL(/\/notes$/);
+  });
 
-    await more.tap();
-    await expect(menu).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
-
-    await longPress(page, note);
-    await expect(menu).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeHidden();
-
-    await note.getByRole("gridcell").first().tap();
+  test("a tap on the row opens the Note", async ({ page }) => {
+    await openNarrowList(page, "/notes");
+    await row(page, "Notes", "Keeper's Log").getByRole("gridcell").first().tap();
     await expect(page).toHaveURL(/\/notes\/[\w-]+$/);
   });
 

@@ -6,7 +6,7 @@ import { GalleryTable } from "@/components/gallery/GalleryTable";
 import type { ItemAction } from "@/components/ui";
 import type { DataTableColumnDef, DataTableHandle } from "@/components/ui/data-table/types";
 import { notePreviewText } from "@/components/notes/notes-list-model";
-import { TagChip } from "@/components/notes/NoteTagsRow";
+import { NoteTagsRow } from "@/components/notes/NoteTagsRow";
 import { noteFullDate, timeAgo } from "@/components/notes/timeAgo";
 import type { Note } from "@/features/notes";
 import { NOTES_SORTS, type NotesGallerySort } from "@/features/gallery";
@@ -83,14 +83,14 @@ export function NotesTable({
         header: t("notes.columns.tags"),
         value: (note) => note.tags.join(", "),
         width: 17,
+        rich: true,
         sortable: false,
-        cell: (note) => (
-          <div className="flex gap-1 overflow-hidden">
-            {note.tags.map((tag) => (
-              <TagChip key={tag} tag={tag} look="table" className="min-w-6 truncate" />
-            ))}
-          </div>
-        ),
+        cell: (note) =>
+          note.tags.length === 0 ? null : (
+            <div className="w-full min-w-0 overflow-hidden" title={note.tags.join(", ")}>
+              <NoteTagsRow tags={note.tags} look="table" interactiveOverflow={false} />
+            </div>
+          ),
       },
       {
         id: "date",

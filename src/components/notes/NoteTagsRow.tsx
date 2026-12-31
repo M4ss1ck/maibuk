@@ -7,12 +7,13 @@ const GAP = 4;
 
 interface NoteTagsRowProps {
   tags: string[];
-  dateLabel: string;
+  dateLabel?: string;
   datePosition?: "left" | "right";
   action?: ReactNode;
   interactiveOverflow?: boolean;
   dateTooltip?: string;
   layout?: "inline" | "stacked";
+  look?: "card" | "table";
 }
 
 const TAG_CHIP_LOOK = {
@@ -69,6 +70,7 @@ export function NoteTagsRow({
   interactiveOverflow = true,
   dateTooltip,
   layout = "inline",
+  look = "card",
 }: NoteTagsRowProps) {
   const descriptionId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -132,7 +134,7 @@ export function NoteTagsRow({
   const hiddenTags = tags.slice(visibleCount);
   const hiddenCount = hiddenTags.length;
 
-  const dateEl = (
+  const dateEl = dateLabel !== undefined && (
     <span
       className={`shrink-0 text-xs text-muted-foreground ${
         !isStacked && datePosition === "right" ? "ml-auto" : ""
@@ -142,7 +144,8 @@ export function NoteTagsRow({
     </span>
   );
 
-  const datedEl = dateTooltip ? <Tooltip content={dateTooltip}>{dateEl}</Tooltip> : dateEl;
+  const datedEl =
+    dateTooltip && dateEl ? <Tooltip content={dateTooltip}>{dateEl}</Tooltip> : dateEl;
 
   return (
     <div
@@ -158,7 +161,7 @@ export function NoteTagsRow({
         )}
 
         {tags.slice(0, visibleCount).map((tag) => (
-          <TagChip key={tag} tag={tag} className="min-w-0 truncate" />
+          <TagChip key={tag} tag={tag} look={look} className="min-w-0 truncate" />
         ))}
 
         {hiddenCount > 0 && interactiveOverflow && (
@@ -211,9 +214,11 @@ export function NoteTagsRow({
       >
         <span className="text-xs">{dateLabel}</span>
         {tags.map((tag) => (
-          <TagChip key={tag} tag={tag} className="shrink-0" />
+          <TagChip key={tag} tag={tag} look={look} className="shrink-0" />
         ))}
-        {tags.length > 0 && <span className="text-[10px]">+{tags.length}</span>}
+        {tags.length > 0 && (
+          <span className={`text-[10px] ${look === "table" ? "px-1.5" : ""}`}>+{tags.length}</span>
+        )}
       </div>
     </div>
   );

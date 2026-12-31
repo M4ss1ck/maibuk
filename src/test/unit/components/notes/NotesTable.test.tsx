@@ -88,9 +88,7 @@ describe("NotesTable cells", () => {
     expect(alpha.getByText("Alpha")).toBeTruthy();
     expect(alpha.getByText("Body text")).toBeTruthy();
     expect(alpha.getByText("The Book")).toBeTruthy();
-    for (const tag of ["one", "two", "three", "four", "five", "six"]) {
-      expect(alpha.getByText(tag)).toBeTruthy();
-    }
+    expect(alpha.getByTitle("one, two, three, four, five, six")).toBeTruthy();
   });
 
   it("shows the untitled label for a Note without a title and an empty Book cell when it has no Book", async () => {

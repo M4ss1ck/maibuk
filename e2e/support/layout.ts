@@ -235,3 +235,11 @@ export async function boxOf(
   if (!box) throw new Error(`no layout box for ${element}`);
   return box;
 }
+
+export function isCutShort(element: Locator): Promise<boolean> {
+  return element.evaluate((target) =>
+    [target, ...target.querySelectorAll("*")].some(
+      (node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth
+    )
+  );
+}
