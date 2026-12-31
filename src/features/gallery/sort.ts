@@ -103,7 +103,7 @@ function compareValues(
   sign: number,
   collator: Intl.Collator
 ): number {
-  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  if (a === null || b === null) return a === b ? 0 : a === null ? sign : -sign;
   if (typeof a === "string" && typeof b === "string") {
     if (a === "" || b === "") return a === b ? 0 : a === "" ? -1 : 1;
     return collator.compare(a, b) * sign;

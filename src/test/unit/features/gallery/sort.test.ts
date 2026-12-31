@@ -216,14 +216,18 @@ describe("values", () => {
     expect(ids(sortGallery(items, "words-desc", reader()))).toEqual(["five", "three", "zero"]);
   });
 
-  it.each(["book-asc", "book-desc"] as const)("puts an item with no Book last in %s", (sort) => {
+  it.each([
+    ["book-asc", ["pinned", "alpha", "omega", "none1", "none2"]],
+    ["book-desc", ["pinned", "none1", "none2", "omega", "alpha"]],
+  ] as const)("puts items with no Book after Z, so %s follows its direction", (sort, expected) => {
     const items = [
-      item("none", { book: null }),
+      item("none2", { book: null, order: 2 }),
       item("alpha", { book: "Alpha" }),
+      item("none1", { book: null, order: 1 }),
       item("omega", { book: "Omega" }),
+      item("pinned", { book: "Mid", pinned: true }),
     ];
-    const ordered = ids(sortGallery(items, sort, reader()));
-    expect(ordered[ordered.length - 1]).toBe("none");
+    expect(ids(sortGallery(items, sort, reader()))).toEqual(expected);
   });
 
   it.each(["title-asc", "title-desc"] as const)(
