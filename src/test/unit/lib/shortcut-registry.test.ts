@@ -346,4 +346,13 @@ describe("Plugin page navigation Arrows", () => {
     expect(fixedShortcuts("plugin.clash.first")).toEqual([["ArrowRight"]]);
     expect(fixedShortcuts("plugin.clash.second")).toEqual([["ArrowLeft"]]);
   });
+
+  it("gives the gallery context to the four Galleries and not to the Notes or Canvas editors", () => {
+    expect(ROUTE_CONTEXTS["/"]).toContain("galleryLayout");
+    expect(ROUTE_CONTEXTS["/notes"]).toContain("galleryLayout");
+    expect(ROUTE_CONTEXTS["/canvas"]).toContain("galleryLayout");
+    expect(ROUTE_CONTEXTS["/presentations"]).toContain("galleryLayout");
+    expect(ROUTE_CONTEXTS["/notes/:noteId"]).not.toContain("galleryLayout");
+    expect(ROUTE_CONTEXTS["/canvas/:canvasId"]).not.toContain("galleryLayout");
+  });
 });

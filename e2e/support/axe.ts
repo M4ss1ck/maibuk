@@ -26,23 +26,26 @@ interface RawAxeViolation {
   nodes: { target: unknown[]; failureSummary: string | null }[];
 }
 
-export async function axeViolations(frame: Frame): Promise<AxeViolation[]> {
+export async function axeViolations(frame: Frame, within?: string): Promise<AxeViolation[]> {
   await frame.evaluate(`(() => {
 if (window.axe) return true;
 ${AXE_SOURCE}
 if (typeof axe !== "undefined" && !window.axe) window.axe = axe;
 return typeof window.axe !== "undefined";
 })()`);
-  return frame.evaluate(async () => {
+  return frame.evaluate(async (scope) => {
     const axe = (
       window as unknown as {
         axe?: {
-          run: (context: Document, options: unknown) => Promise<{ violations: RawAxeViolation[] }>;
+          run: (
+            context: Document | string,
+            options: unknown
+          ) => Promise<{ violations: RawAxeViolation[] }>;
         };
       }
     ).axe;
     if (!axe) throw new Error("axe did not install in the Frame");
-    const results = await axe.run(document, {
+    const results = await axe.run(scope ?? document, {
       runOnly: {
         type: "tag",
         values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"],
@@ -59,7 +62,7 @@ return typeof window.axe !== "undefined";
         failureSummary: node.failureSummary,
       })),
     }));
-  });
+  }, within);
 }
 
 function formatViolations(violations: AxeViolation[]): string {
@@ -78,11 +81,12 @@ export interface AcceptedAxeNode {
 
 export async function expectNoAxeViolations(
   frame: Frame,
-  accepted: readonly AcceptedAxeNode[] = []
+  accepted: readonly AcceptedAxeNode[] = [],
+  within?: string
 ): Promise<void> {
   const isAccepted = (id: string, node: AxeNode) =>
     accepted.some((entry) => entry.id === id && entry.target === node.target.join(" "));
-  const violations = (await axeViolations(frame))
+  const violations = (await axeViolations(frame, within))
     .map((found) => ({
       ...found,
       nodes: found.nodes.filter((node) => !isAccepted(found.id, node)),

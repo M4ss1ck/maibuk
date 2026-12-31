@@ -227,3 +227,19 @@ export async function croppedText(card: Locator): Promise<string[]> {
     return issues;
   });
 }
+
+export async function boxOf(
+  element: Locator
+): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await element.boundingBox();
+  if (!box) throw new Error(`no layout box for ${element}`);
+  return box;
+}
+
+export function isCutShort(element: Locator): Promise<boolean> {
+  return element.evaluate((target) =>
+    [target, ...target.querySelectorAll("*")].some(
+      (node) => node.clientWidth > 0 && node.scrollWidth > node.clientWidth
+    )
+  );
+}

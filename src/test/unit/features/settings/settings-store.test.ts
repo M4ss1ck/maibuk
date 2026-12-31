@@ -227,6 +227,91 @@ describe("useSettingsStore", () => {
     });
   });
 
+  describe("Gallery Sorts", () => {
+    it("persists the Books, Presentations, Notes and Canvas Sorts", () => {
+      useSettingsStore.getState().setBooksSort("title-asc");
+      useSettingsStore.getState().setPresentationsSort("slides-desc");
+      useSettingsStore.getState().setNotesSort("book-asc");
+      useSettingsStore.getState().setCanvasSort("edges-desc");
+
+      const persisted = JSON.parse(localStorage.getItem("maibuk-settings") ?? "{}").state;
+      expect(persisted.booksSort).toBe("title-asc");
+      expect(persisted.presentationsSort).toBe("slides-desc");
+      expect(persisted.notesSort).toBe("book-asc");
+      expect(persisted.canvasSort).toBe("edges-desc");
+    });
+
+    it("loads Sorts stored by the current release", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { notesSort: "title-asc", canvasSort: "date-asc" },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+
+      expect(useSettingsStore.getState().notesSort).toBe("title-asc");
+      expect(useSettingsStore.getState().canvasSort).toBe("date-asc");
+    });
+
+    it("falls back to the default for unknown or malformed Sorts", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: {
+            booksSort: "by-words",
+            presentationsSort: 7,
+            notesSort: "custom",
+            canvasSort: "book-asc",
+          },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+
+      expect(useSettingsStore.getState().booksSort).toBe("opened-desc");
+      expect(useSettingsStore.getState().presentationsSort).toBe("date-desc");
+      expect(useSettingsStore.getState().notesSort).toBe("date-desc");
+      expect(useSettingsStore.getState().canvasSort).toBe("date-desc");
+    });
+  });
+
+  describe("Gallery layouts", () => {
+    it("stores the layout of each Gallery on its own", () => {
+      useSettingsStore.getState().setGalleryLayout("books", "list");
+      useSettingsStore.getState().setGalleryLayout("canvas", "small");
+
+      expect(useSettingsStore.getState().galleryLayouts).toEqual({
+        books: "list",
+        notes: "cards",
+        canvas: "small",
+        presentations: "cards",
+      });
+      const persisted = JSON.parse(localStorage.getItem("maibuk-settings") ?? "{}").state;
+      expect(persisted.galleryLayouts.books).toBe("list");
+      expect(persisted.galleryLayouts.canvas).toBe("small");
+    });
+
+    it("loads stored layouts and falls back to cards for garbage", async () => {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({
+          state: { galleryLayouts: { books: "small", notes: "grid", canvas: 4 } },
+          version: 0,
+        })
+      );
+      await useSettingsStore.persist.rehydrate();
+
+      expect(useSettingsStore.getState().galleryLayouts).toEqual({
+        books: "small",
+        notes: "cards",
+        canvas: "cards",
+        presentations: "cards",
+      });
+    });
+  });
+
   describe("Canvas Gallery Sort and Filter", () => {
     it("persists the Sort and merges partial Filter changes", () => {
       useSettingsStore.getState().setCanvasSort("title-asc");

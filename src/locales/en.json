@@ -28,6 +28,12 @@
     "noteItem": {
       "togglePinned": "Pin or unpin note"
     },
+    "canvasItem": {
+      "togglePinned": "Pin or unpin canvas"
+    },
+    "presentationItem": {
+      "togglePinned": "Pin or unpin presentation"
+    },
     "chapterItem": {
       "setStatusDraft": "Chapter Status: Draft",
       "setStatusRevised": "Chapter Status: Revised",
@@ -75,7 +81,6 @@
     "by": "by",
     "yes": "Yes",
     "no": "No",
-    "new": "New",
     "back": "Back",
     "untitled": "Untitled",
     "more": "More",
@@ -157,6 +162,13 @@
     "wordsCount": "{{formattedCount}} words"
   },
   "books": {
+    "columns": {
+      "title": "Title",
+      "status": "Status",
+      "words": "Words",
+      "shortcut": "Shortcut"
+    },
+    "sortTrigger": "Sort books: {{sort}}",
     "title": "My Books",
     "collectionLabel": "Books",
     "actions": "Book actions",
@@ -183,7 +195,6 @@
     "targetWordCount": "Target Word Count",
     "targetWordCountPlaceholder": "e.g. 80000",
     "importEpub": "Import EPUB",
-    "importShort": "Import",
     "loading": "Loading...",
     "filterByStatus": "Filter by status",
     "allStatuses": "All statuses",
@@ -249,6 +260,11 @@
     "statusChangeFailed": "Couldn't change the Chapter Status"
   },
   "notes": {
+    "columns": {
+      "title": "Title",
+      "book": "Book",
+      "tags": "Tags"
+    },
     "loading": "Loading note…",
     "title": "Notes",
     "collectionLabel": "Notes",
@@ -336,6 +352,12 @@
     "collectionLabel": "Canvases",
     "newCanvas": "New canvas",
     "untitled": "Untitled canvas",
+    "columns": {
+      "title": "Title",
+      "nodes": "Nodes",
+      "edges": "Connections",
+      "size": "Size"
+    },
     "empty": "No canvases yet",
     "emptyDescription": "Create a canvas to map notes, ideas, and relationships.",
     "addTextBox": "Add text box",
@@ -1842,7 +1864,8 @@
       "dataTable": "Data Table",
       "focus": "Focus",
       "plugins": "Plugins",
-      "presentations": "Presentations"
+      "presentations": "Presentations",
+      "gallery": "Gallery"
     },
     "onThisScreen": "On this screen",
     "onOtherScreens": "On other screens",
@@ -3060,8 +3083,15 @@
     "noData": "No data"
   },
   "presentations": {
+    "columns": {
+      "title": "Title",
+      "slides": "Slides",
+      "book": "Book"
+    },
+    "sortTrigger": "Sort presentations: {{sort}}",
     "title": "Presentations",
     "newPresentation": "New Presentation",
+    "newShort": "New",
     "untitled": "Untitled Presentation",
     "empty": "No Presentations yet",
     "emptyDescription": "Make slides for a talk or a book launch, then present them from here.",
@@ -3290,6 +3320,80 @@
       "easeInOut": "Starts and ends slowly",
       "intensity": "Intensity (%)",
       "pieces": "Pieces"
+    }
+  },
+  "gallery": {
+    "narrow": {
+      "words_one": "{{formatted}} word",
+      "words_other": "{{formatted}} words"
+    },
+    "sort": {
+      "opened-desc": "Last opened",
+      "title-asc": "Title (A–Z)",
+      "title-desc": "Title (Z–A)",
+      "date-desc": "Date (newest first)",
+      "date-asc": "Date (oldest first)",
+      "words-desc": "Words (most first)",
+      "words-asc": "Words (fewest first)",
+      "status-asc": "Status (Draft first)",
+      "status-desc": "Status (Archived first)",
+      "book-asc": "Book (A–Z)",
+      "book-desc": "Book (Z–A)",
+      "slides-desc": "Slides (most first)",
+      "slides-asc": "Slides (fewest first)",
+      "nodes-desc": "Nodes (most first)",
+      "nodes-asc": "Nodes (fewest first)",
+      "edges-desc": "Connections (most first)",
+      "edges-asc": "Connections (fewest first)",
+      "size-desc": "Size (largest first)",
+      "size-asc": "Size (smallest first)"
+    },
+    "sortCommand": {
+      "books": {
+        "opened-desc": "Sort books: last opened",
+        "title-asc": "Sort books: A to Z",
+        "title-desc": "Sort books: Z to A",
+        "date-desc": "Sort books: newest first",
+        "date-asc": "Sort books: oldest first",
+        "words-desc": "Sort books: most words first",
+        "words-asc": "Sort books: fewest words first",
+        "status-asc": "Sort books: draft first",
+        "status-desc": "Sort books: archived first"
+      },
+      "notes": {
+        "book-asc": "Sort notes: Book A to Z",
+        "book-desc": "Sort notes: Book Z to A"
+      },
+      "canvas": {
+        "nodes-desc": "Sort canvases: most nodes first",
+        "nodes-asc": "Sort canvases: fewest nodes first",
+        "edges-desc": "Sort canvases: most connections first",
+        "edges-asc": "Sort canvases: fewest connections first",
+        "size-desc": "Sort canvases: largest first",
+        "size-asc": "Sort canvases: smallest first"
+      },
+      "presentations": {
+        "title-asc": "Sort presentations: A to Z",
+        "title-desc": "Sort presentations: Z to A",
+        "date-desc": "Sort presentations: newest first",
+        "date-asc": "Sort presentations: oldest first",
+        "slides-desc": "Sort presentations: most slides first",
+        "slides-asc": "Sort presentations: fewest slides first",
+        "book-asc": "Sort presentations: Book A to Z",
+        "book-desc": "Sort presentations: Book Z to A"
+      }
+    },
+    "layout": {
+      "group": "Layout",
+      "cards": "Cards",
+      "small": "Small cards",
+      "list": "List"
+    },
+    "layoutCommand": {
+      "reset": "Reset to cards",
+      "cards": "Show as cards",
+      "small": "Show as small cards",
+      "list": "Show as list"
     }
   }
 }

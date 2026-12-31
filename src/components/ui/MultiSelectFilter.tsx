@@ -23,6 +23,7 @@ export interface MultiSelectFilterProps<T extends string> {
   countLabel?: (count: number) => string;
   tutorialAnchor?: string;
   className?: string;
+  compact?: boolean;
 }
 
 const TRIGGER_CLASS =
@@ -38,6 +39,7 @@ export function MultiSelectFilter<T extends string>({
   countLabel,
   tutorialAnchor,
   className,
+  compact = false,
 }: MultiSelectFilterProps<T>) {
   const selectedLabel =
     value.length === 1 ? options.find((option) => option.id === value[0])?.label : undefined;
@@ -50,13 +52,21 @@ export function MultiSelectFilter<T extends string>({
   return (
     <DialogTrigger>
       <Button
-        aria-label={label}
+        aria-label={compact ? `${label}, ${triggerLabel}` : label}
         data-tutorial={tutorialAnchor}
-        className={className ? `${TRIGGER_CLASS} ${className}` : TRIGGER_CLASS}
+        className={[
+          TRIGGER_CLASS,
+          compact ? "px-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 @min-[700px]:px-4" : "",
+          className ?? "",
+        ].join(" ")}
       >
         <ListFilter className="h-4 w-4 shrink-0" />
-        <span className="truncate">{triggerLabel}</span>
-        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className={compact ? "hidden truncate @min-[700px]:inline" : "truncate"}>
+          {triggerLabel}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-muted-foreground ${compact ? "hidden @min-[700px]:block" : ""}`}
+        />
       </Button>
 
       <Popover

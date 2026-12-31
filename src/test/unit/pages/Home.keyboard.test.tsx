@@ -34,6 +34,7 @@ vi.mock("@/features/books/store", () => ({
 }));
 
 vi.mock("@/lib/platform", () => ({
+  IS_ANDROID: false,
   IS_WEB: false,
   isMac: () => false,
   getDialog: vi.fn(),
@@ -282,16 +283,11 @@ describe("Home keyboard navigation", () => {
     expect(grid).not.toHaveClass("lg:grid-cols-3", "xl:grid-cols-4");
   });
 
-  it("keeps short localized labels so action names survive label collapse", () => {
+  it("keeps the action names when Import and New collapse to icons", () => {
     render(<Home />);
 
-    const newBookButton = screen.getByRole("button", { name: /New Book/i });
-    expect(within(newBookButton).getByText("New Book")).toHaveClass("hidden", "@xl:inline");
-    expect(within(newBookButton).getByText("New")).toHaveClass("@xl:hidden");
-
-    const importButton = screen.getByRole("button", { name: /Import EPUB/i });
-    expect(within(importButton).getByText("Import EPUB")).toHaveClass("hidden", "@xl:inline");
-    expect(within(importButton).getByText("Import")).toHaveClass("@xl:hidden");
+    expect(screen.getByRole("button", { name: /^New Book/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import EPUB" })).toBeInTheDocument();
   });
 });
 

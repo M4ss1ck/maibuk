@@ -326,6 +326,19 @@ describe("CanvasGallery Sort and Filter by keyboard", () => {
     expect(searchBox()).toHaveValue("");
   });
 
+  it("orders the Canvases by node count with the nodes Sort Commands", async () => {
+    render(<CanvasGallery />);
+
+    await act(async () => {
+      expect(await runCommand("canvas.sortNodesDesc", { source: "palette" })).toBe("ran");
+    });
+    expect(titles()).toEqual(["Beta", "Alpha"]);
+    await act(async () => {
+      await runCommand("canvas.sortNodesAsc", { source: "palette" });
+    });
+    expect(titles()).toEqual(["Alpha", "Beta"]);
+  });
+
   it("offers no Filter Commands without a Canvas but keeps New and Import", async () => {
     canvasState.canvases = [];
     render(<CanvasGallery />);

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { ItemAction } from "@/components/ui";
 import type {
   AggregationSpec,
@@ -32,6 +32,10 @@ export interface DataTableColumnDef<Row> extends DataTableColumn<Row> {
   priority?: number;
   pinned?: "left" | "right";
   width?: number;
+  align?: "end";
+  headerHidden?: boolean;
+  firstSort?: "asc" | "desc";
+  control?: boolean;
   rich?: boolean;
   cell?: (row: Row) => ReactNode;
   editor?: DataTableColumnEditor<Row>;
@@ -63,6 +67,11 @@ export interface DataTableBulkAction {
   onAction: (target: DataTableBulkActionTarget) => void;
 }
 
+export interface DataTableHandle {
+  focusRow: (rowId: RowId) => boolean;
+  showRow: (rowId: RowId) => boolean;
+}
+
 export interface DataTableProps<Row> {
   tableId: string;
   label: string;
@@ -71,6 +80,17 @@ export interface DataTableProps<Row> {
   getRowId: (row: Row) => RowId;
   locale?: string;
   className?: string;
+  look?: "boxed" | "plain";
+  toolbar?: boolean;
+  columnControls?: boolean;
+  rowHeight?: number;
+  headerHeight?: number;
+  header?: boolean;
+  fitColumns?: boolean;
+  actionsColumn?: boolean;
+  sort?: SortState;
+  onSortChange?: (sort: SortState) => void;
+  handleRef?: Ref<DataTableHandle>;
   selectable?: boolean;
   readOnly?: boolean;
   bulkActions?: readonly DataTableBulkAction[];
@@ -79,6 +99,7 @@ export interface DataTableProps<Row> {
   pageSizeOptions?: readonly DataTablePageSizeOption[];
   onPageSizeChange?: (pageSize: number) => void;
   rowActions?: (row: Row) => ItemAction[];
+  rowActionsLabel?: (row: Row) => string;
   onExport?: (csv: string) => void;
   onSelectionChange?: (ids: readonly RowId[]) => void;
   manual?: boolean;
@@ -93,4 +114,5 @@ export interface DataTableProps<Row> {
   onRowAction?: (row: Row) => void;
   onCellEdit?: (change: DataTableCellEdit<Row>) => void | Promise<void>;
   showMore?: { label: string; onPress: () => void };
+  typeahead?: boolean;
 }

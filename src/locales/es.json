@@ -28,6 +28,12 @@
     "noteItem": {
       "togglePinned": "Fijar o desfijar la nota"
     },
+    "canvasItem": {
+      "togglePinned": "Fijar o desfijar el lienzo"
+    },
+    "presentationItem": {
+      "togglePinned": "Fijar o desfijar la presentación"
+    },
     "chapterItem": {
       "setStatusDraft": "Estado del capítulo: Borrador",
       "setStatusRevised": "Estado del capítulo: Revisado",
@@ -75,7 +81,6 @@
     "by": "por",
     "yes": "Sí",
     "no": "No",
-    "new": "Nuevo",
     "back": "Volver",
     "untitled": "Sin título",
     "more": "Más",
@@ -157,6 +162,13 @@
     "wordsCount": "{{formattedCount}} palabras"
   },
   "books": {
+    "columns": {
+      "title": "Título",
+      "status": "Estado",
+      "words": "Palabras",
+      "shortcut": "Atajo"
+    },
+    "sortTrigger": "Ordenar libros: {{sort}}",
     "title": "Mis Libros",
     "collectionLabel": "Libros",
     "actions": "Acciones del libro",
@@ -183,7 +195,6 @@
     "targetWordCount": "Meta de palabras",
     "targetWordCountPlaceholder": "ej: 80000",
     "importEpub": "Importar EPUB",
-    "importShort": "Importar",
     "loading": "Cargando...",
     "filterByStatus": "Filtrar por estado",
     "allStatuses": "Todos los estados",
@@ -249,6 +260,11 @@
     "statusChangeFailed": "No se pudo cambiar el estado del capítulo"
   },
   "notes": {
+    "columns": {
+      "title": "Título",
+      "book": "Libro",
+      "tags": "Etiquetas"
+    },
     "loading": "Cargando nota…",
     "title": "Notas",
     "collectionLabel": "Notas",
@@ -336,6 +352,12 @@
     "collectionLabel": "Lienzos",
     "newCanvas": "Nuevo lienzo",
     "untitled": "Lienzo sin título",
+    "columns": {
+      "title": "Título",
+      "nodes": "Nodos",
+      "edges": "Conexiones",
+      "size": "Tamaño"
+    },
     "empty": "Aún no hay lienzos",
     "emptyDescription": "Crea un lienzo para conectar notas, ideas y relaciones.",
     "addTextBox": "Añadir cuadro de texto",
@@ -1861,7 +1883,8 @@
       "dataTable": "Tabla de datos",
       "focus": "Foco",
       "plugins": "Plugins",
-      "presentations": "Presentaciones"
+      "presentations": "Presentaciones",
+      "gallery": "Galería"
     },
     "onThisScreen": "En esta pantalla",
     "onOtherScreens": "En otras pantallas",
@@ -3085,8 +3108,15 @@
     "noData": "Sin datos"
   },
   "presentations": {
+    "columns": {
+      "title": "Título",
+      "slides": "Diapositivas",
+      "book": "Libro"
+    },
+    "sortTrigger": "Ordenar presentaciones: {{sort}}",
     "title": "Presentaciones",
     "newPresentation": "Nueva presentación",
+    "newShort": "Nueva",
     "untitled": "Presentación sin título",
     "empty": "Aún no hay presentaciones",
     "emptyDescription": "Crea diapositivas para una charla o el lanzamiento de un libro y preséntalas desde aquí.",
@@ -3315,6 +3345,80 @@
       "easeInOut": "Empieza y termina despacio",
       "intensity": "Intensidad (%)",
       "pieces": "Piezas"
+    }
+  },
+  "gallery": {
+    "narrow": {
+      "words_one": "{{formatted}} palabra",
+      "words_other": "{{formatted}} palabras"
+    },
+    "sort": {
+      "opened-desc": "Última apertura",
+      "title-asc": "Título (A–Z)",
+      "title-desc": "Título (Z–A)",
+      "date-desc": "Fecha (más reciente)",
+      "date-asc": "Fecha (más antigua)",
+      "words-desc": "Palabras (de más a menos)",
+      "words-asc": "Palabras (de menos a más)",
+      "status-asc": "Estado (Borrador primero)",
+      "status-desc": "Estado (Archivado primero)",
+      "book-asc": "Libro (A–Z)",
+      "book-desc": "Libro (Z–A)",
+      "slides-desc": "Diapositivas (de más a menos)",
+      "slides-asc": "Diapositivas (de menos a más)",
+      "nodes-desc": "Nodos (de más a menos)",
+      "nodes-asc": "Nodos (de menos a más)",
+      "edges-desc": "Conexiones (de más a menos)",
+      "edges-asc": "Conexiones (de menos a más)",
+      "size-desc": "Tamaño (de mayor a menor)",
+      "size-asc": "Tamaño (de menor a mayor)"
+    },
+    "sortCommand": {
+      "books": {
+        "opened-desc": "Ordenar libros: última apertura",
+        "title-asc": "Ordenar libros: de la A a la Z",
+        "title-desc": "Ordenar libros: de la Z a la A",
+        "date-desc": "Ordenar libros: más recientes primero",
+        "date-asc": "Ordenar libros: más antiguos primero",
+        "words-desc": "Ordenar libros: más palabras primero",
+        "words-asc": "Ordenar libros: menos palabras primero",
+        "status-asc": "Ordenar libros: borrador primero",
+        "status-desc": "Ordenar libros: archivado primero"
+      },
+      "notes": {
+        "book-asc": "Ordenar notas: libro de la A a la Z",
+        "book-desc": "Ordenar notas: libro de la Z a la A"
+      },
+      "canvas": {
+        "nodes-desc": "Ordenar lienzos: más nodos primero",
+        "nodes-asc": "Ordenar lienzos: menos nodos primero",
+        "edges-desc": "Ordenar lienzos: más conexiones primero",
+        "edges-asc": "Ordenar lienzos: menos conexiones primero",
+        "size-desc": "Ordenar lienzos: más grandes primero",
+        "size-asc": "Ordenar lienzos: más pequeños primero"
+      },
+      "presentations": {
+        "title-asc": "Ordenar presentaciones: de la A a la Z",
+        "title-desc": "Ordenar presentaciones: de la Z a la A",
+        "date-desc": "Ordenar presentaciones: más recientes primero",
+        "date-asc": "Ordenar presentaciones: más antiguas primero",
+        "slides-desc": "Ordenar presentaciones: más diapositivas primero",
+        "slides-asc": "Ordenar presentaciones: menos diapositivas primero",
+        "book-asc": "Ordenar presentaciones: libro de la A a la Z",
+        "book-desc": "Ordenar presentaciones: libro de la Z a la A"
+      }
+    },
+    "layout": {
+      "group": "Disposición",
+      "cards": "Tarjetas",
+      "small": "Tarjetas pequeñas",
+      "list": "Lista"
+    },
+    "layoutCommand": {
+      "reset": "Restablecer a tarjetas",
+      "cards": "Mostrar como tarjetas",
+      "small": "Mostrar como tarjetas pequeñas",
+      "list": "Mostrar como lista"
     }
   }
 }

@@ -1,7 +1,10 @@
 import { createBookRow, updateBookRow, updateBookWordCountRow } from "@/features/books/write";
+import type { BookStatus } from "@/features/books/types";
 import { createChapterRow, updateChapterRow } from "@/features/chapters/write";
 import { createNoteRow, updateNoteRow } from "@/features/notes/write";
-import { createCanvasRow, updateCanvasDocRow } from "@/features/canvas/write";
+import { createCanvasRow, updateCanvasDocRow, updateCanvasRow } from "@/features/canvas/write";
+import { insertPresentation, updatePresentationRow } from "@/features/presentations/write";
+import { createPresentationDoc, createSlide } from "@/features/presentations/slides";
 import { CURRENT_CANVAS_SCHEMA_VERSION, type CanvasDoc } from "@/features/canvas/types";
 import {
   createDefaultScene,
@@ -519,6 +522,203 @@ async function echoesLargeBook(): Promise<void> {
   await updateBookWordCountRow(book.id, words);
 }
 
+async function oneDeckPresentation(): Promise<void> {
+  await insertPresentation({
+    title: "Harbor Deck",
+    bookId: null,
+    doc: createPresentationDoc("paper", "16:9", []),
+  });
+}
+
+const FULL_CLOCK = Date.UTC(2025, 0, 1, 12, 0, 0);
+
+async function atFullClock<T>(index: number, write: () => Promise<T>): Promise<T> {
+  return withFixedClock(FULL_CLOCK + index * 60_000, write);
+}
+
+const FULL_BOOKS: {
+  title: string;
+  authorName: string;
+  status: BookStatus;
+  words: number;
+}[] = [
+  { title: "The Lighthouse Keeper", authorName: "Ada Marsh", status: "draft", words: 0 },
+  { title: "Árbol de sal", authorName: "Irene Solá", status: "in-progress", words: 4200 },
+  { title: "Ébano", authorName: "Tomás Ruiz", status: "completed", words: 4200 },
+  { title: "Orchard Notes", authorName: "Jun Park", status: "archived", words: 12000 },
+  { title: "Salt Road", authorName: "Ada Marsh", status: "draft", words: 1500 },
+  { title: "Old Map", authorName: "", status: "in-progress", words: 300 },
+  { title: "Night Tide", authorName: "Ada Marsh", status: "completed", words: 65000 },
+  { title: "Harbor Log", authorName: "Leo Brandt", status: "in-progress", words: 2300 },
+  { title: "Winter Light", authorName: "Sam Ito", status: "draft", words: 45 },
+  {
+    title:
+      "The Complete and Unabridged Chronicle of Every Keeper Who Ever Lit the Lamp on the Northern Coast Before the Great Storms",
+    authorName: "Marta Vell",
+    status: "in-progress",
+    words: 58000,
+  },
+];
+
+const FULL_NOTE_TAGS = ["research", "lamp", "harbor", "weather", "fieldwork", "draft"];
+
+const FULL_NOTES: {
+  title: string;
+  book?: number;
+  content?: string;
+  pinned?: boolean;
+  tags?: string[];
+}[] = [
+  { title: SEED_NOTES.tideTables, book: 0, pinned: true, tags: [SEED_NOTE_TAGS.research] },
+  {
+    title: SEED_NOTES.keeperLog,
+    book: 1,
+    pinned: true,
+    content: "<h1>Night Watch</h1><p>The lamp holds through the gale.</p>",
+  },
+  { title: "", book: 0, content: "<p>A page without a name yet.</p>" },
+  {
+    title:
+      "Every harbor pilot, lamp trimmer, and ferry captain who kept a careful log of the tides and weather on the northern coast",
+    book: 2,
+    content: "<p>Long title checked against the list truncation.</p>",
+  },
+  { title: "Harbor Notes", content: `<p>See ${SEED_NOTES.keeperLog} for the watch.</p>` },
+  { title: "Lamp oil list", content: "<ul><li>Oil</li><li>Wick</li><li>Matches</li></ul>" },
+  {
+    title: "Storm watch",
+    book: 1,
+    content: "<p>The storm came in from the west without warning.</p>",
+    tags: FULL_NOTE_TAGS,
+  },
+  { title: "Chapter one beats", book: 0, content: "<p>Arrival, dusk, the rocks.</p>" },
+  { title: "Interview questions", book: 3, content: "<p>What did the keeper eat?</p>" },
+  { title: "Research links", book: 2, content: "<p>Tide charts and lamp histories.</p>" },
+  { title: "Dialogue fragments", book: 4, content: '<p>"Keep the light."</p>' },
+  { title: "Character sketch", book: 5, content: "<p>Ada keeps a ledger of every ship.</p>" },
+  { title: "Loose ideas", content: "<p>A ferry that never arrives.</p>", tags: ["draft"] },
+  { title: "Weather almanac", book: 5, content: "<p>Gales in March, fog in May.</p>" },
+];
+
+const FULL_CANVASES: { title: string; nodes: number; edges: number; pinned?: boolean }[] = [
+  { title: "Map", nodes: 4, edges: 2, pinned: true },
+  { title: "", nodes: 1, edges: 0 },
+  { title: "Ideas", nodes: 6, edges: 0 },
+  { title: "Timeline", nodes: 9, edges: 8 },
+  { title: "Characters", nodes: 3, edges: 1 },
+  { title: "Research", nodes: 2, edges: 0 },
+  { title: "Scratch", nodes: 0, edges: 0 },
+  { title: "Structure", nodes: 12, edges: 5 },
+];
+
+const FULL_PRESENTATIONS: { title: string; slides: number; book?: number; pinned?: boolean }[] = [
+  { title: "Harbor Deck", slides: 6, book: 0, pinned: true },
+  { title: "Keeper Pitch", slides: 1 },
+  { title: "Tide Review", slides: 3, book: 1 },
+  { title: "Fundraiser", slides: 9 },
+  { title: "Reading Tour", slides: 4, book: 2 },
+  { title: "Workshop", slides: 2, book: 4 },
+];
+
+const FULL_LAYOUT_NAMES = {
+  title: "Title",
+  subtitle: "Subtitle",
+  body: "Body",
+  quote: "Quote",
+  attribution: "Attribution",
+  caption: "Caption",
+  frame: "Frame",
+};
+
+async function fullGalleries(): Promise<void> {
+  const books: string[] = [];
+  for (const [index, entry] of FULL_BOOKS.entries()) {
+    const book = await atFullClock(index, async () => {
+      const created = await createBookRow(
+        { title: entry.title, authorName: entry.authorName },
+        "local"
+      );
+      await updateBookRow(created.id, { status: entry.status }, "local");
+      await updateBookWordCountRow(created.id, entry.words);
+      return created;
+    });
+    books.push(book.id);
+  }
+
+  for (const [index, entry] of FULL_NOTES.entries()) {
+    await atFullClock(index + 10, () =>
+      createNoteRow(
+        {
+          title: entry.title,
+          bookId: entry.book === undefined ? null : books[entry.book],
+          content: entry.content ?? "",
+          pinned: entry.pinned ?? false,
+          tags: entry.tags ?? [],
+        },
+        "local"
+      )
+    );
+  }
+
+  for (const [index, entry] of FULL_CANVASES.entries()) {
+    await atFullClock(index + 30, async () => {
+      const canvas = await createCanvasRow({ title: entry.title }, "local");
+      const nodes = Array.from({ length: entry.nodes }, (_, n) => ({
+        id: `node-${n}`,
+        kind: "text" as const,
+        html: `<p>Card ${n + 1}</p>`,
+        position: { x: (n % 3) * 320, y: Math.floor(n / 3) * 200 },
+        width: 288,
+      }));
+      const edges = Array.from({ length: entry.edges }, (_, n) => ({
+        id: `edge-${n}`,
+        source: `node-${n}`,
+        target: `node-${n + 1}`,
+        sourceHandle: "right",
+        targetHandle: "left",
+      }));
+      await updateCanvasDocRow(
+        canvas.id,
+        {
+          schemaVersion: CURRENT_CANVAS_SCHEMA_VERSION,
+          nodes,
+          edges,
+          strokes: [],
+          viewport: { x: 0, y: 0, zoom: 1 },
+        },
+        "local"
+      );
+      if (entry.pinned) await updateCanvasRow(canvas.id, { pinned: true }, "local");
+    });
+  }
+
+  for (const [index, entry] of FULL_PRESENTATIONS.entries()) {
+    await atFullClock(index + 50, async () => {
+      const slides = Array.from({ length: entry.slides }, (_, n) =>
+        createSlide("titleBody", "paper", "16:9", FULL_LAYOUT_NAMES, { title: `Slide ${n + 1}` })
+      );
+      const id = await insertPresentation({
+        title: entry.title,
+        bookId: entry.book === undefined ? null : books[entry.book],
+        doc: createPresentationDoc("paper", "16:9", slides),
+      });
+      if (entry.pinned) await updatePresentationRow(id, { pinned: true });
+    });
+  }
+}
+
+async function thousandNotes(): Promise<void> {
+  for (let i = 1; i <= 1000; i++) {
+    await createNoteRow(
+      {
+        title: `Note ${String(i).padStart(4, "0")}`,
+        content: `<p>Body of note ${i}.</p>`,
+      },
+      "local"
+    );
+  }
+}
+
 export const SEED_LIBRARIES = {
   empty: async () => {},
   oneBookThreeChapters,
@@ -535,6 +735,9 @@ export const SEED_LIBRARIES = {
   paletteLibrary,
   canvasWithNodes,
   canvasLongCards,
+  oneDeckPresentation,
+  fullGalleries,
+  thousandNotes,
   checkpointHistory,
   checkpointBacklog,
   backupsPresent,

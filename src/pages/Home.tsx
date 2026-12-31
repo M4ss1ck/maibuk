@@ -5,6 +5,8 @@ import { Toolbar } from "react-aria-components/Toolbar";
 import { useBookStore } from "@/features/books/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { BookCard } from "@/components/project/BookCard";
+import { BookSmallCard } from "@/components/project/BookSmallCard";
+import { smallGridClass } from "@/components/gallery/small-grid";
 import { LibraryLoadError } from "@/components/LibraryLoadError";
 import { BookStatusFilter } from "@/components/project/BookStatusFilter";
 import { countBooksByStatus, filterBooksByStatus } from "@/components/project/book-list-model";
@@ -19,6 +21,10 @@ import { displayNameFromPath } from "@/lib/platform/uri";
 import { DOWNLOAD_PAGE } from "@/constants";
 import { KeyboardShortcut, toast } from "@/components/ui";
 import { isTypingEvent } from "@/lib/keyboard";
+import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
+import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
+import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
+import { BooksTable } from "@/components/project/BooksTable";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
 import { useCommandHint } from "@/lib/command-keys";
@@ -26,6 +32,10 @@ import { benchMarksEnabled } from "@/lib/bench-marks";
 import { scanEpubForImport } from "@/features/import/epub-import-service";
 import type { CompatibilityReport, ImportPreview } from "@/features/import";
 import { BOOK_STATUSES, type Book, type BookStatus } from "@/features/books/types";
+import { SortSelect } from "@/components/ui/SortSelect";
+import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { BOOKS_SORTS, sortGallery, type BooksSort } from "@/features/gallery";
+import type { CommandId } from "@/lib/shortcut-registry";
 
 interface EpubImportState {
   bytes: Uint8Array;
@@ -33,6 +43,18 @@ interface EpubImportState {
   report: CompatibilityReport;
   preview: ImportPreview;
 }
+
+const BOOK_SORT_COMMANDS: readonly { id: CommandId; sort: BooksSort }[] = [
+  { id: "bookList.sortOpened", sort: "opened-desc" },
+  { id: "bookList.sortTitleAsc", sort: "title-asc" },
+  { id: "bookList.sortTitleDesc", sort: "title-desc" },
+  { id: "bookList.sortDateNewest", sort: "date-desc" },
+  { id: "bookList.sortDateOldest", sort: "date-asc" },
+  { id: "bookList.sortWordsDesc", sort: "words-desc" },
+  { id: "bookList.sortWordsAsc", sort: "words-asc" },
+  { id: "bookList.sortStatusAsc", sort: "status-asc" },
+  { id: "bookList.sortStatusDesc", sort: "status-desc" },
+];
 
 let galleryFirstRenderMarked = false;
 
@@ -44,7 +66,6 @@ export function Home() {
     (location.state as { focusGallery?: boolean } | null)?.focusGallery === true;
   const startWritingRef = useRef<HTMLButtonElement>(null);
   const [isNewBookOpen, setIsNewBookOpen] = useState(false);
-  const focusedBookIdRef = useRef<string | null>(null);
   const [epubImport, setEpubImport] = useState<EpubImportState | null>(null);
   const [isScanningEpub, setIsScanningEpub] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -55,20 +76,40 @@ export function Home() {
 
   const { books, isLoading, error, loadBooks, updateBook } = useBookStore();
   const statusCounts = useMemo(() => countBooksByStatus(books), [books]);
+  const language = useSettingsStore((state) => state.language);
+  const sort = useSettingsStore((state) => state.booksSort);
+  const setSort = useSettingsStore((state) => state.setBooksSort);
+  const sortOptions = useMemo(() => gallerySortOptions(t, BOOKS_SORTS), [t]);
+  const currentSortLabel = (sortOptions.find((option) => option.value === sort) ?? sortOptions[0])
+    .label;
   const visibleBooks = useMemo(
-    () => filterBooksByStatus(books, statusFilter),
-    [books, statusFilter]
+    () =>
+      sortGallery(filterBooksByStatus(books, statusFilter), sort, {
+        language,
+        read: {
+          title: (book) => book.title,
+          date: (book) => book.contentUpdatedAt.getTime(),
+          words: (book) => book.wordCount,
+          status: (book) => BOOK_STATUSES.indexOf(book.status),
+        },
+      }),
+    [books, statusFilter, sort, language]
   );
-  const gridRef = useRef<HTMLDivElement>(null);
-  const previousBookIdsRef = useRef<string[]>([]);
+  const collectionRef = useRef<HTMLDivElement>(null);
   const activatedBookIdsRef = useRef(new Set<string>());
-
-  const focusBook = useCallback((bookId: string) => {
-    const rows = gridRef.current?.querySelectorAll<HTMLElement>("[data-key]");
-    const row = [...(rows ?? [])].find((candidate) => candidate.dataset.key === bookId);
-    row?.focus();
-  }, []);
-
+  const visibleBookIds = useMemo(() => visibleBooks.map((book) => book.id), [visibleBooks]);
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "books",
+    books.length > 0
+  );
+  const { changeSort, focusItem, currentItemId, onFocusCapture, tableHandleRef, tableMounted } =
+    useGalleryFocus({
+      containerRef: collectionRef,
+      itemIds: visibleBookIds,
+      layout: galleryLayout,
+      sort,
+      onSortChange: setSort,
+    });
   const activateBook = useCallback(
     (bookId: string) => {
       if (activatedBookIdsRef.current.has(bookId)) return;
@@ -83,7 +124,9 @@ export function Home() {
     loadBooks();
   }, [loadBooks]);
 
-  const galleryContentShown = !(isLoading && books.length === 0);
+  const galleryContentShown =
+    !(isLoading && books.length === 0) &&
+    (galleryLayout !== "list" || visibleBooks.length === 0 || tableMounted);
   useEffect(() => {
     if (!galleryContentShown) return;
     if (!benchMarksEnabled()) return;
@@ -99,38 +142,32 @@ export function Home() {
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
       if (!active || active === document.body) {
-        if (firstBookId) focusBook(firstBookId);
+        if (firstBookId) focusItem(firstBookId);
         else startWritingRef.current?.focus();
       }
       navigate(location.pathname, { replace: true, state: null });
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusGalleryOnArrival, isLoading, visibleBooks, focusBook, navigate, location.pathname]);
-
-  useEffect(() => {
-    const focusedBookId = focusedBookIdRef.current;
-    if (focusedBookId && !visibleBooks.some((book) => book.id === focusedBookId)) {
-      const previousIndex = previousBookIdsRef.current.indexOf(focusedBookId);
-      const fallback = visibleBooks[Math.min(Math.max(previousIndex, 0), visibleBooks.length - 1)];
-      focusedBookIdRef.current = fallback?.id ?? null;
-      if (fallback) focusBook(fallback.id);
-    }
-    previousBookIdsRef.current = visibleBooks.map((book) => book.id);
-  }, [visibleBooks, focusBook]);
+  }, [focusGalleryOnArrival, isLoading, visibleBooks, focusItem, navigate, location.pathname]);
 
   useBoundShortcutIds(["bookList.openSelected"], visibleBooks.length > 0);
 
   useShortcuts([
+    ...BOOK_SORT_COMMANDS.map(({ id, sort: next }) => ({
+      id,
+      enabled: books.length > 0,
+      onTrigger: () => changeSort(next),
+    })),
     {
       id: "bookList.moveSelectionNext",
       preventDefault: false,
       onTrigger: (event) => {
-        const activeBookId = (document.activeElement as HTMLElement | null)?.dataset.key;
+        const activeBookId = currentItemId();
         const currentIndex = visibleBooks.findIndex((book) => book.id === activeBookId);
         const targetIndex =
           currentIndex < 0 ? 0 : Math.min(currentIndex + 1, visibleBooks.length - 1);
         const target = visibleBooks[targetIndex];
-        if (target) focusBook(target.id);
+        if (target) focusItem(target.id);
         event?.preventDefault();
       },
       enabled: !isNewBookOpen && visibleBooks.length > 0,
@@ -139,12 +176,12 @@ export function Home() {
       id: "bookList.moveSelectionPrevious",
       preventDefault: false,
       onTrigger: (event) => {
-        const activeBookId = (document.activeElement as HTMLElement | null)?.dataset.key;
+        const activeBookId = currentItemId();
         const currentIndex = visibleBooks.findIndex((book) => book.id === activeBookId);
         const targetIndex =
           currentIndex < 0 ? visibleBooks.length - 1 : Math.max(currentIndex - 1, 0);
         const target = visibleBooks[targetIndex];
-        if (target) focusBook(target.id);
+        if (target) focusItem(target.id);
         event?.preventDefault();
       },
       enabled: !isNewBookOpen && visibleBooks.length > 0,
@@ -157,7 +194,7 @@ export function Home() {
         const index = Number(digit) - 1;
         if (Number.isInteger(index) && index >= 0 && index < 9) {
           const target = visibleBooks[index];
-          if (target) focusBook(target.id);
+          if (target) focusItem(target.id);
         }
       },
       enabled: !isNewBookOpen && visibleBooks.length > 0,
@@ -258,55 +295,71 @@ export function Home() {
   return (
     <div className="h-full min-h-0 overflow-x-hidden overflow-y-auto">
       <div className="@container min-h-full p-4 sm:p-8">
-        <div className="flex flex-col @xl:flex-row @xl:items-center justify-between gap-4 mb-6 @xl:mb-8">
-          <h1 data-route-heading className="text-xl @xl:text-2xl font-semibold">
+        <div className="relative flex flex-col @min-[700px]:flex-row @min-[700px]:items-center justify-between gap-4 mb-6 @xl:mb-8">
+          <h1
+            data-route-heading
+            className="flex min-h-11 min-w-0 items-center whitespace-nowrap pr-14 text-xl @xl:text-2xl font-semibold @min-[700px]:min-h-0 @min-[700px]:pr-0"
+          >
             {t("books.title")}
           </h1>
-          <Toolbar aria-label={t("books.actions")} className="flex flex-wrap items-center gap-2">
+          <Toolbar
+            aria-label={t("books.actions")}
+            className="flex flex-wrap items-center gap-1 @min-[700px]:gap-2"
+          >
             {books.length > 0 && (
               <BookStatusFilter
                 value={statusFilter}
                 counts={statusCounts}
                 onChange={setStatusFilter}
+                compact
               />
+            )}
+            {books.length > 0 && (
+              <SortSelect
+                look="responsive-wide"
+                value={sort}
+                options={sortOptions}
+                onChange={changeSort}
+                triggerLabel={t("books.sortTrigger", { sort: currentSortLabel })}
+              />
+            )}
+            {books.length > 0 && (
+              <GalleryLayoutToggle layout={galleryLayout} onChange={setGalleryLayout} />
             )}
             {IS_WEB && (
               <Button
                 variant="secondary"
                 onClick={() => window.open(DOWNLOAD_PAGE, "_blank")}
-                className="text-sm"
+                className="absolute right-0 top-0 text-sm @min-[700px]:static pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label={t("nav.downloadApp")}
               >
                 <Download className="w-5 h-5" />
-                <span className="hidden @xl:inline">{t("nav.downloadApp")}</span>
+                <span className="hidden @7xl:inline">{t("nav.downloadApp")}</span>
               </Button>
             )}
             <Button
               variant="secondary"
               onClick={handleImportEpub}
-              className={`text-sm ${isScanningEpub ? "opacity-50 cursor-progress" : ""}`}
+              className={`text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${isScanningEpub ? "opacity-50 cursor-progress" : ""}`}
               aria-disabled={isScanningEpub || undefined}
               data-tutorial="books.import"
             >
               <FileUp className="w-5 h-5" />
-              <span className="hidden @xl:inline">
+              <span className="sr-only @min-[850px]:not-sr-only">
                 {isScanningEpub ? t("import.scanning") : t("books.importEpub")}
               </span>
-              <span className="@xl:hidden">{t("books.importShort")}</span>
             </Button>
             <Button
               onClick={() => setIsNewBookOpen(true)}
-              className="text-sm"
+              className="text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               data-tutorial="books.new-book"
             >
               <AddIcon className="w-5 h-5" />
-              <span className="hidden @xl:inline">{t("books.newBook")}</span>
-              <span className="@xl:hidden">{t("common.new")}</span>
+              <span className="sr-only @min-[700px]:not-sr-only">{t("books.newBook")}</span>
               {newBookHint && (
-                <KeyboardShortcut
-                  shortcut={newBookHint.formatted}
-                  className="hidden @3xl:inline-flex"
-                />
+                <span className="hidden @4xl:inline-flex">
+                  <KeyboardShortcut shortcut={newBookHint.formatted} />
+                </span>
               )}
             </Button>
           </Toolbar>
@@ -346,36 +399,57 @@ export function Home() {
             </Button>
           </div>
         ) : (
-          <div
-            data-tutorial="books.gallery"
-            onFocusCapture={(event) => {
-              const row = (event.target as HTMLElement).closest<HTMLElement>(
-                '[role="row"][data-key]'
-              );
-              if (row?.dataset.key && gridRef.current?.contains(row)) {
-                focusedBookIdRef.current = row.dataset.key;
-              }
-            }}
-          >
-            <GridList
-              ref={gridRef}
-              aria-label={t("books.collectionLabel")}
-              data-focus-pane-entry=""
-              items={visibleBooks}
-              layout="grid"
-              selectionMode="none"
-              onAction={(key) => activateBook(String(key))}
-              className="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-6"
-            >
-              {(book) => (
-                <BookCard
-                  book={book}
-                  index={visibleBooks.findIndex((candidate) => candidate.id === book.id)}
-                  onPress={() => activateBook(book.id)}
-                  onStatusChange={(status) => void handleStatusChange(book, status)}
+          <div data-tutorial="books.gallery" ref={collectionRef} onFocusCapture={onFocusCapture}>
+            {galleryLayout === "list" ? (
+              <div data-gallery-layout="list" data-focus-pane-entry="">
+                <BooksTable
+                  books={visibleBooks}
+                  sort={sort}
+                  onSortChange={changeSort}
+                  onOpen={(book) => activateBook(book.id)}
+                  onStatusChange={handleStatusChange}
+                  handleRef={tableHandleRef}
                 />
-              )}
-            </GridList>
+              </div>
+            ) : (
+              <GridList
+                data-gallery-layout={galleryLayout}
+                aria-label={t("books.collectionLabel")}
+                data-focus-pane-entry=""
+                items={visibleBooks}
+                dependencies={[galleryLayout]}
+                layout="grid"
+                selectionMode="none"
+                onAction={(key) => activateBook(String(key))}
+                className={
+                  galleryLayout === "small"
+                    ? smallGridClass("books")
+                    : "grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-6"
+                }
+              >
+                {(book) => {
+                  const index = visibleBooks.findIndex((candidate) => candidate.id === book.id);
+                  const onPress = () => activateBook(book.id);
+                  const onStatusChange = (status: BookStatus) =>
+                    void handleStatusChange(book, status);
+                  return galleryLayout === "small" ? (
+                    <BookSmallCard
+                      book={book}
+                      index={index}
+                      onPress={onPress}
+                      onStatusChange={onStatusChange}
+                    />
+                  ) : (
+                    <BookCard
+                      book={book}
+                      index={index}
+                      onPress={onPress}
+                      onStatusChange={onStatusChange}
+                    />
+                  );
+                }}
+              </GridList>
+            )}
           </div>
         )}
 

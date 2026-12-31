@@ -13,6 +13,12 @@ function closestCell(target: EventTarget | null): Element | null {
   return target instanceof Element ? target.closest('[role="gridcell"]') : null;
 }
 
+function rowClassName(plain: boolean, isLastRow: boolean): string {
+  if (!plain) return "absolute top-0 left-0 flex w-full border-b border-border";
+  const rule = isLastRow ? "" : "border-b border-border/60 hover:border-transparent";
+  return `absolute top-0 left-0 flex w-full hover:rounded-lg hover:bg-card has-data-row-focus:rounded-lg has-data-row-focus:ring-2 has-data-row-focus:ring-inset has-data-row-focus:ring-primary ${rule}`;
+}
+
 interface DataTableRowMenuProps {
   rowId: RowId;
   rowIndex: number;
@@ -26,10 +32,15 @@ interface DataTableRowMenuProps {
   actions?: ItemAction[];
   actionsLabel: string;
   actionsColumnIndex: number;
+  actionsWidth?: number;
+  fitColumns?: boolean;
+  plain?: boolean;
+  isLastRow?: boolean;
+  showActionsCell?: boolean;
   focused: boolean;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
   menuOpen: boolean;
-  onOpenMenu: (rowId: RowId, anchor: Element | null, actions: ItemAction[]) => void;
+  onOpenMenu: (rowId: RowId, anchor: Element | null, actions: ItemAction[], label: string) => void;
   children: ReactNode;
 }
 
@@ -46,6 +57,11 @@ export function DataTableRowMenu({
   actions,
   actionsLabel,
   actionsColumnIndex,
+  actionsWidth = ROW_ACTIONS_COLUMN_WIDTH,
+  fitColumns = false,
+  plain = false,
+  isLastRow = false,
+  showActionsCell = true,
   focused,
   onFocusCell,
   menuOpen,
@@ -65,7 +81,7 @@ export function DataTableRowMenu({
     }
     if (target === null) target = lastCellRef.current;
     if (target === null || !rowRef.current?.contains(target)) target = rowRef.current;
-    onOpenMenu(rowId, target, actions);
+    onOpenMenu(rowId, target, actions, actionsLabel);
   };
 
   const { itemProps, setOwnerRef } = useItemContextMenu({
@@ -100,7 +116,7 @@ export function DataTableRowMenu({
     event.stopPropagation();
     if (actions === undefined) return;
     lastCellRef.current = closestCell(event.currentTarget);
-    onOpenMenu(rowId, lastCellRef.current, actions);
+    onOpenMenu(rowId, lastCellRef.current, actions, actionsLabel);
   };
 
   return (
@@ -116,11 +132,11 @@ export function DataTableRowMenu({
       data-row-id={rowId}
       data-index={dataIndex}
       {...mergedProps}
-      className="absolute top-0 left-0 flex w-full border-b border-border"
+      className={rowClassName(plain, isLastRow)}
       style={{ minHeight: rowHeight, transform: `translateY(${offset}px)` }}
     >
       {children}
-      {actions === undefined ? null : (
+      {actions === undefined || !showActionsCell ? null : (
         // biome-ignore lint/a11y/useSemanticElements: the grid is virtualized and uses div markup.
         <div
           role="gridcell"
@@ -135,7 +151,7 @@ export function DataTableRowMenu({
           className={`flex shrink-0 items-center justify-center overflow-hidden px-1 outline-none ${
             isFocusVisible ? "ring-2 ring-inset ring-primary" : ""
           }`}
-          style={{ width: ROW_ACTIONS_COLUMN_WIDTH, minHeight: rowHeight - 1 }}
+          style={{ width: actionsWidth, minHeight: rowHeight - 1 }}
         >
           {actions.length === 0 ? null : (
             <button
@@ -147,7 +163,11 @@ export function DataTableRowMenu({
               tabIndex={-1}
               onKeyDown={(event) => event.stopPropagation()}
               onClick={openFromButton}
-              className="inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+              className={`inline-flex shrink-0 items-center justify-center rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                fitColumns
+                  ? "pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  : "pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+              }`}
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>

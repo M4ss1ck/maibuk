@@ -12,6 +12,7 @@ describe("NoteTagsRow", () => {
     offsetWidthSpy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get");
     offsetWidthSpy.mockImplementation(function getOffsetWidth(this: HTMLElement) {
       const text = this.textContent ?? "";
+      if (text === "") return 0;
       if (text === "Edited today") return 70;
       if (text === "Add tag") return 36;
       if (text === "research") return 56;
@@ -46,6 +47,19 @@ describe("NoteTagsRow", () => {
 
     await screen.findByRole("button", { name: "+3" });
     expect(screen.queryByRole("button", { name: "+2" })).not.toBeInTheDocument();
+  });
+
+  it("shows whole tags and a plain +N without a date in a table cell", () => {
+    clientWidthSpy.mockReturnValue(100);
+
+    render(
+      <NoteTagsRow tags={["draft", "ideas", "research"]} look="table" interactiveOverflow={false} />
+    );
+
+    expect(screen.getByText("+1")).toBeInTheDocument();
+    expect(screen.getAllByText("ideas")).toHaveLength(2);
+    expect(screen.getAllByText("research")).toHaveLength(1);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("gives tags the full width when the date stacks on its own row", () => {

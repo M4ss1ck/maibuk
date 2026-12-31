@@ -7,9 +7,10 @@ interface BookStatusFilterProps {
   value: BookStatus[];
   counts: Record<BookStatus, number>;
   onChange: (value: BookStatus[]) => void;
+  compact?: boolean;
 }
 
-export function BookStatusFilter({ value, counts, onChange }: BookStatusFilterProps) {
+export function BookStatusFilter({ value, counts, onChange, compact }: BookStatusFilterProps) {
   const { t } = useTranslation();
 
   const options = useMemo(
@@ -27,6 +28,7 @@ export function BookStatusFilter({ value, counts, onChange }: BookStatusFilterPr
       allLabel={t("books.allStatuses")}
       countLabel={(count) => t("books.statusCount", { count })}
       tutorialAnchor="books.status"
+      compact={compact}
     />
   );
 }

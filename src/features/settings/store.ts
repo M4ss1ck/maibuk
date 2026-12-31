@@ -10,7 +10,6 @@ import {
   DEFAULT_METRICS_SETTINGS,
   DEFAULT_CANVAS_FILTERS,
   normalizeCanvasFilters,
-  normalizeCanvasSort,
   type CanvasFilters,
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_BACKUP_LIST_PAGE,
@@ -36,7 +35,6 @@ import {
   type HtmlEditorTheme,
   type ChapterListView,
   type NotesListViewMode,
-  type NotesSortOption,
   type NotesTreeGroupMode,
   type BackupListPageSize,
   type PasteCleanupPreset,
@@ -60,6 +58,20 @@ import {
   type NotesFilters,
   type NotesSidebarSort,
 } from "@/components/notes/notes-list-model";
+import {
+  BOOKS_SORTS,
+  CANVAS_SORTS,
+  NOTES_SORTS,
+  PRESENTATIONS_SORTS,
+  normalizeGallerySort,
+  normalizeGalleryLayouts,
+  type BooksSort,
+  type CanvasSort,
+  type GalleryId,
+  type GalleryLayout,
+  type NotesGallerySort,
+  type PresentationsSort,
+} from "@/features/gallery";
 import { DEFAULT_STATUS_FILTER } from "@/components/project/book-list-model";
 import type { BookStatus } from "@/features/books/types";
 import { setLaunchOnStartup as applyLaunchOnStartup } from "@/lib/platform";
@@ -159,11 +171,14 @@ interface SettingsStore extends Settings {
   setNotesListView: (view: NotesListViewMode) => void;
   setNotesListSort: (sort: NotesSidebarSort) => void;
   setNotesTreeSort: (sort: NotesSidebarSort) => void;
-  setNotesSort: (sort: NotesSortOption) => void;
+  setNotesSort: (sort: NotesGallerySort) => void;
   setNotesFilters: (filters: Partial<NotesFilters>) => void;
   setBooksStatusFilter: (statuses: BookStatus[]) => void;
+  setBooksSort: (sort: BooksSort) => void;
+  setPresentationsSort: (sort: PresentationsSort) => void;
   setCanvasSearch: (search: string) => void;
-  setCanvasSort: (sort: NotesSortOption) => void;
+  setCanvasSort: (sort: CanvasSort) => void;
+  setGalleryLayout: (gallery: GalleryId, layout: GalleryLayout) => void;
   setCanvasFilters: (filters: Partial<CanvasFilters>) => void;
   setNotesTreeGroupMode: (mode: NotesTreeGroupMode) => void;
   toggleNotesGroupCollapsed: (key: string) => void;
@@ -249,8 +264,11 @@ const defaultSettings: Settings = {
   notesSort: DEFAULT_NOTES_SORT,
   notesFilters: DEFAULT_NOTES_FILTERS,
   booksStatusFilter: DEFAULT_STATUS_FILTER,
+  booksSort: "opened-desc",
+  presentationsSort: "date-desc",
   canvasSearch: "",
   canvasSort: DEFAULT_NOTES_SORT,
+  galleryLayouts: normalizeGalleryLayouts(undefined),
   canvasFilters: DEFAULT_CANVAS_FILTERS,
   notesTreeGroupMode: "book",
   notesCollapsedGroups: [],
@@ -497,8 +515,12 @@ export const useSettingsStore = create<SettingsStore>()(
       setNotesFilters: (filters) =>
         set((state) => ({ notesFilters: { ...state.notesFilters, ...filters } })),
       setBooksStatusFilter: (booksStatusFilter) => set({ booksStatusFilter }),
+      setBooksSort: (booksSort) => set({ booksSort }),
+      setPresentationsSort: (presentationsSort) => set({ presentationsSort }),
       setCanvasSearch: (canvasSearch) => set({ canvasSearch }),
       setCanvasSort: (canvasSort) => set({ canvasSort }),
+      setGalleryLayout: (gallery, layout) =>
+        set((state) => ({ galleryLayouts: { ...state.galleryLayouts, [gallery]: layout } })),
       setCanvasFilters: (filters) =>
         set((state) => ({ canvasFilters: { ...state.canvasFilters, ...filters } })),
       setNotesTreeGroupMode: (notesTreeGroupMode) => set({ notesTreeGroupMode }),
@@ -748,7 +770,15 @@ export const useSettingsStore = create<SettingsStore>()(
           notesFilters: normalizeNotesFilters(persisted.notesFilters),
           notesListSort: normalizeNotesSidebarSort(persisted.notesListSort),
           notesTreeSort: normalizeNotesSidebarSort(persisted.notesTreeSort),
-          canvasSort: normalizeCanvasSort(persisted.canvasSort),
+          notesSort: normalizeGallerySort(persisted.notesSort, NOTES_SORTS, DEFAULT_NOTES_SORT),
+          booksSort: normalizeGallerySort(persisted.booksSort, BOOKS_SORTS, "opened-desc"),
+          presentationsSort: normalizeGallerySort(
+            persisted.presentationsSort,
+            PRESENTATIONS_SORTS,
+            "date-desc"
+          ),
+          canvasSort: normalizeGallerySort(persisted.canvasSort, CANVAS_SORTS, DEFAULT_NOTES_SORT),
+          galleryLayouts: normalizeGalleryLayouts(persisted.galleryLayouts),
           canvasFilters: normalizeCanvasFilters(persisted.canvasFilters),
         };
       },

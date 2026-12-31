@@ -17,6 +17,7 @@ export const CORE_CONTEXTS = [
   "notes",
   "canvas",
   "presentations",
+  "galleryLayout",
   "presentationEditor",
   "presenting",
   "ephemeral",
@@ -24,6 +25,8 @@ export const CORE_CONTEXTS = [
   "noteItem",
   "chapterItem",
   "canvasNode",
+  "canvasItem",
+  "presentationItem",
   "image",
   "footnoteItem",
   "symbolItem",
@@ -465,13 +468,13 @@ export const COMMANDS = {
   },
   "common.zoomIn": {
     labelKey: "shortcuts.zoomIn",
-    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor", "galleryLayout"],
     defaults: [["Mod++"], ["Mod+="]],
     voice: { phrases: { en: ["zoom in"], es: ["acercar vista"] } },
   },
   "common.zoomOut": {
     labelKey: "shortcuts.zoomOut",
-    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor"],
+    contexts: ["editor", "coverDesigner", "canvas", "presentationEditor", "galleryLayout"],
     defaults: [["Mod+-"]],
     voice: { phrases: { en: ["zoom out"], es: ["alejar vista"] } },
   },
@@ -1055,6 +1058,48 @@ export const COMMANDS = {
     voice: { phrases: { en: ["delete note"], es: ["eliminar nota"] } },
   },
 
+  "canvasItem.rename": {
+    labelKey: "common.rename",
+    contexts: ["canvasItem"],
+    defaults: [],
+    voice: { phrases: { en: ["rename canvas"], es: ["renombrar lienzo"] } },
+  },
+  "canvasItem.togglePinned": {
+    labelKey: "commands.canvasItem.togglePinned",
+    contexts: ["canvasItem"],
+    defaults: [],
+  },
+  "canvasItem.export": {
+    labelKey: "canvas.exportCanvas",
+    contexts: ["canvasItem"],
+    defaults: [],
+    voice: { phrases: { en: ["export this canvas"], es: ["exportar este lienzo"] } },
+  },
+  "canvasItem.delete": { labelKey: "canvas.deleteCanvas", contexts: ["canvasItem"], defaults: [] },
+
+  "presentationItem.rename": {
+    labelKey: "presentations.rename",
+    contexts: ["presentationItem"],
+    defaults: [],
+    voice: { phrases: { en: ["rename presentation"], es: ["renombrar presentación"] } },
+  },
+  "presentationItem.togglePinned": {
+    labelKey: "commands.presentationItem.togglePinned",
+    contexts: ["presentationItem"],
+    defaults: [],
+  },
+  "presentationItem.duplicate": {
+    labelKey: "presentations.duplicate",
+    contexts: ["presentationItem"],
+    defaults: [],
+    voice: { phrases: { en: ["duplicate presentation"], es: ["duplicar presentación"] } },
+  },
+  "presentationItem.delete": {
+    labelKey: "presentations.delete",
+    contexts: ["presentationItem"],
+    defaults: [],
+  },
+
   "chapterItem.edit": { labelKey: "chapters.editChapter", contexts: ["chapterItem"], defaults: [] },
   "chapterItem.delete": {
     labelKey: "chapters.deleteChapter",
@@ -1413,6 +1458,26 @@ export const COMMANDS = {
     defaults: [["Alt+ArrowLeft"]],
     navigates: true,
   },
+  "galleryLayout.zoomReset": {
+    labelKey: "gallery.layoutCommand.reset",
+    contexts: ["galleryLayout"],
+    defaults: [["Mod+0"]],
+  },
+  "galleryLayout.cards": {
+    labelKey: "gallery.layoutCommand.cards",
+    contexts: ["galleryLayout"],
+    defaults: [],
+  },
+  "galleryLayout.small": {
+    labelKey: "gallery.layoutCommand.small",
+    contexts: ["galleryLayout"],
+    defaults: [],
+  },
+  "galleryLayout.list": {
+    labelKey: "gallery.layoutCommand.list",
+    contexts: ["galleryLayout"],
+    defaults: [],
+  },
   "presentations.newPresentation": {
     labelKey: "presentations.newPresentation",
     contexts: ["presentations"],
@@ -1558,6 +1623,131 @@ export const COMMANDS = {
   "canvas.clearFilters": {
     labelKey: "canvas.clearFiltersCommand",
     contexts: ["canvas"],
+    defaults: [],
+  },
+  "bookList.sortOpened": {
+    labelKey: "gallery.sortCommand.books.opened-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortTitleAsc": {
+    labelKey: "gallery.sortCommand.books.title-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortTitleDesc": {
+    labelKey: "gallery.sortCommand.books.title-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortDateNewest": {
+    labelKey: "gallery.sortCommand.books.date-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortDateOldest": {
+    labelKey: "gallery.sortCommand.books.date-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortWordsDesc": {
+    labelKey: "gallery.sortCommand.books.words-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortWordsAsc": {
+    labelKey: "gallery.sortCommand.books.words-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortStatusAsc": {
+    labelKey: "gallery.sortCommand.books.status-asc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "bookList.sortStatusDesc": {
+    labelKey: "gallery.sortCommand.books.status-desc",
+    contexts: ["bookList"],
+    defaults: [],
+  },
+  "notes.sortBookAsc": {
+    labelKey: "gallery.sortCommand.notes.book-asc",
+    contexts: ["notes"],
+    defaults: [],
+  },
+  "notes.sortBookDesc": {
+    labelKey: "gallery.sortCommand.notes.book-desc",
+    contexts: ["notes"],
+    defaults: [],
+  },
+  "canvas.sortNodesDesc": {
+    labelKey: "gallery.sortCommand.canvas.nodes-desc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortNodesAsc": {
+    labelKey: "gallery.sortCommand.canvas.nodes-asc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortEdgesDesc": {
+    labelKey: "gallery.sortCommand.canvas.edges-desc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortEdgesAsc": {
+    labelKey: "gallery.sortCommand.canvas.edges-asc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortSizeDesc": {
+    labelKey: "gallery.sortCommand.canvas.size-desc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "canvas.sortSizeAsc": {
+    labelKey: "gallery.sortCommand.canvas.size-asc",
+    contexts: ["canvas"],
+    defaults: [],
+  },
+  "presentations.sortTitleAsc": {
+    labelKey: "gallery.sortCommand.presentations.title-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortTitleDesc": {
+    labelKey: "gallery.sortCommand.presentations.title-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortDateNewest": {
+    labelKey: "gallery.sortCommand.presentations.date-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortDateOldest": {
+    labelKey: "gallery.sortCommand.presentations.date-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortSlidesDesc": {
+    labelKey: "gallery.sortCommand.presentations.slides-desc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortSlidesAsc": {
+    labelKey: "gallery.sortCommand.presentations.slides-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortBookAsc": {
+    labelKey: "gallery.sortCommand.presentations.book-asc",
+    contexts: ["presentations"],
+    defaults: [],
+  },
+  "presentations.sortBookDesc": {
+    labelKey: "gallery.sortCommand.presentations.book-desc",
+    contexts: ["presentations"],
     defaults: [],
   },
   "canvas.sortTitleAsc": {
@@ -2335,8 +2525,8 @@ export function isNavigatingCommand(id: CommandId): boolean {
 }
 
 export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>> = {
-  "/": ["bookList", "commandPalette"],
-  "/notes": ["notes", "noteItem", "commandPalette"],
+  "/": ["bookList", "galleryLayout", "commandPalette"],
+  "/notes": ["notes", "galleryLayout", "noteItem", "commandPalette"],
   "/notes/:noteId": [
     "notes",
     "noteItem",
@@ -2347,7 +2537,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "symbolItem",
     "commandPalette",
   ],
-  "/canvas": ["canvas", "commandPalette"],
+  "/canvas": ["canvas", "galleryLayout", "canvasItem", "commandPalette"],
   "/canvas/:canvasId": ["canvas", "canvasNode", "editor", "symbolItem", "commandPalette"],
   "/ephemeral": ["ephemeral", "editor", "image", "footnoteItem", "symbolItem", "commandPalette"],
   "/metrics": ["commandPalette"],
@@ -2366,7 +2556,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "commandPalette",
   ],
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
-  "/presentations": ["presentations", "commandPalette"],
+  "/presentations": ["presentations", "galleryLayout", "presentationItem", "commandPalette"],
   "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
   "/presentations/:presentationId/present": ["presenting", "commandPalette"],
 };
@@ -2388,11 +2578,16 @@ export const SHORTCUT_SECTIONS = [
   {
     id: "presentations",
     labelKey: "shortcuts.sections.presentations",
-    contexts: ["presentations", "presentationEditor", "presenting"],
+    contexts: ["presentations", "presentationItem", "presentationEditor", "presenting"],
   },
+  { id: "gallery", labelKey: "shortcuts.sections.gallery", contexts: ["galleryLayout"] },
   { id: "export", labelKey: "shortcuts.sections.export", contexts: ["export"] },
   { id: "notes", labelKey: "shortcuts.sections.notes", contexts: ["notes", "noteItem"] },
-  { id: "canvas", labelKey: "shortcuts.sections.canvas", contexts: ["canvas", "canvasNode"] },
+  {
+    id: "canvas",
+    labelKey: "shortcuts.sections.canvas",
+    contexts: ["canvas", "canvasNode", "canvasItem"],
+  },
   { id: "ephemeral", labelKey: "shortcuts.sections.ephemeral", contexts: ["ephemeral"] },
   {
     id: "editor",

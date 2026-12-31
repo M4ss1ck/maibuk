@@ -30,7 +30,7 @@ const { mockNavigate, noteState, bookState } = vi.hoisted(() => ({
     createNote: vi.fn(() => Promise.resolve({ id: "n3" })),
   },
   bookState: {
-    books: [],
+    books: [] as Array<{ id: string; title: string }>,
     loadBooks: vi.fn(() => Promise.resolve()),
   },
 }));
@@ -89,13 +89,13 @@ describe("NotesGallery Sort", () => {
     noteState.notes = original;
   });
 
-  it("offers the four Sorts without Custom and reorders the cards by keyboard", async () => {
+  it("offers the Sorts without Custom and reorders the cards by keyboard", async () => {
     const user = userEvent.setup();
     render(<NotesGallery />);
     expect(titles()).toEqual(["Beta", "Gamma", "Alpha"]);
 
-    const trigger = screen.getByRole("button", { name: "Sort notes: notes.sortDateNewest" });
-    expect(within(trigger).getByText("notes.sortDateNewest")).toBeInTheDocument();
+    const trigger = screen.getByRole("button", { name: "Sort notes: gallery.sort.date-desc" });
+    expect(within(trigger).getByText("gallery.sort.date-desc")).toBeInTheDocument();
     trigger.focus();
     await user.keyboard("{Enter}");
     const listbox = await screen.findByRole("listbox");
@@ -104,15 +104,46 @@ describe("NotesGallery Sort", () => {
         .getAllByRole("option")
         .map((option) => option.textContent)
     ).toEqual([
-      "notes.sortTitleAsc",
-      "notes.sortTitleDesc",
-      "notes.sortDateNewest",
-      "notes.sortDateOldest",
+      "gallery.sort.title-asc",
+      "gallery.sort.title-desc",
+      "gallery.sort.date-desc",
+      "gallery.sort.date-asc",
+      "gallery.sort.book-asc",
+      "gallery.sort.book-desc",
     ]);
     await user.keyboard("{Home}{Enter}");
 
     await waitFor(() => expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]));
     expect(useSettingsStore.getState().notesSort).toBe("title-asc");
+  });
+
+  it("sorts Notes by their Book title, with Notes that have no Book last", async () => {
+    const originalNotes = noteState.notes;
+    noteState.notes = originalNotes.map((note) =>
+      note.id === "n1"
+        ? { ...note, bookId: "b1" }
+        : note.id === "n2"
+          ? { ...note, bookId: "b2" }
+          : note
+    );
+    bookState.books = [
+      { id: "b1", title: "Zeta" },
+      { id: "b2", title: "Mid" },
+    ];
+    try {
+      render(<NotesGallery />);
+      await act(async () => {
+        await runCommand("notes.sortBookAsc", { source: "palette" });
+      });
+      expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+      await act(async () => {
+        await runCommand("notes.sortBookDesc", { source: "palette" });
+      });
+      expect(titles()).toEqual(["Beta", "Alpha", "Gamma"]);
+    } finally {
+      noteState.notes = originalNotes;
+      bookState.books = [];
+    }
   });
 
   it("runs each Sort Command on the Gallery and leaves Custom unavailable there", async () => {

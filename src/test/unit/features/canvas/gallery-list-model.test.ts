@@ -4,12 +4,11 @@ import { countCanvasFilters, listCanvases } from "@/features/canvas/gallery-list
 import {
   DEFAULT_CANVAS_FILTERS,
   normalizeCanvasFilters,
-  normalizeCanvasSort,
   type CanvasFilters,
 } from "@/features/settings/types";
 import type { Canvas, CanvasNode } from "@/features/canvas/types";
 import { createDefaultCanvasDoc } from "@/features/canvas/types";
-import type { NotesSortOption } from "@/components/notes/notes-list-model";
+import type { CanvasSort } from "@/features/gallery";
 
 const day = (dayOfMonth: number, hours = 12, minutes = 0, seconds = 0) =>
   new Date(2026, 4, dayOfMonth, hours, minutes, seconds).getTime() / 1000;
@@ -42,11 +41,12 @@ const titles = (
     search = "",
     sort = "date-desc",
     ...filters
-  }: Partial<CanvasFilters> & { search?: string; sort?: NotesSortOption } = {}
+  }: Partial<CanvasFilters> & { search?: string; sort?: CanvasSort } = {}
 ) =>
   listCanvases(canvases, {
     search,
     sort,
+    language: "en",
     filters: { ...DEFAULT_CANVAS_FILTERS, ...filters },
   }).map((entry) => entry.title);
 
@@ -66,6 +66,23 @@ describe("listCanvases Sort", () => {
     ["date-asc", ["Zulu", "Delta", "Alpha", "Beta", ""]],
   ] as const)("keeps Pinned Canvases first under %s", (sort, expected) => {
     expect(titles(canvases, { sort })).toEqual(expected);
+  });
+
+  it("sorts by size in bytes, largest first", () => {
+    const sized = [
+      canvas("Small", { sizeBytes: 10, order: 0 }),
+      canvas("Big", { sizeBytes: 900, order: 1 }),
+    ];
+    expect(titles(sized, { sort: "size-desc" })).toEqual(["Big", "Small"]);
+  });
+
+  it("sorts by the number of Nodes", () => {
+    const counted = [
+      canvas("Few", { order: 0 }, [textBox("<p>a</p>")]),
+      canvas("Many", { order: 1 }, [textBox("<p>a</p>"), textBox("<p>b</p>")]),
+    ];
+    expect(titles(counted, { sort: "nodes-desc" })).toEqual(["Many", "Few"]);
+    expect(titles(counted, { sort: "nodes-asc" })).toEqual(["Few", "Many"]);
   });
 });
 
@@ -129,9 +146,6 @@ describe("listCanvases search and Filter", () => {
 
 describe("persisted Canvas Sort and Filter", () => {
   it("falls back for unknown or malformed values", () => {
-    expect(normalizeCanvasSort("custom")).toBe("date-desc");
-    expect(normalizeCanvasSort(4)).toBe("date-desc");
-    expect(normalizeCanvasSort("title-asc")).toBe("title-asc");
     expect(normalizeCanvasFilters(null)).toEqual(DEFAULT_CANVAS_FILTERS);
     expect(
       normalizeCanvasFilters({ dateFrom: 3, dateTo: "2026-05-12", searchTextBoxes: "yes" })
