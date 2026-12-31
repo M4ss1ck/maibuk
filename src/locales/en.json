@@ -196,7 +196,6 @@
     "targetWordCount": "Target Word Count",
     "targetWordCountPlaceholder": "e.g. 80000",
     "importEpub": "Import EPUB",
-    "importShort": "Import",
     "loading": "Loading...",
     "filterByStatus": "Filter by status",
     "allStatuses": "All statuses",
@@ -3324,6 +3323,10 @@
     }
   },
   "gallery": {
+    "narrow": {
+      "words_one": "{{formatted}} word",
+      "words_other": "{{formatted}} words"
+    },
     "sort": {
       "opened-desc": "Last opened",
       "title-asc": "Title (A–Z)",

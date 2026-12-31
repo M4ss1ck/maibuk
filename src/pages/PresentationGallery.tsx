@@ -159,17 +159,18 @@ export function PresentationGallery() {
       aria-label={t("presentations.newPresentation")}
     >
       <Plus className="size-5" aria-hidden="true" />
-      <span className="hidden @lg:inline">{t("presentations.newPresentation")}</span>
+      <span className="@min-[700px]:hidden">{t("common.new")}</span>
+      <span className="hidden @min-[700px]:inline">{t("presentations.newPresentation")}</span>
     </Button>
   );
 
   return (
     <div className="@container h-full overflow-auto p-4 sm:p-8">
-      <div className="mb-6 flex items-center justify-between gap-4 sm:mb-8">
+      <div className="mb-6 flex flex-col gap-4 @min-[700px]:flex-row @min-[700px]:items-center @min-[700px]:justify-between sm:mb-8">
         <h1 data-route-heading className="text-xl font-semibold tracking-tight sm:text-2xl">
           {t("presentations.title")}
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 whitespace-nowrap @min-[700px]:gap-2">
           {presentations.length > 0 && (
             <SortSelect
               look="responsive"

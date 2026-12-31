@@ -1,3 +1,4 @@
+import { NarrowTitle, narrowDateColumn } from "@/components/gallery/narrow-cells";
 import { type Ref, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pin } from "lucide-react";
@@ -109,11 +110,46 @@ export function NotesTable({
     [t, language, untitled, firstId, bookTitleById]
   );
 
+  const narrowColumns = useMemo<DataTableColumnDef<Note>[]>(
+    () => [
+      {
+        id: "title",
+        kind: "text",
+        header: t("notes.columns.title"),
+        value: (note) => note.title || untitled,
+        rich: true,
+        cell: (note) => {
+          return (
+            <div
+              className="flex w-full min-w-0 items-center"
+              data-tutorial={note.id === firstId ? "notes.card" : undefined}
+            >
+              <NarrowTitle
+                title={note.title || untitled}
+                pinned={note.pinned}
+                secondLine={notePreviewText(note.content)}
+              />
+            </div>
+          );
+        },
+      },
+      narrowDateColumn<Note>({
+        header: t("books.lastEdited"),
+        value: (note) => note.contentUpdatedAt,
+        text: (note) => timeAgo(note.contentUpdatedAt, language, t),
+        fullDate: (note) => noteFullDate(note.contentUpdatedAt, language),
+        width: 108,
+      }),
+    ],
+    [t, language, untitled, firstId]
+  );
+
   return (
     <GalleryTable
       tableId="gallery.notes"
       label={t("notes.collectionLabel")}
       columns={columns}
+      narrowColumns={narrowColumns}
       rows={notes}
       getRowId={(note) => note.id}
       rowHeight={ROW_HEIGHT}

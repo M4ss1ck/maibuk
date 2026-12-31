@@ -1,3 +1,4 @@
+import { narrowDateColumn } from "@/components/gallery/narrow-cells";
 import { type Ref, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "react-aria-components";
@@ -12,6 +13,7 @@ import {
   bookStatusTextColors,
 } from "@/components/project/BookStatusMenu";
 import { formatDate } from "@/components/project/BookCard";
+import { shortDate } from "@/components/gallery/short-date";
 import type { Book, BookStatus } from "@/features/books/types";
 import { BOOKS_SORTS, type BooksSort } from "@/features/gallery";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
@@ -27,7 +29,19 @@ interface BooksTableProps {
   handleRef?: Ref<DataTableHandle>;
 }
 
-function BookTitleCell({ book }: { book: Book }) {
+function editedAt(book: Book): Date {
+  return book.contentUpdatedAt ?? book.updatedAt;
+}
+
+function BookTitleCell({
+  book,
+  secondLine,
+  narrow = false,
+}: {
+  book: Book;
+  secondLine: string;
+  narrow?: boolean;
+}) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <div className="flex h-[42px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-muted">
@@ -44,8 +58,10 @@ function BookTitleCell({ book }: { book: Book }) {
       </div>
       <div className="min-w-0">
         <div className="truncate font-medium text-foreground">{book.title}</div>
-        <div className="truncate text-[13px] leading-[18px] text-muted-foreground">
-          {book.authorName}
+        <div
+          className={`truncate text-muted-foreground ${narrow ? "mt-0.5 text-xs leading-4" : "text-[13px] leading-[18px]"}`}
+        >
+          {secondLine}
         </div>
       </div>
     </div>
@@ -119,7 +135,7 @@ export function BooksTable({
         value: (book) => book.title,
         width: 50,
         rich: true,
-        cell: (book) => <BookTitleCell book={book} />,
+        cell: (book) => <BookTitleCell book={book} secondLine={book.authorName} />,
       },
       {
         id: "status",
@@ -178,11 +194,41 @@ export function BooksTable({
     [t, language, numberByBook, onStatusChange]
   );
 
+  const narrowColumns = useMemo<DataTableColumnDef<Book>[]>(
+    () => [
+      {
+        id: "title",
+        kind: "text",
+        header: t("books.columns.title"),
+        value: (book) => book.title,
+        rich: true,
+        cell: (book) => (
+          <BookTitleCell
+            book={book}
+            narrow
+            secondLine={`${t(`common.${book.status}`)} · ${t("gallery.narrow.words", {
+              count: book.wordCount,
+              formatted: book.wordCount.toLocaleString(language),
+            })}`}
+          />
+        ),
+      },
+      narrowDateColumn<Book>({
+        header: t("books.lastEdited"),
+        value: (book) => editedAt(book).getTime(),
+        text: (book) => shortDate(editedAt(book), language),
+        fullDate: (book) => formatDate(editedAt(book), language),
+      }),
+    ],
+    [t, language]
+  );
+
   return (
     <GalleryTable
       tableId="gallery.books"
       label={t("books.collectionLabel")}
       columns={columns}
+      narrowColumns={narrowColumns}
       rows={books}
       getRowId={(book) => book.id}
       rowHeight={ROW_HEIGHT}

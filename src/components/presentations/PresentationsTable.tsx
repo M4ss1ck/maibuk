@@ -1,3 +1,4 @@
+import { NarrowTitle, narrowDateColumn } from "@/components/gallery/narrow-cells";
 import { type Ref, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pin } from "lucide-react";
@@ -6,6 +7,7 @@ import { SlideImage } from "@/components/presentations/SlideImage";
 import type { ItemAction } from "@/components/ui";
 import { Select } from "@/components/ui/Select";
 import type { DataTableColumnDef, DataTableHandle } from "@/components/ui/data-table/types";
+import { shortDate } from "@/components/gallery/short-date";
 import { PRESENTATIONS_SORTS, type PresentationsSort } from "@/features/gallery";
 import type { PresentationSummary } from "@/features/presentations/write";
 
@@ -116,11 +118,52 @@ export function PresentationsTable({
     [t, language, untitled, books, bookTitleById, onAttach]
   );
 
+  const narrowColumns = useMemo<DataTableColumnDef<PresentationSummary>[]>(
+    () => [
+      {
+        id: "title",
+        kind: "text",
+        header: t("presentations.columns.title"),
+        value: (presentation) => presentation.title || untitled,
+        rich: true,
+        cell: (presentation) => {
+          const bookTitle = bookTitleById.get(presentation.bookId ?? "");
+          const slides = t("presentations.slideCount", { count: presentation.slideCount });
+          return (
+            <div className="flex w-full min-w-0 items-center gap-3">
+              <div className="flex aspect-video w-16 shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-muted ring-1 ring-border">
+                {presentation.cover && (
+                  <SlideImage scene={presentation.cover} className="h-full w-full object-cover" />
+                )}
+              </div>
+              <NarrowTitle
+                title={presentation.title || untitled}
+                pinned={presentation.pinned}
+                secondLine={bookTitle === undefined ? slides : `${slides} · ${bookTitle}`}
+              />
+            </div>
+          );
+        },
+      },
+      narrowDateColumn<PresentationSummary>({
+        header: t("books.lastEdited"),
+        value: (presentation) => presentation.updatedAt,
+        text: (presentation) => shortDate(new Date(presentation.updatedAt * 1000), language),
+        fullDate: (presentation) =>
+          new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+            new Date(presentation.updatedAt * 1000)
+          ),
+      }),
+    ],
+    [t, language, untitled, bookTitleById]
+  );
+
   return (
     <GalleryTable
       tableId="gallery.presentations"
       label={t("presentations.collectionLabel")}
       columns={columns}
+      narrowColumns={narrowColumns}
       rows={presentations}
       getRowId={(presentation) => presentation.id}
       rowHeight={ROW_HEIGHT}

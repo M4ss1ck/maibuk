@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ItemAction } from "@/components/ui";
 import { useItemCommands } from "@/hooks/useItemCommands";
 import { DataTable } from "@/components/ui/data-table/DataTable";
@@ -22,6 +22,7 @@ interface GalleryTableProps<Row, S extends GallerySort> {
   tableId: string;
   label: string;
   columns: readonly DataTableColumnDef<Row>[];
+  narrowColumns: readonly DataTableColumnDef<Row>[];
   rows: readonly Row[];
   getRowId: (row: Row) => RowId;
   rowHeight: number;
@@ -68,6 +69,37 @@ function FocusedRowCommands<Row>({
   );
 }
 
+const NARROW_WIDTH = 700;
+const NARROW_ROW_HEIGHT = 64;
+const NARROW_ACTIONS_WIDTH = 44;
+
+function withFirstSort<Row>(
+  columns: readonly DataTableColumnDef<Row>[]
+): DataTableColumnDef<Row>[] {
+  return columns.map((column) => {
+    const firstSort = FIRST_SORT[column.id];
+    return firstSort === undefined ? column : { ...column, firstSort };
+  });
+}
+
+function fitNarrowColumns<Row>(
+  columns: readonly DataTableColumnDef<Row>[],
+  measured: number,
+  actionsWidth: number
+): DataTableColumnDef<Row>[] {
+  const fixed = columns.reduce(
+    (sum, column) => (column.id === "title" ? sum : sum + (column.width ?? 0)),
+    0
+  );
+  return columns.map((column) => {
+    if (column.id === "title") {
+      const titleWidth = measured - fixed - actionsWidth;
+      return { ...column, width: (titleWidth / measured) * 100 };
+    }
+    return { ...column, width: ((column.width ?? 0) / measured) * 100 };
+  });
+}
+
 export function preloadGalleryTable(): void {
   void import("@/components/ui/data-table/DataTableGrid");
 }
@@ -76,6 +108,7 @@ export function GalleryTable<Row, S extends GallerySort>({
   tableId,
   label,
   columns,
+  narrowColumns,
   rows,
   getRowId,
   rowHeight,
@@ -89,13 +122,29 @@ export function GalleryTable<Row, S extends GallerySort>({
   handleRef,
   className,
 }: GalleryTableProps<Row, S>) {
-  const sortColumns = useMemo(
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = wrapperRef.current;
+    if (element === null) return;
+    const measure = () => setMeasuredWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const narrow = measuredWidth > 0 && measuredWidth < NARROW_WIDTH;
+  const hasActions = actionsColumn !== false && rowActions !== undefined;
+  const tableColumns = useMemo(
     () =>
-      columns.map((column) => {
-        const firstSort = FIRST_SORT[column.id];
-        return firstSort === undefined ? column : { ...column, firstSort };
-      }),
-    [columns]
+      narrow
+        ? fitNarrowColumns(
+            withFirstSort(narrowColumns),
+            measuredWidth,
+            hasActions ? NARROW_ACTIONS_WIDTH : 0
+          )
+        : withFirstSort(columns),
+    [narrow, narrowColumns, columns, measuredWidth, hasActions]
   );
   const sortState = useMemo(() => gallerySortState(sort), [sort]);
   const handleSortChange = (state: SortState) => {
@@ -103,21 +152,22 @@ export function GalleryTable<Row, S extends GallerySort>({
     if (next !== undefined) onSortChange(next);
   };
   return (
-    <div className={`-mx-3 ${className ?? ""}`}>
+    <div ref={wrapperRef} className={`-mx-3 ${className ?? ""}`}>
       <FocusedRowCommands rows={rows} getRowId={getRowId} rowActions={rowActions}>
         <DataTable
           tableId={tableId}
           label={label}
-          columns={sortColumns}
+          columns={tableColumns}
           rows={rows}
           getRowId={getRowId}
           look="plain"
           toolbar={false}
           columnControls={false}
           fitColumns
+          header={!narrow}
           headerHeight={36}
           typeahead={false}
-          rowHeight={rowHeight}
+          rowHeight={narrow ? NARROW_ROW_HEIGHT : rowHeight}
           sort={sortState}
           onSortChange={handleSortChange}
           onRowAction={onOpen}

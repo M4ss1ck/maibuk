@@ -295,16 +295,23 @@ export function Home() {
   return (
     <div className="h-full min-h-0 overflow-x-hidden overflow-y-auto">
       <div className="@container min-h-full p-4 sm:p-8">
-        <div className="flex flex-col @xl:flex-row @xl:items-center justify-between gap-4 mb-6 @xl:mb-8">
-          <h1 data-route-heading className="whitespace-nowrap text-xl @xl:text-2xl font-semibold">
+        <div className="relative flex flex-col @min-[700px]:flex-row @min-[700px]:items-center justify-between gap-4 mb-6 @xl:mb-8">
+          <h1
+            data-route-heading
+            className="flex min-h-11 min-w-0 items-center whitespace-nowrap pr-14 text-xl @xl:text-2xl font-semibold @min-[700px]:min-h-0 @min-[700px]:pr-0"
+          >
             {t("books.title")}
           </h1>
-          <Toolbar aria-label={t("books.actions")} className="flex flex-wrap items-center gap-2">
+          <Toolbar
+            aria-label={t("books.actions")}
+            className="flex flex-wrap items-center gap-1 @min-[700px]:gap-2"
+          >
             {books.length > 0 && (
               <BookStatusFilter
                 value={statusFilter}
                 counts={statusCounts}
                 onChange={setStatusFilter}
+                compact
               />
             )}
             {books.length > 0 && (
@@ -323,7 +330,7 @@ export function Home() {
               <Button
                 variant="secondary"
                 onClick={() => window.open(DOWNLOAD_PAGE, "_blank")}
-                className="text-sm"
+                className="absolute right-0 top-0 text-sm @min-[700px]:static pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 aria-label={t("nav.downloadApp")}
               >
                 <Download className="w-5 h-5" />
@@ -333,29 +340,28 @@ export function Home() {
             <Button
               variant="secondary"
               onClick={handleImportEpub}
-              className={`text-sm ${isScanningEpub ? "opacity-50 cursor-progress" : ""}`}
+              className={`text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${isScanningEpub ? "opacity-50 cursor-progress" : ""}`}
+              aria-label={isScanningEpub ? t("import.scanning") : t("books.importEpub")}
               aria-disabled={isScanningEpub || undefined}
               data-tutorial="books.import"
             >
               <FileUp className="w-5 h-5" />
-              <span className="hidden @xl:inline">
+              <span className="hidden @min-[700px]:inline">
                 {isScanningEpub ? t("import.scanning") : t("books.importEpub")}
               </span>
-              <span className="@xl:hidden">{t("books.importShort")}</span>
             </Button>
             <Button
               onClick={() => setIsNewBookOpen(true)}
-              className="text-sm"
+              className="text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              aria-label={t("books.newBook")}
               data-tutorial="books.new-book"
             >
               <AddIcon className="w-5 h-5" />
-              <span className="hidden @xl:inline">{t("books.newBook")}</span>
-              <span className="@xl:hidden">{t("common.new")}</span>
+              <span className="hidden @min-[700px]:inline">{t("books.newBook")}</span>
               {newBookHint && (
-                <KeyboardShortcut
-                  shortcut={newBookHint.formatted}
-                  className="hidden @5xl:inline-flex"
-                />
+                <span className="hidden @5xl:inline-flex">
+                  <KeyboardShortcut shortcut={newBookHint.formatted} />
+                </span>
               )}
             </Button>
           </Toolbar>

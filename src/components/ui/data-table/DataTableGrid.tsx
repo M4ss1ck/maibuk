@@ -759,6 +759,7 @@ export default function DataTableGrid<Row>({
   columnControls = true,
   rowHeight: rowHeightProp,
   headerHeight: headerHeightProp,
+  header: headerVisible = true,
   fitColumns = false,
   actionsColumn = true,
   sort: sortProp,
@@ -1186,6 +1187,13 @@ export default function DataTableGrid<Row>({
     onWindowChange({ start, end, rowIds });
   }, [onWindowChange, windowStart, windowEnd, rowCount, gridEntries]);
 
+  const headerHoldsStop = !headerVisible && bodyRowCount > 0 && focusedCell.rowIndex === 0;
+  useLayoutEffect(() => {
+    if (!headerHoldsStop) return;
+    pendingFocusRef.current ||= gridRef.current?.contains(document.activeElement) ?? false;
+    setFocusedCell((current) => ({ ...current, rowIndex: 1 }));
+  }, [headerHoldsStop]);
+
   useLayoutEffect(() => {
     if (!pendingFocusRef.current) return;
     const element = gridRef.current?.querySelector<HTMLElement>(
@@ -1311,7 +1319,8 @@ export default function DataTableGrid<Row>({
 
   const moveFocus = (rowIndex: number, columnIndex: number): boolean => {
     if (columnCount === 0) return false;
-    const clampedRowIndex = Math.min(Math.max(rowIndex, 0), bodyRowCount);
+    if (!headerVisible && bodyRowCount === 0) return false;
+    const clampedRowIndex = Math.min(Math.max(rowIndex, headerVisible ? 0 : 1), bodyRowCount);
     const next: CellPosition = {
       rowIndex: clampedRowIndex,
       columnIndex: Math.min(Math.max(columnIndex, 0), Math.max(maxColumnIndex(clampedRowIndex), 0)),
@@ -2233,8 +2242,12 @@ export default function DataTableGrid<Row>({
               aria-rowindex={1}
               ref={setHeaderOwnerRef}
               {...headerMenuProps}
-              className={`sticky top-0 z-20 flex border-b border-border ${plain ? "bg-background" : "bg-card"}`}
-              style={{ height: headerRowHeight, minWidth: totalWidth }}
+              className={
+                headerVisible
+                  ? `sticky top-0 z-20 flex border-b border-border ${plain ? "bg-background" : "bg-card"}`
+                  : "sr-only"
+              }
+              style={headerVisible ? { height: headerRowHeight, minWidth: totalWidth } : undefined}
             >
               {visibleColumns.map((entry, columnIndex) => {
                 const column = entry.column;
@@ -2242,7 +2255,11 @@ export default function DataTableGrid<Row>({
                   return (
                     <SelectionHeaderCell
                       key={column.id}
-                      focused={displayedFocusedRow === 0 && activeColumnIndex === columnIndex}
+                      focused={
+                        headerVisible &&
+                        displayedFocusedRow === 0 &&
+                        activeColumnIndex === columnIndex
+                      }
                       checked={pageFullySelected}
                       indeterminate={pagePartiallySelected}
                       label={t("dataTable.selectPage")}
@@ -2281,7 +2298,11 @@ export default function DataTableGrid<Row>({
                     key={column.id}
                     columnIndex={columnIndex}
                     label={column.header}
-                    focused={displayedFocusedRow === 0 && activeColumnIndex === columnIndex}
+                    focused={
+                      headerVisible &&
+                      displayedFocusedRow === 0 &&
+                      activeColumnIndex === columnIndex
+                    }
                     readOnly={readOnly}
                     width={entry.width}
                     rowHeight={headerRowHeight}

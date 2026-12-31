@@ -1,3 +1,4 @@
+import { narrowDateColumn } from "@/components/gallery/narrow-cells";
 import { type Ref, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Network, Pin } from "lucide-react";
@@ -7,6 +8,7 @@ import type { ItemAction } from "@/components/ui";
 import type { DataTableColumnDef, DataTableHandle } from "@/components/ui/data-table/types";
 import type { Canvas } from "@/features/canvas/types";
 import { CANVAS_SORTS, type CanvasSort } from "@/features/gallery";
+import { shortDate } from "@/components/gallery/short-date";
 import { formatBytes } from "@/lib/format-bytes";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
@@ -65,6 +67,52 @@ export function CanvasTable({
     onFinished: finishedRename,
   });
 
+  const renderTitle = useCallback(
+    (canvas: Canvas, secondLine: string | null) => {
+      const isRenaming = rename?.id === canvas.id;
+      const titleLine = isRenaming ? (
+        <input
+          aria-label={t("canvas.renameCanvas")}
+          autoFocus
+          value={rename.draft}
+          onChange={(event) => changeDraft(event.target.value)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (isIgnoredKeyEvent(event.nativeEvent)) return;
+            if (event.key === "Enter") finishRename(true);
+            if (event.key === "Escape") finishRename(false);
+          }}
+          onBlur={() => finishRename(true)}
+          className="min-w-0 flex-1 cursor-text rounded-lg border border-border bg-background px-2 py-1 text-sm font-medium text-foreground outline-none focus:border-primary"
+        />
+      ) : (
+        <>
+          <span className="truncate font-medium text-foreground">{canvas.title || untitled}</span>
+          {canvas.pinned && <Pin className="size-3.5 shrink-0 text-primary" aria-hidden="true" />}
+        </>
+      );
+      return (
+        <div
+          className="flex w-full min-w-0 items-center gap-2"
+          data-tutorial={canvas.id === firstId ? "canvas-gallery.canvas" : undefined}
+        >
+          <Network className="mr-1 size-[18px] shrink-0 text-primary" aria-hidden="true" />
+          {secondLine === null ? (
+            titleLine
+          ) : (
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex min-w-0 items-center gap-2">{titleLine}</div>
+              <span className="mt-0.5 truncate text-xs leading-4 text-muted-foreground">
+                {secondLine}
+              </span>
+            </div>
+          )}
+        </div>
+      );
+    },
+    [t, untitled, firstId, rename, changeDraft, finishRename]
+  );
+
   const columns = useMemo<DataTableColumnDef<Canvas>[]>(
     () => [
       {
@@ -74,42 +122,7 @@ export function CanvasTable({
         value: (canvas) => canvas.title || untitled,
         width: 46,
         rich: true,
-        cell: (canvas) => {
-          const isRenaming = rename?.id === canvas.id;
-          return (
-            <div
-              className="flex w-full min-w-0 items-center gap-2"
-              data-tutorial={canvas.id === firstId ? "canvas-gallery.canvas" : undefined}
-            >
-              <Network className="mr-1 size-[18px] shrink-0 text-primary" aria-hidden="true" />
-              {isRenaming ? (
-                <input
-                  aria-label={t("canvas.renameCanvas")}
-                  autoFocus
-                  value={rename.draft}
-                  onChange={(event) => changeDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    event.stopPropagation();
-                    if (isIgnoredKeyEvent(event.nativeEvent)) return;
-                    if (event.key === "Enter") finishRename(true);
-                    if (event.key === "Escape") finishRename(false);
-                  }}
-                  onBlur={() => finishRename(true)}
-                  className="min-w-0 flex-1 cursor-text rounded-lg border border-border bg-background px-2 py-1 text-sm font-medium text-foreground outline-none focus:border-primary"
-                />
-              ) : (
-                <>
-                  <span className="truncate font-medium text-foreground">
-                    {canvas.title || untitled}
-                  </span>
-                  {canvas.pinned && (
-                    <Pin className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                  )}
-                </>
-              )}
-            </div>
-          );
-        },
+        cell: (canvas) => renderTitle(canvas, null),
       },
       {
         id: "nodes",
@@ -163,7 +176,34 @@ export function CanvasTable({
         ),
       },
     ],
-    [t, language, untitled, firstId, rename, changeDraft, finishRename]
+    [t, language, untitled, renderTitle]
+  );
+
+  const narrowColumns = useMemo<DataTableColumnDef<Canvas>[]>(
+    () => [
+      {
+        id: "title",
+        kind: "text",
+        header: t("canvas.columns.title"),
+        value: (canvas) => canvas.title || untitled,
+        rich: true,
+        cell: (canvas) =>
+          renderTitle(
+            canvas,
+            `${t("canvas.nodeCount", { count: canvas.doc.nodes.length })} · ${formatBytes(canvas.sizeBytes, language)}`
+          ),
+      },
+      narrowDateColumn<Canvas>({
+        header: t("books.lastEdited"),
+        value: (canvas) => canvas.contentUpdatedAt,
+        text: (canvas) => shortDate(new Date(canvas.contentUpdatedAt * 1000), language),
+        fullDate: (canvas) =>
+          new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+            new Date(canvas.contentUpdatedAt * 1000)
+          ),
+      }),
+    ],
+    [t, language, untitled, renderTitle]
   );
 
   return (
@@ -171,6 +211,7 @@ export function CanvasTable({
       tableId="gallery.canvas"
       label={t("canvas.collectionLabel")}
       columns={columns}
+      narrowColumns={narrowColumns}
       rows={canvases}
       getRowId={(canvas) => canvas.id}
       rowHeight={ROW_HEIGHT}

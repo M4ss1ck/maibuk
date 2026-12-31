@@ -85,6 +85,7 @@ export interface DataTableProps<Row> {
   columnControls?: boolean;
   rowHeight?: number;
   headerHeight?: number;
+  header?: boolean;
   fitColumns?: boolean;
   actionsColumn?: boolean;
   sort?: SortState;

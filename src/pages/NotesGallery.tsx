@@ -482,7 +482,7 @@ export function NotesGallery() {
           </div>
         )}
 
-        <div className="row-start-2 flex items-center gap-2 @xl:col-start-2 @xl:row-start-1 @xl:ml-auto">
+        <div className="row-start-2 flex items-center gap-1 @min-[700px]:gap-2 @xl:col-start-2 @xl:row-start-1 @xl:ml-auto">
           {notes.length > 0 && (
             <SortSelect
               look="responsive"
@@ -498,7 +498,7 @@ export function NotesGallery() {
           <Button
             ref={newNoteButtonRef}
             onClick={handleCreateNote}
-            className="text-sm"
+            className="text-sm whitespace-nowrap pointer-coarse:min-h-11"
             data-tutorial="notes.new"
           >
             <AddIcon className="w-5 h-5" />

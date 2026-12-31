@@ -343,7 +343,7 @@ export function CanvasGallery() {
           </div>
         )}
 
-        <div className="row-start-2 flex flex-wrap items-center gap-2 @3xl:col-start-2 @3xl:row-start-1 @3xl:ml-auto">
+        <div className="row-start-2 flex flex-wrap items-center gap-1 @min-[700px]:gap-2 @3xl:col-start-2 @3xl:row-start-1 @3xl:ml-auto">
           {canvases.length > 0 && (
             <SortSelect
               look="responsive"
@@ -366,7 +366,7 @@ export function CanvasGallery() {
               data-tutorial="canvas-gallery.import"
             >
               <FileUp className="size-5" aria-hidden="true" />
-              <span className="hidden @lg:inline">{t("canvas.importCanvas")}</span>
+              <span className="hidden @min-[700px]:inline">{t("canvas.importCanvas")}</span>
             </Button>
           </Tooltip>
           <Tooltip content={t("canvas.newCanvas")}>
@@ -377,7 +377,7 @@ export function CanvasGallery() {
               data-tutorial="canvas-gallery.new"
             >
               <Plus className="size-5" aria-hidden="true" />
-              <span className="hidden @lg:inline">{t("canvas.newCanvas")}</span>
+              <span className="hidden @min-[700px]:inline">{t("canvas.newCanvas")}</span>
             </Button>
           </Tooltip>
         </div>

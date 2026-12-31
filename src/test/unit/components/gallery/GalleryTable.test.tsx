@@ -60,6 +60,7 @@ function Harness({ initial, sorts, onSortChange, onOpen }: HarnessProps) {
       tableId="test.gallery-table"
       label={LABEL}
       columns={COLUMNS}
+      narrowColumns={COLUMNS}
       rows={ROWS}
       getRowId={(row) => row.id}
       rowHeight={58}

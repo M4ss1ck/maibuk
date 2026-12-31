@@ -196,7 +196,6 @@
     "targetWordCount": "Meta de palabras",
     "targetWordCountPlaceholder": "ej: 80000",
     "importEpub": "Importar EPUB",
-    "importShort": "Importar",
     "loading": "Cargando...",
     "filterByStatus": "Filtrar por estado",
     "allStatuses": "Todos los estados",
@@ -3349,6 +3348,10 @@
     }
   },
   "gallery": {
+    "narrow": {
+      "words_one": "{{formatted}} palabra",
+      "words_other": "{{formatted}} palabras"
+    },
     "sort": {
       "opened-desc": "Última apertura",
       "title-asc": "Título (A–Z)",
