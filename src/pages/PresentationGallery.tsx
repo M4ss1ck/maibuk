@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { NewPresentationDialog } from "@/components/presentations/NewPresentationDialog";
 import { PresentationCard } from "@/components/presentations/PresentationCard";
+import { PresentationSmallCard } from "@/components/presentations/PresentationSmallCard";
+import { smallGridClass } from "@/components/gallery/small-grid";
 import { PresentationsTable } from "@/components/presentations/PresentationsTable";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -219,44 +221,59 @@ export function PresentationGallery() {
               aria-label={t("presentations.collectionLabel")}
               data-focus-pane-entry=""
               items={sortedPresentations}
+              dependencies={[galleryLayout]}
               layout="grid"
               selectionMode="none"
               onAction={(key) => navigate(`/presentations/${key}`)}
-              className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
+              className={
+                galleryLayout === "small"
+                  ? smallGridClass("presentations")
+                  : "grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
+              }
             >
-              {(presentation) => (
-                <GridListItem
-                  id={presentation.id}
-                  textValue={presentation.title || t("presentations.untitled")}
-                  className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <PresentationCard
+              {(presentation) =>
+                galleryLayout === "small" ? (
+                  <PresentationSmallCard
                     presentation={presentation}
                     books={books}
-                    onRename={() => {
-                      forgetItem();
-                      setDraft(presentation.title);
-                      setRenaming(presentation);
-                    }}
-                    onDelete={() => {
-                      forgetItem();
-                      setDeleting(presentation);
-                    }}
-                    onDuplicate={() =>
-                      void store.duplicatePresentation(
-                        presentation.id,
-                        t("presentations.copyOf", {
-                          title: presentation.title || t("presentations.untitled"),
-                        })
-                      )
-                    }
-                    onTogglePinned={() =>
-                      void store.setPinned(presentation.id, !presentation.pinned)
-                    }
+                    actions={presentationActions(presentation)}
+                    onOpen={() => navigate(`/presentations/${presentation.id}`)}
                     onAttach={(bookId) => void store.attachBook(presentation.id, bookId)}
                   />
-                </GridListItem>
-              )}
+                ) : (
+                  <GridListItem
+                    id={presentation.id}
+                    textValue={presentation.title || t("presentations.untitled")}
+                    className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <PresentationCard
+                      presentation={presentation}
+                      books={books}
+                      onRename={() => {
+                        forgetItem();
+                        setDraft(presentation.title);
+                        setRenaming(presentation);
+                      }}
+                      onDelete={() => {
+                        forgetItem();
+                        setDeleting(presentation);
+                      }}
+                      onDuplicate={() =>
+                        void store.duplicatePresentation(
+                          presentation.id,
+                          t("presentations.copyOf", {
+                            title: presentation.title || t("presentations.untitled"),
+                          })
+                        )
+                      }
+                      onTogglePinned={() =>
+                        void store.setPinned(presentation.id, !presentation.pinned)
+                      }
+                      onAttach={(bookId) => void store.attachBook(presentation.id, bookId)}
+                    />
+                  </GridListItem>
+                )
+              }
             </GridList>
           )}
         </div>

@@ -5,6 +5,8 @@ import { Toolbar } from "react-aria-components/Toolbar";
 import { useBookStore } from "@/features/books/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { BookCard } from "@/components/project/BookCard";
+import { BookSmallCard } from "@/components/project/BookSmallCard";
+import { smallGridClass } from "@/components/gallery/small-grid";
 import { LibraryLoadError } from "@/components/LibraryLoadError";
 import { BookStatusFilter } from "@/components/project/BookStatusFilter";
 import { countBooksByStatus, filterBooksByStatus } from "@/components/project/book-list-model";
@@ -411,19 +413,37 @@ export function Home() {
                 aria-label={t("books.collectionLabel")}
                 data-focus-pane-entry=""
                 items={visibleBooks}
+                dependencies={[galleryLayout]}
                 layout="grid"
                 selectionMode="none"
                 onAction={(key) => activateBook(String(key))}
-                className="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-6"
+                className={
+                  galleryLayout === "small"
+                    ? smallGridClass("books")
+                    : "grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-6"
+                }
               >
-                {(book) => (
-                  <BookCard
-                    book={book}
-                    index={visibleBooks.findIndex((candidate) => candidate.id === book.id)}
-                    onPress={() => activateBook(book.id)}
-                    onStatusChange={(status) => void handleStatusChange(book, status)}
-                  />
-                )}
+                {(book) => {
+                  const index = visibleBooks.findIndex((candidate) => candidate.id === book.id);
+                  const onPress = () => activateBook(book.id);
+                  const onStatusChange = (status: BookStatus) =>
+                    void handleStatusChange(book, status);
+                  return galleryLayout === "small" ? (
+                    <BookSmallCard
+                      book={book}
+                      index={index}
+                      onPress={onPress}
+                      onStatusChange={onStatusChange}
+                    />
+                  ) : (
+                    <BookCard
+                      book={book}
+                      index={index}
+                      onPress={onPress}
+                      onStatusChange={onStatusChange}
+                    />
+                  );
+                }}
               </GridList>
             )}
           </div>

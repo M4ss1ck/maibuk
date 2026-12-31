@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
@@ -359,5 +359,83 @@ describe("Presentations gallery in the List layout", () => {
     await waitFor(() => expect(document.querySelector('[data-key="p2"]')).toHaveFocus());
     useSettingsStore.getState().setGalleryLayout("presentations", "list");
     await waitFor(() => expect(rowFor("p2").contains(document.activeElement)).toBe(true));
+  });
+});
+
+describe("Presentations gallery in the small layout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useSettingsStore.setState({
+      galleryLayouts: { books: "cards", notes: "cards", canvas: "cards", presentations: "small" },
+      presentationsSort: "date-desc",
+    });
+  });
+
+  it("draws each Presentation as a small card with its slide count and no table", async () => {
+    render(<PresentationGallery />);
+    await screen.findByRole("grid", { name: "presentations.collectionLabel" });
+    expect(document.querySelector('[data-gallery-layout="small"]')).not.toBeNull();
+    expect(screen.queryByRole("columnheader")).toBeNull();
+  });
+
+  it("Enter on a small card opens that Presentation", async () => {
+    const user = userEvent.setup();
+    render(<PresentationGallery />);
+    await screen.findByRole("grid", { name: "presentations.collectionLabel" });
+    document.querySelector<HTMLElement>('[data-key="p2"]')?.focus();
+    await user.keyboard("{Enter}");
+    expect(mockNavigate).toHaveBeenCalledWith("/presentations/p2");
+  });
+
+  it("keeps focus on the same Presentation when the layout changes to cards and back", async () => {
+    render(<PresentationGallery />);
+    await screen.findByRole("grid", { name: "presentations.collectionLabel" });
+    document.querySelector<HTMLElement>('[data-key="p2"]')?.focus();
+    useSettingsStore.getState().setGalleryLayout("presentations", "cards");
+    await waitFor(() => expect(document.querySelector('[data-key="p2"]')).toHaveFocus());
+    useSettingsStore.getState().setGalleryLayout("presentations", "small");
+    await waitFor(() => expect(document.querySelector('[data-key="p2"]')).toHaveFocus());
+  });
+
+  it("going from Cards to Small cards and back redraws every Presentation", async () => {
+    useSettingsStore.getState().setGalleryLayout("presentations", "cards");
+    render(<PresentationGallery />);
+    expect(
+      (await screen.findAllByRole("button", { name: "presentations.rename" })).length
+    ).toBeGreaterThan(1);
+    act(() => useSettingsStore.getState().setGalleryLayout("presentations", "small"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "presentations.rename" })).toBeNull()
+    );
+    act(() => useSettingsStore.getState().setGalleryLayout("presentations", "cards"));
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: "presentations.rename" }).length
+      ).toBeGreaterThan(1)
+    );
+  });
+
+  it("deleting from a small card asks first and moves focus to the next card", async () => {
+    const user = userEvent.setup();
+    render(<PresentationGallery />);
+    await screen.findByRole("grid", { name: "presentations.collectionLabel" });
+    const card = document.querySelector<HTMLElement>('[data-key="p1"]');
+    if (card === null) throw new Error("Missing card");
+    act(() => card.focus());
+    const more = within(card).getByRole("button", { name: /^common\.moreActionsFor/ });
+    for (let step = 0; step < 4 && document.activeElement !== more; step++) await user.tab();
+    expect(more).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu");
+    const remove = within(menu).getByRole("menuitem", { name: "presentations.delete" });
+    for (let step = 0; step < 8 && document.activeElement !== remove; step++) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(remove).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "presentations.delete" }));
+    await waitFor(() => expect(presentationState.deletePresentation).toHaveBeenCalledWith("p1"));
+    await waitFor(() => expect(document.querySelector('[data-key="p2"]')).toHaveFocus());
   });
 });

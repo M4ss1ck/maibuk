@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { GridList, GridListItem } from "react-aria-components/GridList";
 import { CanvasCard } from "@/components/canvas/CanvasCard";
+import { CanvasSmallCard } from "@/components/canvas/CanvasSmallCard";
 import { CanvasTable } from "@/components/canvas/CanvasTable";
 import {
   DateRangeFilterFields,
@@ -23,6 +24,7 @@ import {
   NoteFilterCountBadge,
 } from "@/components/notes/NoteFilterFields";
 import { gallerySortOptions } from "@/components/gallery/gallery-sort-options";
+import { smallGridClass } from "@/components/gallery/small-grid";
 import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
 import { Modal } from "@/components/ui/Modal";
 import type { ItemAction } from "@/components/ui";
@@ -415,31 +417,49 @@ export function CanvasGallery() {
               aria-label={t("canvas.collectionLabel")}
               data-focus-pane-entry=""
               items={filteredCanvases}
-              dependencies={[filteredCanvases[0]?.id]}
+              dependencies={[filteredCanvases[0]?.id, galleryLayout]}
               layout="grid"
               selectionMode="none"
               onAction={(key) => navigate(`/canvas/${key}`)}
-              className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
+              className={
+                galleryLayout === "small"
+                  ? smallGridClass("canvas")
+                  : "grid grid-cols-1 gap-4 @sm:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4"
+              }
             >
-              {(canvas) => (
-                <GridListItem
-                  id={canvas.id}
-                  textValue={canvas.title || t("canvas.untitled")}
-                  className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <CanvasCard
+              {(canvas) =>
+                galleryLayout === "small" ? (
+                  <CanvasSmallCard
+                    canvas={canvas}
                     tutorialAnchor={
                       canvas.id === filteredCanvases[0]?.id ? "canvas-gallery.canvas" : undefined
                     }
-                    canvas={canvas}
                     onOpen={() => navigate(`/canvas/${canvas.id}`)}
-                    onRename={(title) => void renameCanvas(canvas.id, title)}
-                    onTogglePinned={() => void updateCanvas(canvas.id, { pinned: !canvas.pinned })}
-                    onDelete={() => void deleteCanvas(canvas.id)}
-                    onExport={() => void handleExport(canvas.id)}
+                    onRename={(id, title) => void renameCanvas(id, title)}
+                    actions={canvasActions}
                   />
-                </GridListItem>
-              )}
+                ) : (
+                  <GridListItem
+                    id={canvas.id}
+                    textValue={canvas.title || t("canvas.untitled")}
+                    className="cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <CanvasCard
+                      tutorialAnchor={
+                        canvas.id === filteredCanvases[0]?.id ? "canvas-gallery.canvas" : undefined
+                      }
+                      canvas={canvas}
+                      onOpen={() => navigate(`/canvas/${canvas.id}`)}
+                      onRename={(title) => void renameCanvas(canvas.id, title)}
+                      onTogglePinned={() =>
+                        void updateCanvas(canvas.id, { pinned: !canvas.pinned })
+                      }
+                      onDelete={() => void deleteCanvas(canvas.id)}
+                      onExport={() => void handleExport(canvas.id)}
+                    />
+                  </GridListItem>
+                )
+              }
             </GridList>
           )}
         </div>

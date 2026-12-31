@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useShortcutSettingsStore } from "@/features/settings/shortcut-store";
@@ -347,5 +347,87 @@ describe("Canvas gallery in the List layout", () => {
     await waitFor(() => expect(document.querySelector('[data-key="c2"]')).toHaveFocus());
     useSettingsStore.getState().setGalleryLayout("canvas", "list");
     await waitFor(() => expect(rowFor("c2").contains(document.activeElement)).toBe(true));
+  });
+});
+
+describe("Canvas gallery in the small layout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    canvasState.canvases = [canvas("c1", "Alpha", 3, true), canvas("c2", "Beta", 1)];
+    useSettingsStore.setState({
+      galleryLayouts: { books: "cards", notes: "cards", canvas: "small", presentations: "cards" },
+      canvasSort: "date-desc",
+      canvasSearch: "",
+      canvasFilters: DEFAULT_CANVAS_FILTERS,
+    });
+  });
+
+  it("draws each Canvas as a small card with its node count and no table", async () => {
+    render(<CanvasGallery />);
+    await screen.findByRole("grid", { name: "canvas.collectionLabel" });
+    expect(document.querySelector('[data-gallery-layout="small"]')).not.toBeNull();
+    expect(screen.queryByRole("columnheader")).toBeNull();
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+  });
+
+  it("Enter on a small card opens that Canvas", async () => {
+    const user = userEvent.setup();
+    render(<CanvasGallery />);
+    await screen.findByRole("grid", { name: "canvas.collectionLabel" });
+    document.querySelector<HTMLElement>('[data-key="c2"]')?.focus();
+    await user.keyboard("{Enter}");
+    expect(mockNavigate).toHaveBeenCalledWith("/canvas/c2");
+  });
+
+  it("keeps focus on the same Canvas when the layout changes to cards and back", async () => {
+    render(<CanvasGallery />);
+    await screen.findByRole("grid", { name: "canvas.collectionLabel" });
+    document.querySelector<HTMLElement>('[data-key="c2"]')?.focus();
+    useSettingsStore.getState().setGalleryLayout("canvas", "cards");
+    await waitFor(() => expect(document.querySelector('[data-key="c2"]')).toHaveFocus());
+    useSettingsStore.getState().setGalleryLayout("canvas", "small");
+    await waitFor(() => expect(document.querySelector('[data-key="c2"]')).toHaveFocus());
+  });
+
+  it("going from Cards to Small cards and back redraws every Canvas", async () => {
+    useSettingsStore.getState().setGalleryLayout("canvas", "cards");
+    render(<CanvasGallery />);
+    expect(
+      (await screen.findAllByRole("button", { name: "canvas.renameCanvas" })).length
+    ).toBeGreaterThan(1);
+    act(() => useSettingsStore.getState().setGalleryLayout("canvas", "small"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "canvas.renameCanvas" })).toBeNull()
+    );
+    act(() => useSettingsStore.getState().setGalleryLayout("canvas", "cards"));
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "canvas.renameCanvas" }).length).toBeGreaterThan(
+        1
+      )
+    );
+  });
+
+  it("deleting from a small card asks first and moves focus to the next card", async () => {
+    const user = userEvent.setup();
+    render(<CanvasGallery />);
+    await screen.findByRole("grid", { name: "canvas.collectionLabel" });
+    const card = document.querySelector<HTMLElement>('[data-key="c1"]');
+    if (card === null) throw new Error("Missing card");
+    act(() => card.focus());
+    const more = within(card).getByRole("button", { name: /^common\.moreActionsFor/ });
+    for (let step = 0; step < 4 && document.activeElement !== more; step++) await user.tab();
+    expect(more).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const menu = await screen.findByRole("menu");
+    const remove = within(menu).getByRole("menuitem", { name: "canvas.deleteCanvas" });
+    for (let step = 0; step < 8 && document.activeElement !== remove; step++) {
+      await user.keyboard("{ArrowDown}");
+    }
+    expect(remove).toHaveFocus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "canvas.deleteCanvas" }));
+    await waitFor(() => expect(canvasState.deleteCanvas).toHaveBeenCalledWith("c1"));
+    await waitFor(() => expect(document.querySelector('[data-key="c2"]')).toHaveFocus());
   });
 });

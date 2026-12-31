@@ -1,7 +1,8 @@
-import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Network, Pin } from "lucide-react";
 import { GalleryTable } from "@/components/gallery/GalleryTable";
+import { useCanvasRename } from "@/components/canvas/useCanvasRename";
 import type { ItemAction } from "@/components/ui";
 import type { DataTableColumnDef, DataTableHandle } from "@/components/ui/data-table/types";
 import type { Canvas } from "@/features/canvas/types";
@@ -10,11 +11,6 @@ import { formatBytes } from "@/lib/format-bytes";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
 const ROW_HEIGHT = 44;
-
-interface RenameSession {
-  id: string;
-  draft: string;
-}
 
 interface CanvasTableProps {
   canvases: readonly Canvas[];
@@ -39,8 +35,6 @@ export function CanvasTable({
   const language = i18n.language;
   const untitled = t("canvas.untitled");
   const firstId = canvases[0]?.id;
-  const [rename, setRename] = useState<RenameSession | null>(null);
-  const renameRef = useRef<RenameSession | null>(null);
   const pendingFocusRef = useRef<string | null>(null);
   const tableRef = useRef<DataTableHandle | null>(null);
 
@@ -60,33 +54,16 @@ export function CanvasTable({
     tableRef.current?.focusRow(id);
   }, [canvases]);
 
-  const startRename = useCallback((canvas: Canvas) => {
-    const session = { id: canvas.id, draft: canvas.title };
-    renameRef.current = session;
-    setRename(session);
+  const finishedRename = useCallback((id: string, renamed: boolean) => {
+    if (renamed) pendingFocusRef.current = id;
+    tableRef.current?.focusRow(id);
   }, []);
 
-  const changeDraft = useCallback((draft: string) => {
-    if (renameRef.current === null) return;
-    renameRef.current = { ...renameRef.current, draft };
-    setRename(renameRef.current);
-  }, []);
-
-  const finishRename = useCallback(
-    (save: boolean) => {
-      const session = renameRef.current;
-      if (session === null) return;
-      renameRef.current = null;
-      setRename(null);
-      const canvas = canvases.find((item) => item.id === session.id);
-      if (save && canvas !== undefined && session.draft !== canvas.title) {
-        onRename(session.id, session.draft);
-        pendingFocusRef.current = session.id;
-      }
-      tableRef.current?.focusRow(session.id);
-    },
-    [canvases, onRename]
-  );
+  const { rename, startRename, changeDraft, finishRename } = useCanvasRename({
+    canvases,
+    onRename,
+    onFinished: finishedRename,
+  });
 
   const columns = useMemo<DataTableColumnDef<Canvas>[]>(
     () => [

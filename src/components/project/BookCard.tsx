@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { GridListItem } from "react-aria-components/GridList";
 import { Button } from "react-aria-components";
@@ -11,9 +11,7 @@ import {
   bookStatusIcons,
 } from "@/components/project/BookStatusMenu";
 import type { Book, BookStatus } from "@/features/books/types";
-import { useItemCommands } from "@/hooks/useItemCommands";
-import { useItemContextMenu } from "@/hooks/useItemContextMenu";
-import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
+import { useBookItemControls } from "@/hooks/useBookItemControls";
 
 interface BookCardProps {
   book: Book;
@@ -90,25 +88,7 @@ export function BookCardFace({ book, statusControl, fill = false }: BookCardFace
 
 export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardProps) {
   const { t } = useTranslation();
-  const [isStatusOpen, setIsStatusOpen] = useState(false);
-  const [statusAnchor, setStatusAnchor] = useState<"corner" | "pill">("corner");
-  const cornerRef = useRef<HTMLButtonElement>(null);
-  const pillRef = useRef<HTMLButtonElement>(null);
-  const openStatus = (anchor: "corner" | "pill") => {
-    setStatusAnchor(anchor);
-    setIsStatusOpen(true);
-  };
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const buildPluginActions = usePluginItemMenuActions("book");
-  const actions = buildPluginActions({ kind: "book", id: book.id });
-  const hasActions = actions.length > 0;
-  const cardRef = useRef<HTMLDivElement>(null);
-  const menuAnchorRef = useRef<HTMLDivElement>(null);
-  const { itemProps, setOwnerRef } = useItemContextMenu({
-    onOpen: () => setIsMenuOpen(true),
-    isDisabled: !hasActions,
-  });
-  useItemCommands(cardRef, actions);
+  const controls = useBookItemControls(book);
   const StatusIcon = bookStatusIcons[book.status];
   const statusLabel = t(`common.${book.status}`);
 
@@ -117,7 +97,7 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
   return (
     <GridListItem
       id={book.id}
-      ref={cardRef}
+      ref={controls.cardRef}
       textValue={book.title}
       onPress={onPress}
       style={{ "--delay": `${index * 60}ms` } as React.CSSProperties}
@@ -139,10 +119,10 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
       ) : null}
 
       <Button
-        ref={cornerRef}
+        ref={controls.cornerRef}
         aria-label={t("books.changeStatus", { title: book.title })}
-        onPress={() => openStatus("corner")}
-        className={`absolute right-2 top-2 z-10 inline-flex items-center gap-0.5 rounded-md bg-card/80 p-1.5 text-muted-foreground opacity-0 backdrop-blur-sm transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:hidden ${isStatusOpen && statusAnchor === "corner" ? "opacity-100" : ""}`}
+        onPress={() => controls.openStatus("corner")}
+        className={`absolute right-2 top-2 z-10 inline-flex items-center gap-0.5 rounded-md bg-card/80 p-1.5 text-muted-foreground opacity-0 backdrop-blur-sm transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:hidden ${controls.isStatusOpen && controls.statusAnchor === "corner" ? "opacity-100" : ""}`}
       >
         <StatusIcon className="h-4 w-4" />
         <ChevronDown className="h-3 w-3" />
@@ -151,25 +131,25 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
       <BookStatusMenu
         title={book.title}
         status={book.status}
-        triggerRef={statusAnchor === "pill" ? pillRef : cornerRef}
-        isOpen={isStatusOpen}
-        onOpenChange={setIsStatusOpen}
-        placement={statusAnchor === "pill" ? "bottom start" : "bottom end"}
+        triggerRef={controls.statusTriggerRef}
+        isOpen={controls.isStatusOpen}
+        onOpenChange={controls.setIsStatusOpen}
+        placement={controls.statusPlacement}
         onStatusChange={onStatusChange}
       />
 
       <div
-        ref={setOwnerRef}
-        {...itemProps}
+        ref={controls.setOwnerRef}
+        {...controls.itemProps}
         className="flex flex-col pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]"
       >
         <BookCardFace
           book={book}
           statusControl={
             <Button
-              ref={pillRef}
+              ref={controls.pillRef}
               aria-label={`${statusLabel}, ${t("books.changeStatus", { title: book.title })}`}
-              onPress={() => openStatus("pill")}
+              onPress={() => controls.openStatus("pill")}
               className={`hidden items-center gap-1 rounded-full px-2 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:inline-flex ${bookStatusColors[book.status]}`}
             >
               <StatusIcon className="h-3 w-3" aria-hidden="true" />
@@ -179,19 +159,19 @@ export function BookCard({ book, index = 0, onPress, onStatusChange }: BookCardP
           }
         />
       </div>
-      {hasActions && (
+      {controls.hasActions && (
         <>
           <div
-            ref={menuAnchorRef}
+            ref={controls.menuAnchorRef}
             aria-hidden="true"
             className="pointer-events-none absolute right-2 top-0.5 h-10 w-10"
           />
           <ItemActionsMenu
-            anchorRef={menuAnchorRef}
+            anchorRef={controls.menuAnchorRef}
             label={t("common.moreActionsFor", { title: book.title })}
-            actions={actions}
-            isOpen={isMenuOpen}
-            onOpenChange={setIsMenuOpen}
+            actions={controls.actions}
+            isOpen={controls.isMenuOpen}
+            onOpenChange={controls.setIsMenuOpen}
             className="absolute right-2 top-0.5 z-10 hidden bg-card/80 backdrop-blur-sm pointer-coarse:inline-flex"
           />
         </>

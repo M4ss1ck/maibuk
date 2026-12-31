@@ -188,6 +188,38 @@ describe("Home in the List layout", () => {
     expect(within(grid).getAllByRole("columnheader")[2]).toHaveAttribute("aria-sort", "descending");
   });
 
+  it("the small layout draws each Book as a small card without the Last Edited line", async () => {
+    useSettingsStore.setState({
+      galleryLayouts: { books: "small", notes: "cards", canvas: "cards", presentations: "cards" },
+    });
+    render(<Home />);
+    const card = await screen.findByRole("row", { name: "Alpha" });
+    expect(within(card).getByText("Alpha")).toBeInTheDocument();
+    expect(within(card).queryByText("books.lastEdited", { exact: false })).toBeNull();
+    expect(screen.getByRole("grid", { name: "books.collectionLabel" })).toHaveAttribute(
+      "data-gallery-layout",
+      "small"
+    );
+  });
+
+  it("going from Cards to Small cards and back redraws every Book", async () => {
+    const user = userEvent.setup();
+    useSettingsStore.setState({
+      galleryLayouts: { books: "cards", notes: "cards", canvas: "cards", presentations: "cards" },
+    });
+    render(<Home />);
+    await screen.findByRole("row", { name: "Alpha" });
+    expect(screen.getAllByText("books.lastEdited", { exact: false })).toHaveLength(3);
+    await user.keyboard("{Control>}-{/Control}");
+    await waitFor(() =>
+      expect(screen.queryByText("books.lastEdited", { exact: false })).toBeNull()
+    );
+    await user.keyboard("{Control>}={/Control}");
+    await waitFor(() =>
+      expect(screen.getAllByText("books.lastEdited", { exact: false })).toHaveLength(3)
+    );
+  });
+
   it("Ctrl and minus into List and Ctrl and plus out of it keep the focused Book focused", async () => {
     const user = userEvent.setup();
     useSettingsStore.setState({

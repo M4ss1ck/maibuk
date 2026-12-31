@@ -10,6 +10,8 @@ import type { Note } from "@/features/notes";
 import { useBookStore } from "@/features/books/store";
 import { useSettingsStore } from "@/features/settings/store";
 import { NoteCard } from "@/components/notes";
+import { NoteSmallCard } from "@/components/notes/NoteSmallCard";
+import { bookMoveAction } from "@/components/gallery/book-move-action";
 import { DeleteNoteDialog } from "@/components/notes/DeleteNoteDialog";
 import {
   NOTE_FILTER_ACTIVE_CLASS,
@@ -52,6 +54,14 @@ export const GALLERY_CARD_ESTIMATE = 176;
 
 export const GALLERY_GAP = 16;
 
+export const GALLERY_SMALL_CARD_ESTIMATE = 96;
+
+export const GALLERY_SMALL_GAP = 14;
+
+const GALLERY_SMALL_PHONE_MAX = 700;
+
+const GALLERY_SMALL_CARD_MIN = 200;
+
 export const GALLERY_THREE_COLUMNS_MIN = 768;
 export const GALLERY_FOUR_COLUMNS_MIN = 1024;
 
@@ -61,13 +71,26 @@ export function galleryColumnsForWidth(width: number): 2 | 3 | 4 {
   return 2;
 }
 
-function useGalleryColumns(areaRef: RefObject<HTMLElement | null>, refreshKey: number) {
-  const [columns, setColumns] = useState<2 | 3 | 4>(2);
+export function galleryColumnsForSmallWidth(width: number): number {
+  if (width < GALLERY_SMALL_PHONE_MAX) return 2;
+  return Math.floor((width + GALLERY_SMALL_GAP) / (GALLERY_SMALL_CARD_MIN + GALLERY_SMALL_GAP));
+}
+
+export function smallColumnSpace(columns: number): number {
+  return (GALLERY_SMALL_GAP * (columns + 1)) / columns;
+}
+
+function useGalleryColumns(
+  areaRef: RefObject<HTMLElement | null>,
+  refreshKey: number,
+  columnsForWidth: (width: number) => number
+) {
+  const [columns, setColumns] = useState(2);
 
   useLayoutEffect(() => {
     const area = areaRef.current;
     if (!area) return;
-    const measure = () => setColumns(galleryColumnsForWidth(area.clientWidth));
+    const measure = () => setColumns(columnsForWidth(area.clientWidth));
     measure();
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
@@ -80,7 +103,7 @@ function useGalleryColumns(areaRef: RefObject<HTMLElement | null>, refreshKey: n
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [areaRef, refreshKey]);
+  }, [areaRef, refreshKey, columnsForWidth]);
 
   return columns;
 }
@@ -189,14 +212,23 @@ export function NotesGallery() {
 
   const hasFilters = Boolean(search.trim() || filter.hasFilter);
 
-  const galleryColumns = useGalleryColumns(gridAreaRef, filteredNotes.length);
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "notes",
+    notes.length > 0
+  );
+  const isSmall = galleryLayout === "small";
+  const cardHeight = isSmall ? GALLERY_SMALL_CARD_ESTIMATE : GALLERY_CARD_ESTIMATE;
+  const cardGap = isSmall ? GALLERY_SMALL_GAP : GALLERY_GAP;
+  const columnsForWidth = isSmall ? galleryColumnsForSmallWidth : galleryColumnsForWidth;
+  const galleryColumns = useGalleryColumns(gridAreaRef, filteredNotes.length, columnsForWidth);
+  const cardColumnSpace = isSmall ? smallColumnSpace(galleryColumns) : cardGap;
   const galleryLayoutOptions = useMemo(
     () => ({
-      minItemSize: new Size(1, GALLERY_CARD_ESTIMATE),
-      minSpace: new Size(GALLERY_GAP, GALLERY_GAP),
+      minItemSize: new Size(1, cardHeight),
+      minSpace: new Size(cardColumnSpace, cardGap),
       maxColumns: galleryColumns,
     }),
-    [galleryColumns]
+    [cardHeight, cardColumnSpace, cardGap, galleryColumns]
   );
 
   const openNote = useCallback(
@@ -213,24 +245,15 @@ export function NotesGallery() {
   const noteActions = (note: Note): ItemAction[] => [
     ...(books.length > 0
       ? [
-          {
+          bookMoveAction({
             id: "move",
             label: t("notes.moveToBook"),
             icon: BookOpen,
-            children: [
-              { id: null as string | null, label: t("notes.unfiled") },
-              ...books.map((book) => ({ id: book.id, label: book.title })),
-              // command-exempt: submenu value (which Book a Note is filed in)
-            ].map((target) => ({
-              id: `move:${target.id ?? "unfiled"}`,
-              label: target.label,
-              isCurrent: (note.bookId ?? null) === target.id,
-              onAction: () => {
-                if ((note.bookId ?? null) === target.id) return;
-                void updateNote({ id: note.id, bookId: target.id });
-              },
-            })),
-          },
+            noneLabel: t("notes.unfiled"),
+            books,
+            currentBookId: note.bookId ?? null,
+            onMove: (bookId) => void updateNote({ id: note.id, bookId }),
+          }),
         ]
       : []),
     {
@@ -290,11 +313,6 @@ export function NotesGallery() {
     searchInput.select();
   }, []);
 
-  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
-    "notes",
-    notes.length > 0
-  );
-
   const cardIndexById = useMemo(
     () => new Map(filteredNotes.map((note, index) => [note.id, index])),
     [filteredNotes]
@@ -304,10 +322,10 @@ export function NotesGallery() {
       const grid = gridRef.current;
       const index = cardIndexById.get(id);
       if (grid === null || index === undefined) return;
-      const top = Math.floor(index / galleryColumns) * (GALLERY_CARD_ESTIMATE + GALLERY_GAP);
+      const top = Math.floor(index / galleryColumns) * (cardHeight + cardGap);
       if (grid.scrollTop !== top) grid.scrollTop = top;
     },
-    [cardIndexById, galleryColumns]
+    [cardIndexById, galleryColumns, cardHeight, cardGap]
   );
   const itemIds = useMemo(() => filteredNotes.map((note) => note.id), [filteredNotes]);
   const { changeSort, rememberItem, rememberedTarget, onFocusCapture, tableHandleRef } =
@@ -541,20 +559,30 @@ export function NotesGallery() {
                 aria-label={t("notes.collectionLabel")}
                 data-focus-pane-entry=""
                 items={filteredNotes}
+                dependencies={[galleryLayout]}
                 layout="grid"
                 selectionMode="none"
                 onAction={(key) => openNote(String(key))}
-                className="h-full overflow-auto"
+                className={`h-full overflow-auto ${isSmall ? "-mx-3.5 -mt-3.5" : ""}`}
               >
-                {(note) => (
-                  <NoteCard
-                    note={note}
-                    tutorialAnchor={note.id === filteredNotes[0]?.id ? "notes.card" : undefined}
-                    bookTitle={note.bookId ? bookTitleById.get(note.bookId) : null}
-                    onClick={cardOpen.get(note.id) ?? (() => openNote(note.id))}
-                    actions={cardActions.get(note.id)}
-                  />
-                )}
+                {(note) =>
+                  isSmall ? (
+                    <NoteSmallCard
+                      note={note}
+                      tutorialAnchor={note.id === filteredNotes[0]?.id ? "notes.card" : undefined}
+                      onClick={cardOpen.get(note.id) ?? (() => openNote(note.id))}
+                      actions={cardActions.get(note.id)}
+                    />
+                  ) : (
+                    <NoteCard
+                      note={note}
+                      tutorialAnchor={note.id === filteredNotes[0]?.id ? "notes.card" : undefined}
+                      bookTitle={note.bookId ? bookTitleById.get(note.bookId) : null}
+                      onClick={cardOpen.get(note.id) ?? (() => openNote(note.id))}
+                      actions={cardActions.get(note.id)}
+                    />
+                  )
+                }
               </GridList>
             </Virtualizer>
           )}
