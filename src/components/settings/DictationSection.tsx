@@ -144,9 +144,6 @@ export function DictationSection() {
                                 {t("dictation.section.size", { size: sizeMb(spec) })}
                               </div>
                               <div className="text-sm text-muted-foreground">
-                                {t(`dictation.section.${spec.tier}Hint`)}
-                              </div>
-                              <div className="text-sm text-muted-foreground">
                                 {t("dictation.section.languages", { languages: languageList })}
                               </div>
                               {spec.installedBytes !== undefined && (

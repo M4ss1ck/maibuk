@@ -2621,8 +2621,6 @@
       "fast": "Rápido",
       "accurate": "Preciso",
       "recommended": "Recomendado",
-      "fastHint": "Más pequeño y ligero para el procesador.",
-      "accurateHint": "Menos errores; usa más memoria.",
       "download": "Descargar",
       "cancel": "Cancelar",
       "remove": "Eliminar",

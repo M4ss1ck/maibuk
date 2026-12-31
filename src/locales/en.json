@@ -2596,8 +2596,6 @@
       "fast": "Fast",
       "accurate": "Accurate",
       "recommended": "Recommended",
-      "fastHint": "Smaller and lighter on the processor.",
-      "accurateHint": "Fewer mistakes; uses more memory.",
       "download": "Download",
       "cancel": "Cancel",
       "remove": "Remove",
