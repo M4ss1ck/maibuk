@@ -23,7 +23,7 @@ async function openList(page: Page, path: string, table: string) {
 }
 
 async function openMenu(page: Page, name: string) {
-  await tabTo(page, grid(page).locator('[tabindex="0"]').first());
+  await tabTo(page, grid(page).locator('[data-row-index][tabindex="0"]'));
   await pressUntilFocused(page, "ArrowUp", grid(page).locator('[role="columnheader"]:focus'), {
     max: 60,
   });

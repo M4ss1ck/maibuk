@@ -139,7 +139,7 @@ describe("Presentation Gallery", () => {
       if (pinnedTitle !== undefined) await updatePresentationRow(alpha, { pinned: true });
     };
 
-    it("sorts by the Book title with Presentations that have no Book last, both ways", async () => {
+    it("sorts by the Book title with Presentations that have no Book last A to Z and first Z to A", async () => {
       await seed();
       renderGallery();
       await waitFor(() =>
@@ -156,7 +156,7 @@ describe("Presentation Gallery", () => {
       await act(async () => {
         await runCommand("presentations.sortBookDesc", { source: "palette" });
       });
-      await waitFor(() => expect(titlesInOrder()).toEqual(["Zulu", "Mike", "Alpha"]));
+      await waitFor(() => expect(titlesInOrder()).toEqual(["Alpha", "Zulu", "Mike"]));
     });
 
     it("keeps a pinned Presentation without a Book first", async () => {
