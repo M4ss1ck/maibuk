@@ -20,3 +20,15 @@ export async function pageZoomState(page: Page): Promise<{ ratio: number; scale:
     scale: window.visualViewport?.scale ?? 1,
   }));
 }
+
+export async function columnNames(grid: Locator): Promise<string[]> {
+  return grid
+    .getByRole("columnheader")
+    .evaluateAll((cells) => cells.map((cell) => cell.querySelector("span")?.textContent ?? ""));
+}
+
+export async function columnWidths(grid: Locator): Promise<number[]> {
+  return grid
+    .getByRole("columnheader")
+    .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));
+}

@@ -380,6 +380,19 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "gallery-header-menu",
+    area: "shell",
+    workflow:
+      "A Gallery List's header menu: Shift+F10 on a header opens it; Hide removes the column and focus moves to the next header; Show column brings it back; Resize moves the edge with the arrows; a drag on the edge does the same; the order, widths, and hidden columns survive a reload and never make the List scroll sideways; Reset view restores the designed columns; a right-click opens the menu without sorting",
+    edges: ["the title cannot be hidden", "the narrow List ignores the stored columns"],
+    terms: ["Gallery", "Table View", "Sort"],
+    shortcuts: ["dataTable.openColumnMenu", "dataTable.resetView"],
+    routes: ["/", "/notes"],
+    fixture: "fullGalleries",
+    tags: ["pointer"],
+    status: "accepted",
+  },
+  {
     id: "gallery-notes-list",
     area: "notes",
     workflow:

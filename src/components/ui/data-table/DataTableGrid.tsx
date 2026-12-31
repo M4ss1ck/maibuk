@@ -558,7 +558,7 @@ function GridCell({
         centered ? "justify-center" : alignEnd ? "justify-end text-right tabular-nums" : ""
       } ${pin === undefined ? "" : "z-10 bg-card"} ${
         !readOnly && isFocusVisible && !ringsRow ? "ring-2 ring-inset ring-primary" : ""
-      } ${control && !ringsRow ? "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary" : ""}`}
+      }`}
       style={style}
     >
       {centered || rich || control ? children : <span className="truncate">{children}</span>}
@@ -1406,12 +1406,14 @@ export default function DataTableGrid<Row>({
     const previous = previousMenuColumnRef.current;
     previousMenuColumnRef.current = menuColumnId;
     if (previous === null || menuColumnId !== null) return;
-    const anchor = menuAnchorRef.current;
-    if (!(anchor instanceof HTMLElement) || !anchor.isConnected) return;
+    const anchor = menuAnchorRef.current?.isConnected
+      ? menuAnchorRef.current
+      : headerCellRefs.current.get(visibleColumns[activeColumnIndex]?.column.id ?? "");
+    if (!(anchor instanceof HTMLElement)) return;
     const active = document.activeElement;
     const activeInMenu = active instanceof Element && active.closest('[role="menu"]') !== null;
     if (active === null || active === document.body || activeInMenu) anchor.focus();
-  }, [menuColumnId]);
+  }, [menuColumnId, visibleColumns, activeColumnIndex]);
 
   useEffect(() => {
     const previous = previousRowMenuRef.current;
@@ -1546,6 +1548,16 @@ export default function DataTableGrid<Row>({
     setView(tableId, { columnOrder: ids });
   };
 
+  // command-exempt: one entry per hidden column, named by the table's owner
+  const showColumnAction = (column: DataTableColumnDef<Row>): ItemAction => ({
+    id: `show-${column.id}`,
+    label: column.header,
+    onAction: () =>
+      setView(tableId, {
+        hiddenColumns: view.hiddenColumns.filter((id) => id !== column.id),
+      }),
+  });
+
   const buildMenuActions = (entry: DataTableModelColumn<Row>): ItemAction[] => {
     const { column, width, side } = entry;
     const widthLimits = columnWidthLimits(column.id);
@@ -1568,15 +1580,17 @@ export default function DataTableGrid<Row>({
         isDisabled: effectiveSort.length === 1 && sortEntry?.direction === "desc",
         onAction: () => writeSort([{ columnId: column.id, direction: "desc" }]),
       });
-      // command-exempt: Data Table Commands land in the Commands ticket
-      actions.push({
-        id: "sort-clear",
-        label: t("dataTable.clearSort"),
-        isDisabled: sortEntry === undefined,
-        onAction: () => writeSort(effectiveSort.filter((entry) => entry.columnId !== column.id)),
-      });
+      if (sortProp === undefined) {
+        // command-exempt: Data Table Commands land in the Commands ticket
+        actions.push({
+          id: "sort-clear",
+          label: t("dataTable.clearSort"),
+          isDisabled: sortEntry === undefined,
+          onAction: () => writeSort(effectiveSort.filter((entry) => entry.columnId !== column.id)),
+        });
+      }
     }
-    if (!treeMode && !manual) {
+    if (!treeMode && !manual && sortProp === undefined) {
       if (effectiveGroupBy === column.id) {
         // command-exempt: Data Table Commands land in the Commands ticket
         actions.push({
@@ -1607,46 +1621,61 @@ export default function DataTableGrid<Row>({
       isDisabled: pinGroupNeighbor(column.id, 1) === null,
       onAction: () => moveColumn(column, 1),
     });
-    // command-exempt: Data Table Commands land in the Commands ticket
-    actions.push({
-      id: "pin-left",
-      label: t("dataTable.pinLeft"),
-      isDisabled: side === "left",
-      onAction: () =>
-        setView(tableId, {
-          pinnedColumns: { ...view.pinnedColumns, [column.id]: "left" },
-        }),
-    });
-    // command-exempt: Data Table Commands land in the Commands ticket
-    actions.push({
-      id: "pin-right",
-      label: t("dataTable.pinRight"),
-      isDisabled: side === "right",
-      onAction: () =>
-        setView(tableId, {
-          pinnedColumns: { ...view.pinnedColumns, [column.id]: "right" },
-        }),
-    });
-    // command-exempt: Data Table Commands land in the Commands ticket
-    actions.push({
-      id: "unpin",
-      label: t("dataTable.unpin"),
-      isDisabled: side === "center",
-      onAction: () =>
-        setView(tableId, {
-          pinnedColumns: { ...view.pinnedColumns, [column.id]: "none" },
-        }),
-    });
+    if (!fitColumns) {
+      // command-exempt: Data Table Commands land in the Commands ticket
+      actions.push({
+        id: "pin-left",
+        label: t("dataTable.pinLeft"),
+        isDisabled: side === "left",
+        onAction: () =>
+          setView(tableId, {
+            pinnedColumns: { ...view.pinnedColumns, [column.id]: "left" },
+          }),
+      });
+      // command-exempt: Data Table Commands land in the Commands ticket
+      actions.push({
+        id: "pin-right",
+        label: t("dataTable.pinRight"),
+        isDisabled: side === "right",
+        onAction: () =>
+          setView(tableId, {
+            pinnedColumns: { ...view.pinnedColumns, [column.id]: "right" },
+          }),
+      });
+      // command-exempt: Data Table Commands land in the Commands ticket
+      actions.push({
+        id: "unpin",
+        label: t("dataTable.unpin"),
+        isDisabled: side === "center",
+        onAction: () =>
+          setView(tableId, {
+            pinnedColumns: { ...view.pinnedColumns, [column.id]: "none" },
+          }),
+      });
+    }
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "hide",
       label: t("dataTable.hideColumn"),
-      isDisabled: visibleColumns.length <= 1,
-      onAction: () =>
+      isDisabled: visibleColumns.length <= 1 || column.alwaysVisible === true,
+      onAction: () => {
+        setMenuColumnId(null);
         setView(tableId, {
           hiddenColumns: [...view.hiddenColumns, column.id],
-        }),
+        });
+      },
     });
+    const hiddenColumns = fullOrderedColumns.filter((entry) =>
+      view.hiddenColumns.includes(entry.id)
+    );
+    if (!toolbar && hiddenColumns.length > 0) {
+      // command-exempt: Data Table Commands land in the Commands ticket
+      actions.push({
+        id: "show-column",
+        label: t("dataTable.showColumn"),
+        children: hiddenColumns.map(showColumnAction),
+      });
+    }
     // command-exempt: Data Table Commands land in the Commands ticket
     actions.push({
       id: "resize",
@@ -1672,7 +1701,19 @@ export default function DataTableGrid<Row>({
       onAction: () =>
         setColumnWidth(column.id, Math.max(MIN_COLUMN_WIDTH, width - COLUMN_WIDTH_STEP)),
     });
+    if (!toolbar) {
+      actions.push({
+        id: "reset-view",
+        commandId: "dataTable.resetView",
+        label: t("dataTable.resetView"),
+        onAction: () => resetView(tableId),
+      });
+    }
     return actions;
+  };
+
+  const clearPressedColumn = () => {
+    pressedHeaderColumnRef.current = null;
   };
 
   const { itemProps: headerMenuProps, setOwnerRef: setHeaderOwnerRef } = useItemContextMenu({
@@ -2228,7 +2269,7 @@ export default function DataTableGrid<Row>({
   };
 
   const menuColumn =
-    menuColumnId === null
+    menuColumnId === null || !columnControls
       ? undefined
       : visibleColumns.find((entry) => entry.column.id === menuColumnId);
 
@@ -2288,7 +2329,7 @@ export default function DataTableGrid<Row>({
       },
       {
         commandId: "dataTable.resetView",
-        isDisabled: !toolbar,
+        isDisabled: !toolbar && !columnControls,
         onAction: () => resetView(tableId),
       },
       {
@@ -2457,7 +2498,9 @@ export default function DataTableGrid<Row>({
                     onFocusCell={(nextColumnIndex) => handleCellFocus(0, nextColumnIndex)}
                     onActivate={() => cycleSort(column, false)}
                     onOpenMenu={
-                      readOnly || !columnControls ? undefined : () => toggleColumnMenu(column.id)
+                      readOnly || !columnControls || plain
+                        ? undefined
+                        : () => toggleColumnMenu(column.id)
                     }
                     onEndResize={columnResize.endResize}
                     onResizeTo={
@@ -2482,6 +2525,8 @@ export default function DataTableGrid<Row>({
                   data-row-index={0}
                   data-col-index={columnCount}
                   tabIndex={-1}
+                  onPointerDownCapture={clearPressedColumn}
+                  onContextMenuCapture={clearPressedColumn}
                   className="flex shrink-0 items-center justify-center overflow-hidden px-1 text-xs font-medium text-muted-foreground"
                   style={{ width: actionsWidth, height: headerRowHeight - 1 }}
                 >

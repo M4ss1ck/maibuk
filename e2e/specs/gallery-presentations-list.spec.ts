@@ -3,6 +3,7 @@ import { expectNoAxeViolations } from "../support/axe";
 import { capture } from "../support/capture";
 import { galleryCollection } from "../support/gallery-layout";
 import { expectFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
+import { clippedBy } from "../support/layout";
 import { expect, test } from "../support/test";
 
 const grid = (page: Page) => page.getByRole("grid", { name: "Presentations", exact: true });
@@ -64,6 +65,12 @@ test.describe("the Presentations List @wf:gallery-presentations-list @sc:present
     await page.keyboard.press("Enter");
     await expect(salt).toBeHidden();
     await expect(bookCell(page, "Fundraiser")).toContainText("Salt Road");
+    const book = bookCell(page, "Fundraiser").getByRole("button");
+    await expect(book).toBeFocused();
+    await capture(page, "gallery-presentations-book-focus", {
+      around: [presentationRow(page, "Fundraiser")],
+    });
+    expect(await clippedBy(book)).toEqual([]);
   });
 
   test("the Slides header sorts most then fewest, and the Sort button agrees", async ({ page }) => {

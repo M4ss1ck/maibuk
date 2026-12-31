@@ -2525,8 +2525,8 @@ export function isNavigatingCommand(id: CommandId): boolean {
 }
 
 export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>> = {
-  "/": ["bookList", "galleryLayout", "commandPalette"],
-  "/notes": ["notes", "galleryLayout", "noteItem", "commandPalette"],
+  "/": ["bookList", "galleryLayout", "dataTable", "commandPalette"],
+  "/notes": ["notes", "galleryLayout", "noteItem", "dataTable", "commandPalette"],
   "/notes/:noteId": [
     "notes",
     "noteItem",
@@ -2537,7 +2537,7 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "symbolItem",
     "commandPalette",
   ],
-  "/canvas": ["canvas", "galleryLayout", "canvasItem", "commandPalette"],
+  "/canvas": ["canvas", "galleryLayout", "canvasItem", "dataTable", "commandPalette"],
   "/canvas/:canvasId": ["canvas", "canvasNode", "editor", "symbolItem", "commandPalette"],
   "/ephemeral": ["ephemeral", "editor", "image", "footnoteItem", "symbolItem", "commandPalette"],
   "/metrics": ["commandPalette"],
@@ -2556,7 +2556,13 @@ export const ROUTE_CONTEXTS: Readonly<Record<string, readonly ShortcutContext[]>
     "commandPalette",
   ],
   "/book/:bookId/cover": ["coverDesigner", "commandPalette"],
-  "/presentations": ["presentations", "galleryLayout", "presentationItem", "commandPalette"],
+  "/presentations": [
+    "presentations",
+    "galleryLayout",
+    "presentationItem",
+    "dataTable",
+    "commandPalette",
+  ],
   "/presentations/:presentationId": ["presentationEditor", "commandPalette"],
   "/presentations/:presentationId/present": ["presenting", "commandPalette"],
 };

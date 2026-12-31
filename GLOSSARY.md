@@ -764,7 +764,7 @@ Rows and columns of the author's data, or a Plugin's, that the author can sort, 
 _Avoid_: grid (a Gallery and an ARIA role), spreadsheet, list (a Notes or Chapters list has no columns)
 
 **Table View**:
-How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, pinned columns, and density. It is kept per Data Table, never syncs, and is in no Backup. A Gallery's List has none: its Sort and Filters are the Gallery's own, and its columns are fixed.
+How a Data Table is shown to the author on this device: its Sort, filters, column order, widths, visibility, pinned columns, and density. It is kept per Data Table, never syncs, and is in no Backup. A Gallery's List keeps only its column order, widths, and visibility there: its Sort and Filters are the Gallery's own, it pins no columns, and its title always shows.
 _UI_: en "Reset view" / es "Restablecer vista"
 _Avoid_: layout, preset, saved view (a Notes list or Gallery is a view of the Library)
 

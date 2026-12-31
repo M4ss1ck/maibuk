@@ -112,7 +112,6 @@ test.describe("the Books List @wf:gallery-books-list @sc:bookList.jumpBooks @sc:
     await page.keyboard.press("ArrowRight");
     await expect(statusCell(page, DATE_ORDER.second)).toBeFocused();
     const status = await statusButton(page, DATE_ORDER.second);
-    expect(await clippedBy(status)).toEqual([]);
 
     await page.keyboard.press("Enter");
     const menu = page.getByRole("dialog", { name: `Change status of ${DATE_ORDER.second}` });
@@ -121,6 +120,8 @@ test.describe("the Books List @wf:gallery-books-list @sc:bookList.jumpBooks @sc:
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(status).toBeFocused();
+    await capture(page, "gallery-books-status-focus", { around: [row(page, DATE_ORDER.second)] });
+    expect(await clippedBy(status)).toEqual([]);
 
     await page.keyboard.press("Enter");
     await expect(menu).toBeVisible();
