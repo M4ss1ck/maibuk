@@ -256,6 +256,11 @@
     "statusChangeFailed": "No se pudo cambiar el estado del capítulo"
   },
   "notes": {
+    "columns": {
+      "title": "Título",
+      "book": "Libro",
+      "tags": "Etiquetas"
+    },
     "loading": "Cargando nota…",
     "title": "Notas",
     "collectionLabel": "Notas",

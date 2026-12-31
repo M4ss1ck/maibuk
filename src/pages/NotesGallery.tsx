@@ -29,6 +29,9 @@ import { AddIcon, MaibukLogo } from "@/components/icons";
 import { LibraryLoadError } from "@/components/LibraryLoadError";
 import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
 import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
+import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
+import { preloadGalleryTable } from "@/components/gallery/GalleryTable";
+import { NotesTable } from "@/components/notes/NotesTable";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useSearchSwitchesStore } from "@/features/search/switches";
 import { droppedTextToEditorHtml } from "@/features/markdown";
@@ -83,6 +86,11 @@ function useGalleryColumns(areaRef: RefObject<HTMLElement | null>, refreshKey: n
   return columns;
 }
 
+function firstFocusable(item: HTMLElement): HTMLElement {
+  if (!item.hasAttribute("data-row-id")) return item;
+  return item.querySelector<HTMLElement>('[role="gridcell"]') ?? item;
+}
+
 export function NotesGallery() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -126,6 +134,7 @@ export function NotesGallery() {
     row: null,
     neighbor: null,
   });
+  const pendingFocusRef = useRef<string | null>(null);
 
   const handleImportFiles = async (files: DroppedTextFile[]) => {
     const minOrder = notes.reduce((min, note) => Math.min(min, note.order), 0);
@@ -256,8 +265,12 @@ export function NotesGallery() {
   const pendingDeleteNote = notes.find((note) => note.id === pendingDeleteId) ?? null;
 
   const requestDelete = (noteId: string) => {
-    const rows = [...(gridRef.current?.querySelectorAll<HTMLElement>("[data-key]") ?? [])];
-    const index = rows.findIndex((row) => row.dataset.key === noteId);
+    const rows = [
+      ...(gridAreaRef.current?.querySelectorAll<HTMLElement>(
+        '[data-key], [role="row"][data-row-id]'
+      ) ?? []),
+    ];
+    const index = rows.findIndex((row) => (row.dataset.key ?? row.dataset.rowId) === noteId);
     deleteFocusRef.current = {
       row: index === -1 ? null : rows[index],
       neighbor: index === -1 ? null : (rows[index + 1] ?? rows[index - 1] ?? null),
@@ -267,8 +280,8 @@ export function NotesGallery() {
 
   const getDeleteRestoreTarget = () => {
     const { row, neighbor } = deleteFocusRef.current;
-    if (row?.isConnected) return row;
-    if (neighbor?.isConnected) return neighbor;
+    if (row?.isConnected) return firstFocusable(row);
+    if (neighbor?.isConnected) return firstFocusable(neighbor);
     return newNoteButtonRef.current;
   };
 
@@ -308,6 +321,47 @@ export function NotesGallery() {
     "notes",
     notes.length > 0
   );
+
+  const cardIndexById = useMemo(
+    () => new Map(filteredNotes.map((note, index) => [note.id, index])),
+    [filteredNotes]
+  );
+  const revealCard = useCallback(
+    (id: string) => {
+      const grid = gridRef.current;
+      const index = cardIndexById.get(id);
+      if (grid === null || index === undefined) return;
+      const top = Math.floor(index / galleryColumns) * (GALLERY_CARD_ESTIMATE + GALLERY_GAP);
+      if (grid.scrollTop !== top) grid.scrollTop = top;
+    },
+    [cardIndexById, galleryColumns]
+  );
+  const itemIds = useMemo(() => filteredNotes.map((note) => note.id), [filteredNotes]);
+  const { focusItem, focusedIdRef, onFocusCapture, tableHandleRef } = useGalleryFocus({
+    containerRef: gridAreaRef,
+    itemIds,
+    layout: galleryLayout,
+    revealCard,
+  });
+  const changeSort = useCallback(
+    (next: NotesGallerySort) => {
+      const active = document.activeElement;
+      pendingFocusRef.current =
+        active && gridAreaRef.current?.contains(active) ? focusedIdRef.current : null;
+      setSort(next);
+    },
+    [setSort, focusedIdRef]
+  );
+
+  useEffect(() => {
+    if (galleryLayout === "list") preloadGalleryTable();
+  }, [galleryLayout]);
+
+  useEffect(() => {
+    const id = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    if (id) focusItem(id);
+  }, [sort, focusItem]);
 
   useShortcuts(
     [
@@ -351,7 +405,7 @@ export function NotesGallery() {
       },
       ...NOTES_GALLERY_SORT_COMMANDS.map(({ id, sort: commandSort }) => ({
         id,
-        onTrigger: () => setSort(commandSort),
+        onTrigger: () => changeSort(commandSort),
       })),
     ],
     { enabled: notes.length > 0 }
@@ -362,8 +416,11 @@ export function NotesGallery() {
     [filteredNotes, openNote]
   );
   const cardActions = useMemo(
-    () => new Map(filteredNotes.map((note) => [note.id, noteActions(note)])),
-    [filteredNotes, books, t, updateNote, createNote, buildPluginNoteActions]
+    () =>
+      new Map(
+        galleryLayout === "list" ? [] : filteredNotes.map((note) => [note.id, noteActions(note)])
+      ),
+    [galleryLayout, filteredNotes, books, t, updateNote, createNote, buildPluginNoteActions]
   );
 
   return (
@@ -457,7 +514,7 @@ export function NotesGallery() {
               look="responsive"
               value={sort}
               options={sortOptions}
-              onChange={setSort}
+              onChange={changeSort}
               triggerLabel={t("notes.sortTrigger", { sort: currentSortLabel })}
             />
           )}
@@ -506,31 +563,45 @@ export function NotesGallery() {
           </Button>
         </div>
       ) : (
-        <div ref={gridAreaRef} className="min-h-64 flex-1">
-          <Virtualizer layout={GridLayout} layoutOptions={galleryLayoutOptions}>
-            <GridList
-              data-gallery-layout={galleryLayout}
-              ref={gridRef}
-              data-tutorial="notes.gallery"
-              aria-label={t("notes.collectionLabel")}
-              data-focus-pane-entry=""
-              items={filteredNotes}
-              layout="grid"
-              selectionMode="none"
-              onAction={(key) => openNote(String(key))}
-              className="h-full overflow-auto"
-            >
-              {(note) => (
-                <NoteCard
-                  note={note}
-                  tutorialAnchor={note.id === filteredNotes[0]?.id ? "notes.card" : undefined}
-                  bookTitle={note.bookId ? bookTitleById.get(note.bookId) : null}
-                  onClick={cardOpen.get(note.id) ?? (() => openNote(note.id))}
-                  actions={cardActions.get(note.id)}
-                />
-              )}
-            </GridList>
-          </Virtualizer>
+        <div ref={gridAreaRef} onFocusCapture={onFocusCapture} className="min-h-64 flex-1">
+          {galleryLayout === "list" ? (
+            <div data-gallery-layout="list" data-focus-pane-entry="" data-tutorial="notes.gallery">
+              <NotesTable
+                notes={filteredNotes}
+                bookTitleById={bookTitleById}
+                sort={sort}
+                onSortChange={changeSort}
+                onOpen={(note) => openNote(note.id)}
+                noteActions={noteActions}
+                handleRef={tableHandleRef}
+              />
+            </div>
+          ) : (
+            <Virtualizer layout={GridLayout} layoutOptions={galleryLayoutOptions}>
+              <GridList
+                data-gallery-layout={galleryLayout}
+                ref={gridRef}
+                data-tutorial="notes.gallery"
+                aria-label={t("notes.collectionLabel")}
+                data-focus-pane-entry=""
+                items={filteredNotes}
+                layout="grid"
+                selectionMode="none"
+                onAction={(key) => openNote(String(key))}
+                className="h-full overflow-auto"
+              >
+                {(note) => (
+                  <NoteCard
+                    note={note}
+                    tutorialAnchor={note.id === filteredNotes[0]?.id ? "notes.card" : undefined}
+                    bookTitle={note.bookId ? bookTitleById.get(note.bookId) : null}
+                    onClick={cardOpen.get(note.id) ?? (() => openNote(note.id))}
+                    actions={cardActions.get(note.id)}
+                  />
+                )}
+              </GridList>
+            </Virtualizer>
+          )}
         </div>
       )}
 

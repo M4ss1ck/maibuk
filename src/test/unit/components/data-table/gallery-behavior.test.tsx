@@ -238,6 +238,26 @@ describe("Data Table owned sort", () => {
   });
 });
 
+describe("Data Table row actions label", () => {
+  it("names each row's menu button with rowActionsLabel and keeps the generic name when it is not given", async () => {
+    renderTable({
+      rowActions: ROW_ACTIONS,
+      rowActionsLabel: (row) => `More actions for ${row.name}`,
+    });
+    await findGrid();
+    expect(screen.getByRole("button", { name: "More actions for Alice" })).toBeTruthy();
+    expect(screen.queryAllByRole("button", { name: "dataTable.rowActions" })).toHaveLength(0);
+  });
+
+  it("keeps the generic menu button name when rowActionsLabel is not given", async () => {
+    renderTable({ rowActions: ROW_ACTIONS });
+    await findGrid();
+    expect(screen.getAllByRole("button", { name: "dataTable.rowActions" }).length).toBeGreaterThan(
+      0
+    );
+  });
+});
+
 describe("Data Table actions column", () => {
   it("actionsColumn false removes the menu button and header but keeps the row menu by Shift+F10", async () => {
     const user = userEvent.setup();

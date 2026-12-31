@@ -98,6 +98,7 @@ export interface DataTableProps<Row> {
   pageSizeOptions?: readonly DataTablePageSizeOption[];
   onPageSizeChange?: (pageSize: number) => void;
   rowActions?: (row: Row) => ItemAction[];
+  rowActionsLabel?: (row: Row) => string;
   onExport?: (csv: string) => void;
   onSelectionChange?: (ids: readonly RowId[]) => void;
   manual?: boolean;

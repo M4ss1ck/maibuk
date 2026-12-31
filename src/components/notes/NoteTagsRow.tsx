@@ -15,14 +15,31 @@ interface NoteTagsRowProps {
   layout?: "inline" | "stacked";
 }
 
-function TagChip({ tag, className = "" }: { tag: string; className?: string }) {
+const TAG_CHIP_LOOK = {
+  card: "px-1.5 py-0.5 text-[10px]",
+  table: "px-[7px] py-px text-[11px] leading-4 text-foreground",
+};
+
+export function TagChip({
+  tag,
+  className = "",
+  look = "card",
+}: {
+  tag: string;
+  className?: string;
+  look?: "card" | "table";
+}) {
   const color = tagColor(tag);
 
   return (
     <Tooltip content={tag}>
       <span
-        className={`rounded-full px-1.5 py-0.5 text-[10px] border font-medium ${className}`}
-        style={{ color, backgroundColor: `${color}26`, borderColor: `${color}80` }}
+        className={`rounded-full border font-medium ${TAG_CHIP_LOOK[look]} ${className}`}
+        style={{
+          color: look === "card" ? color : undefined,
+          backgroundColor: `${color}26`,
+          borderColor: `${color}80`,
+        }}
       >
         {tag}
       </span>

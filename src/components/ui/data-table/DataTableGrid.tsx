@@ -738,6 +738,7 @@ export default function DataTableGrid<Row>({
   pageSizeOptions,
   onPageSizeChange,
   rowActions,
+  rowActionsLabel,
   onExport,
   onSelectionChange,
   manual = false,
@@ -999,6 +1000,7 @@ export default function DataTableGrid<Row>({
     rowId: RowId;
     anchor: Element | null;
     actions: ItemAction[];
+    label: string;
   } | null>(null);
   const pendingFocusRef = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -1278,10 +1280,17 @@ export default function DataTableGrid<Row>({
     if (active === null || active === document.body || activeInMenu) anchor.focus();
   }, [rowMenu]);
 
-  const openRowMenu = (rowId: RowId, anchor: Element | null, actions: ItemAction[]) => {
+  const rowMenuLabel = (row: Row) =>
+    rowActionsLabel === undefined ? t("dataTable.rowActions") : rowActionsLabel(row);
+  const openRowMenu = (
+    rowId: RowId,
+    anchor: Element | null,
+    actions: ItemAction[],
+    label: string
+  ) => {
     if (actions.length === 0) return;
     rowMenuAnchorRef.current = anchor;
-    setRowMenu({ rowId, anchor, actions });
+    setRowMenu({ rowId, anchor, actions, label });
   };
 
   const measureElement = useCallback(
@@ -1792,7 +1801,7 @@ export default function DataTableGrid<Row>({
           gridRef.current?.querySelector<HTMLElement>(
             cellSelector(focusedCell.rowIndex, focusedCell.columnIndex)
           ) ?? null;
-        openRowMenu(getRowId(focusedRow), anchor, rowActions(focusedRow));
+        openRowMenu(getRowId(focusedRow), anchor, rowActions(focusedRow), rowMenuLabel(focusedRow));
         return;
       }
       if (
@@ -1823,7 +1832,7 @@ export default function DataTableGrid<Row>({
           gridRef.current?.querySelector<HTMLElement>(
             cellSelector(focusedCell.rowIndex, columnCount)
           ) ?? (event.target instanceof Element ? event.target : null);
-        openRowMenu(getRowId(focusedRow), anchor, rowActions(focusedRow));
+        openRowMenu(getRowId(focusedRow), anchor, rowActions(focusedRow), rowMenuLabel(focusedRow));
         return;
       }
       const focusedColumn =
@@ -2497,7 +2506,7 @@ export default function DataTableGrid<Row>({
                       expanded={treeExpandable ? treeExpanded : undefined}
                       selected={selectable ? selectedSet.has(rowId) : undefined}
                       actions={rowActions === undefined ? undefined : rowActions(row)}
-                      actionsLabel={t("dataTable.rowActions")}
+                      actionsLabel={rowMenuLabel(row)}
                       actionsColumnIndex={columnCount}
                       showActionsCell={hasActionsColumn}
                       actionsWidth={actionsWidth}
@@ -2652,7 +2661,7 @@ export default function DataTableGrid<Row>({
       />
       <ItemActionsPopover
         triggerRef={rowMenuAnchorRef}
-        label={t("dataTable.rowActions")}
+        label={rowMenu?.label ?? t("dataTable.rowActions")}
         actions={rowMenu === null ? [] : rowMenu.actions}
         isOpen={rowMenu !== null}
         onOpenChange={(open) => {

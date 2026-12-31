@@ -1,18 +1,36 @@
-import { type FocusEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { DataTableHandle } from "@/components/ui/data-table/types";
 
 interface GalleryFocusOptions {
   containerRef: RefObject<HTMLElement | null>;
   itemIds: readonly string[];
   layout: string;
+  revealCard?: (id: string) => void;
 }
 
 function itemIdOf(row: HTMLElement): string | null {
   return row.dataset.key ?? row.dataset.rowId ?? null;
 }
 
-export function useGalleryFocus({ containerRef, itemIds, layout }: GalleryFocusOptions) {
+export function useGalleryFocus({
+  containerRef,
+  itemIds,
+  layout,
+  revealCard,
+}: GalleryFocusOptions) {
   const focusedIdRef = useRef<string | null>(null);
+  const revealRef = useRef(revealCard);
+  useLayoutEffect(() => {
+    revealRef.current = revealCard;
+  }, [revealCard]);
   const tableRef = useRef<DataTableHandle | null>(null);
   const pendingIdRef = useRef<string | null>(null);
   const [tableMounted, setTableMounted] = useState(false);
@@ -54,6 +72,7 @@ export function useGalleryFocus({ containerRef, itemIds, layout }: GalleryFocusO
       }
       const container = containerRef.current;
       if (container === null) return;
+      revealRef.current?.(id);
       const activeAtStart = document.activeElement;
       const observer = new MutationObserver(() => {
         if (document.activeElement !== activeAtStart) {
@@ -61,7 +80,10 @@ export function useGalleryFocus({ containerRef, itemIds, layout }: GalleryFocusO
           return;
         }
         const drawn = rowFor(id);
-        if (drawn === undefined) return;
+        if (drawn === undefined) {
+          revealRef.current?.(id);
+          return;
+        }
         stopWaiting();
         apply(drawn);
       });
@@ -137,9 +159,12 @@ export function useGalleryFocus({ containerRef, itemIds, layout }: GalleryFocusO
     previousLayoutRef.current = layout;
     const focusedId = focusedIdRef.current;
     if (focusedId === null) return;
-    const active = document.activeElement;
-    if (!active || active === document.body) focusItem(focusedId);
-    else showItem(focusedId);
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) focusItem(focusedId);
+      else showItem(focusedId);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [layout, focusItem, showItem]);
 
   return {

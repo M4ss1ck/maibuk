@@ -1,5 +1,6 @@
-import { type Ref, useMemo } from "react";
+import { type ReactNode, type Ref, useMemo, useRef, useState } from "react";
 import type { ItemAction } from "@/components/ui";
+import { useItemCommands } from "@/hooks/useItemCommands";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { DataTableColumnDef, DataTableHandle } from "@/components/ui/data-table/types";
 import { gallerySortFromState, gallerySortState, type GallerySort } from "@/features/gallery";
@@ -29,9 +30,42 @@ interface GalleryTableProps<Row, S extends GallerySort> {
   onSortChange: (sort: S) => void;
   onOpen: (row: Row) => void;
   rowActions?: (row: Row) => ItemAction[];
+  rowActionsLabel?: (row: Row) => string;
   actionsColumn?: boolean;
   handleRef?: Ref<DataTableHandle>;
   className?: string;
+}
+
+interface FocusedRowCommandsProps<Row> {
+  rows: readonly Row[];
+  getRowId: (row: Row) => RowId;
+  rowActions?: (row: Row) => ItemAction[];
+  children: ReactNode;
+}
+
+function FocusedRowCommands<Row>({
+  rows,
+  getRowId,
+  rowActions,
+  children,
+}: FocusedRowCommandsProps<Row>) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const focusedRow = rows.find((row) => String(getRowId(row)) === focusedId);
+  const actions =
+    focusedRow !== undefined && rowActions !== undefined ? rowActions(focusedRow) : [];
+  useItemCommands(wrapperRef, actions);
+  return (
+    <div
+      ref={wrapperRef}
+      onFocusCapture={(event) => {
+        const row = (event.target as HTMLElement).closest<HTMLElement>('[role="row"][data-row-id]');
+        if (row !== null && row.dataset.rowId !== undefined) setFocusedId(row.dataset.rowId);
+      }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function preloadGalleryTable(): void {
@@ -50,6 +84,7 @@ export function GalleryTable<Row, S extends GallerySort>({
   onSortChange,
   onOpen,
   rowActions,
+  rowActionsLabel,
   actionsColumn,
   handleRef,
   className,
@@ -69,26 +104,29 @@ export function GalleryTable<Row, S extends GallerySort>({
   };
   return (
     <div className={`-mx-3 ${className ?? ""}`}>
-      <DataTable
-        tableId={tableId}
-        label={label}
-        columns={sortColumns}
-        rows={rows}
-        getRowId={getRowId}
-        look="plain"
-        toolbar={false}
-        columnControls={false}
-        fitColumns
-        headerHeight={36}
-        typeahead={false}
-        rowHeight={rowHeight}
-        sort={sortState}
-        onSortChange={handleSortChange}
-        onRowAction={onOpen}
-        rowActions={rowActions}
-        actionsColumn={actionsColumn}
-        handleRef={handleRef}
-      />
+      <FocusedRowCommands rows={rows} getRowId={getRowId} rowActions={rowActions}>
+        <DataTable
+          tableId={tableId}
+          label={label}
+          columns={sortColumns}
+          rows={rows}
+          getRowId={getRowId}
+          look="plain"
+          toolbar={false}
+          columnControls={false}
+          fitColumns
+          headerHeight={36}
+          typeahead={false}
+          rowHeight={rowHeight}
+          sort={sortState}
+          onSortChange={handleSortChange}
+          onRowAction={onOpen}
+          rowActions={rowActions}
+          rowActionsLabel={rowActionsLabel}
+          actionsColumn={actionsColumn}
+          handleRef={handleRef}
+        />
+      </FocusedRowCommands>
     </div>
   );
 }

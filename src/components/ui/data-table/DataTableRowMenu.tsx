@@ -40,7 +40,7 @@ interface DataTableRowMenuProps {
   focused: boolean;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
   menuOpen: boolean;
-  onOpenMenu: (rowId: RowId, anchor: Element | null, actions: ItemAction[]) => void;
+  onOpenMenu: (rowId: RowId, anchor: Element | null, actions: ItemAction[], label: string) => void;
   children: ReactNode;
 }
 
@@ -81,7 +81,7 @@ export function DataTableRowMenu({
     }
     if (target === null) target = lastCellRef.current;
     if (target === null || !rowRef.current?.contains(target)) target = rowRef.current;
-    onOpenMenu(rowId, target, actions);
+    onOpenMenu(rowId, target, actions, actionsLabel);
   };
 
   const { itemProps, setOwnerRef } = useItemContextMenu({
@@ -116,7 +116,7 @@ export function DataTableRowMenu({
     event.stopPropagation();
     if (actions === undefined) return;
     lastCellRef.current = closestCell(event.currentTarget);
-    onOpenMenu(rowId, lastCellRef.current, actions);
+    onOpenMenu(rowId, lastCellRef.current, actions, actionsLabel);
   };
 
   return (
