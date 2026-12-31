@@ -54,7 +54,7 @@ export function selectTriggerClassName({
   const minWidthClass = minWidth === "default" && variant === "default" ? "min-w-35" : "";
   const shape =
     variant === "cell"
-      ? "-ml-2 inline-flex h-8 max-w-[calc(100%+8px)] items-center gap-[7px] rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground data-pressed:bg-muted pointer-coarse:h-11"
+      ? "-ml-2 inline-flex h-8 max-w-[calc(100%+8px)] items-center gap-[7px] rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground data-pressed:bg-muted focus:ring-offset-background pointer-coarse:h-11"
       : variant === "chip"
         ? "flex flex-col items-center justify-center gap-0 rounded text-[10px] font-medium leading-none text-foreground hover:bg-muted/20 data-pressed:bg-muted/20"
         : variant === "chip-inline"
