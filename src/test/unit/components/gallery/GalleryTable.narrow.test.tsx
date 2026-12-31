@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { GalleryTable } from "@/components/gallery/GalleryTable";
+import { fitWideColumns, GalleryTable } from "@/components/gallery/GalleryTable";
 import type { ItemAction } from "@/components/ui";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
 import { useDataTableViewStore } from "@/features/data-table";
@@ -251,5 +251,23 @@ describe("GalleryTable narrow layout", () => {
     vi.useFakeTimers();
     touchLongPress(cell);
     expect(screen.getByRole("menu", { name: "More actions for Alpha" })).toBeInTheDocument();
+  });
+});
+
+describe("fitWideColumns", () => {
+  const columns: DataTableColumnDef<Row>[] = [
+    { id: "title", kind: "text", header: "Title", value: (row) => row.title, width: 60 },
+    { id: "status", kind: "text", header: "Status", value: (row) => row.title, width: 15 },
+    { id: "date", kind: "date", header: "Date", value: (row) => row.words, width: 25 },
+  ];
+  const widths = (measured: number) =>
+    fitWideColumns(columns, measured, { status: 160 }).map((column) => column.width);
+
+  it("gives a short column its minimum and takes the difference from the title", () => {
+    expect(widths(800)).toEqual([55, 20, 25]);
+  });
+
+  it("keeps the designed percentages when there is room", () => {
+    expect(widths(1120)).toEqual([60, 15, 25]);
   });
 });

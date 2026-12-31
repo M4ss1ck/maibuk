@@ -316,7 +316,7 @@ export function Home() {
             )}
             {books.length > 0 && (
               <SortSelect
-                look="responsive"
+                look="responsive-wide"
                 value={sort}
                 options={sortOptions}
                 onChange={changeSort}
@@ -341,25 +341,23 @@ export function Home() {
               variant="secondary"
               onClick={handleImportEpub}
               className={`text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${isScanningEpub ? "opacity-50 cursor-progress" : ""}`}
-              aria-label={isScanningEpub ? t("import.scanning") : t("books.importEpub")}
               aria-disabled={isScanningEpub || undefined}
               data-tutorial="books.import"
             >
               <FileUp className="w-5 h-5" />
-              <span className="hidden @min-[700px]:inline">
+              <span className="sr-only @min-[850px]:not-sr-only">
                 {isScanningEpub ? t("import.scanning") : t("books.importEpub")}
               </span>
             </Button>
             <Button
               onClick={() => setIsNewBookOpen(true)}
               className="text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              aria-label={t("books.newBook")}
               data-tutorial="books.new-book"
             >
               <AddIcon className="w-5 h-5" />
-              <span className="hidden @min-[700px]:inline">{t("books.newBook")}</span>
+              <span className="sr-only @min-[700px]:not-sr-only">{t("books.newBook")}</span>
               {newBookHint && (
-                <span className="hidden @5xl:inline-flex">
+                <span className="hidden @4xl:inline-flex">
                   <KeyboardShortcut shortcut={newBookHint.formatted} />
                 </span>
               )}

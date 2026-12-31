@@ -12,6 +12,7 @@ import { shortDate } from "@/components/gallery/short-date";
 import { formatBytes } from "@/lib/format-bytes";
 import { isIgnoredKeyEvent } from "@/lib/shortcut-keys";
 
+const MIN_WIDTHS = { date: 140 };
 const ROW_HEIGHT = 44;
 
 interface CanvasTableProps {
@@ -212,6 +213,7 @@ export function CanvasTable({
       label={t("canvas.collectionLabel")}
       columns={columns}
       narrowColumns={narrowColumns}
+      minWidths={MIN_WIDTHS}
       rows={canvases}
       getRowId={(canvas) => canvas.id}
       rowHeight={ROW_HEIGHT}

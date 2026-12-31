@@ -23,6 +23,7 @@ interface GalleryTableProps<Row, S extends GallerySort> {
   label: string;
   columns: readonly DataTableColumnDef<Row>[];
   narrowColumns: readonly DataTableColumnDef<Row>[];
+  minWidths?: Readonly<Record<string, number>>;
   rows: readonly Row[];
   getRowId: (row: Row) => RowId;
   rowHeight: number;
@@ -71,6 +72,7 @@ function FocusedRowCommands<Row>({
   );
 }
 
+const NO_MIN_WIDTHS: Readonly<Record<string, number>> = {};
 const NARROW_WIDTH = 700;
 const SIDE_BLEED = 24;
 const NARROW_ROW_HEIGHT = 64;
@@ -103,6 +105,25 @@ function fitNarrowColumns<Row>(
   });
 }
 
+export function fitWideColumns<Row>(
+  columns: readonly DataTableColumnDef<Row>[],
+  measured: number,
+  minWidths: Readonly<Record<string, number>>
+): DataTableColumnDef<Row>[] {
+  if (measured === 0) return [...columns];
+  const percents = columns.map((column) =>
+    Math.max(column.width ?? 0, ((minWidths[column.id] ?? 0) / measured) * 100)
+  );
+  const added = percents.reduce(
+    (sum, percent, index) => sum + percent - (columns[index]?.width ?? 0),
+    0
+  );
+  return columns.map((column, index) => ({
+    ...column,
+    width: (percents[index] ?? 0) - (column.id === "title" ? added : 0),
+  }));
+}
+
 export function preloadGalleryTable(): void {
   void import("@/components/ui/data-table/DataTableGrid");
 }
@@ -112,6 +133,7 @@ export function GalleryTable<Row, S extends GallerySort>({
   label,
   columns,
   narrowColumns,
+  minWidths = NO_MIN_WIDTHS,
   rows,
   getRowId,
   rowHeight,
@@ -146,8 +168,8 @@ export function GalleryTable<Row, S extends GallerySort>({
             measuredWidth,
             hasActions ? NARROW_ACTIONS_WIDTH : 0
           )
-        : withFirstSort(columns),
-    [narrow, narrowColumns, columns, measuredWidth, hasActions]
+        : withFirstSort(fitWideColumns(columns, measuredWidth, minWidths)),
+    [narrow, narrowColumns, columns, minWidths, measuredWidth, hasActions]
   );
   const sortState = useMemo(() => gallerySortState(sort), [sort]);
   const handleSortChange = (state: SortState) => {

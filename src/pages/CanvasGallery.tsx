@@ -366,7 +366,7 @@ export function CanvasGallery() {
               data-tutorial="canvas-gallery.import"
             >
               <FileUp className="size-5" aria-hidden="true" />
-              <span className="hidden @min-[700px]:inline">{t("canvas.importCanvas")}</span>
+              <span className="hidden @lg:inline">{t("canvas.importCanvas")}</span>
             </Button>
           </Tooltip>
           <Tooltip content={t("canvas.newCanvas")}>
@@ -377,7 +377,7 @@ export function CanvasGallery() {
               data-tutorial="canvas-gallery.new"
             >
               <Plus className="size-5" aria-hidden="true" />
-              <span className="hidden @min-[700px]:inline">{t("canvas.newCanvas")}</span>
+              <span className="hidden @lg:inline">{t("canvas.newCanvas")}</span>
             </Button>
           </Tooltip>
         </div>

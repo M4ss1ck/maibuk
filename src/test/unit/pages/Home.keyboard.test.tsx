@@ -286,7 +286,7 @@ describe("Home keyboard navigation", () => {
   it("keeps the action names when Import and New collapse to icons", () => {
     render(<Home />);
 
-    expect(screen.getByRole("button", { name: "New Book" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^New Book/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import EPUB" })).toBeInTheDocument();
   });
 });

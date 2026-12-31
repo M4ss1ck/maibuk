@@ -68,3 +68,35 @@ test.describe("the narrow Lists @wf:gallery-narrow", () => {
     expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(8);
   });
 });
+
+for (const { language, inProgress } of [
+  { language: "en", inProgress: "In Progress" },
+  { language: "es", inProgress: "En Progreso" },
+] as const) {
+  test.describe(`Books in the default desktop window, ${language} @wf:gallery-narrow`, () => {
+    test.use({ library: "fullGalleries", viewport: { width: 1200, height: 800 } });
+
+    test(`${language}: the toolbar is one row and the Status control is not cut`, async ({
+      page,
+    }) => {
+      await seedSettings(page, {
+        galleryLayouts: ALL_LISTS,
+        ...(language === "es" ? { language } : {}),
+      });
+      await page.goto("/");
+      await expect(galleryCollection(page)).toHaveAttribute("data-gallery-layout", "list");
+      const centres: number[] = [];
+      for (const button of await page.getByRole("toolbar").first().getByRole("button").all()) {
+        const box = await boxOf(button);
+        centres.push(box.y + box.height / 2);
+      }
+      expect(centres.length).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(8);
+
+      const cell = page.getByRole("gridcell").filter({ hasText: inProgress }).last();
+      const cellBox = await boxOf(cell);
+      const controlBox = await boxOf(cell.getByRole("button"));
+      expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
+    });
+  });
+}

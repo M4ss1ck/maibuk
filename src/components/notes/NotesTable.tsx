@@ -11,6 +11,7 @@ import { noteFullDate, timeAgo } from "@/components/notes/timeAgo";
 import type { Note } from "@/features/notes";
 import { NOTES_SORTS, type NotesGallerySort } from "@/features/gallery";
 
+const MIN_WIDTHS = { date: 122 };
 const ROW_HEIGHT = 44;
 
 interface NotesTableProps {
@@ -150,6 +151,7 @@ export function NotesTable({
       label={t("notes.collectionLabel")}
       columns={columns}
       narrowColumns={narrowColumns}
+      minWidths={MIN_WIDTHS}
       rows={notes}
       getRowId={(note) => note.id}
       rowHeight={ROW_HEIGHT}

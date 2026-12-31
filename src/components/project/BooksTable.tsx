@@ -18,6 +18,7 @@ import type { Book, BookStatus } from "@/features/books/types";
 import { BOOKS_SORTS, type BooksSort } from "@/features/gallery";
 import { usePluginItemMenuActions } from "@/hooks/usePluginItemMenuActions";
 
+const MIN_WIDTHS = { status: 164, date: 140 };
 const ROW_HEIGHT = 58;
 
 interface BooksTableProps {
@@ -229,6 +230,7 @@ export function BooksTable({
       label={t("books.collectionLabel")}
       columns={columns}
       narrowColumns={narrowColumns}
+      minWidths={MIN_WIDTHS}
       rows={books}
       getRowId={(book) => book.id}
       rowHeight={ROW_HEIGHT}

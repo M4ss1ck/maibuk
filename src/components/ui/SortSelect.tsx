@@ -13,16 +13,19 @@ export interface SortSelectProps<T extends string> {
   options: readonly SortSelectOption<T>[];
   onChange: (value: T) => void;
   triggerLabel: string;
-  look: "icon" | "labeled" | "responsive";
+  look: "icon" | "labeled" | "responsive" | "responsive-wide";
 }
 
 const TRIGGER_BASE =
   "transition-colors hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2";
 
+const RESPONSIVE_BASE = `inline-flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-border bg-background text-sm font-medium text-foreground pointer-coarse:h-11 pointer-coarse:w-11 ${TRIGGER_BASE}`;
+
 const TRIGGER_LOOK: Record<SortSelectProps<string>["look"], string> = {
   icon: `inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground pointer-coarse:h-11 pointer-coarse:w-11 ${TRIGGER_BASE}`,
   labeled: `inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground ${TRIGGER_BASE}`,
-  responsive: `inline-flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-border bg-background text-sm font-medium text-foreground pointer-coarse:h-11 pointer-coarse:w-11 @xl:w-auto @xl:px-4 pointer-coarse:@xl:w-auto ${TRIGGER_BASE}`,
+  responsive: `${RESPONSIVE_BASE} @min-[700px]:w-auto @min-[700px]:px-4 pointer-coarse:@min-[700px]:w-auto`,
+  "responsive-wide": `${RESPONSIVE_BASE} @min-[1060px]:w-auto @min-[1060px]:px-4 pointer-coarse:@min-[1060px]:w-auto`,
 };
 
 export function SortSelect<T extends string>({
@@ -34,6 +37,7 @@ export function SortSelect<T extends string>({
 }: SortSelectProps<T>) {
   const current = options.find((option) => option.value === value) ?? options[0];
   const CurrentIcon = current.icon;
+  const isResponsive = look === "responsive" || look === "responsive-wide";
 
   return (
     <Select
@@ -54,18 +58,20 @@ export function SortSelect<T extends string>({
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </>
             )}
-            {look === "responsive" && (
-              <>
-                <span className="hidden truncate @xl:inline">{current.label}</span>
-                <ChevronDown className="hidden h-4 w-4 shrink-0 text-muted-foreground @xl:block" />
-              </>
+            {isResponsive && (
+              <span
+                className={`hidden min-w-0 items-center gap-2 ${look === "responsive" ? "@min-[700px]:inline-flex" : "@min-[1060px]:inline-flex"}`}
+              >
+                <span className="truncate">{current.label}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </span>
             )}
           </Button>
         </Tooltip>
 
         <Popover
           placement="bottom end"
-          className={`z-50 mt-1 ${look === "responsive" ? "w-64" : "w-52"} overflow-auto rounded-lg border border-border bg-background shadow-lg focus:outline-none`}
+          className={`z-50 mt-1 ${isResponsive ? "w-64" : "w-52"} overflow-auto rounded-lg border border-border bg-background shadow-lg focus:outline-none`}
         >
           <ListBox items={options}>
             {(option) => (

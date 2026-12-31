@@ -159,7 +159,7 @@ export function PresentationGallery() {
       aria-label={t("presentations.newPresentation")}
     >
       <Plus className="size-5" aria-hidden="true" />
-      <span className="@min-[700px]:hidden">{t("common.new")}</span>
+      <span className="@min-[700px]:hidden">{t("presentations.newShort")}</span>
       <span className="hidden @min-[700px]:inline">{t("presentations.newPresentation")}</span>
     </Button>
   );
