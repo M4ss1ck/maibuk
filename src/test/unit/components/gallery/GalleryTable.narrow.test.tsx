@@ -186,6 +186,19 @@ describe("GalleryTable narrow layout", () => {
     expect(screen.getByRole("columnheader", { name: "Date" })).toBeInTheDocument();
   });
 
+  it("counts the Gallery's own width, without the 24px the table reaches out past it", async () => {
+    render(<Harness />);
+    await screen.findByRole("grid", { name: LABEL });
+    resizeTo(724);
+    await waitFor(() =>
+      expect(screen.getByRole("columnheader", { name: "Words" })).toBeInTheDocument()
+    );
+    resizeTo(723);
+    await waitFor(() =>
+      expect(screen.queryByRole("columnheader", { name: "Words" })).not.toBeInTheDocument()
+    );
+  });
+
   it("puts the second line under the title only at narrow width", async () => {
     render(<Harness />);
     await screen.findByRole("grid", { name: LABEL });

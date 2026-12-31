@@ -1772,14 +1772,6 @@ export default function DataTableGrid<Row>({
         event.continuePropagation();
         return;
       }
-      if (
-        (event.key === "Enter" || event.key === " ") &&
-        event.target instanceof Element &&
-        event.target.closest('[role="gridcell"] button') !== null
-      ) {
-        event.continuePropagation();
-        return;
-      }
       if (columnControls && columnResize.handleResizeKey(event)) return;
       const { key } = event;
       if (event.target instanceof Element && event.target.closest("[data-editing-cell]") !== null) {

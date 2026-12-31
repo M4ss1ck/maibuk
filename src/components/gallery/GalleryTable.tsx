@@ -60,8 +60,10 @@ function FocusedRowCommands<Row>({
     <div
       ref={wrapperRef}
       onFocusCapture={(event) => {
-        const row = (event.target as HTMLElement).closest<HTMLElement>('[role="row"][data-row-id]');
-        if (row !== null && row.dataset.rowId !== undefined) setFocusedId(row.dataset.rowId);
+        const target = event.target as HTMLElement;
+        if (!event.currentTarget.contains(target)) return;
+        const row = target.closest<HTMLElement>('[role="row"][data-row-id]');
+        setFocusedId(row?.dataset.rowId ?? null);
       }}
     >
       {children}
@@ -70,6 +72,7 @@ function FocusedRowCommands<Row>({
 }
 
 const NARROW_WIDTH = 700;
+const SIDE_BLEED = 24;
 const NARROW_ROW_HEIGHT = 64;
 const NARROW_ACTIONS_WIDTH = 44;
 
@@ -133,7 +136,7 @@ export function GalleryTable<Row, S extends GallerySort>({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const narrow = measuredWidth > 0 && measuredWidth < NARROW_WIDTH;
+  const narrow = measuredWidth > 0 && measuredWidth - SIDE_BLEED < NARROW_WIDTH;
   const hasActions = actionsColumn !== false && rowActions !== undefined;
   const tableColumns = useMemo(
     () =>

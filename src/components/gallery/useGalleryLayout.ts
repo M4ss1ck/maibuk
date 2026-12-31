@@ -13,6 +13,12 @@ function gestureScale(event: Event): number | null {
   return "scale" in event && typeof event.scale === "number" ? event.scale : null;
 }
 
+function isOverlayOpen(): boolean {
+  if (useModalStore.getState().modalIds.length > 0) return true;
+  const focused = document.activeElement;
+  return focused?.closest('[role="menu"], [role="listbox"], [role="dialog"]') != null;
+}
+
 export function useGalleryLayout(
   gallery: GalleryId,
   enabled: boolean
@@ -27,12 +33,12 @@ export function useGalleryLayout(
 
   const stepBy = useCallback(
     (by: 1 | -1) => {
-      if (useModalStore.getState().modalIds.length > 0) return;
+      if (!enabled || isOverlayOpen()) return;
       const current = useSettingsStore.getState().galleryLayouts[gallery];
       const next = stepGalleryLayout(current, by);
       if (next !== current) useSettingsStore.getState().setGalleryLayout(gallery, next);
     },
-    [gallery]
+    [enabled, gallery]
   );
 
   useShortcuts(
@@ -42,8 +48,15 @@ export function useGalleryLayout(
       {
         id: "galleryLayout.zoomReset",
         allowInInput: true,
-        onTrigger: () => setLayout("cards"),
+        onTrigger: () => {
+          if (enabled && !isOverlayOpen()) setLayout("cards");
+        },
       },
+    ],
+    { enabled: true }
+  );
+  useShortcuts(
+    [
       { id: "galleryLayout.cards", onTrigger: () => setLayout("cards") },
       { id: "galleryLayout.small", onTrigger: () => setLayout("small") },
       { id: "galleryLayout.list", onTrigger: () => setLayout("list") },
@@ -52,7 +65,6 @@ export function useGalleryLayout(
   );
 
   useEffect(() => {
-    if (!enabled) return;
     let distance = 0;
     let stepped = false;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -100,7 +112,7 @@ export function useGalleryLayout(
       window.removeEventListener("gesturestart", startGesture);
       window.removeEventListener("gesturechange", handleGesture);
     };
-  }, [enabled, stepBy]);
+  }, [stepBy]);
 
   return { layout, setLayout };
 }

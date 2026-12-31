@@ -91,13 +91,32 @@ describe("useGalleryLayout", () => {
     expect(notesLayout()).toBe("small");
   });
 
-  it("binds nothing when disabled and leaves the keys alone", () => {
+  it("keeps the layout with no items on the page, and still stops the page zoom", () => {
     render(<Host enabled={false} />);
     const search = screen.getByRole("textbox", { name: "Search" });
 
-    expect(fireEvent.keyDown(search, { key: "-", ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(search, { key: "-", ctrlKey: true })).toBe(false);
+    expect(fireEvent.wheel(document.body, { deltaY: 100, ctrlKey: true })).toBe(false);
     expect(notesLayout()).toBe("cards");
+    act(() => useSettingsStore.getState().setGalleryLayout("notes", "list"));
+    expect(fireEvent.keyDown(search, { key: "0", ctrlKey: true })).toBe(false);
+    expect(notesLayout()).toBe("list");
   });
+
+  it.each(["menu", "listbox", "dialog"])(
+    "blocks page zoom but keeps the layout while focus is in an open %s",
+    (role) => {
+      render(<Host />);
+      const overlay = document.createElement("div");
+      overlay.setAttribute("role", role);
+      overlay.tabIndex = -1;
+      document.body.append(overlay);
+      overlay.focus();
+      expect(fireEvent.keyDown(overlay, { key: "-", ctrlKey: true })).toBe(false);
+      expect(notesLayout()).toBe("cards");
+      overlay.remove();
+    }
+  );
 
   it("counts a burst of Ctrl+wheel as one step, and a later burst as another", () => {
     vi.useFakeTimers();

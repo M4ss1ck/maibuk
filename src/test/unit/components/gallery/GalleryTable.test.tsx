@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Trash2 } from "lucide-react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { GalleryTable } from "@/components/gallery/GalleryTable";
+import type { ItemAction } from "@/components/ui";
+import { commandState } from "@/lib/command-runner";
 import type { DataTableColumnDef } from "@/components/ui/data-table/types";
 import { useDataTableViewStore } from "@/features/data-table";
 import type { GallerySort } from "@/features/gallery";
@@ -51,9 +54,10 @@ interface HarnessProps {
   sorts: readonly GallerySort[];
   onSortChange: (sort: GallerySort) => void;
   onOpen: (row: Row) => void;
+  rowActions?: (row: Row) => ItemAction[];
 }
 
-function Harness({ initial, sorts, onSortChange, onOpen }: HarnessProps) {
+function Harness({ initial, sorts, onSortChange, onOpen, rowActions }: HarnessProps) {
   const [sort, setSort] = useState<GallerySort>(initial);
   return (
     <GalleryTable
@@ -71,6 +75,7 @@ function Harness({ initial, sorts, onSortChange, onOpen }: HarnessProps) {
         setSort(next);
       }}
       onOpen={onOpen}
+      rowActions={rowActions}
     />
   );
 }
@@ -141,5 +146,37 @@ describe("GalleryTable open", () => {
     await tabIntoGrid(user);
     await user.keyboard("{Enter}");
     expect(onOpen).toHaveBeenCalledWith(ROWS[0]);
+  });
+});
+
+describe("GalleryTable Item Commands", () => {
+  it("act on the focused row, and on nothing while a header has focus", async () => {
+    const user = userEvent.setup();
+    render(
+      <Harness
+        initial="title-asc"
+        sorts={SORTS}
+        onSortChange={() => {}}
+        onOpen={() => {}}
+        rowActions={() => [
+          {
+            id: "delete",
+            commandId: "noteItem.delete",
+            label: "Delete",
+            icon: Trash2,
+            onAction: () => {},
+          },
+        ]}
+      />
+    );
+    await screen.findByRole("grid", { name: LABEL });
+    await tabIntoGrid(user);
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(commandState("noteItem.delete")).toBe("runnable"));
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    await waitFor(() =>
+      expect(document.activeElement?.closest('[role="columnheader"]')).not.toBeNull()
+    );
+    expect(commandState("noteItem.delete")).not.toBe("runnable");
   });
 });

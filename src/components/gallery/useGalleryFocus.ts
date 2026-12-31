@@ -189,12 +189,13 @@ export function useGalleryFocus<S extends string>({
   const heldForSortRef = useRef<string | null>(null);
   const changeSort = useCallback(
     (next: S) => {
+      if (next === sort) return;
       const active = document.activeElement;
       heldForSortRef.current =
         active !== null && containerRef.current?.contains(active) ? focusedIdRef.current : null;
       onSortChange(next);
     },
-    [containerRef, onSortChange]
+    [containerRef, onSortChange, sort]
   );
   useEffect(() => {
     const id = heldForSortRef.current;

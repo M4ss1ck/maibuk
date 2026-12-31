@@ -65,7 +65,7 @@ export function SortSelect<T extends string>({
 
         <Popover
           placement="bottom end"
-          className="z-50 mt-1 w-64 overflow-auto rounded-lg border border-border bg-background shadow-lg focus:outline-none"
+          className={`z-50 mt-1 ${look === "responsive" ? "w-64" : "w-52"} overflow-auto rounded-lg border border-border bg-background shadow-lg focus:outline-none`}
         >
           <ListBox items={options}>
             {(option) => (

@@ -23,6 +23,7 @@ const { mockGetDatabase, mockNavigate, mockOpenWithData } = vi.hoisted(() => ({
 vi.mock("../../lib/db", () => ({ getDatabase: mockGetDatabase }));
 vi.mock("../../lib/platform", () => ({
   IS_WEB: true,
+  IS_ANDROID: false,
   isMac: () => false,
   getDialog: vi.fn(),
   getFileSystem: vi.fn(),
@@ -43,7 +44,6 @@ vi.mock("react-i18next", () => ({
     t: (key: string, values?: Record<string, unknown>) => {
       const translations: Record<string, string> = {
         "books.importEpub": "Import EPUB",
-        "books.importShort": "Import",
         "books.loading": "Loading...",
         "books.newBook": "New Book",
         "books.noBooks": "No books",
