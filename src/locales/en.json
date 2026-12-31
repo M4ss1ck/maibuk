@@ -157,6 +157,12 @@
     "wordsCount": "{{formattedCount}} words"
   },
   "books": {
+    "columns": {
+      "title": "Title",
+      "status": "Status",
+      "words": "Words",
+      "shortcut": "Shortcut"
+    },
     "sortTrigger": "Sort books: {{sort}}",
     "title": "My Books",
     "collectionLabel": "Books",

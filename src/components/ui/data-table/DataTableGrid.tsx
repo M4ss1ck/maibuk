@@ -323,6 +323,7 @@ interface GridCellProps {
   indent?: number;
   centered?: boolean;
   alignEnd?: boolean;
+  afterEnd?: boolean;
   plain?: boolean;
   control?: boolean;
   ringsRow?: boolean;
@@ -333,6 +334,13 @@ interface GridCellProps {
   onStartEdit?: () => void;
   children: ReactNode;
   onFocusCell: (rowIndex: number, columnIndex: number) => void;
+}
+
+function startsAfterEnd<Row>(
+  entries: readonly { column: DataTableColumnDef<Row> }[],
+  index: number
+): boolean {
+  return entries[index - 1]?.column.align === "end" && entries[index]?.column.align !== "end";
 }
 
 function GridCell({
@@ -346,6 +354,7 @@ function GridCell({
   indent,
   centered = false,
   alignEnd = false,
+  afterEnd = false,
   plain = false,
   control = false,
   ringsRow = false,
@@ -444,7 +453,7 @@ function GridCell({
             }
       }
       onKeyDownCapture={control ? redirectControlKey : undefined}
-      className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap ${plain ? "px-3" : "px-2"} text-sm text-foreground outline-none ${
+      className={`flex shrink-0 items-center overflow-hidden whitespace-nowrap ${plain ? (afterEnd ? "pl-9 pr-3" : "px-3") : "px-2"} text-sm text-foreground outline-none ${
         centered ? "justify-center" : alignEnd ? "justify-end text-right tabular-nums" : ""
       } ${pin === undefined ? "" : "z-10 bg-card"} ${
         !readOnly && isFocusVisible && !ringsRow ? "ring-2 ring-inset ring-primary" : ""
@@ -547,6 +556,7 @@ interface HeaderCellProps {
   menuOpen?: boolean;
   plain?: boolean;
   alignEnd?: boolean;
+  afterEnd?: boolean;
   headerHidden?: boolean;
   resizing: boolean;
   resizeAnnouncement: string | undefined;
@@ -584,6 +594,7 @@ function HeaderCell({
   registerRef,
   plain = false,
   alignEnd = false,
+  afterEnd = false,
   headerHidden = false,
 }: HeaderCellProps) {
   const { isFocusVisible, focusProps } = useFocusRing();
@@ -618,7 +629,7 @@ function HeaderCell({
       onPointerDownCapture={onPointerColumn}
       onContextMenuCapture={onPointerColumn}
       onClick={onActivate}
-      className={`group/header relative flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap ${plain ? "px-3" : "px-2"} ${alignEnd ? "justify-end text-right" : "text-left"} text-xs font-medium ${plain && sortDirection !== undefined ? "text-foreground" : "text-muted-foreground"} outline-none ${
+      className={`group/header relative flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap ${plain ? (afterEnd ? "pl-9 pr-3" : "px-3") : "px-2"} ${alignEnd ? "justify-end text-right" : "text-left"} text-xs font-medium ${plain && sortDirection !== undefined ? "text-foreground" : "text-muted-foreground"} outline-none ${
         pin === undefined ? "" : "z-10 bg-card"
       } ${!readOnly && isFocusVisible ? "ring-2 ring-inset ring-primary" : ""}`}
       style={style}
@@ -741,6 +752,7 @@ export default function DataTableGrid<Row>({
   onRowAction,
   onCellEdit,
   showMore,
+  typeahead: typeaheadEnabled = true,
   look = "boxed",
   toolbar = true,
   columnControls = true,
@@ -1195,6 +1207,14 @@ export default function DataTableGrid<Row>({
         }
         pendingFocusRef.current = true;
         setFocusedCell({ rowIndex: bodyIndex + 1, columnIndex: firstDataColumnIndex });
+        return true;
+      },
+      showRow: (rowId: RowId) => {
+        const bodyIndex = gridEntries.findIndex(
+          (entry) => entry.type === "row" && entry.id === rowId
+        );
+        if (bodyIndex === -1) return false;
+        virtualizer.scrollToIndex(bodyIndex, { align: "auto" });
         return true;
       },
     }),
@@ -1831,7 +1851,7 @@ export default function DataTableGrid<Row>({
       const targetInInput =
         event.target instanceof Element &&
         event.target.closest("input, textarea, select, [contenteditable='true']") !== null;
-      if (!targetInInput && handleTypeahead(event)) {
+      if (typeaheadEnabled && !targetInInput && handleTypeahead(event)) {
         event.preventDefault();
         return;
       }
@@ -2259,6 +2279,7 @@ export default function DataTableGrid<Row>({
                     pin={pinLayout.get(column.id)}
                     plain={plain}
                     alignEnd={column.align === "end"}
+                    afterEnd={startsAfterEnd(visibleColumns, columnIndex)}
                     headerHidden={column.headerHidden === true}
                     sortable={!readOnly && canSort(column)}
                     sortDirection={readOnly ? undefined : sortDirection}
@@ -2424,6 +2445,7 @@ export default function DataTableGrid<Row>({
                               pin={pinLayout.get(column.id)}
                               centered={isSelectionCell}
                               alignEnd={column.align === "end"}
+                              afterEnd={startsAfterEnd(visibleColumns, columnIndex)}
                               plain={plain}
                               control={column.control === true}
                               ringsRow={plain && columnIndex === firstDataColumnIndex}
@@ -2541,6 +2563,7 @@ export default function DataTableGrid<Row>({
                             indent={isTreeLeadCell ? treeMeta?.depth : undefined}
                             centered={isSelectionCell}
                             alignEnd={column.align === "end"}
+                            afterEnd={startsAfterEnd(visibleColumns, columnIndex)}
                             plain={plain}
                             control={column.control === true}
                             ringsRow={plain && columnIndex === firstDataColumnIndex}

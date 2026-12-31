@@ -69,6 +69,7 @@ export interface DataTableBulkAction {
 
 export interface DataTableHandle {
   focusRow: (rowId: RowId) => boolean;
+  showRow: (rowId: RowId) => boolean;
 }
 
 export interface DataTableProps<Row> {
@@ -111,4 +112,5 @@ export interface DataTableProps<Row> {
   onRowAction?: (row: Row) => void;
   onCellEdit?: (change: DataTableCellEdit<Row>) => void | Promise<void>;
   showMore?: { label: string; onPress: () => void };
+  typeahead?: boolean;
 }

@@ -423,3 +423,72 @@ describe("Data Table owned sort follows the focused row", () => {
     expect(cellAt(grid, 2, 0).textContent).toBe("Bob");
   });
 });
+
+describe("Data Table typeahead off", () => {
+  it("leaves a typed letter alone so it bubbles to the page", async () => {
+    const user = userEvent.setup();
+    const onKey = vi.fn();
+    render(
+      <div onKeyDown={(event) => onKey(event.key)}>
+        <DataTable
+          tableId={TABLE_ID}
+          label={LABEL}
+          columns={[NAME_COLUMN, WORDS_COLUMN]}
+          rows={ROWS}
+          getRowId={(row) => row.id}
+          locale="en"
+          typeahead={false}
+        />
+      </div>
+    );
+    const grid = await findGrid();
+    await tabIntoGrid(user);
+    await user.keyboard("{ArrowDown}");
+    const focused = cellAt(grid, 2, 0);
+    expect(focused).toHaveFocus();
+    await user.keyboard("a");
+    expect(focused).toHaveFocus();
+    expect(onKey).toHaveBeenCalledWith("a");
+  });
+
+  it("still jumps by letter when typeahead is left on", async () => {
+    const user = userEvent.setup();
+    renderTable();
+    const grid = await findGrid();
+    await tabIntoGrid(user);
+    await user.keyboard("b");
+    expect(cellAt(grid, 3, 0)).toHaveFocus();
+  });
+});
+
+describe("Data Table handle showRow", () => {
+  it("scrolls a row far outside the window into view without moving focus", async () => {
+    const handleRef = createRef<DataTableHandle>();
+    const user = userEvent.setup();
+    const manyRows: TestRow[] = Array.from({ length: 1200 }, (_, index) => ({
+      id: `far-${index}`,
+      name: `Name ${index}`,
+      words: index,
+    }));
+    renderTable({ rows: manyRows, handleRef });
+    const grid = await findGrid();
+    await waitFor(() => expect(handleRef.current).not.toBeNull());
+    const handle = handleRef.current;
+    if (handle === null) throw new Error("No handle");
+    await tabIntoGrid(user);
+    const focused = cellAt(grid, 1, 0);
+    expect(focused).toHaveFocus();
+
+    act(() => {
+      expect(handle.showRow("far-1100")).toBe(true);
+    });
+    await waitFor(() => {
+      expect(grid.querySelector('[data-row-id="far-1100"]')).not.toBeNull();
+    });
+    expect(focused).toHaveFocus();
+
+    act(() => {
+      expect(handle.showRow("unknown")).toBe(false);
+    });
+  });
+});

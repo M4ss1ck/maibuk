@@ -131,6 +131,7 @@ describe("Home Sort", () => {
       presentations: "cards",
     });
     expect(useSettingsStore.getState().booksSort).toBe("opened-desc");
-    expect(screen.getByRole("grid")).toHaveAttribute("data-gallery-layout", "list");
+    const table = await screen.findByRole("grid");
+    expect(table.closest("[data-gallery-layout]")).toHaveAttribute("data-gallery-layout", "list");
   });
 });

@@ -21,6 +21,9 @@ import { KeyboardShortcut, toast } from "@/components/ui";
 import { isTypingEvent } from "@/lib/keyboard";
 import { GalleryLayoutToggle } from "@/components/gallery/GalleryLayoutToggle";
 import { useGalleryLayout } from "@/components/gallery/useGalleryLayout";
+import { useGalleryFocus } from "@/components/gallery/useGalleryFocus";
+import { preloadGalleryTable } from "@/components/gallery/GalleryTable";
+import { BooksTable } from "@/components/project/BooksTable";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useBoundShortcutIds } from "@/lib/bound-shortcuts";
 import { useCommandHint } from "@/lib/command-keys";
@@ -62,7 +65,6 @@ export function Home() {
     (location.state as { focusGallery?: boolean } | null)?.focusGallery === true;
   const startWritingRef = useRef<HTMLButtonElement>(null);
   const [isNewBookOpen, setIsNewBookOpen] = useState(false);
-  const focusedBookIdRef = useRef<string | null>(null);
   const [epubImport, setEpubImport] = useState<EpubImportState | null>(null);
   const [isScanningEpub, setIsScanningEpub] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -92,25 +94,33 @@ export function Home() {
       }),
     [books, statusFilter, sort, language]
   );
-  const gridRef = useRef<HTMLDivElement>(null);
-  const previousBookIdsRef = useRef<string[]>([]);
+  const collectionRef = useRef<HTMLDivElement>(null);
   const activatedBookIdsRef = useRef(new Set<string>());
   const pendingFocusRef = useRef<string | null>(null);
+  const visibleBookIds = useMemo(() => visibleBooks.map((book) => book.id), [visibleBooks]);
+  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
+    "books",
+    books.length > 0
+  );
+  const { focusItem, focusedIdRef, currentItemId, onFocusCapture, tableHandleRef, tableMounted } =
+    useGalleryFocus({
+      containerRef: collectionRef,
+      itemIds: visibleBookIds,
+      layout: galleryLayout,
+    });
   const changeSort = useCallback(
     (next: BooksSort) => {
-      const active = document.activeElement as HTMLElement | null;
+      const active = document.activeElement;
       pendingFocusRef.current =
-        active && gridRef.current?.contains(active) ? (active.dataset.key ?? null) : null;
+        active && collectionRef.current?.contains(active) ? focusedIdRef.current : null;
       setSort(next);
     },
-    [setSort]
+    [setSort, focusedIdRef]
   );
 
-  const focusBook = useCallback((bookId: string) => {
-    const rows = gridRef.current?.querySelectorAll<HTMLElement>("[data-key]");
-    const row = [...(rows ?? [])].find((candidate) => candidate.dataset.key === bookId);
-    row?.focus();
-  }, []);
+  useEffect(() => {
+    if (galleryLayout === "list") preloadGalleryTable();
+  }, [galleryLayout]);
 
   const activateBook = useCallback(
     (bookId: string) => {
@@ -126,7 +136,9 @@ export function Home() {
     loadBooks();
   }, [loadBooks]);
 
-  const galleryContentShown = !(isLoading && books.length === 0);
+  const galleryContentShown =
+    !(isLoading && books.length === 0) &&
+    (galleryLayout !== "list" || visibleBooks.length === 0 || tableMounted);
   useEffect(() => {
     if (!galleryContentShown) return;
     if (!benchMarksEnabled()) return;
@@ -142,37 +154,21 @@ export function Home() {
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
       if (!active || active === document.body) {
-        if (firstBookId) focusBook(firstBookId);
+        if (firstBookId) focusItem(firstBookId);
         else startWritingRef.current?.focus();
       }
       navigate(location.pathname, { replace: true, state: null });
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusGalleryOnArrival, isLoading, visibleBooks, focusBook, navigate, location.pathname]);
-
-  useEffect(() => {
-    const focusedBookId = focusedBookIdRef.current;
-    if (focusedBookId && !visibleBooks.some((book) => book.id === focusedBookId)) {
-      const previousIndex = previousBookIdsRef.current.indexOf(focusedBookId);
-      const fallback = visibleBooks[Math.min(Math.max(previousIndex, 0), visibleBooks.length - 1)];
-      focusedBookIdRef.current = fallback?.id ?? null;
-      if (fallback) focusBook(fallback.id);
-    }
-    previousBookIdsRef.current = visibleBooks.map((book) => book.id);
-  }, [visibleBooks, focusBook]);
+  }, [focusGalleryOnArrival, isLoading, visibleBooks, focusItem, navigate, location.pathname]);
 
   useBoundShortcutIds(["bookList.openSelected"], visibleBooks.length > 0);
 
   useEffect(() => {
     const bookId = pendingFocusRef.current;
     pendingFocusRef.current = null;
-    if (bookId) focusBook(bookId);
-  }, [sort, focusBook]);
-
-  const { layout: galleryLayout, setLayout: setGalleryLayout } = useGalleryLayout(
-    "books",
-    books.length > 0
-  );
+    if (bookId) focusItem(bookId);
+  }, [sort, focusItem]);
 
   useShortcuts([
     ...BOOK_SORT_COMMANDS.map(({ id, sort: next }) => ({
@@ -184,12 +180,12 @@ export function Home() {
       id: "bookList.moveSelectionNext",
       preventDefault: false,
       onTrigger: (event) => {
-        const activeBookId = (document.activeElement as HTMLElement | null)?.dataset.key;
+        const activeBookId = currentItemId();
         const currentIndex = visibleBooks.findIndex((book) => book.id === activeBookId);
         const targetIndex =
           currentIndex < 0 ? 0 : Math.min(currentIndex + 1, visibleBooks.length - 1);
         const target = visibleBooks[targetIndex];
-        if (target) focusBook(target.id);
+        if (target) focusItem(target.id);
         event?.preventDefault();
       },
       enabled: !isNewBookOpen && visibleBooks.length > 0,
@@ -198,12 +194,12 @@ export function Home() {
       id: "bookList.moveSelectionPrevious",
       preventDefault: false,
       onTrigger: (event) => {
-        const activeBookId = (document.activeElement as HTMLElement | null)?.dataset.key;
+        const activeBookId = currentItemId();
         const currentIndex = visibleBooks.findIndex((book) => book.id === activeBookId);
         const targetIndex =
           currentIndex < 0 ? visibleBooks.length - 1 : Math.max(currentIndex - 1, 0);
         const target = visibleBooks[targetIndex];
-        if (target) focusBook(target.id);
+        if (target) focusItem(target.id);
         event?.preventDefault();
       },
       enabled: !isNewBookOpen && visibleBooks.length > 0,
@@ -216,7 +212,7 @@ export function Home() {
         const index = Number(digit) - 1;
         if (Number.isInteger(index) && index >= 0 && index < 9) {
           const target = visibleBooks[index];
-          if (target) focusBook(target.id);
+          if (target) focusItem(target.id);
         }
       },
       enabled: !isNewBookOpen && visibleBooks.length > 0,
@@ -417,37 +413,39 @@ export function Home() {
             </Button>
           </div>
         ) : (
-          <div
-            data-tutorial="books.gallery"
-            onFocusCapture={(event) => {
-              const row = (event.target as HTMLElement).closest<HTMLElement>(
-                '[role="row"][data-key]'
-              );
-              if (row?.dataset.key && gridRef.current?.contains(row)) {
-                focusedBookIdRef.current = row.dataset.key;
-              }
-            }}
-          >
-            <GridList
-              data-gallery-layout={galleryLayout}
-              ref={gridRef}
-              aria-label={t("books.collectionLabel")}
-              data-focus-pane-entry=""
-              items={visibleBooks}
-              layout="grid"
-              selectionMode="none"
-              onAction={(key) => activateBook(String(key))}
-              className="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-6"
-            >
-              {(book) => (
-                <BookCard
-                  book={book}
-                  index={visibleBooks.findIndex((candidate) => candidate.id === book.id)}
-                  onPress={() => activateBook(book.id)}
-                  onStatusChange={(status) => void handleStatusChange(book, status)}
+          <div data-tutorial="books.gallery" ref={collectionRef} onFocusCapture={onFocusCapture}>
+            {galleryLayout === "list" ? (
+              <div data-gallery-layout="list" data-focus-pane-entry="">
+                <BooksTable
+                  books={visibleBooks}
+                  sort={sort}
+                  onSortChange={changeSort}
+                  onOpen={(book) => activateBook(book.id)}
+                  onStatusChange={handleStatusChange}
+                  handleRef={tableHandleRef}
                 />
-              )}
-            </GridList>
+              </div>
+            ) : (
+              <GridList
+                data-gallery-layout={galleryLayout}
+                aria-label={t("books.collectionLabel")}
+                data-focus-pane-entry=""
+                items={visibleBooks}
+                layout="grid"
+                selectionMode="none"
+                onAction={(key) => activateBook(String(key))}
+                className="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-6"
+              >
+                {(book) => (
+                  <BookCard
+                    book={book}
+                    index={visibleBooks.findIndex((candidate) => candidate.id === book.id)}
+                    onPress={() => activateBook(book.id)}
+                    onStatusChange={(status) => void handleStatusChange(book, status)}
+                  />
+                )}
+              </GridList>
+            )}
           </div>
         )}
 

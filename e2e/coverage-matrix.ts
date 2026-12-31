@@ -361,6 +361,25 @@ export const ROWS: MatrixRow[] = [
     status: "accepted",
   },
   {
+    id: "gallery-books-list",
+    area: "books",
+    workflow:
+      "Books in List: the layout button chooses List; Words in the header sorts largest then smallest first, the Sort button names the same Sort; a digit, j/k, and the arrows move between Books and Enter opens one; a Status cell opens its menu, Escape returns focus to it, and choosing Archived keeps focus in the table; the four column headers are named and pass axe; reload keeps the layout and the Sort",
+    edges: ["no axe violations in the Books table", "focus stays in the table after archiving"],
+    terms: ["Book", "Book Status", "Gallery", "Sort", "Last Edited"],
+    shortcuts: [
+      "bookList.jumpBooks",
+      "bookList.moveSelectionNext",
+      "bookList.moveSelectionPrevious",
+      "bookList.openSelected",
+      "galleryLayout.list",
+    ],
+    routes: ["/"],
+    fixture: "fullGalleries",
+    tags: [],
+    status: "accepted",
+  },
+  {
     id: "shell-help-start-tutorial",
     area: "shell",
     workflow:
