@@ -509,16 +509,6 @@ describe("DictationSection model rows", () => {
     expect(within(row).getByRole("heading", { name: enFast.name })).toBeInTheDocument();
   });
 
-  it("lists the languages the model serves, joined in the app language", async () => {
-    platformName = "tauri-linux";
-    render(<DictationSection />);
-    const row = screen.getByRole("group", { name: `${canary.name}, Accurate` });
-    expect(within(row).getByText("Languages: English and Spanish")).toBeInTheDocument();
-
-    await act(() => i18n.changeLanguage("es"));
-    expect(within(row).getByText("Idiomas: Inglés y Español")).toBeInTheDocument();
-  });
-
   it("shows the download size as the sum of the model's files", () => {
     render(<DictationSection />);
     const row = screen.getByRole("group", { name: `${enFast.name}, Fast` });

@@ -115,12 +115,6 @@ export function DictationSection() {
                           t(`dictation.section.${spec.tier}`),
                           ...(recommended ? [t("dictation.section.recommended")] : []),
                         ].join(", ");
-                        const languageList = new Intl.ListFormat(i18n.language, {
-                          style: "long",
-                          type: "conjunction",
-                        }).format(
-                          spec.languages.map((code) => t(`dictation.languageNames.${code}`))
-                        );
                         const download = downloads[spec.id];
                         const isInstalled = installed.includes(spec.id);
                         const inUse = picked?.id === spec.id;
@@ -142,12 +136,6 @@ export function DictationSection() {
                               <div>
                                 {t(`dictation.section.${spec.tier}`)} ·{" "}
                                 {t("dictation.section.size", { size: sizeMb(spec) })}
-                              </div>
-                              <div className="text-sm text-muted-foreground">
-                                {t(`dictation.section.${spec.tier}Hint`)}
-                              </div>
-                              <div className="text-sm text-muted-foreground">
-                                {t("dictation.section.languages", { languages: languageList })}
                               </div>
                               {spec.installedBytes !== undefined && (
                                 <div className="text-sm text-muted-foreground">
