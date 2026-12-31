@@ -38,7 +38,7 @@ const layoutButton = (page: Page, name: string) => page.getByRole("button", { na
 async function openBooksList(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "My Books", level: 1 })).toBeVisible();
-  await tabTo(page, page.getByRole("button", { name: "Filter by status", exact: true }));
+  await tabTo(page, page.getByRole("button", { name: /^Filter by status/ }));
   await pressUntilFocused(page, "ArrowRight", layoutButton(page, "List"));
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");

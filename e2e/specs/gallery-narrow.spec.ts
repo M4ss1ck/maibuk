@@ -1,0 +1,70 @@
+import type { Page } from "@playwright/test";
+import { capture } from "../support/capture";
+import { galleryCollection } from "../support/gallery-layout";
+import { boxOf } from "../support/layout";
+import { seedSettings } from "../support/storage";
+import { expect, test } from "../support/test";
+
+const NARROW = { width: 390, height: 844 };
+const ALL_LISTS = { books: "list", notes: "list", canvas: "list", presentations: "list" } as const;
+
+const GALLERIES = [
+  { name: "Books", grid: "Books", route: "/", title: "Winter Light", second: "Draft · 45 words" },
+  {
+    name: "Notes",
+    grid: "Notes",
+    route: "/notes",
+    title: "Keeper's Log",
+    second: "The lamp holds through the gale.",
+  },
+  { name: "Canvas", grid: "Canvases", route: "/canvas", title: "Map", second: "4 nodes" },
+  {
+    name: "Presentations",
+    grid: "Presentations",
+    route: "/presentations",
+    title: "Harbor Deck",
+    second: "6 Slides",
+  },
+] as const;
+
+const grid = (page: Page, name: string) => page.getByRole("grid", { name, exact: true });
+const row = (page: Page, name: string, title: string) =>
+  grid(page, name).getByRole("row", { name: new RegExp(`^${title}`) });
+
+async function openNarrowList(page: Page, route: string, language?: "es") {
+  await seedSettings(page, { galleryLayouts: ALL_LISTS, ...(language ? { language } : {}) });
+  await page.goto(route);
+  await expect(galleryCollection(page)).toHaveAttribute("data-gallery-layout", "list");
+}
+
+test.describe("the narrow Lists @wf:gallery-narrow", () => {
+  test.use({ library: "fullGalleries", viewport: NARROW });
+
+  for (const gallery of GALLERIES) {
+    test(`${gallery.name} at 390px: no header row, a second line, and a capture`, async ({
+      page,
+    }) => {
+      await openNarrowList(page, gallery.route);
+      const header = grid(page, gallery.grid).getByRole("row").first();
+      expect((await boxOf(header)).height).toBeLessThanOrEqual(1);
+      await expect(row(page, gallery.grid, gallery.title)).toContainText(gallery.second);
+      await capture(page, `gallery-narrow-${gallery.name.toLowerCase()}`);
+    });
+  }
+
+  test("the Books toolbar buttons sit on one row inside the 390px width in Spanish", async ({
+    page,
+  }) => {
+    await openNarrowList(page, "/", "es");
+    const toolbar = page.getByRole("toolbar", { name: /Acciones|libro/i });
+    const buttons = toolbar.getByRole("button").filter({ hasNotText: /descar|download/i });
+    const centres: number[] = [];
+    for (const button of await buttons.all()) {
+      const box = await boxOf(button);
+      centres.push(box.y + box.height / 2);
+      expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width);
+    }
+    expect(centres.length).toBeGreaterThanOrEqual(5);
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(8);
+  });
+});

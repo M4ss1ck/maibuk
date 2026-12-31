@@ -707,6 +707,18 @@ async function fullGalleries(): Promise<void> {
   }
 }
 
+async function thousandNotes(): Promise<void> {
+  for (let i = 1; i <= 1000; i++) {
+    await createNoteRow(
+      {
+        title: `Note ${String(i).padStart(4, "0")}`,
+        content: `<p>Body of note ${i}.</p>`,
+      },
+      "local"
+    );
+  }
+}
+
 export const SEED_LIBRARIES = {
   empty: async () => {},
   oneBookThreeChapters,
@@ -725,6 +737,7 @@ export const SEED_LIBRARIES = {
   canvasLongCards,
   oneDeckPresentation,
   fullGalleries,
+  thousandNotes,
   checkpointHistory,
   checkpointBacklog,
   backupsPresent,
