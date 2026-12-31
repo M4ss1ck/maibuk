@@ -71,7 +71,7 @@ async function webBrowser(): Promise<Browser> {
     throw new PrerequisiteMissing(
       `cannot launch ${headless ? "headless" : "headed"} ${engine}` +
         `${missingLib ? ` (${missingLib} is missing)` : ""}: install its system libraries ` +
-        `(sudo pnpm exec playwright install-deps ${engine})${headless ? "" : " or pass --headless"}`
+        `(pnpm exec playwright install-deps ${engine}; if that fails, see e2e/README.md "Install")${headless ? "" : " or pass --headless"}`
     );
   }
   return launched;

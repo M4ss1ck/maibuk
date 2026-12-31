@@ -70,7 +70,8 @@
     "bench:android-lane": "tsx e2e/run-android-lane.ts",
     "eval:mcp": "tsx e2e/run-mcp-eval.ts",
     "eval:release-notes": "node scripts/eval-release-notes.mjs",
-    "e2e:voice-audio": "bash scripts/e2e-voice-audio.sh"
+    "e2e:voice-audio": "bash scripts/e2e-voice-audio.sh",
+    "e2e:webkit-libs": "bash scripts/e2e-webkit-libs.sh"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
