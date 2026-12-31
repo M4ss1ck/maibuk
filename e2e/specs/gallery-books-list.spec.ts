@@ -3,6 +3,7 @@ import { expectNoAxeViolations } from "../support/axe";
 import { capture } from "../support/capture";
 import { galleryCollection } from "../support/gallery-layout";
 import { expectFocusWithin, pressUntilFocused, tabTo } from "../support/keyboard";
+import { clippedBy } from "../support/layout";
 import { seedSettings } from "../support/storage";
 import { expect, test } from "../support/test";
 
@@ -111,6 +112,7 @@ test.describe("the Books List @wf:gallery-books-list @sc:bookList.jumpBooks @sc:
     await page.keyboard.press("ArrowRight");
     await expect(statusCell(page, DATE_ORDER.second)).toBeFocused();
     const status = await statusButton(page, DATE_ORDER.second);
+    expect(await clippedBy(status)).toEqual([]);
 
     await page.keyboard.press("Enter");
     const menu = page.getByRole("dialog", { name: `Change status of ${DATE_ORDER.second}` });

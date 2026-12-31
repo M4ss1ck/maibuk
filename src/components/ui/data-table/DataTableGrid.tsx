@@ -460,7 +460,7 @@ function GridCell({
       } ${control && !ringsRow ? "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary" : ""}`}
       style={style}
     >
-      {centered ? children : rich ? children : <span className="truncate">{children}</span>}
+      {centered || rich || control ? children : <span className="truncate">{children}</span>}
     </div>
   );
 }

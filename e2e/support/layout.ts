@@ -243,3 +243,25 @@ export function isCutShort(element: Locator): Promise<boolean> {
     )
   );
 }
+
+export function clippedBy(element: Locator, ring = 2): Promise<string[]> {
+  return element.evaluate((target, outset) => {
+    const box = target.getBoundingClientRect();
+    const clippers: string[] = [];
+    for (let node = target.parentElement; node !== null; node = node.parentElement) {
+      if (getComputedStyle(node).overflowX !== "visible") {
+        const edge = node.getBoundingClientRect();
+        if (
+          box.left - outset < edge.left ||
+          box.right + outset > edge.right ||
+          box.top - outset < edge.top ||
+          box.bottom + outset > edge.bottom
+        ) {
+          clippers.push(node.className);
+        }
+      }
+      if (node.getAttribute("role") === "gridcell") break;
+    }
+    return clippers;
+  }, ring);
+}
