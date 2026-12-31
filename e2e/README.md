@@ -41,10 +41,24 @@ pnpm exec playwright install-deps chromium webkit
 
 The WebKit build also needs `libavif16` (`sudo apt-get install libavif16`).
 `install-deps` runs the package manager and asks for sudo, so run it in a
-terminal you control. A slim container often also needs `libnss3`, `libnspr4`,
-`libasound2`, `libatk1.0-0`, `libatk-bridge2.0-0`, `libcups2`, `libdrm2`,
+terminal you control. Never put `sudo` in front of `pnpm` or `npx`: root does
+not see a Node installed for your user (fnm, nvm). A slim container often also
+needs `libnss3`, `libnspr4`, `libasound2`, `libatk1.0-0`,
+`libatk-bridge2.0-0`, `libcups2`, `libdrm2`,
 `libgbm1`, `libxkbcommon0`, `libxcomposite1`, `libxdamage1`, `libxfixes3`,
 `libxrandr2`, and `libpango-1.0-0`; `install-deps` covers all of them.
+
+On Ubuntu 26.04 and Linux Mint 27, `install-deps` fails with "Unable to locate
+package libicu74": Playwright has no build for them and asks for 24.04 packages.
+Run this instead, once and again after each Playwright bump. It needs no sudo:
+
+```bash
+pnpm e2e:webkit-libs
+```
+
+It copies ICU 74 and libxml2 from Ubuntu's signed 24.04 archive into the
+Playwright WebKit folder, and changes no system package. If any other library is
+missing, it names it and stops.
 
 ## Run
 
@@ -435,7 +449,8 @@ judges:
   number. Headed WebKit presents at about 60 Hz even on a faster display, so
   the probe judges it against a ~16 ms interval where Chromium on the same
   monitor gets the display's own. It needs Playwright's system libraries once
-  per machine (`sudo pnpm exec playwright install-deps webkit`); without them
+  per machine (`pnpm exec playwright install-deps webkit`, or
+  `pnpm e2e:webkit-libs` on Ubuntu 26.04 and Mint 27); without them
   the lane exits 2 and prints that command.
 - `android`: `dumpsys gfxinfo com.massick.maibuk framestats` (IntendedVsync to
   FrameCompleted, flagged rows dropped), with the refresh period from
