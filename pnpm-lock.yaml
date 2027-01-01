@@ -315,6 +315,9 @@ importers:
         specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.4)(immer@11.2.14)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
+      '@antithesishq/bombadil':
+        specifier: 0.9.0
+        version: 0.9.0
       '@babel/parser':
         specifier: ^8.1.9
         version: 8.1.9
@@ -452,6 +455,10 @@ packages:
 
   '@adobe/css-tools@4.4.4':
     resolution: {integrity: sha512-Elp+iwUx5rN5+Y8xLt5/GRoG20WGoDCQ/1Fb+1LiGtvwbDavuSk0jhD/eZdckHAuzcDzccnkv+rEjyWfRx18gg==}
+
+  '@antithesishq/bombadil@0.9.0':
+    resolution: {integrity: sha512-y1AYo/0XdtvEsvRjrffNGDgFPc3+yr0RiAON7aoPkGLUa75bIZqkSYbMCGkvTUOZQlX2t1wXA5nLnFpaQl9X9w==}
+    hasBin: true
 
   '@babel/code-frame@7.29.20':
     resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
@@ -3983,6 +3990,8 @@ packages:
 snapshots:
 
   '@adobe/css-tools@4.4.4': {}
+
+  '@antithesishq/bombadil@0.9.0': {}
 
   '@babel/code-frame@7.29.20':
     dependencies:

@@ -233,8 +233,9 @@ the reason, when:
 - a spec calls a pointer helper (`../support/pointer`, `../support/frame-stroke`)
   outside a test or describe tagged `@pointer` (`pointer-outside-tag`), or a row
   tagged `pointer` has no `@pointer` test carrying it (`row-no-pointer-spec`);
-- any e2e file other than `e2e/support/storage.ts`, `e2e/support/fault.ts` and
-  `e2e/support/widget-frame.ts` (a Canvas Widget's own frame storage) touches
+- any e2e file other than `e2e/support/storage.ts`, `e2e/support/fault.ts`,
+  `e2e/support/widget-frame.ts` (a Canvas Widget's own frame storage) and
+  `e2e/bombadil/device.ts` (the random exploration lane) touches
   IndexedDB, localStorage, or sessionStorage (`storage-outside-support`).
 
 The guard scans `e2e/specs/**` only. The Reader bench lanes (`e2e/reader-bench/`,
@@ -1055,6 +1056,31 @@ task could not be measured (no `claude`, a crash, or a timeout).
 A model can fail a task in a way that is not a server problem. Read the wire log
 before you change a tool: a failed check tells you what the Agent did, not
 why.
+
+## Random exploration lane
+
+`pnpm test:bombadil` lets [Bombadil](https://github.com/antithesishq/bombadil)
+(pinned in `package.json`) act at random in the Book editor and Notes for 10
+minutes, on a production web build with a throwaway Library. It is local only,
+like the Playwright suite. Run it alone: no other browser lane or test suite
+beside it.
+
+```bash
+pnpm test:bombadil                     # 10 minutes
+pnpm test:bombadil --time-limit 2m     # any Bombadil option passes through
+pnpm test:bombadil --baseline          # 1 minute, only opens the pages
+```
+
+It fails (exit 2) on an uncaught error, a console error, an HTTP error, saved
+text that changes across a reload, or Undo then Redo that gives back other text.
+The rules are in `bombadil/spec.ts`. Text counts as saved only once it has stood
+for 600 ms, because the editor holds an edit for 300 ms before Save Status shows
+it as pending.
+
+A violation is a lead, not a bug: reproduce it by hand before you file it. The
+log prints each action, and the trace in `e2e/.output/bombadil/` opens with
+`pnpm exec bombadil browser inspect <trace>`. It uses Chrome, so it says nothing
+about WebKit or the desktop and Android apps.
 
 ## Output
 

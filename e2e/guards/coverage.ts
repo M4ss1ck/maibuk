@@ -50,6 +50,7 @@ export const STORAGE_ALLOWED = [
   "e2e/support/storage.ts",
   "e2e/support/fault.ts",
   "e2e/support/widget-frame.ts",
+  "e2e/bombadil/device.ts",
 ];
 
 export interface GlossaryTerm {
