@@ -78,6 +78,7 @@ describe("sql-export pure formatter (shared by worker and fallback)", () => {
     expect(escapeSqlExportValue("a;b")).toBe("'a;b'");
     expect(escapeSqlExportValue(true)).toBe("'true'");
     expect(escapeSqlExportValue("❄ 中文 🎉")).toBe("'❄ 中文 🎉'");
+    expect(escapeSqlExportValue("é\0'")).toBe("CAST(X'c3a90027' AS TEXT)");
   });
 
   it("formats insert statements with quoted identifiers and empty input", () => {

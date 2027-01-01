@@ -146,6 +146,12 @@ PLUGIN_SECTION_TITLES in src/lib/db/sql-export-format.ts are the section headers
 
 Governs: `src/lib/db/sql-export-format.ts`
 
+### Text that holds a NUL is dumped as hex
+
+SQLite stops reading a statement at a raw NUL, so one such row made a whole Backup impossible to restore. `escapeSqlExportValue` in src/lib/db/sql-export-format.ts writes text that contains a NUL as `CAST(X'<UTF-8 hex>' AS TEXT)`; all other text keeps its plain quoted form. `|| char(0) ||` was rejected because many NULs would exceed SQLite's expression depth limit. The form is ordinary SQL, so earlier versions of the app can restore it and the dump format number stays the same.
+
+Governs: `src/lib/db/sql-export-format.ts`
+
 ### The SQL dump has a fixed table set and order, and new tables are appended last
 
 SQL_EXPORT_TABLES in src/lib/db/sql-export-format.ts fixes which tables a dump contains and in what order, because backups must restore across app versions. New tables (Plugin storage, Version content) are appended at the end so the sections an older app wrote keep their exact layout. Reordering or inserting in the middle changes the dump layout older readers and section-title detection rely on.

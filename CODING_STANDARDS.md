@@ -297,6 +297,10 @@ act(() => {
 | **3 — UI components**  | UI primitives (Button, Modal, Input, Select, Switch, Toast, Combobox)                                                  | ✅ Done (305 tests) |
 | **4 — Integration**    | Page rendering, routing, StartupRedirect, theme toggling, Layout, LoadingScreen                                        | ✅ Done (335 tests) |
 
+### Property-based tests
+
+`fast-check` covers code whose inputs nobody can list by hand (the SQL dump, Backup restore, the Sync decision, Version retention). Write `await fc.assert(...)` even for a synchronous `fc.property`: `fc.assert` returns a Promise, and without the `await` the test passes whatever the property finds. Show that each property fails against a deliberately broken version of the code before trusting it. Cap `numRuns` when a run opens a database.
+
 ### Time budget (no per-test timeouts)
 
 Every test and hook runs on one timeout, `TEST_TIMEOUT_MS` (60 s), and every `waitFor`/`findBy*` on `ASYNC_UTIL_TIMEOUT_MS` (10 s), both in `src/test/time-budget.ts`. A hosted CI runner is about 2x slower than a laptop under coverage and varies up to 1.9x between runs, so the 5 s default and the per-file raises that followed each red run left tests at 80-100% of their limit (`docs/research/ci-549-vs-548.md`).

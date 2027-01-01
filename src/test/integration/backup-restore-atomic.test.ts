@@ -1,8 +1,11 @@
 import { createMemoryBackupAdapter } from "@/test/support/memory-backups";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DatabaseAdapter } from "@/lib/platform/types";
 import { CURRENT_CANVAS_SCHEMA_VERSION } from "@/lib/canvas/defaultDoc";
 import { createTestDatabase } from "@/test/support/db-test-context";
+import { sqlTextArb } from "@/test/support/sql-text-arbitrary";
+import { PLUGIN_TABLES } from "@/features/plugins/tables";
 
 const mockGetDatabase = vi.hoisted(() => vi.fn());
 const mockExportDatabase = vi.hoisted(() => vi.fn());
@@ -11,6 +14,10 @@ vi.mock("@/lib/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db")>()),
   getDatabase: mockGetDatabase,
   exportDatabase: mockExportDatabase,
+}));
+
+vi.mock("@/features/search/rebuild", () => ({
+  requestSearchRebuild: vi.fn(async () => {}),
 }));
 
 const { BackupService, resetBackupQueueForTests } = await import(
@@ -153,5 +160,151 @@ describe("Backup restore is all-or-nothing", () => {
     expect(after.chapters).toEqual(before.chapters);
     expect(after.notes).toEqual(before.notes);
     expect(after.canvases).toEqual(before.canvases);
+  });
+});
+
+describe("Backup round trip", () => {
+  const TABLES = ["books", "chapters", "notes", "canvases", ...PLUGIN_TABLES] as const;
+  type Row = Record<string, string | number | null>;
+  type Library = Record<(typeof TABLES)[number], Row[]>;
+
+  const timeArb = fc.nat();
+
+  function rowsArb(prefix: string, fields: Record<string, fc.Arbitrary<string | number | null>>) {
+    return fc
+      .array(fc.record({ ...fields, created_at: timeArb, updated_at: timeArb }), { maxLength: 3 })
+      .map((rows): Row[] => rows.map((row, i) => ({ id: `${prefix}-${i}`, ...row })));
+  }
+
+  const libraryArb: fc.Arbitrary<Library> = fc
+    .record({
+      books: rowsArb("book", { title: sqlTextArb, author_name: sqlTextArb }),
+      chapters: rowsArb("chapter", {
+        title: sqlTextArb,
+        content: fc.option(sqlTextArb),
+        order: fc.nat(),
+      }),
+      notes: rowsArb("note", { title: sqlTextArb, content: sqlTextArb, order: fc.nat() }),
+      canvases: rowsArb("canvas", {
+        title: sqlTextArb,
+        doc: sqlTextArb.map(canvasDoc),
+        pinned: fc.constantFrom(0, 1),
+        order: fc.nat(),
+        content_updated_at: timeArb,
+      }),
+      plugin_storage: fc.uniqueArray(
+        fc.record({
+          plugin_id: sqlTextArb,
+          key: sqlTextArb,
+          value: sqlTextArb,
+          updated_at: timeArb,
+        }),
+        { maxLength: 3, selector: (row) => JSON.stringify([row.plugin_id, row.key]) }
+      ),
+      plugin_data_versions: fc.uniqueArray(
+        fc.record({ plugin_id: sqlTextArb, data_version: fc.nat(), updated_at: timeArb }),
+        { maxLength: 3, selector: (row) => row.plugin_id }
+      ),
+    })
+    .map((library) => ({
+      ...library,
+      chapters: library.books.length
+        ? library.chapters.map((row, i) => ({
+            ...row,
+            book_id: library.books[i % library.books.length].id,
+          }))
+        : [],
+    }))
+    .filter((library) => TABLES.some((table) => library[table].length > 0));
+
+  async function insertLibrary(db: DatabaseAdapter, library: Library): Promise<void> {
+    for (const table of TABLES) {
+      for (const row of library[table]) {
+        const columns = Object.keys(row);
+        await db.execute(
+          `INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+          Object.values(row)
+        );
+      }
+    }
+  }
+
+  async function readRows(db: DatabaseAdapter): Promise<Record<string, unknown>> {
+    const rows: Record<string, unknown> = {};
+    for (const table of TABLES) {
+      rows[table] = await db.select(`SELECT * FROM "${table}" ORDER BY 1, 2`);
+    }
+    return rows;
+  }
+
+  async function openLibrary(library: Library) {
+    resetBackupQueueForTests();
+    const db = await createTestDatabase();
+    mockGetDatabase.mockResolvedValue(db);
+    mockExportDatabase.mockImplementation(() => db.exportData());
+    await insertLibrary(db, library);
+    return { db, service: new BackupService(createMemoryBackupAdapter()) };
+  }
+
+  const DAMAGE = {
+    books: "UPDATE books SET title = 'changed'",
+    chapters: "UPDATE chapters SET content = 'changed'",
+    notes: "UPDATE notes SET content = 'changed'",
+    canvases: "UPDATE canvases SET title = 'changed'",
+    plugin_storage: "UPDATE plugin_storage SET value = 'changed'",
+    plugin_data_versions: "UPDATE plugin_data_versions SET data_version = -1",
+  } as const;
+
+  beforeEach(() => {
+    vi.stubGlobal("Worker", undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("gives back every row after any change or delete", async () => {
+    await fc.assert(
+      fc.property(
+        libraryArb,
+        fc.array(fc.boolean(), { minLength: TABLES.length, maxLength: TABLES.length }),
+        async (library, deletes) => {
+          const { db, service } = await openLibrary(library);
+          const before = await readRows(db);
+          const filename = await service.createBackup("manual");
+
+          for (const [i, table] of TABLES.entries()) {
+            await db.execute(deletes[i] ? `DELETE FROM "${table}"` : DAMAGE[table]);
+          }
+          await service.restoreBackup(filename);
+
+          expect(await readRows(db)).toEqual(before);
+        }
+      ),
+      { numRuns: 30 }
+    );
+  });
+
+  it("restores text that contains a NUL character", async () => {
+    const text = "a\0b'; -- é";
+    const times = { created_at: 1, updated_at: 1 };
+    const { db, service } = await openLibrary({
+      books: [{ id: "b", title: text, author_name: text, ...times }],
+      chapters: [{ id: "c", book_id: "b", title: text, content: text, order: 0, ...times }],
+      notes: [{ id: "n", title: text, content: text, order: 0, ...times }],
+      canvases: [{ id: "v", title: text, doc: canvasDoc(text), content_updated_at: 1, ...times }],
+      plugin_storage: [{ plugin_id: "p", key: text, value: text, updated_at: 1 }],
+      plugin_data_versions: [],
+    });
+    const before = await readRows(db);
+    const filename = await service.createBackup("manual");
+    await db.execute("DELETE FROM notes");
+
+    await service.restoreBackup(filename);
+
+    expect(await readRows(db)).toEqual(before);
+    expect(await db.select("SELECT title, content FROM notes")).toEqual([
+      { title: text, content: text },
+    ]);
   });
 });
