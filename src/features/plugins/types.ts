@@ -493,6 +493,11 @@ export interface TestHostFiles {
   queueSaveCancel(): void;
 }
 
+export interface TestConnectedPlugin {
+  manifest: PluginManifest;
+  start(): TestHost | Promise<TestHost>;
+}
+
 export interface TestHost {
   port: MessagePort;
   broker: PluginBroker;
@@ -521,6 +526,8 @@ export interface TestHost {
   setEndpointAddress(port: number | null): void;
   setLibraryAvailable(available: boolean): void;
   setPendingEdit(id: string, html: string): void;
+  connectPlugins(plugins: readonly TestConnectedPlugin[]): void;
+  callTool(tool: string, input?: Record<string, unknown>): Promise<string>;
   endpoint(request: TestEndpointRequest): Promise<TestEndpointAnswer>;
   endpointStream(request: TestEndpointRequest): TestEndpointStream;
   renderPage(page: string, options?: TestPageOptions): Promise<TestPage>;

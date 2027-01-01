@@ -2,7 +2,7 @@
 
 import type { PluginStreamListener } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.28";
+export const PLUGIN_API_VERSION = "0.1.29";
 
 export const PLUGIN_API_METHODS = [
   "library.books.list",
@@ -78,6 +78,8 @@ export const PLUGIN_API_METHODS = [
   "files.requestAccess",
   "files.release",
   "files.list",
+  "tools.list",
+  "tools.call",
 ] as const;
 
 export type PluginApiMethodId = (typeof PLUGIN_API_METHODS)[number];
@@ -1404,6 +1406,35 @@ export interface PluginApiMethods {
       size: number;
     }[];
   };
+  /** Lists the Plugin Tools of every enabled Plugin that runs on this platform, as their manifests declare them. It starts no Plugin. */
+  "tools.list": {
+    input: Record<string, never>;
+    output: {
+      /** The full id, plugin.<pluginId>.<localId>; pass to tools.call. */
+      id: string;
+      pluginId: string;
+      pluginName: string;
+      /** One short line for a list. */
+      summary: string;
+      /** Everything a caller needs to use the tool. */
+      description: string;
+      /** The input's JSON Schema. */
+      input: Record<string, unknown>;
+      /** Whether the tool changes anything, as its Plugin declares; not verified. */
+      writes: boolean;
+    }[];
+  };
+  /** Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included. */
+  "tools.call": {
+    input: {
+      /** A full id from tools.list. */
+      id: string;
+      input: Record<string, unknown>;
+    };
+    output: {
+      text: string;
+    };
+  };
 }
 
 export const PLUGIN_API_EVENT_IDS = [
@@ -1417,6 +1448,7 @@ export const PLUGIN_API_EVENT_IDS = [
   "files.dropped",
   "editor.contentChanged",
   "editor.focusChanged",
+  "tools.changed",
 ] as const;
 
 export type PluginApiEventId = (typeof PLUGIN_API_EVENT_IDS)[number];
@@ -1485,6 +1517,8 @@ export interface PluginApiEvents {
       id: string;
     } | null;
   };
+  /** The available Plugin Tools changed: a Plugin was turned on, turned off, updated, or removed. Call tools.list again. */
+  "tools.changed": Record<string, never>;
 }
 
 export interface PluginApi {
@@ -1702,5 +1736,11 @@ export interface PluginApi {
     release(params: PluginApiMethods["files.release"]["input"]): Promise<PluginApiMethods["files.release"]["output"]>;
     /** Lists this Plugin's live File Grants on this device. */
     list(params?: PluginApiMethods["files.list"]["input"]): Promise<PluginApiMethods["files.list"]["output"]>;
+  };
+  tools: {
+    /** Lists the Plugin Tools of every enabled Plugin that runs on this platform, as their manifests declare them. It starts no Plugin. */
+    list(params?: PluginApiMethods["tools.list"]["input"]): Promise<PluginApiMethods["tools.list"]["output"]>;
+    /** Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included. */
+    call(params: PluginApiMethods["tools.call"]["input"]): Promise<PluginApiMethods["tools.call"]["output"]>;
   };
 }

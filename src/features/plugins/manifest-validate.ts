@@ -54,6 +54,7 @@ export const CONTRIBUTION_LIMITS = {
   itemMenuEntries: 50,
   itemKinds: 20,
   canvasReferenceSources: 20,
+  tools: 50,
 } as const;
 
 const LUCIDE_ICON_NAMES_SET: ReadonlySet<string> = new Set(LUCIDE_ICON_NAMES);
@@ -144,6 +145,16 @@ function entryProblem(entry: string): string | null {
   }
   if (!/\.(js|mjs)$/u.test(entry)) return "entry must point to a .js or .mjs ES module";
   return null;
+}
+
+function toolInputProblem(input: Record<string, unknown>): string | null {
+  if (input.type !== "object") return 'must be a JSON Schema of type "object"';
+  try {
+    z.fromJSONSchema(input as Parameters<typeof z.fromJSONSchema>[0]);
+    return null;
+  } catch (error) {
+    return `is not a JSON Schema Maibuk can check: ${error instanceof Error ? error.message : String(error)}`;
+  }
 }
 
 function iconProblem(icon: PluginIconSpec): string | null {
@@ -356,6 +367,7 @@ function collectProblems(
   const itemMenuEntries = contributes?.itemMenuEntries ?? [];
   const itemKinds = contributes?.itemKinds ?? [];
   const canvasReferenceSources = contributes?.canvasReferenceSources ?? [];
+  const tools = contributes?.tools ?? [];
   const commandById = new Map(commands.map((command) => [command.id, command]));
   const pageIds = new Set(pages.map((page) => page.id));
   const pageById = new Map(pages.map((page) => [page.id, page]));
@@ -381,6 +393,7 @@ function collectProblems(
   checkCount("itemMenuEntries", itemMenuEntries);
   checkCount("itemKinds", itemKinds);
   checkCount("canvasReferenceSources", canvasReferenceSources);
+  checkCount("tools", tools);
 
   checkDuplicateIds(commands, "contributes.commands", "Command", add);
   checkDuplicateIds(itemKinds, "contributes.itemKinds", "item kind", add);
@@ -522,6 +535,14 @@ function collectProblems(
     const base = `contributes.canvasReferenceSources[${index}]`;
     const iconIssue = iconProblem(source.icon);
     if (iconIssue !== null) add(`${base}.icon`, iconIssue);
+  });
+
+  checkDuplicateIds(tools, "contributes.tools", "Plugin Tool", add);
+  tools.forEach((tool, index) => {
+    const base = `contributes.tools[${index}]`;
+    if (/[\r\n]/u.test(tool.summary)) add(`${base}.summary`, "must be one line");
+    const inputIssue = toolInputProblem(tool.input);
+    if (inputIssue !== null) add(`${base}.input`, inputIssue);
   });
 
   checkDuplicateIds(settingsRows, "contributes.settingsRows", "Settings row", add);

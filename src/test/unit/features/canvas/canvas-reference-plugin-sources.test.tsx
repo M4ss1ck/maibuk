@@ -54,6 +54,7 @@ function registerPlugin(defs: PluginCanvasReferenceSourceDef[]): void {
     sidebarEntries: [],
     itemMenuEntries: [],
     canvasReferenceSources: defs,
+    tools: [],
     token: Symbol(pluginId),
   };
   setRegisteredContributions(pluginId, record);

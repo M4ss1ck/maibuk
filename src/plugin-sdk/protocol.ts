@@ -66,6 +66,8 @@ export const PLUGIN_MIGRATE_DATA_REQUEST = "migrateData";
 
 export const PLUGIN_COMMAND_RUN_REQUEST = "command.run";
 
+export const PLUGIN_TOOL_CALL_REQUEST = "tool.call";
+
 export const PLUGIN_CANVAS_REFERENCE_LIST_REQUEST = "canvasReference.list";
 
 export interface CanvasReferenceSourceRow {

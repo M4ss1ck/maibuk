@@ -5,7 +5,7 @@ import { COMPATIBILITY_SEVERITIES } from "@/features/import/types";
 import type { McpToolProjection, PluginApiEventRow, PluginApiRow } from "@/features/plugins/types";
 import { FILE_READ_MAX_BYTES } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_API_VERSION = "0.1.28";
+export const PLUGIN_API_VERSION = "0.1.29";
 
 export const PLUGIN_API_NAMESPACES = [
   "library",
@@ -25,6 +25,7 @@ export const PLUGIN_API_NAMESPACES = [
   "toolbar",
   "files",
   "keys",
+  "tools",
 ] as const;
 
 export const PLUGIN_API_RESERVED_NAMESPACES = ["process"] as const;
@@ -1377,6 +1378,39 @@ export const PLUGIN_API_TABLE = [
     permission: "files:pick",
     effect: "read",
   }),
+  defineApiRow({
+    id: "tools.list",
+    description:
+      "Lists the Plugin Tools of every enabled Plugin that runs on this platform, as their manifests declare them. It starts no Plugin.",
+    input: none,
+    output: z.array(
+      z.strictObject({
+        id: z.string().describe("The full id, plugin.<pluginId>.<localId>; pass to tools.call."),
+        pluginId: z.string(),
+        pluginName: z.string(),
+        summary: z.string().describe("One short line for a list."),
+        description: z.string().describe("Everything a caller needs to use the tool."),
+        input: z.record(z.string(), z.unknown()).describe("The input's JSON Schema."),
+        writes: z
+          .boolean()
+          .describe("Whether the tool changes anything, as its Plugin declares; not verified."),
+      })
+    ),
+    permission: "plugin-tools",
+    effect: "read",
+  }),
+  defineApiRow({
+    id: "tools.call",
+    description:
+      "Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included.",
+    input: z.strictObject({
+      id: z.string().min(1).max(256).describe("A full id from tools.list."),
+      input: z.record(z.string(), z.unknown()),
+    }),
+    output: z.strictObject({ text: z.string() }),
+    permission: "plugin-tools",
+    effect: "write",
+  }),
 ] as const;
 
 export const PLUGIN_API_EVENTS = [
@@ -1474,6 +1508,13 @@ export const PLUGIN_API_EVENTS = [
       "The target editor changed: another took focus, or the only one on screen mounted or unmounted (entity is null when there is none).",
     payload: z.strictObject({ entity: editorEntityRef.nullable() }),
     permission: "editor:read",
+  }),
+  defineApiEvent({
+    id: "tools.changed",
+    description:
+      "The available Plugin Tools changed: a Plugin was turned on, turned off, updated, or removed. Call tools.list again.",
+    payload: z.strictObject({}),
+    permission: "plugin-tools",
   }),
 ] as const;
 

@@ -665,6 +665,50 @@
               "^x-": {}
             }
           }
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-zA-Z0-9]{0,47}$",
+                "description": "A camelCase id, unique within its contribution kind for this Plugin."
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "One short line that says what the tool does, shown in a list of tools."
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Everything a caller needs to use the tool, read once the tool is chosen."
+              },
+              "input": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": false,
+                "description": "A JSON Schema of type \"object\". Maibuk checks a call against it before the Plugin runs.",
+                "patternProperties": {
+                  "^x-": {}
+                }
+              },
+              "writes": {
+                "type": "boolean",
+                "description": "Whether the tool changes anything."
+              }
+            },
+            "required": ["id", "summary", "description", "input", "writes"],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            }
+          }
         }
       },
       "additionalProperties": false,
