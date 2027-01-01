@@ -1,0 +1,23 @@
+<!doctype html>
+<title>seed</title>
+<script type="module">
+  const book = "/book/d389320a-673f-48ed-a57b-05285bb4185d";
+  if (!localStorage.getItem("bombadil-seeded")) {
+    const progress = { dismissedAt: 1, completedAt: null, lastSection: null, lastStep: null, skippedAt: null, sections: {} };
+    localStorage.setItem("maibuk-tutorial", JSON.stringify({ state: { progress }, version: 1 }));
+    const data = new Uint8Array(await (await fetch("/seed.sqlite")).arrayBuffer());
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open("maibuk-db-storage", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("database");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("database", "readwrite");
+        tx.objectStore("database").put(data, "main");
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+    localStorage.setItem("bombadil-seeded", "1");
+  }
+  location.replace(book);
+</script>
