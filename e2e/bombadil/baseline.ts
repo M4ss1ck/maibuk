@@ -8,13 +8,13 @@ const ROUTES = [
   "/notes",
   "/notes/9576a488-b655-41de-91bc-bb31e0933eed",
 ];
-const path = extract((state) => state.window.location.pathname);
+const loaded = extract((state) => state.document.querySelectorAll("button").length > 2);
 const goTo = registerCustomAction("goTo", async (_document, window, to: string) => {
   window.location.assign(to);
 });
 
 export const visit = actions(() =>
-  path.current === "/seed.html"
+  !loaded.current
     ? ["Wait" as const]
     : ["Wait" as const, "Reload" as const, ...ROUTES.map((to) => goTo(to))]
 );

@@ -25,6 +25,7 @@ const BOOK = "/book/d389320a-673f-48ed-a57b-05285bb4185d";
 const NOTE = "/notes/9576a488-b655-41de-91bc-bb31e0933eed";
 
 const path = extract((state) => state.window.location.pathname);
+const loaded = extract((state) => state.document.querySelectorAll("button").length > 2);
 const inScope = () => /^\/(book\/[^/]+|notes(\/[^/]+)?)?$/.test(path.current);
 
 // Keeps the last text shown as saved in sessionStorage, and compares it with the
@@ -144,18 +145,20 @@ const explore = weighted([
   [10, inputs],
   [3, hovers],
   [3, scroll],
-  [8, reload],
+  [3, reload],
   [3, back],
   [2, forward],
-  [6, waitOnce],
+  [10, waitOnce],
   [2, actions(() => [goTo(BOOK), goTo(NOTE)])],
-]).when(inScope);
+]).when(() => loaded.current && inScope());
 
 const comeBack = actions(() =>
-  path.current === "/seed.html" ? ["Wait" as const] : [goTo(BOOK), goTo(NOTE)]
+  loaded.current ? [goTo(BOOK), goTo(NOTE)] : []
 ).when(() => !inScope());
+const waitForApp = actions(() => ["Wait" as const]).when(() => !loaded.current);
 
 export const everything = weighted([
   [1, explore],
   [1, comeBack],
+  [1, waitForApp],
 ]);
