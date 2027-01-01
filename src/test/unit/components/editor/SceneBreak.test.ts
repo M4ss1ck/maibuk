@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { GapCursor } from "@tiptap/pm/gapcursor";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 
@@ -85,6 +86,18 @@ describe("SceneBreak node", () => {
       if (node.type.name === "sceneBreak") count += 1;
     });
     expect(count).toBe(0);
+    editor.destroy();
+  });
+
+  it("keeps the scene break when Backspace is pressed at a gap cursor before it", () => {
+    const editor = makeEditor("<div data-scene-break></div><p>after</p>");
+    const { state, view } = editor;
+    view.dispatch(state.tr.setSelection(new GapCursor(state.doc.resolve(0))));
+    const before = editor.getJSON();
+
+    editor.commands.keyboardShortcut("Backspace");
+
+    expect(editor.getJSON()).toEqual(before);
     editor.destroy();
   });
 

@@ -98,7 +98,7 @@ export const SceneBreak = Node.create<SceneBreakOptions>({
       const { selection } = state;
       const { empty, $from } = selection;
 
-      if (!empty || $from.parentOffset !== 0) {
+      if (!empty || $from.depth === 0 || $from.parentOffset !== 0) {
         return false;
       }
 
