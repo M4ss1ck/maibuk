@@ -15,6 +15,13 @@ export const EXCLUSIONS: Exclusion[] = [
     owner: "none: nothing to test",
   },
   {
+    kind: "term",
+    items: ["Plugin Tool"],
+    reason:
+      "Decided, not built (ADR 0098); the change that builds it replaces this entry with a row",
+    owner: "none yet: nothing to test",
+  },
+  {
     kind: "shortcut",
     items: ["global.toggleAlwaysOnTop"],
     reason: "Tauri-only window behavior; the web build has no always-on-top",

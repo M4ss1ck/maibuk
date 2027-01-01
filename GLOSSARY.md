@@ -814,6 +814,10 @@ _Avoid_: extension UI, add-on UI, mod UI
 **Plugin Command**:
 A Command a Plugin declares, with the same identity, Shortcuts, Voice Commands, availability, and Command Palette behavior as a Maibuk Command. The host derives its id as `plugin.<pluginId>.<localId>`, so no Plugin can claim Maibuk's or another Plugin's ids. (ADR 0022)
 
+**Plugin Tool**:
+One thing a Plugin lets other Plugins ask it to do, such as listing the Highlights in a Reader Document, declared with a name, a description, the input it takes, and whether it changes anything. It runs inside the Plugin that declares it, with that Plugin's Permissions; only a Plugin granted the Plugin Permission for it can list or call Plugin Tools. (ADR 0098)
+_Avoid_: MCP tool (what an Agent sees), Plugin Command (what the author runs), action, function, method
+
 **Plugin Item**:
 One thing a Plugin keeps and shows as its own, such as a Map or a Reader Document. Only the Plugin that keeps it can put Commands in its Item Menu. (ADR 0090)
 _Avoid_: plugin entity, plugin object, plugin record
@@ -860,6 +864,7 @@ A Custom Shortcut or custom Voice Command under `plugin.<pluginId>.` kept on thi
 - A **Dictation Session** uses one **Dictation Model** and inserts into whichever editor or text field has the caret.
 - A **Command** may also have **Voice Commands**; **Spoken Punctuation** and the **Dictation Vocabulary** are not Commands, and all three are kept per **Dictation Language**.
 - A **Plugin** declares zero or more **Plugin Item Kinds**; each **Plugin Item** has one kind, and only that **Plugin**'s **Commands** run on it.
+- A **Plugin** declares zero or more **Plugin Tools**; another **Plugin** may call them only through Maibuk, with the **Plugin Permission** for it.
 - A **Plugin** is loaded from the **Plugin Directory** and reaches the **Library** only through its **Plugin Permissions**; the data it keeps is in the **Library** and its **Backups**, but it is not a **Synced Item**.
 
 ## Anticipated
