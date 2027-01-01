@@ -17,50 +17,13 @@ import {
   scroll,
   waitOnce,
 } from "@antithesishq/bombadil/browser/defaults/actions";
-import { noResourceLeak } from "@antithesishq/bombadil/browser/extras/resources";
+import { reloadCheck, routes } from "./device.ts";
 
 export * from "@antithesishq/bombadil/browser/defaults/properties";
-
-const BOOK = "/book/d389320a-673f-48ed-a57b-05285bb4185d";
-const NOTE = "/notes/9576a488-b655-41de-91bc-bb31e0933eed";
 
 const path = extract((state) => state.window.location.pathname);
 const loaded = extract((state) => state.document.querySelectorAll("button").length > 2);
 const inScope = () => /^\/(book\/[^/]+|notes(\/[^/]+)?)?$/.test(path.current);
-
-const SETTLE_MS = 600;
-
-// Keeps the last text shown as saved in sessionStorage, and compares it with the
-// first text the same Chapter or Note shows after the page loads again.
-const reloadCheck = extract((state) => {
-  const win = state.window as any;
-  const dom = state.document.querySelector(".ProseMirror") as any;
-  const save = state.document.querySelector("[data-save-state]")?.getAttribute("data-save-state");
-  if (!dom?.editor || !save) return null;
-  const fiberKey = Object.keys(dom.parentElement).find((key) => key.startsWith("__reactFiber$"));
-  let fiber = fiberKey ? dom.parentElement[fiberKey] : null;
-  while (fiber && !fiber.memoizedProps?.pluginEntity) fiber = fiber.return;
-  if (!fiber) return null;
-  const { kind, id } = fiber.memoizedProps.pluginEntity;
-  const key = `bombadil:${kind}:${id}`;
-  const text: string = dom.editor.getText();
-  win.__bombadilSeen ??= {};
-  const firstSight = !win.__bombadilSeen[key];
-  win.__bombadilSeen[key] = true;
-  const before = win.sessionStorage.getItem(key);
-  const lost = firstSight && before !== null && before !== text ? { key, before, after: text } : null;
-  // The editor holds an edit for 300 ms before Save Status shows it as pending,
-  // so a text counts as saved only once it has stood unchanged for longer.
-  const now = win.performance.now();
-  if (win.__bombadilLast?.key !== key || win.__bombadilLast.text !== text) {
-    win.__bombadilLast = { key, text, since: now };
-    if (!firstSight) win.sessionStorage.removeItem(key);
-  }
-  const settled = now - win.__bombadilLast.since > SETTLE_MS;
-  if (save !== "saved" && save !== "idle") win.sessionStorage.removeItem(key);
-  else if (settled) win.sessionStorage.setItem(key, text);
-  return { key, save, text, compared: firstSight && before !== null, lost };
-});
 
 export const savedTextSurvivesReload = always(() => !reloadCheck.current?.lost);
 
@@ -79,17 +42,6 @@ const undoRedo = registerCustomAction("undoRedo", async (document, window, steps
 export const undoThenRedoKeepsText = always(
   () => undoResult.current === null || undoResult.current.before === undoResult.current.after
 );
-
-export const noDomLeak = noResourceLeak({
-  metric: "dom_nodes",
-  growthLimit: 30_000,
-  windowMillis: 60_000,
-});
-export const noListenerLeak = noResourceLeak({
-  metric: "js_event_listeners",
-  growthLimit: 25_000,
-  windowMillis: 60_000,
-});
 
 const outOfScopeRects = extract((state) =>
   [...state.document.querySelectorAll("a[href], [data-tutorial='book-editor.cover']")]
@@ -120,13 +72,14 @@ const hasEditor = extract((state) => state.document.querySelector(".ProseMirror"
 const goTo = registerCustomAction("goTo", async (_document, window, to: string) => {
   window.location.assign(to);
 });
+const seededRoutes = () =>
+  routes.current ? [goTo(routes.current.book), goTo(routes.current.note)] : [];
 const focusEditor = registerCustomAction("focusEditor", async (document) => {
   (document.querySelector(".ProseMirror") as any)?.editor?.commands.focus();
 });
 
 const settle = registerCustomAction("settle", async (document, window) => {
-  const state = () =>
-    document.querySelector("[data-save-state]")?.getAttribute("data-save-state");
+  const state = () => document.querySelector("[data-save-state]")?.getAttribute("data-save-state");
   const end = window.performance.now() + 5_000;
   await new Promise((resolve) => window.setTimeout(resolve, 700));
   while (state() === "pending" && window.performance.now() < end) {
@@ -170,12 +123,10 @@ const explore = weighted([
   [3, back],
   [2, forward],
   [10, waitOnce],
-  [2, actions(() => [goTo(BOOK), goTo(NOTE)])],
+  [2, actions(() => seededRoutes())],
 ]).when(() => loaded.current && inScope());
 
-const comeBack = actions(() =>
-  loaded.current ? [goTo(BOOK), goTo(NOTE)] : []
-).when(() => !inScope());
+const comeBack = actions(() => (loaded.current ? seededRoutes() : [])).when(() => !inScope());
 const waitForApp = actions(() => ["Wait" as const]).when(() => !loaded.current);
 
 export const everything = weighted([

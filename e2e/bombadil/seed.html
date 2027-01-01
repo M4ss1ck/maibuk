@@ -1,7 +1,7 @@
 <!doctype html>
 <title>seed</title>
 <script type="module">
-  const book = "/book/d389320a-673f-48ed-a57b-05285bb4185d";
+  const routes = await (await fetch("/seed-routes.json")).json();
   if (!localStorage.getItem("bombadil-seeded")) {
     const progress = { dismissedAt: 1, completedAt: null, lastSection: null, lastStep: null, skippedAt: null, sections: {} };
     localStorage.setItem("maibuk-tutorial", JSON.stringify({ state: { progress }, version: 1 }));
@@ -17,7 +17,7 @@
         tx.onerror = () => reject(tx.error);
       };
     });
-    localStorage.setItem("bombadil-seeded", "1");
+    localStorage.setItem("bombadil-seeded", JSON.stringify(routes));
   }
-  location.replace(book);
+  location.replace(routes.book);
 </script>
