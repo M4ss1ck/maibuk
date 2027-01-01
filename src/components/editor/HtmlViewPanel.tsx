@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { Editor } from "@tiptap/react";
+import { storedHtmlParseOptions } from "@/components/editor/stored-html";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useTranslation } from "react-i18next";
@@ -70,7 +71,9 @@ export function HtmlViewPanel({ editor, isOpen, onClose, onReady }: HtmlViewPane
     (content: string) => {
       if (activeSourceRef.current === "html") {
         try {
-          editor.commands.setContent(content);
+          editor.commands.setContent(content, {
+            parseOptions: storedHtmlParseOptions(content),
+          });
           setError("");
         } catch {
           setError(t("editor.invalidHtml"));

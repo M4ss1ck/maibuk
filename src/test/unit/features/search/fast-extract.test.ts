@@ -268,6 +268,18 @@ describe("fastHtmlBlocks() parity with htmlToPlainText()", () => {
     for (const html of snippets) expectParity(html);
   });
 
+  it("keeps the spaces the editor keeps", () => {
+    for (const html of [
+      "<p>The storm </p><p> came  in</p>",
+      "<h2>One </h2><ul><li><p>two <strong>three </strong></p></li></ul>",
+      "<p>a <br> b </p><pre><code>x\n  y </code></pre><p>c </p>",
+      "<p>\n  Imported\n  text </p>\n<p>next </p>",
+    ]) {
+      expectParity(html);
+    }
+    expect(fastHtmlBlocks("<p>The storm </p>")).toEqual(["The storm "]);
+  });
+
   it("matches the bench seed's Chapter HTML", () => {
     const indexes = [0, 1, 2, 3, 4, 199, 200, 201, 599, 600, 998, 999];
     for (const index of indexes) {

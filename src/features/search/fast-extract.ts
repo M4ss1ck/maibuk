@@ -1,3 +1,5 @@
+import { keepsStoredSpaces } from "@/components/editor/stored-html";
+
 const INLINE_WHITESPACE = /[ \t\r\n\u000c]+/g;
 const TRAILING_WHITESPACE = /[ \t\r\n\u000c]+$/;
 const LEADING_WHITESPACE = /^[ \t\r\n\u000c]/;
@@ -83,6 +85,7 @@ const TAG = /<\/?([a-z][a-z0-9-]*)\b[^>]*>/gi;
 interface WalkState {
   text: string;
   hasBlock: boolean;
+  keepSpaces: boolean;
 }
 
 interface InlineRun {
@@ -133,7 +136,11 @@ export function fastHtmlBlocks(html: string | null | undefined): string[] | null
   if (restructuresTextblock(html)) return null;
   const body = htmlBody(html);
   if (!body) return null;
-  const state: WalkState = { text: "", hasBlock: false };
+  const state: WalkState = {
+    text: "",
+    hasBlock: false,
+    keepSpaces: keepsStoredSpaces(html),
+  };
   if (!walkContainer(body, state)) return null;
   return state.text.split(/\n{2,}/);
 }
@@ -164,8 +171,8 @@ function isBreakBefore(node: Node): boolean {
 }
 
 function appendInlineText(value: string, node: Node, state: WalkState, run: InlineRun): void {
-  let text = value.replace(INLINE_WHITESPACE, " ");
-  if (LEADING_WHITESPACE.test(text)) {
+  let text = state.keepSpaces ? value : value.replace(INLINE_WHITESPACE, " ");
+  if (!state.keepSpaces && LEADING_WHITESPACE.test(text)) {
     const first = !run.hasContent;
     const afterBreak = isBreakBefore(node);
     const afterSpace = run.lastWasText && TRAILING_WHITESPACE.test(state.text);
@@ -178,7 +185,7 @@ function appendInlineText(value: string, node: Node, state: WalkState, run: Inli
 }
 
 function finishInline(state: WalkState, run: InlineRun | null): void {
-  if (!run?.lastWasText) return;
+  if (state.keepSpaces || !run?.lastWasText) return;
   state.text = state.text.replace(TRAILING_WHITESPACE, "");
 }
 

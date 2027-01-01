@@ -9,6 +9,7 @@ import {
 } from "@tiptap/core";
 import { DOMParser as ProseMirrorDOMParser, type Schema } from "@tiptap/pm/model";
 import { createRichTextExtensions } from "@/components/editor/extensions/createRichTextExtensions";
+import { storedHtmlParseOptions } from "@/components/editor/stored-html";
 
 let extensions: Extensions | null = null;
 let schema: Schema | null = null;
@@ -48,7 +49,7 @@ export function htmlToPlainText(html: string | null | undefined): string {
   htmlParser ??= new window.DOMParser();
   const body = htmlParser.parseFromString(`<body>${html}</body>`, "text/html").body;
   removeWhitespaces(body);
-  return getText(parser.parse(body), {
+  return getText(parser.parse(body, storedHtmlParseOptions(html)), {
     blockSeparator: "\n\n",
     textSerializers: serializers,
   });

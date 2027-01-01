@@ -94,6 +94,20 @@ test.describe("typing and saving @wf:editor-type-save @sc:common.save", () => {
     await expect(editorText(page)).toContainText("The lamp burned on.");
   });
 
+  test("a space typed at the end of a paragraph survives a reload", async ({ page }) => {
+    await openEditor(page);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" The storm ");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+    await page.reload();
+    await expect(editorText(page)).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type("came");
+    await expect(editorText(page)).toContainText("The storm came");
+  });
+
   test("a failed Library write shows Not saved and the next edit retries @fault", async ({
     page,
   }) => {

@@ -39,6 +39,7 @@ import { useEditorZoomControls } from "@/components/editor/useEditorZoomControls
 import type { SearchHandoff } from "@/features/search/types";
 import { assignHeadingIds } from "@/features/links/heading-ids";
 import type { InternalTarget, InternalTargetChildrenLoader } from "@/components/editor/LinkDialog";
+import { storedHtmlParseOptions } from "@/components/editor/stored-html";
 import { setContentSilently } from "@/features/metrics/programmatic";
 import { countWords } from "@/features/metrics/word-count";
 import { MarkdownPasteDialog } from "@/components/editor/MarkdownPasteDialog";
@@ -351,6 +352,7 @@ export function Editor({
     return () => document.removeEventListener("visibilitychange", flushIfHidden);
   }, [runEmit]);
 
+  const parseOptions = useMemo(() => storedHtmlParseOptions(content || ""), [content]);
   const createdEditor = useEditor({
     extensions: [
       ...createRichTextExtensions({
@@ -375,6 +377,7 @@ export function Editor({
       ...(extraExtensions ?? []),
     ],
     content: content || "",
+    parseOptions,
     editable,
     autofocus: autoFocus === true ? "end" : false,
     editorProps: {
