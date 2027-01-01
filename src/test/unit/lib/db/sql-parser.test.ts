@@ -1,5 +1,12 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import {
+  assembleSqlDump,
+  formatExportInsertStatements,
+  SQL_EXPORT_TABLES,
+} from "@/lib/db/sql-export-format";
 import { parseSqlLineComments, parseSqlStatements } from "@/lib/db/sql-parser";
+import { sqlTextArb } from "@/test/support/sql-text-arbitrary";
 
 describe("parseSqlStatements", () => {
   it("keeps semicolons inside quoted strings", () => {
@@ -72,5 +79,45 @@ describe("parseSqlLineComments", () => {
 
   it("returns nothing for a dump without comments", () => {
     expect(parseSqlLineComments("INSERT INTO books VALUES ('a');")).toEqual([]);
+  });
+});
+
+describe("parsing a generated dump", () => {
+  const rowsArb = fc.array(
+    fc.record({
+      id: sqlTextArb,
+      content: fc.option(sqlTextArb),
+      order: fc.integer(),
+    }),
+    { maxLength: 5 }
+  );
+
+  function expectedStatements(table: string, rows: Record<string, unknown>[]): string[] {
+    return rows.map((row) => formatExportInsertStatements(table, [row]).slice(0, -1));
+  }
+
+  it("returns one unchanged statement per row", async () => {
+    await fc.assert(
+      fc.property(rowsArb, (rows) => {
+        const statements = parseSqlStatements(formatExportInsertStatements("notes", rows));
+        expect(statements).toHaveLength(rows.length);
+        expect(statements).toEqual(expectedStatements("notes", rows));
+      })
+    );
+  });
+
+  it("returns every row of every table, in dump order", async () => {
+    const tables = SQL_EXPORT_TABLES.map((table) => table.name);
+    const libraryArb = fc.tuple(...tables.map(() => rowsArb));
+    await fc.assert(
+      fc.property(libraryArb, (rowsByTable) => {
+        const sections = new Map(
+          tables.map((table, i) => [table, formatExportInsertStatements(table, rowsByTable[i])])
+        );
+        expect(parseSqlStatements(assembleSqlDump("2026-01-01", sections))).toEqual(
+          tables.flatMap((table, i) => expectedStatements(table, rowsByTable[i]))
+        );
+      })
+    );
   });
 });

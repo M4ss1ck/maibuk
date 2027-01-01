@@ -44,13 +44,19 @@ export function sqlDumpFormat(sql: string): number {
   return match ? Number(match[1]) : 1;
 }
 
+function nulSafeSqlText(text: string): string {
+  const hex = Array.from(new TextEncoder().encode(text), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  );
+  return `CAST(X'${hex.join("")}' AS TEXT)`;
+}
+
 export function escapeSqlExportValue(value: unknown): string {
   if (value === null || value === undefined) return "NULL";
   if (typeof value === "number") return String(value);
-  if (typeof value === "string") {
-    return `'${value.replace(/'/g, "''")}'`;
-  }
-  return `'${String(value).replace(/'/g, "''")}'`;
+  const text = String(value);
+  if (text.includes("\0")) return nulSafeSqlText(text);
+  return `'${text.replace(/'/g, "''")}'`;
 }
 
 export function formatExportInsertStatements(
