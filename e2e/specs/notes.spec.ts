@@ -207,6 +207,22 @@ test.describe("Notes creation @wf:notes-create", () => {
     await expect(noteText(page)).toContainText("Tide, wind and a new line.");
   });
 
+  test("creates a Note from the empty page left by deleting the open Note", async ({ page }) => {
+    await openNoteOutsideText(page, SEED_NOTES.keeperLog);
+    await focusNotesListRow(page, SEED_NOTES.keeperLog);
+    await chooseFromItemMenu(page, "Delete");
+    await expect(deleteDialog(page)).toBeVisible();
+    await tabTo(page, page.getByRole("button", { name: "Delete note" }), { max: 6 });
+    await page.keyboard.press("Enter");
+    await expect(deleteDialog(page)).toBeHidden();
+
+    await tabTo(page, page.getByRole("button", { name: "New note" }).last(), { max: 60 });
+    await page.keyboard.press("Enter");
+
+    await expect(noteText(page)).toBeVisible();
+    await expect(notesListRow(page, "Untitled note")).toBeVisible();
+  });
+
   test("a Note created without a title falls back to Untitled note", async ({ page }) => {
     await page.goto("/notes");
     await expect(galleryGrid(page).getByRole("row").first()).toBeVisible();

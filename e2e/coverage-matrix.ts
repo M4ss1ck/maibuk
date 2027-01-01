@@ -1610,7 +1610,7 @@ export const ROWS: MatrixRow[] = [
     id: "notes-create",
     area: "notes",
     workflow:
-      "New note from Gallery and from Notes list; title + body; asserts: Editor focus; persists: yes",
+      "New note from Gallery, from Notes list and from the empty page; title + body; asserts: Editor focus; persists: yes",
     edges: ["Untitled fallback title"],
     terms: ["Note", "Unfiled Note", "Gallery"],
     shortcuts: [],
