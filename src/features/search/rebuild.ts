@@ -23,7 +23,7 @@ import {
   rebuildSearchRowsStatements,
 } from "@/features/search/statements";
 
-export const SEARCH_INDEX_VERSION = 2;
+export const SEARCH_INDEX_VERSION = 3;
 
 export const SEARCH_INDEX_VERSION_KEY = "search_index_version";
 

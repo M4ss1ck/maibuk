@@ -352,6 +352,12 @@ htmlToPlainText in src/components/editor/html-to-text.ts parses stored HTML thro
 
 Governs: `src/components/editor/html-to-text.ts`
 
+### Stored HTML keeps its spaces unless its text holds line breaks
+
+storedHtmlParseOptions in src/components/editor/stored-html.ts parses stored HTML with preserveWhitespace, so a space at the end of a block survives a reload. HTML with a line break in its text outside pre is formatted source, such as an EPUB import, and keeps the default collapsing; otherwise its indentation would show as text. The editor's own getHTML() has no such line breaks. The editor, setContentSilently, the HTML view, Canvas text boxes, htmlToPlainText, and fastHtmlBlocks must all follow this rule, or Plugin and Library Search offsets drift from the open document.
+
+Governs: `src/components/editor/stored-html.ts`
+
 ### Paste hygiene turns background-colored spans into marks carrying data-color
 
 splitHighlightSpans in src/components/editor/paste-cleanup.ts wraps the content of each span with a background color in a <mark> with data-color, during the always-on hygiene stage. The editor imports such spans as highlights and shows them as <mark> in the HTML view, so Custom Rules copied from there target mark; the split lets those rules match the raw paste too without changing what the editor imports. Dropping it makes highlight rules authored from the HTML view silently miss pasted content.

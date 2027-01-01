@@ -37,4 +37,19 @@ describe("setContentSilently()", () => {
 
     editor.destroy();
   });
+
+  it.each([
+    ["keeps authored spaces", "<p> The  storm </p>", " The  storm "],
+    [
+      "keeps them beside code lines and multi-line attributes",
+      '<p title="a > b\nc">The storm </p><pre><code>x\n  y</code></pre>',
+      "The storm ",
+    ],
+    ["collapses the indentation of formatted source", "<p>\n  The\n  storm\n</p>", "The storm"],
+  ])("%s", (_name, html, expected) => {
+    const editor = new Editor({ extensions: [StarterKit] });
+    setContentSilently(editor, html);
+    expect(editor.state.doc.firstChild?.textContent).toBe(expected);
+    editor.destroy();
+  });
 });

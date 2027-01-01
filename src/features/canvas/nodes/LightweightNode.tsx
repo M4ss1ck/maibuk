@@ -41,6 +41,7 @@ import {
   useOpeningMarksLanguage,
   useWritingLanguageGetter,
 } from "@/components/editor/opening-marks-language";
+import { storedHtmlParseOptions } from "@/components/editor/stored-html";
 import { resolveWritingLanguage } from "@/lib/writing-language";
 
 type LightweightFlowNode = Node<CanvasFlowNodeData, "text">;
@@ -112,6 +113,7 @@ function ActiveNodeEditor({
       SearchReplace,
     ],
     content: node.html,
+    parseOptions: storedHtmlParseOptions(node.html),
     onUpdate: ({ editor: updated }) => {
       if (updated.getText().trim()) hadText.current = true;
       if (surfaceOverlayOpen.current) save(updated.getHTML());

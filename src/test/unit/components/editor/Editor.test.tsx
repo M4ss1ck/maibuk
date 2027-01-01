@@ -322,6 +322,23 @@ describe("Editor", () => {
     ).toContain("autoClose");
   });
 
+  it("opens stored text with the space at the end of a paragraph", async () => {
+    let editor: TiptapEditor | null = null;
+    render(
+      <Editor
+        content="<p>The storm </p><p>next</p>"
+        onUpdate={vi.fn()}
+        onWordCountChange={vi.fn()}
+        onEditorReady={(ready) => {
+          editor = ready;
+        }}
+      />
+    );
+
+    await waitFor(() => expect(editor).not.toBeNull());
+    expect(editor!.state.doc.firstChild?.textContent).toBe("The storm ");
+  });
+
   it("does not re-apply initial content after the editor is created", async () => {
     render(
       <Editor content={"<p>Loaded chapter</p>\n"} onUpdate={vi.fn()} onWordCountChange={vi.fn()} />
