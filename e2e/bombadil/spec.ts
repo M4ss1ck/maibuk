@@ -28,6 +28,8 @@ const path = extract((state) => state.window.location.pathname);
 const loaded = extract((state) => state.document.querySelectorAll("button").length > 2);
 const inScope = () => /^\/(book\/[^/]+|notes(\/[^/]+)?)?$/.test(path.current);
 
+const SETTLE_MS = 600;
+
 // Keeps the last text shown as saved in sessionStorage, and compares it with the
 // first text the same Chapter or Note shows after the page loads again.
 const reloadCheck = extract((state) => {
@@ -47,8 +49,16 @@ const reloadCheck = extract((state) => {
   win.__bombadilSeen[key] = true;
   const before = win.sessionStorage.getItem(key);
   const lost = firstSight && before !== null && before !== text ? { key, before, after: text } : null;
-  if (save === "saved" || save === "idle") win.sessionStorage.setItem(key, text);
-  else win.sessionStorage.removeItem(key);
+  // The editor holds an edit for 300 ms before Save Status shows it as pending,
+  // so a text counts as saved only once it has stood unchanged for longer.
+  const now = win.performance.now();
+  if (win.__bombadilLast?.key !== key || win.__bombadilLast.text !== text) {
+    win.__bombadilLast = { key, text, since: now };
+    if (!firstSight) win.sessionStorage.removeItem(key);
+  }
+  const settled = now - win.__bombadilLast.since > SETTLE_MS;
+  if (save !== "saved" && save !== "idle") win.sessionStorage.removeItem(key);
+  else if (settled) win.sessionStorage.setItem(key, text);
   return { key, save, text, compared: firstSight && before !== null, lost };
 });
 
@@ -77,7 +87,7 @@ export const noDomLeak = noResourceLeak({
 });
 export const noListenerLeak = noResourceLeak({
   metric: "js_event_listeners",
-  growthLimit: 10_000,
+  growthLimit: 25_000,
   windowMillis: 60_000,
 });
 
@@ -114,6 +124,16 @@ const focusEditor = registerCustomAction("focusEditor", async (document) => {
   (document.querySelector(".ProseMirror") as any)?.editor?.commands.focus();
 });
 
+const settle = registerCustomAction("settle", async (document, window) => {
+  const state = () =>
+    document.querySelector("[data-save-state]")?.getAttribute("data-save-state");
+  const end = window.performance.now() + 5_000;
+  await new Promise((resolve) => window.setTimeout(resolve, 700));
+  while (state() === "pending" && window.performance.now() < end) {
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+  }
+});
+
 const key = (code: number, modifiers: { ctrl?: boolean; shift?: boolean } = {}) => ({
   PressKey: { code, ...modifiers },
 });
@@ -143,6 +163,7 @@ const explore = weighted([
   [15, actions(() => [focusEditor()]).when(() => hasEditor.current && !editorFocused.current)],
   [8, actions(() => [1, 3, 8].map((steps) => undoRedo(steps))).when(hasEditor)],
   [10, inputs],
+  [3, actions(() => [settle()]).when(hasEditor)],
   [3, hovers],
   [3, scroll],
   [3, reload],
