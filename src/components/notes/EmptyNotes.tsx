@@ -30,7 +30,7 @@ export function EmptyNotes({ onCreateNote, onBack }: EmptyNotesProps) {
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t("notes.emptyEditorBody")}</p>
         <button
           type="button"
-          onClick={onCreateNote}
+          onClick={() => onCreateNote()}
           className="mt-6 px-4 py-2 text-sm bg-primary text-primary-foreground rounded hover:bg-primary-hover hover:text-primary-hover-foreground transition-colors"
         >
           {t("notes.newNote")}
