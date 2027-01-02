@@ -125,6 +125,36 @@ async function agent(permissions: readonly PluginPermissionId[] = ALL) {
   };
 }
 
+async function listen(host: TestHost, key: string) {
+  const stream = host.endpointStream({
+    method: "POST",
+    path: "/mcp",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-method": "subscriptions/listen",
+      "mcp-protocol-version": "2026-07-28",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 90,
+      method: "subscriptions/listen",
+      params: {
+        notifications: { toolsListChanged: true },
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "probe", version: "1" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
+  });
+  await stream.head;
+  await stream.waitForText("notifications/subscriptions/acknowledged");
+  return stream;
+}
+
 describe("what an Agent always loads", () => {
   it.each([
     ["read-write", ALL],
@@ -182,38 +212,26 @@ describe("list_tools", () => {
   it("leaves out a Plugin that is turned off, and tells the Agent the tools changed", async () => {
     const { list, call, host, key } = await agent();
     await list();
-    const stream = host.endpointStream({
-      method: "POST",
-      path: "/mcp",
-      headers: {
-        authorization: `Bearer ${key}`,
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        "mcp-method": "subscriptions/listen",
-        "mcp-protocol-version": "2026-07-28",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 90,
-        method: "subscriptions/listen",
-        params: {
-          notifications: { toolsListChanged: true },
-          _meta: {
-            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientInfo": { name: "probe", version: "1" },
-            "io.modelcontextprotocol/clientCapabilities": {},
-          },
-        },
-      }),
-    });
-    await stream.head;
-    await stream.waitForText("notifications/subscriptions/acknowledged");
+    const stream = await listen(host, key);
     host.connectPlugins([]);
     await stream.waitForText("notifications/tools/list_changed");
     stream.close();
 
     expect((await list()).text).not.toContain("Garden");
     expect((await call(LIST_BEDS)).text).toContain("call list_tools");
+  });
+
+  it("tells the Agent about changed tools again once a revoked Permission is given back", async () => {
+    const { host, key, garden, list } = await agent();
+    await list();
+    host.setGranted(LIBRARY_ONLY);
+    host.setGranted(ALL);
+    await list();
+    const stream = await listen(host, key);
+    expect(stream.text()).not.toContain("notifications/tools/list_changed");
+    host.connectPlugins([garden.plugin]);
+    await stream.waitForText("notifications/tools/list_changed");
+    stream.close();
   });
 
   it("offers only the Library, and says why, without the plugin-tools Permission", async () => {
@@ -318,6 +336,12 @@ describe("call_tool", () => {
     expect(unknown.isError).toBe(true);
     expect(unknown.text).toContain("call list_tools");
     expect(activityEntries()).toHaveLength(before);
+  });
+
+  it("keeps a Plugin Tool's input out of the Activity log", async () => {
+    const { call } = await agent();
+    await call(PLANT, { note: "a secret the author wrote", book: "The Lighthouse" });
+    expect(activityEntries().at(-1)).toMatchObject({ tool: PLANT, item: null, result: "ok" });
   });
 
   it("reports a Plugin's failure and records it as an error", async () => {

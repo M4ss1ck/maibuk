@@ -27,6 +27,7 @@ interface ListedTool {
   description: string;
   schema(): JsonSchema;
   writes: boolean;
+  itemOf(input: Record<string, unknown>): string | null;
   run(input: Record<string, unknown>): Promise<CallToolResult>;
 }
 
@@ -36,11 +37,9 @@ function textResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }] };
 }
 
-function itemOf(args: unknown): string | null {
-  if (typeof args !== "object" || args === null) return null;
-  const named = args as Record<string, unknown>;
+function libraryItemOf(input: Record<string, unknown>): string | null {
   for (const key of ["note", "chapter", "book", "canvas"]) {
-    const id = named[key];
+    const id = input[key];
     if (typeof id === "string" && id !== "") return id;
   }
   return null;
@@ -72,6 +71,7 @@ function libraryTools(client: PluginClient, writeGuard: WriteGuard): ListedTool[
       return schema;
     },
     writes: tool.writes,
+    itemOf: libraryItemOf,
     async run(input) {
       const parsed = tool.input.safeParse(input);
       if (!parsed.success) throw new InputMismatch(describeIssues(parsed.error));
@@ -98,6 +98,7 @@ function pluginTool(
     description: declared.description,
     schema: () => declared.input,
     writes: declared.writes,
+    itemOf: () => null,
     async run(input) {
       try {
         return textResult((await client.tools.call({ id: declared.id, input })).text);
@@ -233,7 +234,7 @@ export function buildMcpServer(
       const tool = (await findTools([name])).get(name);
       if (tool === undefined) return errorResult(unknownTool(name));
       if (tool.writes && !canWrite) return readOnlyResult();
-      const item = itemOf(input);
+      const item = tool.itemOf(input);
       try {
         const result = await tool.run(input);
         record({ tool: name, item, result: result.isError === true ? "error" : "ok" });
