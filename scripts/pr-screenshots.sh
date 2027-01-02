@@ -63,6 +63,7 @@ git worktree add -q --detach "$WORKTREE" "$BEFORE_REF"
 rm -rf "$WORKTREE/e2e"
 cp -R "$ROOT/e2e" "$WORKTREE/e2e"
 rm -rf "$WORKTREE/e2e/.output"
+git -C "$WORKTREE" checkout -q -- e2e/fixtures/plugin-sources
 # Same lockfile: share this checkout's node_modules. A branch that changes
 # dependencies needs the base's own install, or the base build cannot resolve
 # a package the branch removed; pnpm's store makes that offline and quick.
