@@ -58,7 +58,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "get_book",
     summary: "Read one Book's details, Chapter list and Note titles",
     description:
-      "Read one Book with its ordered Chapter list and its Note titles. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Read one Book with its ordered Chapter list and its Note titles. An id may be a prefix of 8 or more characters.",
     input: z.object({
       book: z.string().min(8),
       detail: z.enum(["titles", "excerpts"]).optional(),
@@ -70,7 +70,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "read_chapter",
     summary: "Read a Chapter's text",
     description:
-      "Read one Chapter's content as text or HTML, in windows of at most 50,000 characters, with its Last Edited and where to continue. Pass the returned next offset as offset to continue. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Read one Chapter's content as text or HTML, in windows of at most 50,000 characters, with its Last Edited and where to continue. Pass the returned next offset as offset to continue. An id may be a prefix of 8 or more characters.",
     input: z.object({
       chapter: z.string().min(8),
       format: z.enum(["text", "html"]).optional(),
@@ -84,7 +84,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "list_notes",
     summary: "List Notes, by Book or Tag",
     description:
-      "List Notes, optionally only one Book's or the Unfiled ones and only those with a Tag, at most 50 per page. Pass the returned cursor to get the next page. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "List Notes, optionally only one Book's or the Unfiled ones and only those with a Tag, at most 50 per page. Pass the returned cursor to get the next page. An id may be a prefix of 8 or more characters.",
     input: z.object({
       book: z.string().optional(),
       tag: z.string().optional(),
@@ -99,7 +99,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "read_note",
     summary: "Read a Note's text and Tags",
     description:
-      "Read one Note's content as text or HTML with its Tags, in windows of at most 50,000 characters, with its Last Edited and where to continue. Pass the returned next offset as offset to continue. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Read one Note's content as text or HTML with its Tags, in windows of at most 50,000 characters, with its Last Edited and where to continue. Pass the returned next offset as offset to continue. An id may be a prefix of 8 or more characters.",
     input: z.object({
       note: z.string().min(8),
       format: z.enum(["text", "html"]).optional(),
@@ -113,7 +113,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "read_canvas",
     summary: "Read a Canvas's nodes and Connections",
     description:
-      "Read one Canvas's nodes and Connections, with its Last Edited and where to continue, in windows of at most 50,000 characters. Canvas Widget HTML and Canvas Image src are opt-in and withheld unless asked for. Pass the returned next offset as offset to continue. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Read one Canvas's nodes and Connections, with its Last Edited and where to continue, in windows of at most 50,000 characters. Canvas Widget HTML and Canvas Image src are opt-in and withheld unless asked for. Pass the returned next offset as offset to continue. An id may be a prefix of 8 or more characters.",
     input: z.object({
       canvas: z.string().min(8),
       includeWidgetHtml: z.boolean().optional(),
@@ -128,7 +128,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "search_library",
     summary: "Find a word, name or passage; use before reading Chapters",
     description:
-      "Search the Library's Books, Chapters, Notes, and Canvases for a word, name, or passage, instead of reading every Chapter; at most 50 hits per page. Each hit carries the id its read tool takes: a Chapter hit feeds read_chapter, a Note hit read_note, a Book hit get_book, a Canvas hit feeds read_canvas. Pass the returned cursor to get the next page. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Search the Library's Books, Chapters, Notes, and Canvases for a word, name, or passage, instead of reading every Chapter; at most 50 hits per page. Each hit carries the id its read tool takes: a Chapter hit feeds read_chapter, a Note hit read_note, a Book hit get_book, a Canvas hit feeds read_canvas. Pass the returned cursor to get the next page. An id may be a prefix of 8 or more characters.",
     input: z.object({
       query: z.string().min(1).max(500),
       matchCase: z.boolean().optional(),
@@ -150,7 +150,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "edit_chapter",
     summary: "Replace one piece of a Chapter or append to it",
     description:
-      "Replace one exact piece of a Chapter's text, or append to its end, without sending the whole Chapter back. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Replace one exact piece of a Chapter's text, or append to its end, without sending the whole Chapter back. An id may be a prefix of 8 or more characters.",
     input: z.object({
       chapter: z.string().min(8),
       find: z.string().optional(),
@@ -165,7 +165,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "write_chapter",
     summary: "Create a Chapter or replace its whole content",
     description:
-      "Replace a Chapter's whole content with chapter and expectedLastEdited from read_chapter, or create a new Chapter with book, title, and optional position and content, as text (the host makes paragraphs) or html (the host sanitizes it). A replace is refused if the Chapter changed since it was read; prefer edit_chapter for small changes. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Replace a Chapter's whole content with chapter and expectedLastEdited from read_chapter, or create a new Chapter with book, title, and optional position and content, as text (the host makes paragraphs) or html (the host sanitizes it). A replace is refused if the Chapter changed since it was read; prefer edit_chapter for small changes. An id may be a prefix of 8 or more characters.",
     input: z.object({
       chapter: z
         .string()
@@ -194,7 +194,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "manage_chapter",
     summary: "Retitle, move, delete or set the status of a Chapter",
     description:
-      "Change one Chapter's title, Chapter Type, or Chapter Status, move it to a new position among its Book's Chapters, or delete it. A delete goes through the normal Delete path, so the author confirms it in Deletion Review before a sync carries it, and the Checkpoint taken before the first write still holds the Chapter. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Change one Chapter's title, Chapter Type, or Chapter Status, move it to a new position among its Book's Chapters, or delete it. A delete goes through the normal Delete path, so the author confirms it in Deletion Review before a sync carries it, and the Checkpoint taken before the first write still holds the Chapter. An id may be a prefix of 8 or more characters.",
     input: z.object({
       chapter: z.string().min(8),
       title: z.string().optional().describe("The new title; at least one character."),
@@ -221,7 +221,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "update_book",
     summary: "Change a Book's title and other details",
     description:
-      "Change a Book's title, Author Name, Genre, Book Status, or Target Word Count. A null targetWordCount or an empty genre clears it. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Change a Book's title, Author Name, Genre, Book Status, or Target Word Count. A null targetWordCount or an empty genre clears it. An id may be a prefix of 8 or more characters.",
     input: z.object({
       book: z.string().min(8),
       title: z.string().optional().describe("The new title; at least one character."),
@@ -244,7 +244,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "edit_note",
     summary: "Replace one piece of a Note or append to it",
     description:
-      "Replace one exact piece of a Note's text, or append to its end, without sending the whole Note back. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Replace one exact piece of a Note's text, or append to its end, without sending the whole Note back. An id may be a prefix of 8 or more characters.",
     input: z.object({
       note: z.string().min(8),
       find: z.string().optional(),
@@ -259,7 +259,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "write_note",
     summary: "Create a Note or replace its content, title, Tags or Book",
     description:
-      "Replace a Note's whole content, title, Tags, or Book with note and expectedLastEdited from read_note, or create a Note with title, Tags, and optional content in a Book, or as an Unfiled Note when book is null or absent, as text (the host makes paragraphs) or html (the host sanitizes it). A replace is refused if the Note changed since it was read. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Replace a Note's whole content, title, Tags, or Book with note and expectedLastEdited from read_note, or create a Note with title, Tags, and optional content in a Book, or as an Unfiled Note when book is null or absent, as text (the host makes paragraphs) or html (the host sanitizes it). A replace is refused if the Note changed since it was read. An id may be a prefix of 8 or more characters.",
     input: z.object({
       note: z
         .string()
@@ -286,7 +286,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "delete_note",
     summary: "Delete a Note",
     description:
-      "Delete one Note through the normal Delete path and return its whole text so it can be restored. A Note in a Book takes that Book's Checkpoint first; an Unfiled Note takes none. The author confirms the delete in Deletion Review before a sync carries it. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Delete one Note through the normal Delete path and return its whole text so it can be restored. A Note in a Book takes that Book's Checkpoint first; an Unfiled Note takes none. The author confirms the delete in Deletion Review before a sync carries it. An id may be a prefix of 8 or more characters.",
     input: z.object({
       note: z.string().min(8),
     }),
@@ -297,7 +297,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "edit_canvas",
     summary: "Add, change or remove Canvas nodes and Connections",
     description:
-      "Add, update, or remove a Canvas's nodes and Connections. Node kinds are text (Text Box), label (Canvas Label), reference (Canvas Reference), image (Canvas Image), and widget (Canvas Widget). A Canvas Reference takes targetKind (note, book, chapter, or canvas) and an 8+ character target id, resolved to the full id before the write; an unknown target is refused and nothing is written. A Canvas Image takes imageBase64, decoded to bytes by the Host; a Canvas Widget takes html, size, live, fitLimits, and permissions, and only the author can turn its Network permission on, in the app. On update_node a Text Box also takes find and replace, or append, instead of text or html. Give expectedLastEdited from read_canvas; the edit is refused if the Canvas changed since, or if the node is locked. remove_node also removes the node's Connections, and remove_node and remove_connection are permanent: nothing restores them, and Canvas edits cannot be rolled back from Version history. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Add, update, or remove a Canvas's nodes and Connections. Node kinds are text (Text Box), label (Canvas Label), reference (Canvas Reference), image (Canvas Image), and widget (Canvas Widget). A Canvas Reference takes targetKind (note, book, chapter, or canvas) and an 8+ character target id, resolved to the full id before the write; an unknown target is refused and nothing is written. A Canvas Image takes imageBase64, decoded to bytes by the Host; a Canvas Widget takes html, size, live, fitLimits, and permissions, and only the author can turn its Network permission on, in the app. On update_node a Text Box also takes find and replace, or append, instead of text or html. Give expectedLastEdited from read_canvas; the edit is refused if the Canvas changed since, or if the node is locked. remove_node also removes the node's Connections, and remove_node and remove_connection are permanent: nothing restores them, and Canvas edits cannot be rolled back from Version history. An id may be a prefix of 8 or more characters.",
     input: z.object({
       canvas: z.string().min(8),
       action: z.enum([
@@ -440,7 +440,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "rename_canvas",
     summary: "Rename a Canvas",
     description:
-      "Rename one Canvas; give expectedLastEdited from read_canvas or create_canvas, and the rename is refused if the Canvas changed since. A Canvas has no Checkpoint, so none is taken. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Rename one Canvas; give expectedLastEdited from read_canvas or create_canvas, and the rename is refused if the Canvas changed since. A Canvas has no Checkpoint, so none is taken. An id may be a prefix of 8 or more characters.",
     input: z.object({
       canvas: z.string().min(8),
       expectedLastEdited: z
@@ -456,7 +456,7 @@ export const LIBRARY_TOOLS: readonly LibraryTool[] = [
     name: "delete_canvas",
     summary: "Delete a Canvas",
     description:
-      "Delete one Canvas through the normal Delete path, so a Synced Item is confirmed in Deletion Review before a sync carries it, and return the whole Canvas as read_canvas prints it in one result. Give expectedLastEdited from read_canvas; the delete is refused if the Canvas changed since. A Canvas cannot be restored from Version history, and Drawings, the viewport and Widget storage are not in the output and cannot be rebuilt. Nodes and Connections can be rebuilt with create_canvas then edit_canvas. Canvas Widget HTML and Canvas Image src appear only with includeWidgetHtml and includeImageSrc. A Canvas has no Checkpoint, so none is taken. Ids may be a prefix of 8 or more characters; an ambiguous one answers with its candidates.",
+      "Delete one Canvas through the normal Delete path, so a Synced Item is confirmed in Deletion Review before a sync carries it, and return the whole Canvas as read_canvas prints it in one result. Give expectedLastEdited from read_canvas; the delete is refused if the Canvas changed since. A Canvas cannot be restored from Version history, and Drawings, the viewport and Widget storage are not in the output and cannot be rebuilt. Nodes and Connections can be rebuilt with create_canvas then edit_canvas. Canvas Widget HTML and Canvas Image src appear only with includeWidgetHtml and includeImageSrc. A Canvas has no Checkpoint, so none is taken. An id may be a prefix of 8 or more characters.",
     input: z.object({
       canvas: z.string().min(8),
       expectedLastEdited: z

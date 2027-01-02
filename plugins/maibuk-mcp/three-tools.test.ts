@@ -270,6 +270,9 @@ describe("get_tool", () => {
       properties: { note: { type: "string", minLength: 8 } },
       required: ["note"],
     });
+    expect(note).toContain("An id may be a prefix of 8 or more characters.");
+    expect(note).toContain("Pass the returned next offset as offset to continue.");
+    expect(note).not.toContain(String(Number.MAX_SAFE_INTEGER));
     expect(beds).toContain("Lists every bed, one line each.");
     expect(JSON.parse(beds.split("input schema: ")[1]).properties.season.enum).toEqual([
       "spring",

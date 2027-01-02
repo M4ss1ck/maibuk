@@ -67,7 +67,12 @@ function libraryTools(client: PluginClient, writeGuard: WriteGuard): ListedTool[
     summary: tool.summary,
     description: tool.description,
     schema() {
-      const { $schema: _, ...schema } = z.toJSONSchema(tool.input, { io: "input" });
+      const { $schema: _, ...schema } = z.toJSONSchema(tool.input, {
+        io: "input",
+        override: ({ jsonSchema }) => {
+          if (jsonSchema.maximum === Number.MAX_SAFE_INTEGER) delete jsonSchema.maximum;
+        },
+      });
       return schema;
     },
     writes: tool.writes,
