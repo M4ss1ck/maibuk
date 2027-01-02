@@ -67,13 +67,14 @@ test.describe("MCP Server page @wf:plugins-mcp-server @chromium-only", () => {
     await capture(page, "mcp-settings-card");
 
     await openPermissions(page);
+    const writeGrant = page.getByRole("checkbox", { name: WRITE_LABEL, exact: true });
+    await writeGrant.scrollIntoViewIfNeeded();
     await capture(page, "mcp-permissions");
     for (const label of REQUIRED_LABELS) {
       const grant = page.getByRole("checkbox", { name: label, exact: true });
       await expect(grant).toBeChecked();
       await expect(grant).toBeDisabled();
     }
-    const writeGrant = page.getByRole("checkbox", { name: WRITE_LABEL, exact: true });
     await expect(writeGrant).toBeChecked();
     await expect(writeGrant).toBeEnabled();
     const toolsGrant = page.getByRole("checkbox", { name: PLUGIN_TOOLS_LABEL, exact: true });
