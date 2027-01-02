@@ -616,6 +616,7 @@ describe("validateManifestValue: permissions", () => {
       "files:save",
       "hosts:request",
       "system-notifications",
+      "plugin-tools",
     ]) {
       const result = validateManifestValue(
         baseManifestWith((m) => (m.permissions = { required: [permission], optional: [] }))
@@ -1512,5 +1513,139 @@ describe("validateManifestValue: Plugin Item Kinds", () => {
         /is not a core Shortcut Context or a declared page/u
       );
     }
+  });
+});
+
+describe("validateManifestValue: Plugin Tools", () => {
+  function toolOf(overrides: Mutable = {}): Mutable {
+    return {
+      id: "findWords",
+      summary: "Finds repeated words in a Chapter",
+      description: "Returns the repeated words, most frequent first.",
+      input: {
+        type: "object",
+        properties: { limit: { type: "integer" } },
+        additionalProperties: false,
+      },
+      writes: false,
+      ...overrides,
+    };
+  }
+
+  function withoutKey(tool: Mutable, key: string): Mutable {
+    const copy = { ...tool };
+    delete copy[key];
+    return copy;
+  }
+
+  it("accepts a well-formed tool and keeps it", () => {
+    const result = validateManifestValue(
+      baseManifestWith((m) => (m.contributes.tools = [toolOf()]))
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.problems));
+    expect(result.manifest.contributes?.tools).toEqual([toolOf()]);
+  });
+
+  it("accepts a 120-character summary and refuses 121 at contributes.tools[0].summary", () => {
+    const fits = validateManifestValue(
+      baseManifestWith((m) => (m.contributes.tools = [toolOf({ summary: "a".repeat(120) })]))
+    );
+    expect(fits.ok).toBe(true);
+
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = [toolOf({ summary: "a".repeat(121) })])),
+      "contributes.tools[0].summary"
+    );
+  });
+
+  it("refuses a summary with a newline", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = [toolOf({ summary: "Finds words\nfast" })])),
+      "contributes.tools[0].summary",
+      /one line/
+    );
+  });
+
+  it("refuses a missing writes", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = [withoutKey(toolOf(), "writes")])),
+      "contributes.tools[0].writes"
+    );
+  });
+
+  it("refuses an id that is not camelCase", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = [toolOf({ id: "Find_words" })])),
+      "contributes.tools[0].id",
+      /camelCase/
+    );
+  });
+
+  it("refuses a duplicate id at contributes.tools[1].id", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = [toolOf(), toolOf()])),
+      "contributes.tools[1].id"
+    );
+  });
+
+  it("refuses an input whose type is not object", () => {
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = [toolOf({ input: { type: "array" } })])),
+      "contributes.tools[0].input",
+      /JSON Schema/
+    );
+  });
+
+  it("refuses an input schema Maibuk cannot check, naming it a JSON Schema", () => {
+    expectProblem(
+      problemsFor(
+        (m) =>
+          (m.contributes.tools = [
+            toolOf({ input: { type: "object", properties: { word: { type: "nope" } } } }),
+          ])
+      ),
+      "contributes.tools[0].input",
+      /JSON Schema/
+    );
+  });
+
+  it("refuses an input schema that uses if, naming it a JSON Schema", () => {
+    expectProblem(
+      problemsFor(
+        (m) =>
+          (m.contributes.tools = [
+            toolOf({
+              input: {
+                type: "object",
+                properties: { word: { type: "string" } },
+                if: { properties: { word: { const: "a" } } },
+              },
+            }),
+          ])
+      ),
+      "contributes.tools[0].input",
+      /JSON Schema/
+    );
+  });
+
+  it("refuses more than 50 tools", () => {
+    const tools = Array.from({ length: CONTRIBUTION_LIMITS.tools + 1 }, (_, index) =>
+      toolOf({ id: `tool${index}` })
+    );
+    expectProblem(
+      problemsFor((m) => (m.contributes.tools = tools)),
+      "contributes.tools",
+      /at most 50/
+    );
+  });
+
+  it("accepts a manifest that declares tools and no Permission", () => {
+    const result = validateManifestValue(
+      baseManifestWith((m) => {
+        m.permissions = { required: [], optional: [] };
+        m.contributes.tools = [toolOf()];
+      })
+    );
+    expect(result.ok).toBe(true);
   });
 });

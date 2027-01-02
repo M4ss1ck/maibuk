@@ -37,7 +37,12 @@ function toolsListBody(id: unknown = 2) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 function refused(answer: McpAnswer): boolean {
@@ -136,9 +141,9 @@ describe("MCP Server Activity log", () => {
           jsonrpc: "2.0",
           id: 2,
           method: "tools/call",
-          params: modernParams({ name: "list_books", arguments: {} }),
+          params: modernParams({ name: "call_tool", arguments: { name: "list_books", input: {} } }),
         },
-        modernHeaders("tools/call", { "mcp-name": "list_books" })
+        modernHeaders("tools/call", { "mcp-name": "call_tool" })
       );
       expect(refused(answer)).toBe(false);
       expect(activityEntries()).toEqual([

@@ -20,7 +20,11 @@ import { reportPluginActivity } from "@/features/plugins/activity-report";
 import { currentPluginAppearance, onPluginAppearanceChange } from "@/features/plugins/appearance";
 import { createBuiltInPluginSource } from "@/features/plugins/builtin";
 import { registerPluginContributions } from "@/features/plugins/contributions";
-import { dropSeededPluginContributions } from "@/features/plugins/contributions-registry";
+import {
+  dropSeededPluginContributions,
+  getPluginTools,
+  onPluginContributionsChange,
+} from "@/features/plugins/contributions-registry";
 import { applyDeathRecord } from "@/features/plugins/crash-containment";
 import { hashPluginDigests, pluginFileDigests } from "@/features/plugins/directory-hash";
 import {
@@ -783,6 +787,13 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       entry.runtime?.broker.emit("editor.contentChanged", { entity });
     }
   });
+  let toolsSeen = JSON.stringify(getPluginTools());
+  const offTools = onPluginContributionsChange(() => {
+    const tools = JSON.stringify(getPluginTools());
+    if (tools === toolsSeen) return;
+    toolsSeen = tools;
+    for (const entry of entries.values()) entry.runtime?.broker.emit("tools.changed", {});
+  });
   const offEditorFocus = onEditorFocusChanged((entity) => {
     if (!isLibraryAvailable()) return;
     for (const entry of entries.values()) {
@@ -951,7 +962,21 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         }
         entries.set(pluginId, entry);
       } else {
+        const previous = entry.installed.manifest;
         entry.installed = installed;
+        if (JSON.stringify(previous) !== JSON.stringify(installed.manifest)) {
+          entry.unregisterContributions?.();
+          entry.unregisterContributions = null;
+          try {
+            entry.unregisterContributions = registerPluginContributions({
+              manifest: installed.manifest,
+              folder,
+            });
+          } catch (error) {
+            console.error(`Plugin ${pluginId} contributions failed to register`, error);
+            return { ok: false, refusal: { code: "module-refused", problems: [] } };
+          }
+        }
         entry.limitStopped = false;
         if (entry.state.status === "stopped" && entry.state.refusal !== null) {
           entry.state = { status: "stopped", reason: null, refusal: null };
@@ -1027,6 +1052,7 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
       offEndpointAddress();
       offEditorContent();
       offEditorFocus();
+      offTools();
       pendingBulkReplace = null;
       launchRefusals.clear();
       stopSidebarSnapshot?.();

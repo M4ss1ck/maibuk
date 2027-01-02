@@ -260,21 +260,21 @@ The module in plugins/maibuk-mcp/server.ts builds a fresh MCP server for each Co
 
 Governs: `plugins/maibuk-mcp/server.ts`
 
-### itemOf keeps only the most specific item id for the Activity log
+### libraryItemOf keeps only the most specific item id for the Activity log
 
-itemOf in plugins/maibuk-mcp/server.ts returns a Note id in preference to a Chapter id in preference to a Book id in preference to a Canvas id, and nothing else from the tool arguments. No Chapter, Note, or Canvas text, title, HTML, find string, or tool output reaches the Activity log. Keeping the arguments themselves writes the author content into a log the page renders.
+libraryItemOf in plugins/maibuk-mcp/server.ts returns a Note id in preference to a Chapter id in preference to a Book id in preference to a Canvas id, and nothing else from the tool arguments. No Chapter, Note, or Canvas text, title, HTML, find string, or tool output reaches the Activity log. Keeping the arguments themselves writes the author content into a log the page renders. A Plugin Tool records no item: its input belongs to another Plugin, and a field called `note` there can hold text the author wrote.
 
 Governs: `plugins/maibuk-mcp/server.ts`
 
 ### buildMcpServer binds the write guard, recorder, and permission state to the current request
 
-buildMcpServer in plugins/maibuk-mcp/server.ts creates a fresh server named maibuk with explicit ttlMs 0 and private cacheScope hints for tools/list and server/discover, repeating the SDK defaults as a stated choice. It advertises listChanged for a modern subscriptions/listen stream, the legacy era keeps the ttlMs 0 hint as its fallback, and writeGuard plus record stay bound to the current request Connection. Read tools always register in order, write tools register only while canWrite holds library write, and the SDK refuses an unlisted tool call as unknown.
+buildMcpServer in plugins/maibuk-mcp/server.ts creates a fresh server named maibuk with explicit ttlMs 0 and private cacheScope hints for tools/list and server/discover, repeating the SDK defaults as a stated choice. It advertises listChanged for a modern subscriptions/listen stream, the legacy era keeps the ttlMs 0 hint as its fallback, and writeGuard plus record stay bound to the current request Connection. The same three tools register every time; the permission state decides which tools they list, describe and run.
 
 Governs: `plugins/maibuk-mcp/server.ts`
 
-### Write tools register only while the author grants library write
+### Tools that write are hidden and refused unless the author grants library write
 
-The canWrite branch in buildMcpServer in plugins/maibuk-mcp/server.ts registers the write tools only under library write. A read-only Agent lists and calls the read tools alone, and the SDK refuses a call to an unlisted tool as an unknown tool. Registering write handlers unconditionally exposes the write path to an Agent the author made read-only.
+buildMcpServer in plugins/maibuk-mcp/server.ts always registers the same three MCP tools (ADR 0098), so `canWrite` is checked inside them: `list_tools` leaves out every tool that writes, and `get_tool` and `call_tool` refuse one with READ_ONLY_TEXT. This covers Plugin Tools that declare `writes`, as well as the Library tools. A `call_tool` that skipped the check would expose the write path to an Agent the author made read-only.
 
 Governs: `plugins/maibuk-mcp/server.ts`
 
@@ -346,9 +346,9 @@ Governs: `plugins/maibuk-mcp/canvas-edit.ts`
 
 ### create_canvas, rename_canvas and delete_canvas are three tools, not one manage_canvas
 
-`manage_chapter` takes no `action`, so a single `manage_canvas` would have invented a new shape. Each of `create_canvas`, `rename_canvas` and `delete_canvas` has a strict input schema of its own, registers under the same `library:write` gating as the other write tools, and calls exactly one of `library.canvases.create`, `.update` and `.delete`. `delete_canvas` is annotated destructive; the other two are not.
+`manage_chapter` takes no `action`, so a single `manage_canvas` would have invented a new shape. Each of `create_canvas`, `rename_canvas` and `delete_canvas` has a strict input schema of its own, sits behind the same `library:write` check as the other tools that write, and calls exactly one of `library.canvases.create`, `.update` and `.delete`. None carries its own MCP annotations: an Agent sees only `call_tool`, which says it may write and may be destructive.
 
-Governs: `plugins/maibuk-mcp/canvas-edit.ts`, `plugins/maibuk-mcp/server.ts`
+Governs: `plugins/maibuk-mcp/canvas-edit.ts`, `plugins/maibuk-mcp/library-tools.ts`
 
 ### create_canvas takes an optional title and prints the Last Edited edit_canvas accepts
 
@@ -370,12 +370,12 @@ Governs: `plugins/maibuk-mcp/canvas-edit.ts`, `plugins/maibuk-mcp/canvas.ts`, `p
 
 ### The Activity log records the Canvas reference for rename and delete, never the title
 
-`rename_canvas` and `delete_canvas` record the existing `canvas` argument through `itemOf`; `create_canvas` records no item. No title text, node text, HTML or image bytes reach the log.
+`rename_canvas` and `delete_canvas` record the existing `canvas` argument through `libraryItemOf`; `create_canvas` records no item. No title text, node text, HTML or image bytes reach the log.
 
 Governs: `plugins/maibuk-mcp/server.ts`
 
-### The MCP Plugin needs Plugin API 0.1.27
+### The MCP Plugin needs Plugin API 0.1.29
 
-The three tools call `library.canvases.create`, `.update` and `.delete`, which Plugin API 0.1.27 added. The manifest `apiVersion` rises from `^0.1.8` to `^0.1.27` so the Plugin does not load on a host that lacks those rows, and the Plugin version rises by a minor.
+The three tools call `library.canvases.create`, `.update` and `.delete`, which Plugin API 0.1.27 added. `tools.list`, `tools.call` and `tools.changed` came with 0.1.29 (ADR 0098). The manifest `apiVersion` is `^0.1.29` so the Plugin does not load on a host that lacks those rows.
 
 Governs: `plugins/maibuk-mcp/manifest.json`

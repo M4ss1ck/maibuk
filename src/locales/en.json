@@ -2883,6 +2883,8 @@
       "filesSaveDetail": "Write a file you asked this Plugin for, such as an export or an image. Maibuk asks you where to put it and never writes anywhere you did not choose.",
       "systemNotifications": "Show notifications on this device",
       "systemNotificationsDetail": "Show notices in your device's notification center, outside Maibuk's window. Your device can still block them.",
+      "pluginTools": "Use other Plugins' tools",
+      "pluginToolsDetail": "See and run the tools your other Plugins offer, such as listing your Highlights in Reader. Each tool runs with its own Plugin's Permissions, so this Plugin can reach through it what you did not give it directly.",
       "serve": "Answer requests from apps on this computer",
       "serveDetail": "Apps on this computer can send requests to this Plugin while it runs. Desktop only."
     },

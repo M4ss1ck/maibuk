@@ -8,6 +8,7 @@ import {
   type PluginClient,
   type PluginUiElementProps,
   canvasReferenceRequests,
+  toolRequests,
   createPluginClient,
   ui,
 } from "@/plugin-sdk";
@@ -702,13 +703,13 @@ if (
     servePluginUi(client, {
       pages: { panel: Panel },
       settingsRows: { about: AboutRow },
-      onHostRequest: canvasReferenceRequests(
-        { items: fixtureItemSource(client) },
-        (method, params) => {
+      onHostRequest: toolRequests(
+        { echo: ({ text }) => String(text) },
+        canvasReferenceRequests({ items: fixtureItemSource(client) }, (method, params) => {
           if (method === "health.check") return "pong";
           if (method === PLUGIN_COMMAND_RUN_REQUEST) return runCommand(client, params);
           throw new Error(`No handler for ${method}`);
-        }
+        })
       ),
     });
     self.postMessage({ kind: "maibuk:plugin-ready" });

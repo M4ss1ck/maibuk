@@ -8,7 +8,7 @@ import {
   revealInFocusedEditor,
   setPluginEditorHighlights,
 } from "@/features/plugins/editor-host";
-import { getPluginPages } from "@/features/plugins/contributions-registry";
+import { getPluginPages, getPluginTools } from "@/features/plugins/contributions-registry";
 import { endpointUrlFor } from "@/features/plugins/endpoint";
 import { getPluginFileSaver, savePluginFile } from "@/features/plugins/file-save";
 import {
@@ -54,6 +54,7 @@ import {
   updatePluginChapterContent,
   updatePluginNote,
 } from "@/features/plugins/library";
+import { getPluginLifecycle } from "@/features/plugins/lifecycle-instance";
 import { usePluginManagementStore } from "@/features/plugins/management";
 import {
   openPluginEntity,
@@ -70,6 +71,7 @@ import {
 } from "@/features/plugins/storage";
 import { createPluginSystemNotifications } from "@/features/plugins/system-notifications";
 import { setToolbarPressed } from "@/features/plugins/toolbar-pressed";
+import { callPluginTool, describePluginTools, startOwnerWith } from "@/features/plugins/tools";
 import type { PluginApiHandlers, PluginManifest } from "@/features/plugins/types";
 import { claimVolumeKeys, releaseVolumeKeys } from "@/features/plugins/volume-keys";
 import { lookupWord, wiktionaryPageUrl } from "@/lib/dictionary";
@@ -366,5 +368,8 @@ export function createPluginHandlers(manifest: PluginHandlersManifest): PluginAp
       return null;
     },
     "files.list": async (_params, { pluginId }) => pluginFileGrantStore().list(pluginId),
+    "tools.list": () => describePluginTools(getPluginTools()),
+    "tools.call": (call) =>
+      callPluginTool(getPluginTools(), startOwnerWith(getPluginLifecycle()), call),
   };
 }

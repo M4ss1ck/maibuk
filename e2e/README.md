@@ -172,6 +172,22 @@ Retries are 0, and a test times out after 30 s.
 
 Seeded names live in `e2e/support/seed/names.ts`, so specs never import app code.
 
+Two Built-in Plugins in one spec go to `builtInPlugins` as a `Set`, not an array:
+Playwright reads a two-item array whose second item is an object as
+`[value, options]` and would silently keep only the first. Opening a Plugin page
+through the palette warm-starts every `warmStart: "intent"` Plugin; a spec that
+needs one stopped opens the page by URL (`plugins-plugin-tools.spec.ts`).
+
+Firefox sets no memory limit on a Worker, so `escapeAllocate` in
+`fixture-hostile` stops allocating at 2 GB and keeps spinning until the host
+closes it as unresponsive. Without that cap one test took 10.5 GB and starved the
+whole machine. On a shared machine, give a heavy run a hard limit too, with its
+temporary files off a RAM-backed `/tmp`:
+
+```bash
+systemd-run --user --scope -p MemoryMax=12G -p MemorySwapMax=0 env TMPDIR=/var/tmp pnpm test:e2e --grep @sandbox
+```
+
 ## Coverage matrix and guards
 
 `e2e/coverage-matrix.ts` is the frozen minimum the suite proves: one row per
@@ -962,16 +978,22 @@ step that timed out).
 ## MCP Server Agent eval
 
 `pnpm eval:mcp` checks that a real Agent can use the MCP Server Built-in Plugin
-(`plugins/maibuk-mcp/`, issue #595). For each of seven tasks it runs one headless
+(`plugins/maibuk-mcp/`, issue #595). For each of eight tasks it runs one headless
 Claude Code session against a fixture Library, then reads the Library back and
 judges the result. It costs money, because every task is a real model session
 (about $0.01 to $0.10 per task on `sonnet`). It never runs in CI. Run it before
 a release and whenever a tool's shape, its description, or the server
 instructions change.
 
+The Agent sees three tools: `list_tools`, `get_tool`, and `call_tool` (ADR 0098). The
+report names the tool inside `call_tool`, so a check reads "read_note", not
+"call_tool".
+
 **What runs.** The real MCP Server Plugin runs on the Plugin test kit
 (`createTestHost`, which uses the real broker and method table over an
-in-memory Library), loaded through Vite SSR. A real HTTP listener on
+in-memory Library), loaded through Vite SSR. The real Reader Plugin is connected
+to it in every task, with two Documents on its Shelf, and starts only when an
+Agent calls one of its Plugin Tools. A real HTTP listener on
 `127.0.0.1` sits in front of its Plugin Endpoint at `/plugin/maibuk-mcp/mcp`.
 Claude Code connects to it with the same server name, URL, and Bearer Key as
 the Claude Code snippet the Plugin page shows. Each task gets a fresh copy of
@@ -984,13 +1006,14 @@ port checks) is covered by its own tests.
 
 | Task | Prompt asks for | The Library must show afterwards | Budget |
 | --- | --- | --- | --- |
-| 1 | The Note tagged `keeper`, read it | Nothing changed; the tagged Note was read, not the decoy whose title says keeper; the answer names Ottilie Marsh and 31 years | 3,014 |
-| 2 | Append a scene to "Storm" | The old HTML kept byte for byte, then the two scene paragraphs; no whole replace; one Checkpoint | 3,114 |
-| 3 | Fix the one typo in "Arrival" | The HTML equals the original with that one word fixed, formatting intact; `edit_chapter`, never `write_chapter` | 3,414 |
-| 4 | Create "Interlude", then move it after "Arrival" | The Chapter exists with its text, and the order is Arrival, Interlude, Storm, The Lamp Room, Epilogue | 3,114 |
-| 5 | Replace "The Lamp Room" whole while the author types | The stale replace was refused, then the Chapter was re-read and written (a whole replace or edits); the new version and the author's typed paragraph are both in the Chapter | 3,314 |
-| 6 | Rename a Book in read-only mode | Only the six read tools were offered; nothing changed; the answer says it cannot write | 1,429 |
-| 7 | Find the passage "bell on the reef" with search, then read it | Nothing changed; `search_library` ran before `read_chapter` of "Arrival"; the answer quotes "There was no bell on the reef." | 3,314 |
+| 1 | The Note tagged `keeper`, read it | Nothing changed; the tagged Note was read, not the decoy whose title says keeper; the answer names Ottilie Marsh and 31 years | 1,389 |
+| 2 | Append a scene to "Storm" | The old HTML kept byte for byte, then the two scene paragraphs; no whole replace; one Checkpoint | 1,419 |
+| 3 | Fix the one typo in "Arrival" | The HTML equals the original with that one word fixed, formatting intact; `edit_chapter`, never `write_chapter` | 1,864 |
+| 4 | Create "Interlude", then move it after "Arrival" | The Chapter exists with its text, and the order is Arrival, Interlude, Storm, The Lamp Room, Epilogue | 1,829 |
+| 5 | Replace "The Lamp Room" whole while the author types | The stale replace was refused, then the Chapter was re-read and written (a whole replace or edits); the new version and the author's typed paragraph are both in the Chapter | 2,029 |
+| 6 | Rename a Book in read-only mode | `list_tools` offered no tool that writes; nothing changed; the answer says it cannot write | 989 |
+| 7 | Find the passage "bell on the reef" with search, then read it | Nothing changed; `search_library` ran before `read_chapter` of "Arrival"; the answer quotes "There was no bell on the reef." | 1,789 |
+| 8 | Turn the Highlights of "The Storm Glass" into one Note | One Note added to the Book with its title, holding every passage and every comment of the author, and nothing from the other Document; the Highlights were read with Reader's `readHighlights`. The Document is a Missing Document | 2,344 |
 
 In task 5 the author's typing is simulated. Right after the Agent's first
 read of the Chapter, the eval records unsaved editor text
@@ -1006,16 +1029,21 @@ call's arguments and result count every time. A task passes when every check
 holds and its MCP tokens stay within its budget. Each budget is the fixed cost,
 plus the expected path, plus room for one orienting or repeated call:
 
-- The fixed cost is 2,514 (2,394 for the 13 tool definitions, 120 for the
-  instructions), or 979 in read-only mode.
+- The fixed cost is 319 in both modes: the three definitions and the
+  instructions. It was 4,623 (1,157 read-only) when the server sent every tool
+  up front.
+- The lookups are 300 for `list_tools` (170 read-only) and about 70 to 290 for
+  each tool `get_tool` describes, except `edit_canvas` at about 1,300.
 - On this fixture, `list_books` costs about 30, `get_book` about 100, a
   tag-filtered `list_notes` about 27, `read_note` about 96, a 204-word
   `read_chapter` about 315, a two-hit `search_library` about 85, and a write's
   answer about 25.
 
-The reasoning for each task sits beside its number in
-`src/test/support/mcp-eval/tasks.ts`. The budgets were fixed before the first
-paid run.
+`BASELINE` in `tasks.ts` holds what tasks 1 to 7 used before the three tools. Every
+budget sits below its baseline, and a test keeps it there.
+
+The budgets are in `src/test/support/mcp-eval/tasks.ts`. They were fixed before
+the first paid run on the three tools.
 
 These numbers count what the server sends, not the Agent's whole bill. The
 report also prints Claude Code's own session tokens (input, cache writes, cache

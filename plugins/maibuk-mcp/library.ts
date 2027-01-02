@@ -16,7 +16,7 @@ function libraryUnavailableResult(): CallToolResult {
 }
 
 export const READ_ONLY_TEXT =
-  "The author made this Plugin read-only, so it cannot change the Library; use the read tools.";
+  "The author made this Plugin read-only, so it cannot change the Library or anything else in Maibuk; use the tools that read.";
 
 function readOnlyResult(): CallToolResult {
   return { content: [{ type: "text", text: READ_ONLY_TEXT }], isError: true };

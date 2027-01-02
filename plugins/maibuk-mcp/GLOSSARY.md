@@ -3,7 +3,7 @@
 MCP Server is a Built-in Plugin that lets AI tools running outside Maibuk read and change the author's Library through the Model Context Protocol. These terms bind only inside `plugins/maibuk-mcp/`; Maibuk's own terms come from the root `GLOSSARY.md`.
 
 **Activity**:
-One MCP tool call as the activity log records it: when it happened, the Agent, the tool, the item it named, and whether it worked, with none of the author's text.
+One Library tool or Plugin Tool an Agent used, as the activity log records it: when it happened, the Agent, the tool, the item it named, and whether it worked, with none of the author's text.
 _Avoid_: event, trace, history entry
 
 **Agent**:

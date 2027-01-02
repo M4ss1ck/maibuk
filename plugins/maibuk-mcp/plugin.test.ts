@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PLUGIN_COMMAND_RUN_REQUEST } from "@/plugin-sdk/protocol";
 import { activityEntries } from "./activity";
 import { installRandomUuid } from "./crypto-shim";
+import { READ_ONLY_TEXT } from "./library";
 import { CONNECTION_WRITE_MS } from "./plugin";
 import {
   answerHeader,
@@ -63,6 +64,52 @@ function gateOf(answer: McpAnswer) {
   }));
 }
 
+function directCall(name: string, args: unknown, id: unknown = 2) {
+  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+}
+
+const META_TOOLS = [
+  { name: "list_tools", annotations: { readOnlyHint: true } },
+  { name: "get_tool", annotations: { readOnlyHint: true } },
+  { name: "call_tool", annotations: { readOnlyHint: false, destructiveHint: true } },
+];
+
+const LIBRARY_READ_TOOLS = [
+  "list_books",
+  "get_book",
+  "read_chapter",
+  "list_notes",
+  "read_note",
+  "read_canvas",
+  "search_library",
+];
+
+const LIBRARY_WRITE_TOOLS = [
+  "edit_chapter",
+  "write_chapter",
+  "manage_chapter",
+  "update_book",
+  "edit_note",
+  "write_note",
+  "delete_note",
+  "edit_canvas",
+  "create_canvas",
+  "rename_canvas",
+  "delete_canvas",
+];
+
+const LIBRARY_ALL_TOOLS = [...LIBRARY_READ_TOOLS, ...LIBRARY_WRITE_TOOLS].map((name) =>
+  LIBRARY_WRITE_TOOLS.includes(name) ? `${name}*` : name
+);
+
+async function listedLibrary(host: any, key: string, id: unknown): Promise<string[]> {
+  const answer = await mcpRequest(host, key, directCall("list_tools", {}, id));
+  return (answer.json.result.content[0].text as string)
+    .split("\n")
+    .filter((line) => line.startsWith("- "))
+    .map((line) => line.slice(2).split(":")[0]);
+}
+
 describe("MCP Server protocol", () => {
   it("answers the legacy initialize handshake with the server name and short Library instructions", async () => {
     const { host, key } = await connect();
@@ -96,26 +143,9 @@ describe("MCP Server protocol", () => {
       expect(notified.status).toBe(202);
       const answer = await mcpRequest(host, key, toolsListBody());
       expect(answer.status).toBe(200);
-      expect(answer.json.result.tools.map((tool: any) => tool.name)).toEqual([
-        "list_books",
-        "get_book",
-        "read_chapter",
-        "list_notes",
-        "read_note",
-        "read_canvas",
-        "search_library",
-        "edit_chapter",
-        "write_chapter",
-        "manage_chapter",
-        "update_book",
-        "edit_note",
-        "write_note",
-        "delete_note",
-        "edit_canvas",
-        "create_canvas",
-        "rename_canvas",
-        "delete_canvas",
-      ]);
+      expect(answer.json.result.tools.map((tool: any) => tool.name)).toEqual(
+        META_TOOLS.map((tool) => tool.name)
+      );
     } finally {
       await host.stop();
     }
@@ -155,7 +185,7 @@ describe("MCP Server protocol", () => {
     }
   });
 
-  it("advertises the tools in order with their annotations and without output schemas", async () => {
+  it("advertises the three tools with their annotations and without output schemas, and lists the 18 Library tools in order", async () => {
     const { host, key } = await connect();
     try {
       const answer = await mcpRequest(host, key, toolsListBody());
@@ -163,216 +193,20 @@ describe("MCP Server protocol", () => {
       for (const tool of answer.json.result.tools) {
         expect(tool.outputSchema).toBeUndefined();
       }
-      expect(gateOf(answer)).toMatchInlineSnapshot(`
-        [
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "list_books",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "get_book",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "read_chapter",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "list_notes",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "read_note",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "read_canvas",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "search_library",
-          },
-          {
-            "annotations": {
-              "destructiveHint": false,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "edit_chapter",
-          },
-          {
-            "annotations": {
-              "destructiveHint": true,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "write_chapter",
-          },
-          {
-            "annotations": {
-              "destructiveHint": true,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "manage_chapter",
-          },
-          {
-            "annotations": {
-              "destructiveHint": false,
-              "idempotentHint": true,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "update_book",
-          },
-          {
-            "annotations": {
-              "destructiveHint": false,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "edit_note",
-          },
-          {
-            "annotations": {
-              "destructiveHint": true,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "write_note",
-          },
-          {
-            "annotations": {
-              "destructiveHint": true,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "delete_note",
-          },
-          {
-            "annotations": {
-              "destructiveHint": true,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "edit_canvas",
-          },
-          {
-            "annotations": {
-              "destructiveHint": false,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "create_canvas",
-          },
-          {
-            "annotations": {
-              "destructiveHint": false,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "rename_canvas",
-          },
-          {
-            "annotations": {
-              "destructiveHint": true,
-              "idempotentHint": false,
-              "openWorldHint": false,
-              "readOnlyHint": false,
-            },
-            "name": "delete_canvas",
-          },
-        ]
-      `);
+      expect(gateOf(answer)).toEqual(META_TOOLS);
+      expect(await listedLibrary(host, key, 3)).toEqual(LIBRARY_ALL_TOOLS);
 
       host.setGranted(["serve", "library:read"]);
       let readonly: McpAnswer | undefined;
       await vi.waitFor(async () => {
-        readonly = await mcpRequest(host, key, toolsListBody(3));
-        expect(readonly.json.result.tools.map((tool: any) => tool.name)).toEqual([
-          "list_books",
-          "get_book",
-          "read_chapter",
-          "list_notes",
-          "read_note",
-          "read_canvas",
-          "search_library",
-        ]);
+        readonly = await mcpRequest(host, key, toolsListBody(4));
+        expect(gateOf(readonly)).toEqual(META_TOOLS);
+        expect(await listedLibrary(host, key, 5)).toEqual(LIBRARY_READ_TOOLS);
       });
       if (readonly === undefined) throw new Error("The read-only tools/list never arrived");
       for (const tool of readonly.json.result.tools) {
         expect(tool.outputSchema).toBeUndefined();
       }
-      expect(gateOf(readonly)).toMatchInlineSnapshot(`
-        [
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "list_books",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "get_book",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "read_chapter",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "list_notes",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "read_note",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "read_canvas",
-          },
-          {
-            "annotations": {
-              "readOnlyHint": true,
-            },
-            "name": "search_library",
-          },
-        ]
-      `);
     } finally {
       await host.stop();
     }
@@ -730,7 +564,12 @@ describe("MCP Server Connections", () => {
 });
 
 function toolsCallBody(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 function readOnlyBook() {
@@ -776,64 +615,17 @@ describe("MCP Server read-only mode", () => {
     const { host, key } = await connect();
     try {
       const full = await mcpRequest(host, key, toolsListBody());
-      expect(full.json.result.tools.map((tool: any) => tool.name)).toEqual([
-        "list_books",
-        "get_book",
-        "read_chapter",
-        "list_notes",
-        "read_note",
-        "read_canvas",
-        "search_library",
-        "edit_chapter",
-        "write_chapter",
-        "manage_chapter",
-        "update_book",
-        "edit_note",
-        "write_note",
-        "delete_note",
-        "edit_canvas",
-        "create_canvas",
-        "rename_canvas",
-        "delete_canvas",
-      ]);
+      expect(gateOf(full)).toEqual(META_TOOLS);
+      expect(await listedLibrary(host, key, 3)).toEqual(LIBRARY_ALL_TOOLS);
 
       host.setGranted(["serve", "library:read"]);
       await vi.waitFor(async () => {
-        const readonly = await mcpRequest(host, key, toolsListBody(3));
-        expect(readonly.json.result.tools.map((tool: any) => tool.name)).toEqual([
-          "list_books",
-          "get_book",
-          "read_chapter",
-          "list_notes",
-          "read_note",
-          "read_canvas",
-          "search_library",
-        ]);
+        expect(await listedLibrary(host, key, 4)).toEqual(LIBRARY_READ_TOOLS);
       });
 
       host.setGranted(["serve", "library:read", "library:write"]);
       await vi.waitFor(async () => {
-        const back = await mcpRequest(host, key, toolsListBody(4));
-        expect(back.json.result.tools.map((tool: any) => tool.name)).toEqual([
-          "list_books",
-          "get_book",
-          "read_chapter",
-          "list_notes",
-          "read_note",
-          "read_canvas",
-          "search_library",
-          "edit_chapter",
-          "write_chapter",
-          "manage_chapter",
-          "update_book",
-          "edit_note",
-          "write_note",
-          "delete_note",
-          "edit_canvas",
-          "create_canvas",
-          "rename_canvas",
-          "delete_canvas",
-        ]);
+        expect(await listedLibrary(host, key, 5)).toEqual(LIBRARY_ALL_TOOLS);
       });
     } finally {
       await host.stop();
@@ -846,16 +638,7 @@ describe("MCP Server read-only mode", () => {
     try {
       host.setGranted(["serve", "library:read"]);
       await vi.waitFor(async () => {
-        const listed = await mcpRequest(host, key, toolsListBody(3));
-        expect(listed.json.result.tools.map((tool: any) => tool.name)).toEqual([
-          "list_books",
-          "get_book",
-          "read_chapter",
-          "list_notes",
-          "read_note",
-          "read_canvas",
-          "search_library",
-        ]);
+        expect(await listedLibrary(host, key, 3)).toEqual(LIBRARY_READ_TOOLS);
       });
 
       const answer = await mcpRequest(
@@ -863,10 +646,9 @@ describe("MCP Server read-only mode", () => {
         key,
         toolsCallBody("edit_chapter", { chapter: "chapteralpha", append: "More." }, 4)
       );
-      expect(answer.json).toEqual({
-        jsonrpc: "2.0",
-        id: 4,
-        error: { code: -32602, message: "Tool edit_chapter not found" },
+      expect(answer.json.result).toEqual({
+        content: [{ type: "text", text: READ_ONLY_TEXT }],
+        isError: true,
       });
       expect(library.chapters[0].content.html).toBe("<p>Alpha body.</p>");
       expect(host.checkpoints).toEqual([]);
@@ -888,22 +670,20 @@ describe("MCP Server read-only mode", () => {
     ["write_note", { book: "bookalpha1", title: "Ideas" }],
     ["edit_note", { note: "notealpha1", append: "More." }],
     ["delete_note", { note: "notealpha1" }],
-  ])("refuses %s while read-only as an unknown tool", async (tool, args) => {
+  ])("refuses %s while read-only with the read-only text", async (tool, args) => {
     const library = readOnlyLibrary();
     const before = JSON.stringify(library);
     const { host, key } = await connect({ library });
     try {
       host.setGranted(["serve", "library:read"]);
       await vi.waitFor(async () => {
-        const listed = await mcpRequest(host, key, toolsListBody(3));
-        expect(listed.json.result.tools.map((entry: any) => entry.name)).not.toContain(tool);
+        expect(await listedLibrary(host, key, 3)).toEqual(LIBRARY_READ_TOOLS);
       });
 
       const answer = await mcpRequest(host, key, toolsCallBody(tool, args, 4));
-      expect(answer.json).toEqual({
-        jsonrpc: "2.0",
-        id: 4,
-        error: { code: -32602, message: `Tool ${tool} not found` },
+      expect(answer.json.result).toEqual({
+        content: [{ type: "text", text: READ_ONLY_TEXT }],
+        isError: true,
       });
       expect(JSON.stringify(library)).toBe(before);
       expect(host.checkpoints).toEqual([]);
@@ -923,10 +703,9 @@ describe("MCP Server read-only mode", () => {
       );
       host.setGranted(["serve", "library:read"]);
       const answer = await pending;
-      expect(answer.json).toEqual({
-        jsonrpc: "2.0",
-        id: 2,
-        error: { code: -32602, message: "Tool edit_chapter not found" },
+      expect(answer.json.result).toEqual({
+        content: [{ type: "text", text: READ_ONLY_TEXT }],
+        isError: true,
       });
       expect(library.chapters[0].content.html).toBe("<p>Alpha body.</p>");
       expect(host.checkpoints).toEqual([]);

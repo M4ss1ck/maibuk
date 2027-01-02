@@ -15,7 +15,6 @@ import {
   parseAgentSession,
   parseEvalArgs,
   toolCallsOf,
-  toolsOfferedOf,
   type EvalOptions,
   type TaskOutcome,
 } from "../src/test/support/mcp-eval/report";
@@ -173,7 +172,7 @@ async function runTask(
       after,
       wire: served.wire,
       calls: toolCallsOf(served.wire),
-      toolsOffered: toolsOfferedOf(served.wire),
+      toolsOffered: await served.toolsOffered(),
       answer: session.answer,
     };
     const outcome = judgeTask(task, mcpTokensOf(served.wire), session, task.check(run));

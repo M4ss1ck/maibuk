@@ -54,7 +54,7 @@ describe("manifest.schema.json", () => {
     ]);
   });
 
-  it("lists the eight contribution kinds", () => {
+  it("lists the nine contribution kinds", () => {
     const properties = committed.properties as Record<string, any>;
     expect(Object.keys(properties.contributes.properties).sort()).toEqual([
       "canvasReferenceSources",
@@ -65,7 +65,17 @@ describe("manifest.schema.json", () => {
       "settingsRows",
       "sidebarEntries",
       "toolbarButtons",
+      "tools",
     ]);
+  });
+
+  it("leaves a Plugin Tool's input open, because it is a JSON Schema of the Plugin's own", () => {
+    const properties = committed.properties as Record<string, any>;
+    const tool = properties.contributes.properties.tools.items;
+    expect(tool.additionalProperties).toBe(false);
+    expect(tool.properties.input.type).toBe("object");
+    expect(tool.properties.input.additionalProperties).not.toBe(false);
+    expect(tool.properties.input.patternProperties).toBeUndefined();
   });
 
   it("keeps manifestVersion a constant 1", () => {

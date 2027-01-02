@@ -5,7 +5,7 @@
   "description": "The E2E fixture-everything Plugin (issue #446): one Plugin that declares every contribution point and every Plugin Permission, with a deterministic target Command, so the E2E lane can prove the host's surfaces and the broker's permission checks against one fixture.",
   "author": "Maibuk",
   "version": "1.0.0",
-  "apiVersion": "^0.1.13",
+  "apiVersion": "^0.1.29",
   "entry": "index.js",
   "platforms": ["web"],
   "lifecycle": "persistent",
@@ -27,7 +27,8 @@
       "files:pick",
       "files:save",
       "hosts:request",
-      "system-notifications"
+      "system-notifications",
+      "plugin-tools"
     ]
   },
   "contributes": {
@@ -55,7 +56,11 @@
         "id": "englishOnly",
         "label": "English only",
         "contexts": ["global"],
-        "voice": { "phrases": { "es": ["sellar todo"] } }
+        "voice": {
+          "phrases": {
+            "es": ["sellar todo"]
+          }
+        }
       },
       {
         "id": "writeChapter",
@@ -73,9 +78,26 @@
         "contexts": ["global"]
       }
     ],
-    "pages": [{ "id": "panel", "title": "Everything fixture", "command": "openPage" }],
-    "sidebarEntries": [{ "page": "panel", "icon": "book-open" }],
-    "canvasReferenceSources": [{ "id": "items", "label": "Fixture items", "icon": "box" }],
+    "pages": [
+      {
+        "id": "panel",
+        "title": "Everything fixture",
+        "command": "openPage"
+      }
+    ],
+    "sidebarEntries": [
+      {
+        "page": "panel",
+        "icon": "book-open"
+      }
+    ],
+    "canvasReferenceSources": [
+      {
+        "id": "items",
+        "label": "Fixture items",
+        "icon": "box"
+      }
+    ],
     "settingsRows": [
       {
         "id": "about",
@@ -83,8 +105,43 @@
         "description": "A deterministic Settings row."
       }
     ],
-    "toolbarButtons": [{ "id": "stampButton", "command": "stamp", "icon": "stamp" }],
-    "itemMenuEntries": [{ "command": "stamp" }, { "command": "stampEntry" }],
-    "itemKinds": [{ "id": "entry" }]
+    "toolbarButtons": [
+      {
+        "id": "stampButton",
+        "command": "stamp",
+        "icon": "stamp"
+      }
+    ],
+    "itemMenuEntries": [
+      {
+        "command": "stamp"
+      },
+      {
+        "command": "stampEntry"
+      }
+    ],
+    "itemKinds": [
+      {
+        "id": "entry"
+      }
+    ],
+    "tools": [
+      {
+        "id": "echo",
+        "summary": "Repeat a text",
+        "description": "Answers with the text it was given.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["text"],
+          "additionalProperties": false
+        },
+        "writes": false
+      }
+    ]
   }
 }

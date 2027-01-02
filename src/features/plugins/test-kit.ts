@@ -28,6 +28,7 @@ import {
   matchRanges,
 } from "@/lib/search/expression";
 import { normalizeNoteTags } from "@/features/notes/tags";
+import { callPluginTool, describePluginTools, pluginToolDefs } from "@/features/plugins/tools";
 import { applyPluginLocale } from "@/features/plugins/manifest-validate";
 import { pluginFetch } from "@/features/plugins/network";
 import { openPluginUiMount, type PluginUiMount } from "@/features/plugins/remote-ui/mount";
@@ -55,6 +56,7 @@ import type {
   PluginPermissionId,
   PluginRuntime,
   TestCheckpoint,
+  TestConnectedPlugin,
   TestEndpointAnswer,
   TestEndpointRequest,
   TestEndpointStream,
@@ -295,6 +297,33 @@ export function createTestHost(options: TestHostOptions): TestHost {
   let returnTarget: string | null = null;
   let stopped: "worker" | "host" | null = null;
   const openFrames = new Set<TestFrame>();
+  let connected: readonly TestConnectedPlugin[] = [];
+  const startedPlugins = new Map<string, TestHost>();
+  const ownTools = pluginToolDefs(options.manifest);
+
+  function availableTools(): ReturnType<typeof pluginToolDefs> {
+    return [...ownTools, ...connected.flatMap(({ manifest }) => pluginToolDefs(manifest))];
+  }
+
+  function runTool(call: {
+    id: string;
+    input: Record<string, unknown>;
+  }): Promise<{ text: string }> {
+    return callPluginTool(
+      availableTools(),
+      async ({ pluginId }) => {
+        if (pluginId === options.manifest.id) return broker;
+        const running = startedPlugins.get(pluginId);
+        if (running !== undefined && !running.broker.stopped) return running.broker;
+        const plugin = connected.find(({ manifest }) => manifest.id === pluginId);
+        if (plugin === undefined) throw new Error("it is not connected");
+        const started = await plugin.start();
+        startedPlugins.set(pluginId, started);
+        return started.broker;
+      },
+      call
+    );
+  }
 
   function flushPendingEdits(): { chapters: Set<string>; notes: Set<string> } {
     const chaptersChanged = new Set<string>();
@@ -872,6 +901,8 @@ export function createTestHost(options: TestHostOptions): TestHost {
       volumeKeyClaim = null;
       return null;
     },
+    "tools.list": () => describePluginTools(availableTools()),
+    "tools.call": (call) => runTool(call),
   };
 
   const broker = createPluginBroker({
@@ -1285,6 +1316,13 @@ export function createTestHost(options: TestHostOptions): TestHost {
       } else {
         pendingChapterEdits.set(id, html);
       }
+    },
+    connectPlugins(plugins) {
+      connected = [...plugins];
+      broker.emit("tools.changed", {});
+    },
+    async callTool(tool, input = {}) {
+      return (await runTool({ id: `plugin.${options.manifest.id}.${tool}`, input })).text;
     },
     endpoint,
     endpointStream,

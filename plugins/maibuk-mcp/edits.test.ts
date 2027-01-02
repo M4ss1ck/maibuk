@@ -5,6 +5,7 @@ import type { PluginClient } from "@/plugin-sdk";
 import { PluginApiError } from "@/plugin-sdk";
 import { connect, makeNote, mcpRequest, noteLibrary, type McpAnswer } from "./test-support";
 import { editChapter, type WriteGuard } from "./edits";
+import { READ_ONLY_TEXT } from "./library";
 import { editNote } from "./notes";
 
 function initializeBody(id: unknown = 1) {
@@ -21,7 +22,12 @@ function initializeBody(id: unknown = 1) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 async function callTool(host: any, key: string, name: string, args: unknown) {
@@ -1607,9 +1613,6 @@ describe("edit_note conflict re-apply", () => {
 });
 
 describe("edit_chapter read-only race", () => {
-  const READ_ONLY_TEXT =
-    "The author made this Plugin read-only, so it cannot change the Library; use the read tools.";
-
   function refusedClient() {
     const book = {
       id: "bookalpha1",

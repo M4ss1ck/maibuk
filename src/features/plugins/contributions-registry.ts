@@ -43,6 +43,17 @@ export interface PluginCanvasReferenceSourceDef {
   preview?: "landscape" | "portrait";
 }
 
+export interface PluginToolDef {
+  pluginId: string;
+  displayName: string;
+  localId: string;
+  id: PluginContributionId;
+  summary: string;
+  description: string;
+  input: Record<string, unknown>;
+  writes: boolean;
+}
+
 export interface PluginItemMenuEntryDef {
   pluginId: string;
   displayName: string;
@@ -69,6 +80,7 @@ export interface RegisteredContributions {
   sidebarEntries: readonly PluginSidebarEntryDef[];
   itemMenuEntries: readonly PluginItemMenuEntryDef[];
   canvasReferenceSources: readonly PluginCanvasReferenceSourceDef[];
+  tools: readonly PluginToolDef[];
   token: symbol;
   seeded?: true;
 }
@@ -148,6 +160,7 @@ export function seedPluginSidebarEntries(entries: readonly PluginSidebarEntryDef
       sidebarEntries,
       itemMenuEntries: [],
       canvasReferenceSources: [],
+      tools: [],
       token: Symbol(pluginId),
       seeded: true,
     });
@@ -204,6 +217,10 @@ export function getPluginCanvasReferenceSources(): PluginCanvasReferenceSourceDe
   );
   cachedCanvasReferenceSources = records.flatMap((record) => [...record.canvasReferenceSources]);
   return cachedCanvasReferenceSources;
+}
+
+export function getPluginTools(): PluginToolDef[] {
+  return [...contributions.values()].sort(compareOwners).flatMap((record) => [...record.tools]);
 }
 
 export function getPluginItemMenuEntries(kind: PluginTarget): PluginItemMenuEntryDef[] {

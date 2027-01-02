@@ -27,7 +27,10 @@ export const PLUGIN_PERMISSION_NAMES = [
   "files:save",
   "hosts:request",
   "system-notifications",
+  "plugin-tools",
 ] as const;
+
+export const PLUGIN_TOOL_SUMMARY_MAX = 120;
 
 export const NETWORK_PERMISSION_PREFIX = "network:";
 

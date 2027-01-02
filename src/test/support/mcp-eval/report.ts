@@ -8,6 +8,7 @@ export interface WireEntry {
 export interface ToolCall {
   name: string;
   args: Record<string, unknown>;
+  argumentCharacters: number;
   text: string;
   isError: boolean;
 }
@@ -84,20 +85,17 @@ export function toolCallsOf(wire: readonly WireEntry[]): ToolCall[] {
     .filter((entry) => entry.method === "tools/call")
     .map((entry) => {
       const params = entry.request?.params ?? {};
+      const sent = (params.arguments ?? {}) as Record<string, any>;
+      const inner = params.name === "call_tool" ? { name: sent.name, args: sent.input } : null;
       const error = entry.response?.error;
       return {
-        name: String(params.name ?? ""),
-        args: (params.arguments ?? {}) as Record<string, unknown>,
+        name: String(inner?.name ?? params.name ?? ""),
+        args: (inner === null ? sent : (inner.args ?? {})) as Record<string, unknown>,
+        argumentCharacters: JSON.stringify(sent).length,
         text: error ? String(error.message ?? "") : textOfResult(entry.response?.result),
         isError: error !== undefined || entry.response?.result?.isError === true,
       };
     });
-}
-
-export function toolsOfferedOf(wire: readonly WireEntry[]): string[] {
-  const first = wire.find((entry) => entry.method === "tools/list" && entry.response?.result);
-  const tools: unknown = first?.response.result.tools;
-  return Array.isArray(tools) ? tools.map((tool) => String(tool?.name)) : [];
 }
 
 export function tokensOf(characters: number): number {
@@ -125,7 +123,7 @@ export function mcpTokensOf(wire: readonly WireEntry[]): McpTokens {
   let args = 0;
   for (const call of toolCallsOf(wire)) {
     results += tokensOf(call.text.length);
-    args += tokensOf(JSON.stringify(call.args).length);
+    args += tokensOf(call.argumentCharacters);
   }
   return {
     definitions,
@@ -256,7 +254,7 @@ export interface EvalOptions {
 }
 
 export const EVAL_USAGE = `usage: pnpm eval:mcp [options]
-  --task <ids>          comma-separated task ids to run (default: 1,2,3,4,5,6,7)
+  --task <ids>          comma-separated task ids to run (default: every task)
   --model <model>       Claude Code model alias or id (default: sonnet)
   --out <path>          JSON report path (default: .bench/mcp-eval.json)
   --max-turns <n>       turns a task may take (default: 20)

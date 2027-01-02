@@ -17,6 +17,7 @@ import {
   type PluginSidebarEntryDef,
   type PluginTarget,
 } from "@/features/plugins/contributions-registry";
+import { pluginToolDefs } from "@/features/plugins/tools";
 import type {
   PluginContributionId,
   PluginFolder,
@@ -266,6 +267,8 @@ export function registerPluginContributions(source: PluginContributionsSource): 
         })
       );
 
+      const tools = pluginToolDefs(localized);
+
       const previous = getRegisteredContributions(manifest.id);
       const token = Symbol(manifest.id);
       if (
@@ -273,7 +276,8 @@ export function registerPluginContributions(source: PluginContributionsSource): 
         pageDefs.length > 0 ||
         sidebarDefs.length > 0 ||
         itemMenuDefs.length > 0 ||
-        canvasSourceDefs.length > 0
+        canvasSourceDefs.length > 0 ||
+        tools.length > 0
       ) {
         setRegisteredContributions(manifest.id, {
           pluginId: manifest.id,
@@ -283,6 +287,7 @@ export function registerPluginContributions(source: PluginContributionsSource): 
           sidebarEntries: sidebarDefs,
           itemMenuEntries: itemMenuDefs,
           canvasReferenceSources: canvasSourceDefs,
+          tools,
           token,
         });
       } else if (previous !== undefined) {

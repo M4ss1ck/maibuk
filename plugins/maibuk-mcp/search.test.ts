@@ -20,7 +20,12 @@ function initializeBody(id: unknown = 1) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 async function callTool(host: any, key: string, name: string, args: unknown) {
@@ -541,15 +546,17 @@ describe("search_library", () => {
     const books = [makeBook("bookalpha1", 1000)];
     const { host, key } = await connect({ library: { books } as any });
     try {
-      for (const args of [
-        { query: "" },
-        { query: "x", kinds: [] },
-        { query: "x", limit: 0 },
-        { query: "x", kinds: ["poem"] },
-      ]) {
+      for (const [args, field] of [
+        [{ query: "" }, "query"],
+        [{ query: "x", kinds: [] }, "kinds"],
+        [{ query: "x", limit: 0 }, "limit"],
+        [{ query: "x", kinds: ["poem"] }, "kinds.0"],
+      ] as const) {
         const answer = await callTool(host, key, "search_library", args);
         expect(isToolError(answer)).toBe(true);
-        expect(textOf(answer)).toContain("Invalid arguments");
+        expect(textOf(answer)).toContain(`does not match: ${field}: `);
+        expect(textOf(answer)).toContain("input schema: {");
+        expect(textOf(answer)).toContain('"properties"');
       }
     } finally {
       await host.stop();

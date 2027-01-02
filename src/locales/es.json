@@ -2908,6 +2908,8 @@
       "filesSaveDetail": "Escribir un archivo que le hayas pedido a este Plugin, como una exportación o una imagen. Maibuk te pregunta dónde guardarlo y nunca escribe fuera del lugar que elijas.",
       "systemNotifications": "Mostrar notificaciones en este dispositivo",
       "systemNotificationsDetail": "Mostrar avisos en el centro de notificaciones de tu dispositivo, fuera de la ventana de Maibuk. Tu dispositivo aún puede bloquearlos.",
+      "pluginTools": "Usar las herramientas de otros Plugins",
+      "pluginToolsDetail": "Ver y ejecutar las herramientas que ofrecen tus otros Plugins, como listar tus Subrayados de Reader. Cada herramienta se ejecuta con los permisos de su propio Plugin, así que este Plugin puede alcanzar a través de ella lo que no le diste directamente.",
       "serve": "Responder a solicitudes de aplicaciones de este equipo",
       "serveDetail": "Las aplicaciones de este equipo pueden enviar solicitudes a este Plugin mientras está activo. Solo en escritorio."
     },

@@ -19,6 +19,7 @@ import {
   PLUGIN_FRAME_MESSAGE,
   PLUGIN_MESSAGE_MAX_BYTES,
   PLUGIN_STREAM_CHUNK_MAX_BYTES,
+  PLUGIN_TOOL_CALL_REQUEST,
   PluginApiError,
   type PluginApiErrorData,
   type PluginFrame,
@@ -74,6 +75,23 @@ export function canvasReferenceRequests(
         if (next) return next(method, params);
         throw new Error(`No handler for ${method}`);
     }
+  };
+}
+
+export type PluginToolHandler = (input: any) => string | Promise<string>;
+
+export function toolRequests(
+  tools: Record<string, PluginToolHandler>,
+  next?: HostRequestHandler
+): HostRequestHandler {
+  return async (method, params) => {
+    if (method !== PLUGIN_TOOL_CALL_REQUEST) {
+      if (next) return next(method, params);
+      throw new Error(`No handler for ${method}`);
+    }
+    const { tool, input } = params as { tool: string; input: unknown };
+    if (!Object.hasOwn(tools, tool)) throw new Error(`No handler for the Plugin Tool ${tool}`);
+    return tools[tool](input);
   };
 }
 

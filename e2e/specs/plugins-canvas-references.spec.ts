@@ -33,7 +33,7 @@ async function expectImagePlaceholder(card: Locator): Promise<void> {
   await expect(card.getByTestId(REFERENCE_IMAGE)).toHaveCount(0);
 }
 
-const HOST_TABS = ["Notes", "Books", "Chapters", "Canvases"];
+const HOST_TABS = ["Notes", "Books", "Chapters", "Canvases", "Presentation"];
 
 const MAPS = "Maps";
 const READER = "Reader";

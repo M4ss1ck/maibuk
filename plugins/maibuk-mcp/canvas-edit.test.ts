@@ -40,17 +40,33 @@ function initializeFrom(name: string, id: unknown = 1) {
   return body;
 }
 
-function toolsListBody(id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/list", params: {} };
-}
-
-function toolsCall(name: string, args: unknown, id: unknown = 2) {
+function directCall(name: string, args: unknown, id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
 }
 
+function toolsCall(name: string, args: unknown, id: unknown = 2) {
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
+}
+
+async function mcpToolLines(host: any, key: string): Promise<string[]> {
+  const listed = await mcpRequest(host, key, directCall("list_tools", {}));
+  return (listed.json.result.content[0].text as string).split("\n");
+}
+
 async function mcpToolNames(host: any, key: string): Promise<string[]> {
-  const listed = await mcpRequest(host, key, toolsListBody());
-  return listed.json.result.tools.map((tool: any) => tool.name);
+  return (await mcpToolLines(host, key))
+    .filter((line) => line.startsWith("- "))
+    .map((line) => line.slice(2).split(/[*:]/)[0]);
+}
+
+async function mcpToolText(host: any, key: string, name: string): Promise<string> {
+  const answer = await mcpRequest(host, key, directCall("get_tool", { names: [name] }));
+  return answer.json.result.content[0].text as string;
 }
 
 function textOf(result: ToolResult): string {
@@ -2381,10 +2397,9 @@ describe("delete_canvas tool", () => {
   it("warns that a Canvas cannot be restored from Version history and marks the delete destructive", async () => {
     const { host, key } = await connect();
     try {
-      const listed = await mcpRequest(host, key, toolsListBody());
-      const tool = listed.json.result.tools.find((entry: any) => entry.name === "delete_canvas");
-      expect(tool).toBeDefined();
-      const description = tool.description as string;
+      const lines = await mcpToolLines(host, key);
+      expect(lines.some((line) => line.startsWith("- delete_canvas*: "))).toBe(true);
+      const description = await mcpToolText(host, key, "delete_canvas");
       expect(description).toContain("normal Delete path");
       expect(description).toContain("Deletion Review");
       expect(description).toContain("cannot be restored from Version history");
@@ -2394,12 +2409,6 @@ describe("delete_canvas tool", () => {
       expect(description).toContain("create_canvas then edit_canvas");
       expect(description).toContain("refused");
       expect(description).not.toContain("\u2014");
-      expect(tool.annotations).toEqual({
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: false,
-      });
     } finally {
       await host.stop();
     }
@@ -2480,21 +2489,14 @@ describe("edit_canvas tool", () => {
   it("warns that remove_node is permanent and Version history cannot roll it back", async () => {
     const { host, key } = await connect();
     try {
-      const listed = await mcpRequest(host, key, toolsListBody());
-      const tool = listed.json.result.tools.find((entry: any) => entry.name === "edit_canvas");
-      expect(tool).toBeDefined();
-      const description = tool.description as string;
+      const lines = await mcpToolLines(host, key);
+      expect(lines.some((line) => line.startsWith("- edit_canvas*: "))).toBe(true);
+      const description = await mcpToolText(host, key, "edit_canvas");
       expect(description).toContain("remove_node");
       expect(description).toContain("permanent");
       expect(description).toContain("nothing restores");
       expect(description).toContain("Version history");
       expect(description).not.toContain("\u2014");
-      expect(tool.annotations).toEqual({
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
-        openWorldHint: false,
-      });
     } finally {
       await host.stop();
     }

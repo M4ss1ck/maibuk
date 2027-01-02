@@ -76,6 +76,7 @@ function seedPages(): void {
     sidebarEntries: [],
     itemMenuEntries: [],
     canvasReferenceSources: [],
+    tools: [],
     token: Symbol("sample"),
   });
   notifyContributionsChange();

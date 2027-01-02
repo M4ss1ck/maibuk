@@ -146,8 +146,17 @@ export function initializeBody(id = 1): unknown {
   };
 }
 
-export function toolsCallBody(name: string, args: unknown, id = 2): unknown {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+export function directCallBody(name: string, args: unknown, id = 2): unknown {
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name, arguments: args },
+  };
+}
+
+export function toolsCallBody(name: string, input: unknown, id = 2): unknown {
+  return directCallBody("call_tool", { name, input }, id);
 }
 
 export function toolText(json: any): string {

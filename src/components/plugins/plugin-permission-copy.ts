@@ -16,6 +16,7 @@ const PERMISSION_COPY_KEYS = {
   "files:save": "filesSave",
   "hosts:request": "hostsRequest",
   "system-notifications": "systemNotifications",
+  "plugin-tools": "pluginTools",
 } as const;
 
 type PermissionCopySuffix = (typeof PERMISSION_COPY_KEYS)[keyof typeof PERMISSION_COPY_KEYS];

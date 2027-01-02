@@ -16,7 +16,12 @@ function initializeBody(id: unknown = 1) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 async function callTool(host: any, key: string, name: string, args: unknown) {

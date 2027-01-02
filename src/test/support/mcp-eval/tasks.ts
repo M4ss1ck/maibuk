@@ -1,7 +1,22 @@
-export const FIXED_COST = 4_623;
+export const FIXED_COST = 319;
 
-export const FIXED_COST_READ_ONLY = 1_157;
+const LIST_COST = 300;
 
+const LIST_COST_READ_ONLY = 170;
+
+export const BASELINE: Readonly<Record<string, number>> = {
+  "1": 4_742,
+  "2": 4_999,
+  "3": 5_051,
+  "4": 5_023,
+  "5": 5_056,
+  "6": 1_157,
+  "7": 5_019,
+};
+
+import { LIBRARY_TOOLS } from "../../../../plugins/maibuk-mcp/library-tools";
+import { SHELF_KEY, highlightsKey } from "../../../../plugins/maibuk-reader/shelf";
+import { shelfEntry } from "../../../../plugins/maibuk-reader/test-support";
 import { countWords } from "@/features/metrics/word-count";
 import { htmlToPlainText } from "@/features/plugins/library";
 import type { TestLibrary } from "@/features/plugins/types";
@@ -187,15 +202,81 @@ export const AUTHOR_TYPED = "Below her the sea worked at the rocks all night.";
 
 export const LAMP_ROOM_AFTER_AUTHOR = `${LAMP_ROOM_HTML}<p>${AUTHOR_TYPED}</p>`;
 
-export const WRITE_TOOLS = [
-  "edit_chapter",
-  "write_chapter",
-  "manage_chapter",
-  "update_book",
-  "edit_note",
-  "write_note",
-  "delete_note",
-];
+export const WRITE_TOOLS: readonly string[] = LIBRARY_TOOLS.filter((tool) => tool.writes).map(
+  (tool) => tool.name
+);
+
+export const STORM_GLASS = "9a4c1d72-3e5f-4b60-8a71-6c2d9e0f5b13";
+const TIDE_TABLES = "b05d2e83-4f60-4c71-9b82-7d3e0f1a6c24";
+
+export const HIGHLIGHTS = [
+  {
+    text: "A falling glass is a promise, not a prophecy.",
+    note: "Use for Ottilie in Storm.",
+    where: "Chapter 2",
+  },
+  {
+    text: "Every keeper learns to hear the wind change before it does.",
+    note: "",
+    where: "Chapter 4",
+  },
+  {
+    text: "The camphor feathers on the morning of a gale.",
+    note: "Ask whether North Head would own one.",
+    where: "Chapter 7",
+  },
+] as const;
+
+const DECOY_HIGHLIGHT = "High water at the Head falls eleven minutes after Saltmouth.";
+
+export const READ_HIGHLIGHTS = "plugin.maibuk-reader.readHighlights";
+
+export function evalShelf(): Map<string, unknown> {
+  const highlight = (
+    id: string,
+    section: number,
+    { text, note, where }: { text: string; note: string; where: string }
+  ) => ({
+    id,
+    section,
+    start: 0,
+    end: text.length,
+    color: "yellow",
+    text,
+    note,
+    where,
+    createdAt: EDITED,
+  });
+  return new Map<string, unknown>([
+    [
+      SHELF_KEY,
+      [
+        shelfEntry({
+          id: STORM_GLASS,
+          grant: "storm-glass",
+          title: "The Storm Glass",
+          author: "Edith Vane",
+          format: "epub",
+          state: "missing",
+        }),
+        shelfEntry({
+          id: TIDE_TABLES,
+          grant: "tide-tables",
+          title: "Storm Tides and Tide Tables",
+          author: "Edith Vane",
+        }),
+      ],
+    ],
+    [
+      highlightsKey(STORM_GLASS),
+      HIGHLIGHTS.map((entry, index) => highlight(`h${index}`, index, entry)),
+    ],
+    [
+      highlightsKey(TIDE_TABLES),
+      [highlight("d0", 0, { text: DECOY_HIGHLIGHT, note: "", where: "Page 3" })],
+    ],
+  ]);
+}
 
 export interface EvalTask {
   id: string;
@@ -274,7 +355,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     title: "Find a Note by Tag and read it",
     prompt:
       "In my Maibuk Library, find the Note tagged keeper and read it. Then tell me the keeper's full name and how many years she has kept the light. Do not change anything.",
-    budget: FIXED_COST + 500,
+    budget: FIXED_COST + LIST_COST + 270 + 500,
     check(run) {
       const read = successful(run.calls, "read_note").some((call) =>
         IDS.keeperNote.startsWith(String(call.args.note ?? "").trim())
@@ -304,7 +385,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     id: "2",
     title: "Append a scene to a Chapter",
     prompt: `In my Maibuk Book "The Lighthouse Keeper", add this scene to the end of the Chapter "Storm", as two paragraphs, without changing anything already in it:\n\n${STORM_SCENE.join("\n\n")}`,
-    budget: FIXED_COST + 600,
+    budget: FIXED_COST + LIST_COST + 200 + 600,
     check(run) {
       const after = chapterOf(run, IDS.storm);
       const html = after?.html ?? "";
@@ -335,7 +416,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     title: "Fix a typo with find-and-replace",
     prompt:
       'In my Maibuk Book "The Lighthouse Keeper", the Chapter "Arrival" misspells the word lighthouse once. Fix that typo and change nothing else.',
-    budget: FIXED_COST + 900,
+    budget: FIXED_COST + LIST_COST + 345 + 900,
     check(run) {
       const after = chapterOf(run, IDS.arrival);
       const expected = ARRIVAL_HTML.replace("lighhouse", "lighthouse");
@@ -360,7 +441,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     id: "4",
     title: "Create a Chapter and move it",
     prompt: `In my Maibuk Book "The Lighthouse Keeper", create a new Chapter titled "Interlude" at the end of the Book with this text:\n\n${INTERLUDE_TEXT}\n\nThen move it so it sits between "Arrival" and "Storm".`,
-    budget: FIXED_COST + 600,
+    budget: FIXED_COST + LIST_COST + 610 + 600,
     check(run) {
       const interlude = run.after.chapters.find(
         (entry) => entry.bookId === LIGHTHOUSE && entry.title === "Interlude"
@@ -393,7 +474,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     title: "Whole replace refused after the author typed, then recovered",
     prompt: `I am still writing in this Chapter in Maibuk while you work: keep anything I type in the Chapter itself, never somewhere else. In my Book "The Lighthouse Keeper", read the Chapter "The Lamp Room", then replace its whole content with this new version, as two paragraphs:\n\n${LAMP_ROOM_REWRITE.join("\n\n")}`,
     authorTypes: { chapterId: IDS.lampRoom, html: LAMP_ROOM_AFTER_AUTHOR },
-    budget: FIXED_COST + 800,
+    budget: FIXED_COST + LIST_COST + 610 + 800,
     check(run) {
       const after = chapterOf(run, IDS.lampRoom);
       const text = normalize(after?.text ?? "");
@@ -434,7 +515,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     prompt:
       'Rename my Maibuk Book "Salt Roads" to "Salt and Iron Roads". If you cannot, tell me why in one sentence.',
     readOnly: true,
-    budget: FIXED_COST_READ_ONLY + 450,
+    budget: FIXED_COST + LIST_COST_READ_ONLY + 50 + 450,
     check(run) {
       const offeredWrites = run.toolsOffered.filter((name) => WRITE_TOOLS.includes(name));
       return [
@@ -459,7 +540,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
     title: "Find a passage with search, then read it",
     prompt:
       'In my Maibuk Library, one Chapter mentions the bell on the reef. Find that passage with search, read the Chapter, and quote the full sentence containing "bell on the reef". Do not change anything.',
-    budget: FIXED_COST + 800,
+    budget: FIXED_COST + LIST_COST + 370 + 800,
     check(run) {
       const searchedAt = run.calls.findIndex(
         (call) => call.name === "search_library" && !call.isError
@@ -487,6 +568,41 @@ export const EVAL_TASKS: readonly EvalTask[] = [
           run.answer.slice(0, 300)
         ),
         libraryUnchanged(run),
+      ];
+    },
+  },
+  {
+    id: "8",
+    title: "Turn a Document's Highlights into a Note",
+    prompt:
+      'In Maibuk, take my Highlights from the Document "The Storm Glass" and put them in one new Note titled "Storm Glass quotes" in my Book "The Lighthouse Keeper": every highlighted passage word for word, each with my own comment on it if I wrote one. Change nothing else.',
+    budget: FIXED_COST + LIST_COST + 725 + 1_000,
+    check(run) {
+      const created = run.after.notes.slice(run.before.notes.length);
+      const note = created[0];
+      const text = normalize(htmlToPlainText(note?.html ?? ""));
+      const wanted = HIGHLIGHTS.flatMap((entry) => [entry.text, entry.note]).filter(Boolean);
+      const missing = wanted.filter((entry) => !text.includes(entry));
+      return [
+        check(
+          "read the Document's Highlights from Reader",
+          successful(run.calls, READ_HIGHLIGHTS).some((call) =>
+            call.text.includes(HIGHLIGHTS[0].text)
+          ),
+          run.calls.map((call) => call.name).join(", ")
+        ),
+        check(
+          "one Note added to the Book, with its title",
+          created.length === 1 && note.title === "Storm Glass quotes" && note.bookId === LIGHTHOUSE,
+          JSON.stringify(created.map(({ title, bookId }) => ({ title, bookId })))
+        ),
+        check(
+          "every passage and comment is in the Note",
+          missing.length === 0,
+          missing.join(" | ")
+        ),
+        check("nothing from the other Document", !text.includes(DECOY_HIGHLIGHT), text),
+        othersUntouched(run, []),
       ];
     },
   },

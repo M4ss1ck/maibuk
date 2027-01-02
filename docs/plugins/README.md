@@ -10,11 +10,12 @@ A **Plugin** is a packaged addition to Maibuk that adds its own Commands, pages,
 4. [Testing](testing.md): the test kit and what it runs for real.
 5. [Reading and saving files](files.md): picking one or several files or a whole folder from outside the Library, reading it in ranges, saving a file the author asks for, and when a File Grant ends.
 6. [Plugin Endpoint](endpoint.md): the local HTTP address an outside program reaches the Plugin on, desktop only.
-7. [Development mode](development-mode.md): reload on a build, and troubleshooting.
-8. [Packaging](packaging.md): the built folder, the zip, and versions.
-9. [Plugin API reference](api-reference.md): every method, generated from the code.
-10. [Plugin UI component reference](ui-reference.md): every host-rendered component, generated from the code.
-11. [Plugin API version history](api-history.md): what each 0.1 patch added.
+7. [Plugin Tools](tools.md): a tool your Plugin declares and answers, how callers list and call it, and the `plugin-tools` Plugin Permission.
+8. [Development mode](development-mode.md): reload on a build, and troubleshooting.
+9. [Packaging](packaging.md): the built folder, the zip, and versions.
+10. [Plugin API reference](api-reference.md): every method, generated from the code.
+11. [Plugin UI component reference](ui-reference.md): every host-rendered component, generated from the code.
+12. [Plugin API version history](api-history.md): what each 0.1 patch added.
 
 Which devices run a Plugin is set by its `platforms` list: omit it for desktop and the web, or list `"android"` to run on Android too. See [Platforms](host-rendered-ui.md#platforms).
 

@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { LOCAL_ID_SOURCE, PLUGIN_ID_SOURCE } from "@/features/plugins/ids";
-import { MANIFEST_LANGUAGES, PLUGIN_TARGETS } from "@/features/plugins/manifest-constants";
+import {
+  MANIFEST_LANGUAGES,
+  PLUGIN_TARGETS,
+  PLUGIN_TOOL_SUMMARY_MAX,
+} from "@/features/plugins/manifest-constants";
 import { SEMVER_SOURCE } from "@/features/plugins/semver";
 import type { SettingsPlatform } from "@/features/settings/rows";
 import { VOICE_VOCABULARY, type VoiceVerbClass } from "@/features/dictation/voice-commands";
@@ -183,6 +187,25 @@ const canvasReferenceSourceContribution = strictObject({
     ),
 });
 
+const toolContribution = strictObject({
+  id: localId,
+  summary: z
+    .string()
+    .min(1)
+    .max(PLUGIN_TOOL_SUMMARY_MAX)
+    .describe("One short line that says what the tool does, shown in a list of tools."),
+  description: z
+    .string()
+    .min(1)
+    .describe("Everything a caller needs to use the tool, read once the tool is chosen."),
+  input: z
+    .record(z.string(), z.unknown())
+    .describe(
+      'A JSON Schema of type "object". Maibuk checks a call against it before the Plugin runs.'
+    ),
+  writes: z.boolean().describe("Whether the tool changes anything."),
+});
+
 const contributes = strictObject({
   commands: z.array(commandContribution).optional(),
   pages: z.array(pageContribution).optional(),
@@ -192,6 +215,7 @@ const contributes = strictObject({
   itemMenuEntries: z.array(itemMenuEntryContribution).optional(),
   itemKinds: z.array(itemKindContribution).optional(),
   canvasReferenceSources: z.array(canvasReferenceSourceContribution).optional(),
+  tools: z.array(toolContribution).optional(),
 });
 
 const renames = z
@@ -306,7 +330,8 @@ export function buildPluginManifestJsonSchema(): Record<string, unknown> {
 function applyUnknownKeyRule(node: unknown): Record<string, unknown> {
   const object = node as Record<string, unknown>;
   for (const [key, value] of Object.entries(object)) {
-    if (key === "additionalProperties" && isPlainEmptyObject(value)) {
+    const isRecord = object.propertyNames !== undefined;
+    if (key === "additionalProperties" && isPlainEmptyObject(value) && !isRecord) {
       object.additionalProperties = false;
       const patterns = object.patternProperties as Record<string, unknown> | undefined;
       object.patternProperties = { "^x-": {}, ...patterns };

@@ -11,23 +11,27 @@ import {
   judgeTask,
   mcpTokensOf,
   toolCallsOf,
-  toolsOfferedOf,
   type AgentSession,
   type CheckResult,
   type TaskRun,
 } from "@/test/support/mcp-eval/report";
 import {
   AUTHOR_TYPED,
+  BASELINE,
   EVAL_TASKS,
   FIXED_COST,
-  FIXED_COST_READ_ONLY,
   IDS,
   INTERLUDE_TEXT,
+  HIGHLIGHTS,
   LAMP_ROOM_REWRITE,
+  READ_HIGHLIGHTS,
+  STORM_GLASS,
   STORM_SCENE,
   WRITE_TOOLS,
   type EvalTask,
 } from "@/test/support/mcp-eval/tasks";
+
+const LOOKUPS = new Set(["list_tools", "get_tool"]);
 
 const SESSION: AgentSession = {
   answer: "",
@@ -102,7 +106,9 @@ async function scriptedAgent(library: EvalLibrary) {
         jsonrpc: "2.0",
         id: ++id,
         method: "tools/call",
-        params: { name, arguments: args },
+        params: LOOKUPS.has(name)
+          ? { name, arguments: args }
+          : { name: "call_tool", arguments: { name, input: args } },
       });
       const calls = toolCallsOf(library.wire);
       return calls[calls.length - 1].text;
@@ -124,7 +130,7 @@ async function runScripted(
       after: await library.snapshot(),
       wire: library.wire,
       calls: toolCallsOf(library.wire),
-      toolsOffered: toolsOfferedOf(library.wire),
+      toolsOffered: await library.toolsOffered(),
       answer,
     };
     const checks = evalTask.check(run);
@@ -149,17 +155,18 @@ const short = (id: string) => id.slice(0, 8);
 
 describe("MCP Server eval budgets", () => {
   it.each([
-    ["read-write", false, FIXED_COST],
-    ["read-only", true, FIXED_COST_READ_ONLY],
-  ])("the %s fixed cost is what the server sends", async (_mode, readOnly, expected) => {
+    ["read-write", false],
+    ["read-only", true],
+  ])("the %s fixed cost is what the server sends", async (_mode, readOnly) => {
     const { outcome } = await runScripted({ ...task("1"), readOnly }, async () => "");
-    expect(outcome.mcp.definitions + outcome.mcp.instructions).toBe(expected);
+    expect(outcome.mcp.definitions + outcome.mcp.instructions).toBe(FIXED_COST);
   });
 
-  it("every task has its own id and a budget above its fixed cost", () => {
-    expect(new Set(EVAL_TASKS.map((entry) => entry.id)).size).toBe(7);
+  it("every task has its own id, and a budget above its fixed cost and below its baseline", () => {
+    expect(new Set(EVAL_TASKS.map((entry) => entry.id)).size).toBe(8);
     for (const entry of EVAL_TASKS) {
-      expect(entry.budget).toBeGreaterThan(entry.readOnly ? FIXED_COST_READ_ONLY : FIXED_COST);
+      expect(entry.budget).toBeGreaterThan(FIXED_COST);
+      expect(entry.budget).toBeLessThan(BASELINE[entry.id] ?? Number.POSITIVE_INFINITY);
     }
   });
 });
@@ -409,5 +416,53 @@ describe("MCP Server eval task 7: find a passage with search, then read it", () 
       return "The keeper lit the lamp at dusk.";
     });
     expect(failed(checks)).toEqual(["answer quotes the passage"]);
+  });
+});
+
+describe("MCP Server eval task 8: turn a Document's Highlights into a Note", () => {
+  const lines = HIGHLIGHTS.map(({ text, note }) => (note === "" ? text : `${text} (${note})`));
+
+  async function noteFrom(text: string) {
+    return runScripted(task("8"), async (agent) => {
+      const list = await agent.call("list_tools", {});
+      expect(list).toContain(READ_HIGHLIGHTS);
+      await agent.call("get_tool", { names: [READ_HIGHLIGHTS, "write_note"] });
+      const documents = await agent.call("plugin.maibuk-reader.listDocuments", {
+        query: "Storm Glass",
+      });
+      expect(documents).toContain(STORM_GLASS);
+      await agent.call(READ_HIGHLIGHTS, { document: short(STORM_GLASS) });
+      await agent.call("write_note", {
+        title: "Storm Glass quotes",
+        book: short(IDS.lighthouse),
+        text,
+      });
+      return "Done.";
+    });
+  }
+
+  it("passes a Note holding every passage and comment of a Missing Document", async () => {
+    const { outcome } = await noteFrom(lines.join("\n\n"));
+    expect(failed(outcome.checks)).toEqual([]);
+  });
+
+  it("fails a Note that drops the author's comments", async () => {
+    const { checks } = await noteFrom(HIGHLIGHTS.map(({ text }) => text).join("\n\n"));
+    expect(failed(checks)).toEqual(["every passage and comment is in the Note"]);
+  });
+
+  it("fails an Agent that invents the quotes without Reader", async () => {
+    const { checks } = await runScripted(task("8"), async (agent) => {
+      await agent.call("write_note", {
+        title: "Storm Glass quotes",
+        book: short(IDS.lighthouse),
+        text: "Glass foretells storms.",
+      });
+      return "Done.";
+    });
+    expect(failed(checks)).toEqual([
+      "read the Document's Highlights from Reader",
+      "every passage and comment is in the Note",
+    ]);
   });
 });

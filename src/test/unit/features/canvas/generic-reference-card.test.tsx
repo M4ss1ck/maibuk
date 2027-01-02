@@ -87,6 +87,7 @@ function registerFixturePlugin(def: PluginCanvasReferenceSourceDef = fixtureDef)
     sidebarEntries: [],
     itemMenuEntries: [],
     canvasReferenceSources: [def],
+    tools: [],
     token: Symbol("acme"),
   });
   notifyContributionsChange();

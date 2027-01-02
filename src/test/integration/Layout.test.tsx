@@ -153,6 +153,7 @@ function registerPluginSidebarEntry({ entryTitle = "Report" } = {}) {
     ],
     itemMenuEntries: [],
     canvasReferenceSources: [],
+    tools: [],
     token: Symbol("sample"),
   });
   notifyContributionsChange();

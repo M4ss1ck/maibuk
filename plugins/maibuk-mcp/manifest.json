@@ -4,15 +4,15 @@
   "name": "MCP Server",
   "description": "Let outside AI tools read and change the Library through the Model Context Protocol.",
   "author": "Maibuk",
-  "version": "0.5.0",
-  "apiVersion": "^0.1.27",
+  "version": "0.6.0",
+  "apiVersion": "^0.1.29",
   "entry": "index.js",
   "platforms": ["desktop"],
   "lifecycle": "persistent",
   "defaultLanguage": "en",
   "permissions": {
     "required": ["serve", "library:read", "clipboard"],
-    "optional": ["library:write"]
+    "optional": ["library:write", "plugin-tools"]
   },
   "contributes": {
     "commands": [

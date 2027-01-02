@@ -33,7 +33,12 @@ function initializeFrom(name: string, id: unknown = 1) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 async function callTool(host: any, key: string, name: string, args: unknown) {
@@ -336,10 +341,10 @@ describe("read_canvas", () => {
         const listed = await mcpRequest(host, key, {
           jsonrpc: "2.0",
           id: 3,
-          method: "tools/list",
-          params: {},
+          method: "tools/call",
+          params: { name: "list_tools", arguments: {} },
         });
-        expect(listed.json.result.tools.map((tool: any) => tool.name)).toContain("read_canvas");
+        expect(listed.json.result.content[0].text).toContain("- read_canvas: ");
       });
 
       const answer = await callTool(host, key, "read_canvas", { canvas: "canvasalpha1" });

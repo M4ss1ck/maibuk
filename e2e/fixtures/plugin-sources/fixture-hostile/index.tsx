@@ -18,6 +18,7 @@ const BLOCKED_AFTER_MS = 3_000;
 const ALLOCATION_KEY = "hostile.allocationMb";
 
 const ALLOCATION_STEP_MB = 32;
+const ALLOCATION_CAP_MB = 2_048;
 const ALLOCATION_STEP_MS = 500;
 
 const BLOCKED = Symbol("blocked");
@@ -225,9 +226,11 @@ const ESCAPES: Record<string, (runtime: HostileRuntime) => Promise<string> | str
     new Promise<string>(() => {
       const chunks: Uint8Array[] = [];
       for (;;) {
-        const chunk = new Uint8Array(32 * 1024 * 1024);
-        chunk.fill(1);
-        chunks.push(chunk);
+        if (chunks.length * ALLOCATION_STEP_MB < ALLOCATION_CAP_MB) {
+          const chunk = new Uint8Array(ALLOCATION_STEP_MB * 1024 * 1024);
+          chunk.fill(1);
+          chunks.push(chunk);
+        }
         if (performance.now() < 0) break;
       }
     }),

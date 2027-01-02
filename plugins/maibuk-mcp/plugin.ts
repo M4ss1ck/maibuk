@@ -385,9 +385,22 @@ export function startMcp(client: PluginClient, serve?: McpServe): void {
       const changed = lastPermissions === null || !samePermissions(lastPermissions, next);
       lastPermissions = next;
       canWrite = next.includes("library:write");
+      if (next.includes("plugin-tools")) followPluginTools();
       if (!first && changed) handler.notify.toolsChanged();
     })
     .catch(() => {});
+  let followingTools = false;
+
+  function followPluginTools(): void {
+    if (followingTools) return;
+    followingTools = true;
+    client
+      .on("tools.changed", () => handler.notify.toolsChanged())
+      .catch(() => {
+        followingTools = false;
+      });
+  }
+
   let libraryAvailable = true;
   void client
     .on("library.availabilityChanged", (payload) => {

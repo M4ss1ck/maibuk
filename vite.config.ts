@@ -261,6 +261,7 @@ export default defineConfig(() => ({
         "src/lib/platform/web/system-notifications.ts",
         "src/lib/platform/tauri/system-notifications.ts",
         "src/features/plugins/tables.ts",
+        "src/features/plugins/tools.ts",
         "src/features/plugins/storage.ts",
         "src/features/plugins/stopped.ts",
         "src/features/plugins/secret-store.ts",
