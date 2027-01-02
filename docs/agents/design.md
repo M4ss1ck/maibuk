@@ -42,6 +42,8 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 | --------------------- | --------- | --------- | ---------------------------- |
 | `--color-primary`     | `#3b82f6` | `#60a5fa` | `bg-primary`, `text-primary` |
 | `--color-primary-foreground` | `#000000` | `#000000` | `text-primary-foreground` on any `bg-primary` fill (derived from the accent at runtime; never `text-white`) |
+| `--color-primary-text` | the accent | the accent, lightened | Backs `text-primary`, `ring-primary`, and `outline-primary`; use it instead of `--color-primary` for CSS text |
+| `--color-destructive-text` | `#dc2626` | `#f87171` | Backs `text-destructive` |
 | `--color-background`  | `#fafaf9` | `#1c1917` | `bg-background`              |
 | `--color-foreground`  | `#1c1917` | `#fafaf9` | `text-foreground`            |
 | `--color-muted`       | `#7a6f63` | `#44403c` | `bg-muted`                   |
@@ -60,7 +62,7 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 
 - **Always use semantic tokens** (`bg-primary`, `text-foreground`, `border-border`) — never raw color values in components
 - **Dark mode** is handled by toggling the `.dark` class on `<html>`, which swaps CSS variable values. No `dark:` prefixes needed in components
-- **Both themes share token equalities**: two `--color-*` tokens that are equal in one theme must be equal in the other, and two that differ must differ, or the themes draw different UI (dark `border` once equalled `card`, so cards lost their outline). Dark `border` stays subtle, close to the background: `#36312d`, between `background` and `card` in lightness. `primary*` is exempt because the accent color rewrites it
+- **Both themes share token equalities**: two `--color-*` tokens that are equal in one theme must be equal in the other, and two that differ must differ, or the themes draw different UI (dark `border` once equalled `card`, so cards lost their outline). Dark `border` stays subtle, close to the background: `#36312d`, between `background` and `card` in lightness. `primary*` is exempt because the accent color rewrites it, and `destructive-text` is exempt because text needs a lighter red than a fill does in dark
 - **Spacing**: Use Tailwind spacing scale (`gap-2`, `px-4`, `py-2`). Custom spacing tokens: `--spacing-sidebar: 280px`, `--spacing-editor-max: 720px`
 - **Typography**: Three font families defined — `font-sans` (Inter), `font-serif` (Literata), `font-mono`
 - **Button variants**: `primary`, `secondary`, `ghost`, `destructive` — use the existing `Button` component, don't create ad-hoc button styles
@@ -95,6 +97,7 @@ not part of the contract.
 | `--maibuk-color-primary`           | Primary accent (the user's chosen color)            |
 | `--maibuk-color-primary-hover`     | Primary accent on hover                             |
 | `--maibuk-color-primary-foreground`| Text/icon color on a primary fill                   |
+| `--maibuk-color-primary-text`      | The accent as text or an icon, readable in both themes |
 | `--maibuk-color-secondary`         | Secondary accent                                    |
 | `--maibuk-color-background`        | Page background                                     |
 | `--maibuk-color-foreground`        | Default text color                                  |
@@ -105,6 +108,7 @@ not part of the contract.
 | `--maibuk-color-card-foreground`   | Text on a card surface                              |
 | `--maibuk-color-destructive`       | Destructive action / error accent                   |
 | `--maibuk-color-destructive-hover` | Destructive accent on hover                         |
+| `--maibuk-color-destructive-text`  | Error text, readable in both themes                 |
 | `--maibuk-color-success`           | Success accent                                      |
 | `--maibuk-color-info-bg`           | Info banner background                              |
 | `--maibuk-color-info-text`         | Info banner text                                    |

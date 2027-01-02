@@ -12,6 +12,8 @@
     --dim: var(--maibuk-color-muted-foreground, light-dark(#78716c, #a8a29e));
     --line: var(--maibuk-color-border, light-dark(#d6d3d1, #36312d));
     --accent: var(--maibuk-color-primary, light-dark(#3b82f6, #60a5fa));
+    --accent-text: var(--maibuk-color-primary-text, light-dark(#2563eb, #60a5fa));
+    --danger-text: var(--maibuk-color-destructive-text, light-dark(#dc2626, #f87171));
     --on-accent: var(--maibuk-color-primary-foreground, #000);
     --danger: var(--maibuk-color-destructive, light-dark(#ef4444, #f87171));
     --serif: var(--maibuk-font-serif, "Literata", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif);
@@ -72,7 +74,7 @@
     font-size: var(--vsize, 52px); line-height: 60px; height: 60px; letter-spacing: -.02em;
     white-space: nowrap; overflow: hidden; transition: font-size .12s ease;
   }
-  .value.error { color: var(--danger); font-size: 22px; font-style: italic; letter-spacing: 0; }
+  .value.error { color: var(--danger-text); font-size: 22px; font-style: italic; letter-spacing: 0; }
   .hint { font: italic 13px/16px var(--serif); color: var(--dim); min-height: 16px; transition: opacity .15s; }
   .hint:empty { opacity: 0; }
 
@@ -89,7 +91,7 @@
   .pad button:active, .pad button.press { transform: translateY(1px); box-shadow: none; background: var(--key-hi); }
   .pad button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .pad .fn { font: 600 14px/1 var(--sans); letter-spacing: .04em; color: var(--dim); }
-  .pad .op { background: var(--op); color: var(--accent); font: 400 24px/1 var(--sans); box-shadow: none; }
+  .pad .op { background: var(--op); color: var(--accent-text); font: 400 24px/1 var(--sans); box-shadow: none; }
   .pad .op:hover, .pad .op.press, .pad .op:active { background: var(--op-hi); }
   .pad .op[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   .pad .eq { background: var(--accent); color: var(--on-accent); font: 400 28px/1 var(--sans); box-shadow: none; }

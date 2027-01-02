@@ -54,6 +54,7 @@ The host writes its semantic theme tokens onto the Frame's `<html>` as public `-
 --maibuk-color-border             --maibuk-color-warning-text
 --maibuk-color-error-bg           --maibuk-color-success-bg
 --maibuk-color-error-text         --maibuk-color-success-text
+--maibuk-color-primary-text       --maibuk-color-destructive-text
 --maibuk-color-scheme             --maibuk-font-sans
 --maibuk-font-serif               --maibuk-font-mono
 --maibuk-font-size                --maibuk-spacing-editor-max
