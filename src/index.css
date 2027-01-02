@@ -4,10 +4,11 @@
 @custom-variant motion-safe (&:where(:not([data-motion="reduce"], [data-motion="reduce"] *)));
 
 @theme {
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-primary-foreground: #000000;
+  --color-primary: #2563eb;
+  --color-primary-hover: #2157cf;
+  --color-primary-foreground: #ffffff;
   --color-primary-hover-foreground: #ffffff;
+  --color-primary-text: var(--color-primary);
   --color-secondary: #78716c;
   --color-background: #fafaf9;
   --color-foreground: #1c1917;
@@ -16,8 +17,9 @@
   --color-border: #d6d3d1;
   --color-card: #ffffff;
   --color-card-foreground: #1c1917;
-  --color-destructive: #ef4444;
-  --color-destructive-hover: #dc2626;
+  --color-destructive: #dc2626;
+  --color-destructive-hover: #b91c1c;
+  --color-destructive-text: #dc2626;
   --color-success: #22c55e;
 
   --color-chart-1: #2563eb;
@@ -62,16 +64,25 @@
   --spacing-editor-max: 720px;
 }
 
+@theme inline {
+  --text-color-primary: var(--color-primary-text);
+  --text-color-logo: var(--color-primary);
+  --ring-color-primary: var(--color-primary-text);
+  --outline-color-primary: var(--color-primary-text);
+  --text-color-destructive: var(--color-destructive-text);
+}
+
 :root {
   color-scheme: light;
 }
 
 .dark {
   color-scheme: dark;
-  --color-primary: #60a5fa;
-  --color-primary-hover: #3b82f6;
-  --color-primary-foreground: #000000;
-  --color-primary-hover-foreground: #000000;
+  --color-primary: #2563eb;
+  --color-primary-hover: #2157cf;
+  --color-primary-foreground: #ffffff;
+  --color-primary-hover-foreground: #ffffff;
+  --color-primary-text: oklch(from var(--color-primary) max(l, 0.66) min(c, 0.17) h);
   --color-secondary: #a8a29e;
   --color-background: #1c1917;
   --color-foreground: #fafaf9;
@@ -80,8 +91,9 @@
   --color-border: #36312d;
   --color-card: #292524;
   --color-card-foreground: #fafaf9;
-  --color-destructive: #f87171;
-  --color-destructive-hover: #ef4444;
+  --color-destructive: #dc2626;
+  --color-destructive-hover: #b91c1c;
+  --color-destructive-text: #f87171;
   --color-success: #4ade80;
 
   --color-chart-1: #60a5fa;
@@ -312,7 +324,7 @@ option {
 }
 
 .canvas-node-content a {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: underline;
 }
 
@@ -1038,7 +1050,7 @@ ul.task-list-root:hover > .task-list-menu {
 }
 
 .editor-image-figure.ProseMirror-selectednode {
-  outline: 3px solid var(--color-primary);
+  outline: 3px solid var(--color-primary-text);
   outline-offset: 2px;
   border-radius: 0.5em;
 }
@@ -1231,7 +1243,7 @@ ul.task-list-root:hover > .task-list-menu {
 
 .editor-content a,
 .editor-link {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -1261,13 +1273,13 @@ ul.task-list-root:hover > .task-list-menu {
 }
 
 .link-preview-link {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .wikilink {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: none;
   border-bottom: 1px solid currentColor;
   cursor: pointer;
@@ -1288,7 +1300,7 @@ ul.task-list-root:hover > .task-list-menu {
 }
 
 .footnote-ref-link {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   cursor: pointer;
   font-weight: 600;
   text-decoration: none;
@@ -1366,7 +1378,7 @@ li.footnote-item,
 }
 
 .footnote-backref {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   cursor: pointer;
   text-decoration: none;
   font-size: 0.75rem;
@@ -1513,12 +1525,12 @@ li.footnote-item,
 }
 
 .wiktionary-content a {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: none;
 }
 
 .editor-content a:hover {
-  color: var(--color-primary-hover);
+  color: color-mix(in srgb, var(--color-primary-text) 80%, var(--color-foreground));
 }
 
 .wiktionary-content a:hover {
@@ -1829,6 +1841,8 @@ li.footnote-item,
   --color-primary: #000 !important;
   --color-destructive: #000;
   --color-destructive-hover: #000;
+  --color-destructive-text: #000;
+  --color-primary-text: #000;
   --color-success: #000;
   --color-chart-1: #000;
   --color-chart-2: #000;
@@ -1881,6 +1895,8 @@ li.footnote-item,
   --color-primary: #fff !important;
   --color-destructive: #fff;
   --color-destructive-hover: #fff;
+  --color-destructive-text: #fff;
+  --color-primary-text: #fff;
   --color-success: #fff;
   --color-chart-1: #fff;
   --color-chart-2: #fff;

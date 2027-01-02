@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { accentColorVars, applyAccentColor } from "@/features/settings/accent-color";
+import { DEFAULT_PRIMARY_COLOR } from "@/features/settings/types";
 import { BOOT_THEME_KEY } from "@/features/theme/boot-theme";
+import { contrastRatio } from "@/lib/color";
 
 describe("applyAccentColor", () => {
   afterEach(() => document.documentElement.removeAttribute("style"));
 
-  it("keeps text readable on the default and an arbitrary light or dark accent", () => {
+  it("puts white text on the default accent, at rest and on hover", () => {
+    const vars = accentColorVars(DEFAULT_PRIMARY_COLOR);
+    for (const state of ["--color-primary", "--color-primary-hover"]) {
+      expect(vars[`${state}-foreground`]).toBe("#FFFFFF");
+      expect(contrastRatio(vars[state], "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps text readable on an arbitrary light or dark accent", () => {
     applyAccentColor("#3B82F6");
     expect(document.documentElement.style.getPropertyValue("--color-primary-foreground")).toBe(
       "#000000"

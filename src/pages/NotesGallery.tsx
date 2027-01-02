@@ -512,7 +512,7 @@ export function NotesGallery() {
       ) : notes.length === 0 ? (
         <div className="empty-state-enter flex min-h-64 flex-1 flex-col items-center justify-center overflow-auto py-20 sm:py-28 text-center">
           <div className="w-20 h-20 mb-8">
-            <MaibukLogo className="w-full h-full text-primary opacity-70" />
+            <MaibukLogo className="w-full h-full text-logo opacity-70" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-semibold mb-3 tracking-tight">
             {t("notes.empty")}

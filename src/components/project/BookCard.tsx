@@ -55,7 +55,7 @@ export function BookCardFace({ book, statusControl, fill = false }: BookCardFace
             className="w-full h-full object-cover"
           />
         ) : (
-          <MaibukLogo className="w-16 h-16 text-primary opacity-85" />
+          <MaibukLogo className="w-16 h-16 text-logo opacity-85" />
         )}
       </div>
 

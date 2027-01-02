@@ -305,6 +305,7 @@ test.describe("Book Settings @wf:books-settings-dialog", () => {
     await openGallery(page);
     await openBook(page, 1, SEED_BOOK.title);
     const { dialog, trigger } = await openBookSettings(page);
+    await capture(page, "button-contrast-book-settings");
     await expectTabContained(page, dialog);
     await tabTo(page, dialog.getByRole("textbox", { name: "Book Title" }));
 
@@ -443,6 +444,7 @@ test.describe("deleting a Book @wf:books-delete", () => {
     page,
   }) => {
     const { confirm } = await askToDelete(page);
+    await capture(page, "button-contrast-delete-book");
     await page.keyboard.press("Shift+Tab");
     await expect(confirm.getByRole("button", { name: "Yes, delete book" })).toBeFocused();
     await page.keyboard.press("Enter");

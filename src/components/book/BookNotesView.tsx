@@ -51,7 +51,7 @@ export function BookNotesView({
             ref={addButtonRef}
             type="button"
             onClick={handleAdd}
-            className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover hover:text-primary-hover-foreground"
           >
             {t("bookNotes.add")}
           </button>

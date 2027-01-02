@@ -84,7 +84,7 @@
 .kit-icon-button__button[aria-pressed="true"],
 .kit-icon-button__button[aria-expanded="true"] {
   background: var(--chrome-border);
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .kit-icon-button__button svg {

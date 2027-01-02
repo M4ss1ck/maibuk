@@ -85,6 +85,15 @@ describe("BookNotesView", () => {
     expect(onCreateNote).toHaveBeenCalledWith("<p>A fresh idea</p>");
   });
 
+  it("hovers the add button with the accent's own hover pair", () => {
+    render(<BookNotesView notes={[]} onCreateNote={vi.fn()} onOpenNote={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Add note" })).toHaveClass(
+      "hover:bg-primary-hover",
+      "hover:text-primary-hover-foreground"
+    );
+  });
+
   it("ignores a quick note with no text content", () => {
     const onCreateNote = vi.fn();
 

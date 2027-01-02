@@ -60,7 +60,7 @@ export function BookSmallCard({ book, index = 0, onPress, onStatusChange }: Book
               className={`h-full w-full object-cover ${isArchived ? "opacity-60" : ""}`}
             />
           ) : (
-            <MaibukLogo className="size-10 text-primary opacity-85" />
+            <MaibukLogo className="size-10 text-logo opacity-85" />
           )}
         </div>
 

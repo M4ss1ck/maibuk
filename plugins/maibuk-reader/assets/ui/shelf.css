@@ -720,7 +720,7 @@
   flex: none;
   align-items: center;
   width: 20px;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .shelf-sort__reverse {
@@ -1489,7 +1489,7 @@
   margin-top: var(--space-3);
   padding: 0;
   border: 0;
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
 .shelf-report__footer {

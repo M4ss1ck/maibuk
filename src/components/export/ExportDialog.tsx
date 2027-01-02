@@ -195,9 +195,10 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
         <div className="flex gap-2" id="export-format">
           <button
             type="button"
+            aria-pressed={format === "epub"}
             className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors border-2 ${
               format === "epub"
-                ? "bg-accent text-accent-foreground border-accent"
+                ? "bg-primary text-primary-foreground border-primary"
                 : "bg-muted text-muted-foreground border-transparent hover:bg-muted/80"
             }`}
             onClick={() => setFormat("epub")}
@@ -206,9 +207,10 @@ export function ExportDialog({ isOpen, onClose, book, chapters }: ExportDialogPr
           </button>
           <button
             type="button"
+            aria-pressed={format === "pdf"}
             className={`flex-1 px-3 py-2 rounded-md text-sm font-medium transition-colors border-2 ${
               format === "pdf"
-                ? "bg-accent text-accent-foreground border-accent"
+                ? "bg-primary text-primary-foreground border-primary"
                 : "bg-muted text-muted-foreground border-transparent hover:bg-muted/80"
             }`}
             onClick={() => setFormat("pdf")}

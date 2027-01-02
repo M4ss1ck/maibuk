@@ -62,6 +62,24 @@ describe("BookSettingsDialog modal registration", () => {
     expect(useModalStore.getState().modalIds).toEqual([]);
   });
 
+  it("marks the Book Status picked by keyboard as the filled option", async () => {
+    const user = userEvent.setup();
+    render(<Harness book={buildBook({ status: "draft" })} />);
+    const group = within(screen.getByRole("group", { name: "bookSettings.status" }));
+    const [draft, next] = group.getAllByRole("button");
+    expect(draft).toHaveAttribute("aria-pressed", "true");
+
+    draft.focus();
+    await user.tab();
+    expect(next).toHaveFocus();
+    await user.keyboard(" ");
+
+    expect(next).toHaveAttribute("aria-pressed", "true");
+    expect(next).toHaveClass("bg-primary", "text-primary-foreground");
+    expect(draft).toHaveAttribute("aria-pressed", "false");
+    expect(draft).not.toHaveClass("bg-primary");
+  });
+
   it("does not register when closed", () => {
     expect(useModalStore.getState().openCount).toBe(0);
 

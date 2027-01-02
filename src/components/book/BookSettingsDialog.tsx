@@ -315,7 +315,7 @@ export function BookSettingsDialog({
                 type="button"
                 className={`flex-1 whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium transition-colors border-2 ${
                   status === s
-                    ? "bg-accent text-accent-foreground border-accent"
+                    ? "bg-primary text-primary-foreground border-primary"
                     : "bg-muted text-muted-foreground border-transparent hover:bg-muted/80"
                 }`}
                 onClick={() => setStatus(s)}

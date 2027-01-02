@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { DEFAULT_METRICS_SETTINGS, PASTE_CLEANUP_PRESETS } from "@/features/settings/types";
+import {
+  DEFAULT_METRICS_SETTINGS,
+  DEFAULT_PRIMARY_COLOR,
+  PASTE_CLEANUP_PRESETS,
+} from "@/features/settings/types";
 import {
   ALL_GROUP_IDS,
   DEFAULT_TOOLBAR_CONFIG,
@@ -162,6 +166,31 @@ describe("useSettingsStore", () => {
       await useSettingsStore.persist.rehydrate();
       const state = useSettingsStore.getState();
       expect(state.mainSidebarMode).toBe("hidden");
+    });
+  });
+
+  describe("saved accent color", () => {
+    async function rehydrateAccent(primaryColor: string, version: number): Promise<string> {
+      localStorage.setItem(
+        "maibuk-settings",
+        JSON.stringify({ state: { primaryColor, appFontSize: 18 }, version })
+      );
+      await useSettingsStore.persist.rehydrate();
+      expect(useSettingsStore.getState().appFontSize).toBe(18);
+      return useSettingsStore.getState().primaryColor;
+    }
+
+    it("moves the previous default blue to the current default once", async () => {
+      expect(await rehydrateAccent("#3B82F6", 0)).toBe(DEFAULT_PRIMARY_COLOR);
+      expect(JSON.parse(localStorage.getItem("maibuk-settings") ?? "{}").version).toBe(1);
+    });
+
+    it("keeps an accent the author picked", async () => {
+      expect(await rehydrateAccent("#7C3AED", 0)).toBe("#7C3AED");
+    });
+
+    it("keeps the previous default blue when it is picked after the move", async () => {
+      expect(await rehydrateAccent("#3B82F6", 1)).toBe("#3B82F6");
     });
   });
 
@@ -448,7 +477,7 @@ describe("useSettingsStore", () => {
 
     it("falls back to default for invalid color", () => {
       useSettingsStore.getState().setPrimaryColor("not-a-color");
-      expect(useSettingsStore.getState().primaryColor).toBe("#3B82F6");
+      expect(useSettingsStore.getState().primaryColor).toBe(DEFAULT_PRIMARY_COLOR);
     });
 
     it("trims whitespace", () => {
