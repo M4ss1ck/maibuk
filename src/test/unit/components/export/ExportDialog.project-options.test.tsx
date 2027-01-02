@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExportDialog } from "@/components/export/ExportDialog";
 import { buildBook, buildChapter } from "@/test/support/fixtures";
@@ -80,6 +81,35 @@ describe("ExportDialog project EPUB options", () => {
       expect(mockGetEpubStructure).toHaveBeenCalledWith("book-1");
     });
     expect(screen.queryByText("Imported EPUB options")).not.toBeInTheDocument();
+  });
+});
+
+describe("ExportDialog format", () => {
+  it("marks the format picked by keyboard as the filled option", async () => {
+    mockGetEpubStructure.mockResolvedValue(null);
+    mockListBookStyles.mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(
+      <ExportDialog
+        isOpen
+        onClose={vi.fn()}
+        book={buildBook({ id: "book-1" })}
+        chapters={[buildChapter({ bookId: "book-1" })]}
+      />
+    );
+    const epub = screen.getByRole("button", { name: "EPUB" });
+    const pdf = screen.getByRole("button", { name: "PDF" });
+    expect(epub).toHaveAttribute("aria-pressed", "true");
+
+    epub.focus();
+    await user.tab();
+    expect(pdf).toHaveFocus();
+    await user.keyboard("{Enter}");
+
+    expect(pdf).toHaveAttribute("aria-pressed", "true");
+    expect(pdf).toHaveClass("bg-primary", "text-primary-foreground");
+    expect(epub).toHaveAttribute("aria-pressed", "false");
+    expect(epub).not.toHaveClass("bg-primary");
   });
 });
 
