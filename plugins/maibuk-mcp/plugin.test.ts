@@ -102,7 +102,6 @@ const LIBRARY_ALL_TOOLS = [...LIBRARY_READ_TOOLS, ...LIBRARY_WRITE_TOOLS].map((n
   LIBRARY_WRITE_TOOLS.includes(name) ? `${name}*` : name
 );
 
-/** The "- name*: summary" lines that list_tools answers, as "name" or "name*". */
 async function listedLibrary(host: any, key: string, id: unknown): Promise<string[]> {
   const answer = await mcpRequest(host, key, directCall("list_tools", {}, id));
   return (answer.json.result.content[0].text as string)

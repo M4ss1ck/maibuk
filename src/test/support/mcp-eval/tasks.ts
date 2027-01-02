@@ -4,7 +4,6 @@ const LIST_COST = 300;
 
 const LIST_COST_READ_ONLY = 170;
 
-/** MCP tokens each task used when the server sent all 18 definitions up front (#1573). */
 export const BASELINE: Readonly<Record<string, number>> = {
   "1": 4_742,
   "2": 4_999,

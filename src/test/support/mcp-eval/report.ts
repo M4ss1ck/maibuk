@@ -6,7 +6,6 @@ export interface WireEntry {
 }
 
 export interface ToolCall {
-  /** The tool that ran: the one named inside call_tool, or list_tools or get_tool. */
   name: string;
   args: Record<string, unknown>;
   argumentCharacters: number;
