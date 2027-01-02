@@ -178,6 +178,16 @@ Playwright reads a two-item array whose second item is an object as
 through the palette warm-starts every `warmStart: "intent"` Plugin; a spec that
 needs one stopped opens the page by URL (`plugins-plugin-tools.spec.ts`).
 
+Firefox sets no memory limit on a Worker, so `escapeAllocate` in
+`fixture-hostile` stops allocating at 2 GB and keeps spinning until the host
+closes it as unresponsive. Without that cap one test took 10.5 GB and starved the
+whole machine. On a shared machine, give a heavy run a hard limit too, with its
+temporary files off a RAM-backed `/tmp`:
+
+```bash
+systemd-run --user --scope -p MemoryMax=12G -p MemorySwapMax=0 env TMPDIR=/var/tmp pnpm test:e2e --grep @sandbox
+```
+
 ## Coverage matrix and guards
 
 `e2e/coverage-matrix.ts` is the frozen minimum the suite proves: one row per
