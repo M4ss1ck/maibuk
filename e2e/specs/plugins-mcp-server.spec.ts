@@ -67,6 +67,7 @@ test.describe("MCP Server page @wf:plugins-mcp-server @chromium-only", () => {
     await capture(page, "mcp-settings-card");
 
     await openPermissions(page);
+    await capture(page, "mcp-permissions");
     for (const label of REQUIRED_LABELS) {
       const grant = page.getByRole("checkbox", { name: label, exact: true });
       await expect(grant).toBeChecked();

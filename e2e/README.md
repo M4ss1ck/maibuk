@@ -172,6 +172,12 @@ Retries are 0, and a test times out after 30 s.
 
 Seeded names live in `e2e/support/seed/names.ts`, so specs never import app code.
 
+Two Built-in Plugins in one spec go to `builtInPlugins` as a `Set`, not an array:
+Playwright reads a two-item array whose second item is an object as
+`[value, options]` and would silently keep only the first. Opening a Plugin page
+through the palette warm-starts every `warmStart: "intent"` Plugin; a spec that
+needs one stopped opens the page by URL (`plugins-plugin-tools.spec.ts`).
+
 ## Coverage matrix and guards
 
 `e2e/coverage-matrix.ts` is the frozen minimum the suite proves: one row per
