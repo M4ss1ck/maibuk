@@ -54,7 +54,7 @@ function BookTitleCell({
             className="h-full w-full object-cover"
           />
         ) : (
-          <MaibukLogo className="h-[18px] w-[18px] text-primary opacity-85" />
+          <MaibukLogo className="h-[18px] w-[18px] text-logo opacity-85" />
         )}
       </div>
       <div className="min-w-0">

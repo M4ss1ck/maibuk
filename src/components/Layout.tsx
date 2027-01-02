@@ -560,7 +560,7 @@ export function Layout() {
               : "px-4 border-b border-border flex flex-row items-end gap-2 justify-start"
           }
         >
-          <MaibukLogo className={compactRail ? "w-8 text-primary" : "w-14 text-primary"} />
+          <MaibukLogo className={compactRail ? "w-8 text-logo" : "w-14 text-logo"} />
           {!compactRail && <div className="text-3xl mb-1 font-semibold">{t("app.title")}</div>}
           {(mobile || closable) && (
             <button
@@ -651,7 +651,7 @@ export function Layout() {
           <Menu className="w-6 h-6" />
         </button>
         <div className="flex-1 flex items-center justify-center gap-2">
-          <MaibukLogo className="w-8 text-primary" />
+          <MaibukLogo className="w-8 text-logo" />
           <div className="text-lg font-semibold">{t("app.title")}</div>
         </div>
         <div className="w-10" />

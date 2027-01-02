@@ -964,7 +964,7 @@ export function BookEditor() {
     return (
       <div className="flex items-center justify-center h-full bg-background">
         <div className="flex flex-col items-center gap-3">
-          <MaibukLogo className="w-16 h-16 loading-entrance text-primary" />
+          <MaibukLogo className="w-16 h-16 loading-entrance text-logo" />
           <p className="text-muted-foreground">{t("editor.loading")}</p>
         </div>
       </div>
@@ -1432,7 +1432,7 @@ export function BookEditor() {
           ) : isChapterPreparing ? (
             <div className="flex-1 flex items-center justify-center">
               <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                <MaibukLogo className="w-16 h-16 loading-entrance text-primary" />
+                <MaibukLogo className="w-16 h-16 loading-entrance text-logo" />
                 <span className="text-sm">{t("editor.loadingEditor")}</span>
               </div>
             </div>

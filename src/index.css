@@ -66,6 +66,7 @@
 
 @theme inline {
   --text-color-primary: var(--color-primary-text);
+  --text-color-logo: var(--color-primary);
   --ring-color-primary: var(--color-primary-text);
   --outline-color-primary: var(--color-primary-text);
   --text-color-destructive: var(--color-destructive-text);
@@ -81,7 +82,7 @@
   --color-primary-hover: #2157cf;
   --color-primary-foreground: #ffffff;
   --color-primary-hover-foreground: #ffffff;
-  --color-primary-text: oklch(from var(--color-primary) max(l, 0.714) min(c, 0.143) h);
+  --color-primary-text: oklch(from var(--color-primary) max(l, 0.66) min(c, 0.17) h);
   --color-secondary: #a8a29e;
   --color-background: #1c1917;
   --color-foreground: #fafaf9;

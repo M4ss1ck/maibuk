@@ -42,7 +42,7 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 | --------------------- | --------- | --------- | ---------------------------- |
 | `--color-primary`     | `#2563eb` | `#2563eb` | `bg-primary`; the default accent, and white text on it clears 4.5:1 |
 | `--color-primary-foreground` | `#ffffff` | `#ffffff` | `text-primary-foreground` on any `bg-primary` fill (derived from the accent at runtime; never `text-white`) |
-| `--color-primary-text` | the accent | the accent, lightened | Backs `text-primary`, `ring-primary`, and `outline-primary`; use it instead of `--color-primary` for CSS text |
+| `--color-primary-text` | the accent | the accent, lightened | Backs `text-primary`, `ring-primary`, and `outline-primary`; use it instead of `--color-primary` for CSS text. `MaibukLogo` takes `text-logo`, the accent itself |
 | `--color-destructive-text` | `#dc2626` | `#f87171` | Backs `text-destructive` |
 | `--color-background`  | `#fafaf9` | `#1c1917` | `bg-background`              |
 | `--color-foreground`  | `#1c1917` | `#fafaf9` | `text-foreground`            |

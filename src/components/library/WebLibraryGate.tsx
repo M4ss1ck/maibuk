@@ -63,7 +63,7 @@ function LockedScreen({ onRetry }: { onRetry: () => void }) {
     <div className="flex h-dvh items-center justify-center bg-background px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <FocusScope contain autoFocus>
         <div className="flex max-w-md flex-col items-center text-center">
-          <MaibukLogo className="mb-6 h-16 w-16 text-primary" />
+          <MaibukLogo className="mb-6 h-16 w-16 text-logo" />
           <div role="alert" aria-labelledby="web-library-locked-title" className="mb-8">
             <h1
               id="web-library-locked-title"

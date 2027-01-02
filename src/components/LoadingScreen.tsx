@@ -15,7 +15,7 @@ export function LoadingScreen() {
     <div className="flex items-center justify-center h-dvh bg-background">
       <div className="flex flex-col items-center">
         <MaibukLogo
-          className="w-20 h-20 loading-entrance text-primary"
+          className="w-20 h-20 loading-entrance text-logo"
           style={delay === null ? undefined : { animationDelay: delay }}
         />
         <span className="sr-only" role="status">

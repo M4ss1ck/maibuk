@@ -101,6 +101,18 @@ describe("accent text", () => {
   });
 });
 
+describe("logo", () => {
+  it("keeps the accent itself, as the startup screen draws it", () => {
+    expect(tokensIn("@theme inline").get("--text-color-logo")).toBe("var(--color-primary)");
+  });
+
+  it.each(["light", "dark"] as const)("stands out from the %s page", (theme) => {
+    expect(
+      contrastRatio(token(theme, "--color-primary"), token(theme, "--color-background"))
+    ).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe("destructive fill", () => {
   it.each(["light", "dark"] as const)("takes white text in the %s theme", (theme) => {
     for (const name of ["--color-destructive", "--color-destructive-hover"]) {

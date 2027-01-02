@@ -25,7 +25,7 @@ export function EmptyNotes({ onCreateNote, onBack }: EmptyNotesProps) {
         </div>
       )}
       <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
-        <MaibukLogo className="w-16 text-primary opacity-60 mb-4" />
+        <MaibukLogo className="w-16 text-logo opacity-60 mb-4" />
         <h2 className="text-xl font-serif font-medium">{t("notes.emptyEditorTitle")}</h2>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">{t("notes.emptyEditorBody")}</p>
         <button
