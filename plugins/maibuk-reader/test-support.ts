@@ -15,7 +15,7 @@ export async function tabTo(user: User, element: HTMLElement, max = 40): Promise
 }
 
 export function readerManifest(): PluginManifest {
-  const result = parsePluginManifest(readFileSync(join(__dirname, "manifest.json"), "utf8"), {
+  const result = parsePluginManifest(readFileSync(join(import.meta.dirname, "manifest.json"), "utf8"), {
     builtIn: true,
   });
   if (!result.ok) throw new Error(JSON.stringify(result.problems));
