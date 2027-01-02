@@ -49,7 +49,7 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 | `--color-muted`       | `#7a6f63` | `#44403c` | `bg-muted`                   |
 | `--color-border`      | `#e7e5e4` | `#292524` | `border-border`              |
 | `--color-card`        | `#ffffff` | `#292524` | `bg-card`                    |
-| `--color-destructive` | `#ef4444` | `#f87171` | `bg-destructive`             |
+| `--color-destructive` | `#dc2626` | `#dc2626` | `bg-destructive` under `text-white` |
 | `--color-success`     | `#22c55e` | `#4ade80` | `text-success`               |
 | `--color-chart-1`     | `#2563eb` | `#60a5fa` | Resource Usage storage: App; Chart series 1 |
 | `--color-chart-2`     | `#16a34a` | `#4ade80` | Resource Usage storage: Data; Chart series 2 |

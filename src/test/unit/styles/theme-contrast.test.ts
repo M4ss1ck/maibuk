@@ -101,6 +101,14 @@ describe("accent text", () => {
   });
 });
 
+describe("destructive fill", () => {
+  it.each(["light", "dark"] as const)("takes white text in the %s theme", (theme) => {
+    for (const name of ["--color-destructive", "--color-destructive-hover"]) {
+      expect(contrastRatio("#FFFFFF", token(theme, name)), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe("destructive text", () => {
   it.each(["light", "dark"] as const)("is readable on the %s page and cards", (theme) => {
     for (const surface of ["--color-background", "--color-card"]) {

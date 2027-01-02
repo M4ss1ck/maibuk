@@ -17,8 +17,8 @@
   --color-border: #d6d3d1;
   --color-card: #ffffff;
   --color-card-foreground: #1c1917;
-  --color-destructive: #ef4444;
-  --color-destructive-hover: #dc2626;
+  --color-destructive: #dc2626;
+  --color-destructive-hover: #b91c1c;
   --color-destructive-text: #dc2626;
   --color-success: #22c55e;
 
@@ -90,8 +90,8 @@
   --color-border: #36312d;
   --color-card: #292524;
   --color-card-foreground: #fafaf9;
-  --color-destructive: #f87171;
-  --color-destructive-hover: #ef4444;
+  --color-destructive: #dc2626;
+  --color-destructive-hover: #b91c1c;
   --color-destructive-text: #f87171;
   --color-success: #4ade80;
 
