@@ -40,8 +40,8 @@ Design tokens are defined as CSS custom properties in `src/index.css` under `@th
 
 | Token                 | Light     | Dark      | Usage                        |
 | --------------------- | --------- | --------- | ---------------------------- |
-| `--color-primary`     | `#3b82f6` | `#60a5fa` | `bg-primary`, `text-primary` |
-| `--color-primary-foreground` | `#000000` | `#000000` | `text-primary-foreground` on any `bg-primary` fill (derived from the accent at runtime; never `text-white`) |
+| `--color-primary`     | `#2563eb` | `#2563eb` | `bg-primary`; the default accent, and white text on it clears 4.5:1 |
+| `--color-primary-foreground` | `#ffffff` | `#ffffff` | `text-primary-foreground` on any `bg-primary` fill (derived from the accent at runtime; never `text-white`) |
 | `--color-primary-text` | the accent | the accent, lightened | Backs `text-primary`, `ring-primary`, and `outline-primary`; use it instead of `--color-primary` for CSS text |
 | `--color-destructive-text` | `#dc2626` | `#f87171` | Backs `text-destructive` |
 | `--color-background`  | `#fafaf9` | `#1c1917` | `bg-background`              |

@@ -4,9 +4,9 @@
 @custom-variant motion-safe (&:where(:not([data-motion="reduce"], [data-motion="reduce"] *)));
 
 @theme {
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-primary-foreground: #000000;
+  --color-primary: #2563eb;
+  --color-primary-hover: #2157cf;
+  --color-primary-foreground: #ffffff;
   --color-primary-hover-foreground: #ffffff;
   --color-primary-text: var(--color-primary);
   --color-secondary: #78716c;
@@ -77,10 +77,10 @@
 
 .dark {
   color-scheme: dark;
-  --color-primary: #60a5fa;
-  --color-primary-hover: #3b82f6;
-  --color-primary-foreground: #000000;
-  --color-primary-hover-foreground: #000000;
+  --color-primary: #2563eb;
+  --color-primary-hover: #2157cf;
+  --color-primary-foreground: #ffffff;
+  --color-primary-hover-foreground: #ffffff;
   --color-primary-text: oklch(from var(--color-primary) max(l, 0.714) min(c, 0.143) h);
   --color-secondary: #a8a29e;
   --color-background: #1c1917;

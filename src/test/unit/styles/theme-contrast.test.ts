@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { accentColorVars } from "@/features/settings/accent-color";
+import { DEFAULT_PRIMARY_COLOR } from "@/features/settings/types";
 import { contrastRatio } from "@/lib/color";
 
 const css = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
@@ -67,6 +69,14 @@ function token(theme: keyof typeof themes, name: string): string {
   if (!value) throw new Error(`${name} is missing from the ${theme} theme`);
   return value;
 }
+
+describe("accent fill", () => {
+  it.each(["light", "dark"] as const)("starts as the default accent in the %s theme", (theme) => {
+    for (const [name, value] of Object.entries(accentColorVars(DEFAULT_PRIMARY_COLOR))) {
+      expect(token(theme, name).toUpperCase(), name).toBe(value.toUpperCase());
+    }
+  });
+});
 
 describe("accent text", () => {
   it("is the accent itself in the light theme", () => {

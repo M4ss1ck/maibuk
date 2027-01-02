@@ -60,7 +60,8 @@ export type HtmlEditorTheme = "default" | "one-dark" | "dracula" | "one-light";
 export type ChapterListView = "normal" | "compact";
 export type BackupListPageSize = 5 | 10 | 25 | 50;
 
-export const DEFAULT_PRIMARY_COLOR = "#3B82F6";
+export const DEFAULT_PRIMARY_COLOR = "#2563EB";
+export const PREVIOUS_DEFAULT_PRIMARY_COLOR = "#3B82F6";
 export const DEFAULT_TAURI_BACKUP_RETENTION = 20;
 export const DEFAULT_WEB_BACKUP_RETENTION = 5;
 export const DEFAULT_BACKUP_LIST_PAGE = 1;

@@ -12,6 +12,7 @@ import {
   normalizeCanvasFilters,
   type CanvasFilters,
   DEFAULT_PRIMARY_COLOR,
+  PREVIOUS_DEFAULT_PRIMARY_COLOR,
   DEFAULT_BACKUP_LIST_PAGE,
   DEFAULT_BACKUP_LIST_PAGE_SIZE,
   BACKUP_LIST_PAGE_SIZE_OPTIONS,
@@ -754,6 +755,13 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: STORAGE_KEY,
+      version: 1,
+      migrate: (persistedState, version) => {
+        const persisted = persistedState as SettingsStore;
+        return version < 1 && persisted?.primaryColor === PREVIOUS_DEFAULT_PRIMARY_COLOR
+          ? { ...persisted, primaryColor: DEFAULT_PRIMARY_COLOR }
+          : persisted;
+      },
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<SettingsStore>;
         const mainSidebarMode = normalizeMainSidebarMode(persisted.mainSidebarMode);
