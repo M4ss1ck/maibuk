@@ -7,6 +7,7 @@ import {
   getPluginPages,
   getKnownCanvasReferenceSource,
   getPluginSidebarEntries,
+  getPluginTools,
   resetPluginContributionsForTests,
 } from "@/features/plugins/contributions-registry";
 import { registerPluginContributions } from "@/features/plugins/contributions";
@@ -335,6 +336,63 @@ describe("registerPluginContributions", () => {
     expect(getPluginPages()).toEqual([]);
     expect(getPluginSidebarEntries()).toEqual([]);
     expect(getPluginItemMenuEntries("chapter")).toEqual([]);
+  });
+
+  it("registers a tools-only Plugin under its own ids and removes its tools on unregister", () => {
+    const folder = pluginFolder(
+      {},
+      {
+        id: "sample",
+        name: "Sample",
+        platforms: ["desktop"],
+        contributes: {
+          tools: [
+            {
+              id: "findWords",
+              summary: "Finds repeated words",
+              description: "Returns the repeated words.",
+              input: { type: "object", properties: {} },
+              writes: false,
+            },
+          ],
+        },
+      }
+    );
+    const unregister = registerPluginContributions(sourceOf(folder));
+
+    expect(getPluginTools()).toEqual([
+      expect.objectContaining({
+        id: "plugin.sample.findWords",
+        pluginId: "sample",
+        displayName: "Sample",
+        localId: "findWords",
+        writes: false,
+      }),
+    ]);
+
+    unregister();
+    expect(getPluginTools()).toEqual([]);
+  });
+
+  it("offers no tools from a Plugin whose platforms exclude this one", () => {
+    const manifest: PluginManifest = {
+      ...platformMismatchManifest(),
+      platforms: ["android"],
+      contributes: {
+        tools: [
+          {
+            id: "findWords",
+            summary: "Finds repeated words",
+            description: "Returns the repeated words.",
+            input: { type: "object", properties: {} },
+            writes: false,
+          },
+        ],
+      },
+    };
+    cleanups.push(registerPluginContributions({ manifest, folder: { name: "probe", files: [] } }));
+
+    expect(getPluginTools()).toEqual([]);
   });
 
   it("matches a Command to its page by full id, not by suffix", () => {

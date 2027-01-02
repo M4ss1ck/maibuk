@@ -16,6 +16,7 @@ You are building a **Plugin**: a packaged addition to Maibuk that reaches the au
 | Reading order for the authoring guide | `docs/plugins/README.md` |
 | Template, setup, and `pnpm check` output | `docs/plugins/quickstart.md`, `templates/plugin/` |
 | Manifest fields, contributions, localization, Plugin Permissions | `docs/plugins/host-rendered-ui.md` |
+| Plugin Tools: declare, answer, call, and test them | `docs/plugins/tools.md` |
 | Frame: when, how, theme tokens, restrictions | `docs/plugins/frame-ui.md` |
 | Test kit and keyboard tests | `docs/plugins/testing.md` |
 | Zip layout, versions, `apiVersion`, `dataVersion` and data migration | `docs/plugins/packaging.md` |

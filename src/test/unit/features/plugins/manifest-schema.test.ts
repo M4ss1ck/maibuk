@@ -54,7 +54,7 @@ describe("manifest.schema.json", () => {
     ]);
   });
 
-  it("lists the eight contribution kinds", () => {
+  it("lists the nine contribution kinds", () => {
     const properties = committed.properties as Record<string, any>;
     expect(Object.keys(properties.contributes.properties).sort()).toEqual([
       "canvasReferenceSources",
@@ -65,6 +65,7 @@ describe("manifest.schema.json", () => {
       "settingsRows",
       "sidebarEntries",
       "toolbarButtons",
+      "tools",
     ]);
   });
 

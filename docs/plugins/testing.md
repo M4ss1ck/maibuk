@@ -117,6 +117,20 @@ The test kit's host provides no editor API. A suite for editor-facing controller
 
 On a page that draws many rows, accessible-name queries cost hundreds of milliseconds to seconds each, and polling with a role query inside `waitFor` can starve the repaint (or a load loop that yields between items) it is waiting for. Poll cheaply by text or by role attribute, where the renderer sets one on every row, and confirm the one element under test with a single accessible-name query. Rows also land over the Remote UI connection a tick after the press that opens them, so wait for the rows before pressing keys that move onto them. When every row carries its own Tab stop (an Item Menu button per row), a forward Tab walk to a trailing control such as Show more passes the whole page; Shift+Tab from the list body reaches that last stop in a few presses. To assert what the first frame the host draws contains, start observing the DOM before the mount completes, because the host draws asynchronously and checking only after the expected rows appear misses a transient loading frame.
 
+## Plugin Tools
+
+`host.callTool(localId, input)` runs one of the Plugin's own [Plugin Tools](tools.md) and resolves with its text. It rejects with the same `PluginApiError` codes the app gives. It runs as Maibuk, so it does not check the `plugin-tools` grant.
+
+~~~ts
+expect(await host.callTool("countWords", { text: "one two three" })).toBe("3 words.");
+~~~
+
+To test a caller, declare `plugin-tools` under `permissions.optional` in the test host's manifest, grant it, and call through the Plugin's client with `client.tools.list({})` and `client.tools.call({ id, input })`. `host.connectPlugins(plugins)` sets which other Plugins the caller can reach. Each entry is `{ manifest, start }`, where `start()` returns that Plugin's test host. Connecting sends `tools.changed` to the caller, and a subscription without the grant is refused.
+
+~~~ts
+host.connectPlugins([{ manifest: otherManifest, start: () => otherHost }]);
+~~~
+
 ## Running tests
 
 In the Plugin repository, `pnpm test` runs the Plugin's own tests through the kit; the template's package.json wires it to the tooling. From the Maibuk checkout, `pnpm plugin:test <path>` runs the same step over a Plugin path. `pnpm check` also runs the test step, after build, validate, typecheck, and lint. The kit runs under jsdom with Maibuk's own setup file, and that file fails a test whose timeout is not the suite's.

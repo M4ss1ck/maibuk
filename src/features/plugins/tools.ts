@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { PluginToolDef } from "@/features/plugins/contributions-registry";
 import { PLUGIN_PREFIX } from "@/features/plugins/ids";
 import type {
@@ -45,7 +44,8 @@ export function describePluginTools(
   }));
 }
 
-function checkInput(tool: PluginToolDef, input: unknown): void {
+async function checkInput(tool: PluginToolDef, input: unknown): Promise<void> {
+  const { z } = await import("zod");
   const schema = z.fromJSONSchema(tool.input as Parameters<typeof z.fromJSONSchema>[0]);
   const parsed = schema.safeParse(input);
   if (parsed.success) return;
@@ -89,7 +89,7 @@ export async function callPluginTool(
       message: `No Plugin Tool ${call.id} is available`,
     });
   }
-  checkInput(tool, call.input);
+  await checkInput(tool, call.input);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let expired = false;

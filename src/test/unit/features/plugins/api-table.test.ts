@@ -327,7 +327,7 @@ function propertyNames(schema: unknown): string[] {
 }
 
 describe("PLUGIN_API_EVENTS", () => {
-  it("lists the events: library, availability, language, appearance, the return target, the endpoint address, permissions, dropped files, and the two editor events", () => {
+  it("lists the events: library, availability, language, appearance, the return target, the endpoint address, permissions, dropped files, the two editor events, and Plugin Tools", () => {
     expect(PLUGIN_API_EVENTS.map((event) => event.id)).toEqual([
       "library.changed",
       "library.availabilityChanged",
@@ -339,10 +339,11 @@ describe("PLUGIN_API_EVENTS", () => {
       "files.dropped",
       "editor.contentChanged",
       "editor.focusChanged",
+      "tools.changed",
     ]);
   });
 
-  it("gates each event by its namespace's read permission, availability, language, and permissions by none, files by pick, and the endpoint by serve", () => {
+  it("gates each event by its namespace's read permission, availability, language, and permissions by none, files by pick, the endpoint by serve, and Plugin Tools by plugin-tools", () => {
     for (const event of PLUGIN_API_EVENTS) {
       const namespace = event.id.split(".")[0];
       expect(PLUGIN_API_NAMESPACES).toContain(namespace);
@@ -358,7 +359,9 @@ describe("PLUGIN_API_EVENTS", () => {
           ? "serve"
           : event.id === "files.dropped"
             ? "files:pick"
-            : `${namespace}:read`;
+            : event.id === "tools.changed"
+              ? "plugin-tools"
+              : `${namespace}:read`;
       expect(event.permission, event.id).toBe(expected);
     }
   });

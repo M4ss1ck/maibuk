@@ -40,6 +40,7 @@ describe("Plugin permission copy", () => {
       "clipboard",
       "process",
       "serve",
+      "pluginTools",
     ] as const;
     for (const key of keys) {
       expect(en.plugins.permissions[key].length, key).toBeGreaterThan(0);

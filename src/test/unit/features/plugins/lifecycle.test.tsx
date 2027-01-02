@@ -17,6 +17,7 @@ import {
   getPluginSidebarEntries,
   type PluginSidebarEntryDef,
 } from "@/features/plugins/contributions-registry";
+import { registerPluginContributions } from "@/features/plugins/contributions";
 import { hashPluginDirectory } from "@/features/plugins/directory-hash";
 import {
   EDITOR_CONTENT_EVENT_MS,
@@ -39,7 +40,7 @@ import {
   pluginStoppedMessage,
   resetPluginLifecycleForTests,
 } from "@/features/plugins/lifecycle";
-import { STARTUP_TIMEOUT_MS } from "@/features/plugins/runtime";
+import { STARTUP_TIMEOUT_MS, readPluginManifest } from "@/features/plugins/runtime";
 import {
   PLUGIN_SIDEBAR_SNAPSHOT_KEY,
   readPluginSidebarSnapshot,
@@ -2728,5 +2729,85 @@ describe("Plugin lifecycle: activity reports (#926)", () => {
     reportActivity.mockClear();
     await advance(HEARTBEAT_INTERVAL_MS);
     expect(reportActivity).toHaveBeenCalledWith("alpha", "1.0.0");
+  });
+});
+
+describe("Plugin lifecycle: Plugin Tools change events", () => {
+  const TOOL = {
+    id: "findWords",
+    summary: "Finds repeated words",
+    description: "Returns the repeated words.",
+    input: { type: "object", properties: {} },
+    writes: false,
+  };
+
+  function captureToolEvents(h: Harness, pluginId: string) {
+    const port = h.framesFor(pluginId)[0].pluginPort;
+    if (!port) throw new Error(`${pluginId} has no plugin port`);
+    const events: string[] = [];
+    const original = port.onmessage;
+    port.onmessage = (event) => {
+      const data = event.data as { kind?: string; event?: string } | null;
+      if (data && data.kind === "event" && data.event) {
+        events.push(data.event);
+        return;
+      }
+      original?.call(port, event);
+    };
+    port.postMessage(JSON.stringify({ kind: "subscribe", id: 1_001, event: "tools.changed" }));
+    return events;
+  }
+
+  function contributionsOf(folder: PluginFolder) {
+    const result = readPluginManifest(folder);
+    if (!result.ok)
+      throw new Error(`fixture manifest is invalid: ${JSON.stringify(result.problems)}`);
+    return { manifest: result.manifest, folder };
+  }
+
+  it("tells a running Plugin that holds plugin-tools once when another Plugin's tools appear or go", async () => {
+    const h = await createHarness({
+      approved: [
+        makePlugin("alpha", { permissions: { required: ["plugin-tools"], optional: [] } }),
+      ],
+      granted: ["plugin-tools"],
+    });
+    await launchAll(h);
+    const events = captureToolEvents(h, "alpha");
+    await advance(0);
+    const toolChanges = () => events.filter((event) => event === "tools.changed");
+
+    const beta = makePlugin("beta", {
+      platforms: ["desktop", "web"],
+      contributes: { tools: [TOOL] },
+    });
+    const unregister = registerPluginContributions(contributionsOf(beta));
+    await advance(0);
+    expect(toolChanges()).toHaveLength(1);
+
+    unregister();
+    await advance(0);
+    expect(toolChanges()).toHaveLength(2);
+  });
+
+  it("stays silent when contributions change but the tool list does not", async () => {
+    const h = await createHarness({
+      approved: [
+        makePlugin("alpha", { permissions: { required: ["plugin-tools"], optional: [] } }),
+      ],
+      granted: ["plugin-tools"],
+    });
+    await launchAll(h);
+    const events = captureToolEvents(h, "alpha");
+    await advance(0);
+
+    const gamma = makePlugin("gamma", {
+      platforms: ["desktop", "web"],
+      contributes: { commands: [{ id: "open", label: "Open", contexts: ["global"] }] },
+    });
+    const unregister = registerPluginContributions(contributionsOf(gamma));
+    await advance(0);
+    expect(events).toEqual([]);
+    unregister();
   });
 });
