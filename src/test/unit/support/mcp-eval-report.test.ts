@@ -10,7 +10,6 @@ import {
   parseEvalArgs,
   parseMcpBody,
   toolCallsOf,
-  toolsOfferedOf,
   type AgentSession,
   type WireEntry,
 } from "@/test/support/mcp-eval/report";
@@ -89,9 +88,35 @@ describe("parseMcpBody", () => {
 describe("the wire", () => {
   it("lists every tool call with its text and error flag", () => {
     expect(toolCallsOf(WIRE)).toEqual([
-      { name: "list_books", args: {}, text: "Books 1-1 of 1", isError: false },
-      { name: "get_book", args: { book: "abc" }, text: "No Book has that id.", isError: true },
+      {
+        name: "list_books",
+        args: {},
+        argumentCharacters: 2,
+        text: "Books 1-1 of 1",
+        isError: false,
+      },
+      {
+        name: "get_book",
+        args: { book: "abc" },
+        argumentCharacters: 14,
+        text: "No Book has that id.",
+        isError: true,
+      },
     ]);
+  });
+
+  it("names the tool inside call_tool, and still counts everything the Agent sent", () => {
+    const sent = { name: "get_book", input: { book: "abc" } };
+    const [ran] = toolCallsOf([call("call_tool", sent, "A Book")]);
+    expect(ran).toMatchObject({
+      name: "get_book",
+      args: { book: "abc" },
+      argumentCharacters: JSON.stringify(sent).length,
+    });
+    expect(toolCallsOf([call("call_tool", { name: "list_books" }, "Books")])[0]).toMatchObject({
+      name: "list_books",
+      args: {},
+    });
   });
 
   it("treats a JSON-RPC error as an error call carrying its message", () => {
@@ -102,11 +127,6 @@ describe("the wire", () => {
       status: 200,
     };
     expect(toolCallsOf([entry])[0]).toMatchObject({ isError: true, text: "Tool nope not found" });
-  });
-
-  it("reads the offered tools from the first tool list", () => {
-    expect(toolsOfferedOf(WIRE)).toEqual(["list_books"]);
-    expect(toolsOfferedOf([])).toEqual([]);
   });
 
   it("counts definitions and instructions once, and every call's arguments and result", () => {

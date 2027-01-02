@@ -1,14 +1,20 @@
-import { connect, mcpRequest } from "../../../../plugins/maibuk-mcp/test-support";
+import { connect, mcpManifest, mcpRequest } from "../../../../plugins/maibuk-mcp/test-support";
+import { startReader } from "../../../../plugins/maibuk-reader/runtime";
+import { readerManifest } from "../../../../plugins/maibuk-reader/test-support";
 import { htmlToPlainText } from "@/features/plugins/library";
+import { createTestHost } from "@/features/plugins/test-kit";
 import type { TestHost } from "@/features/plugins/types";
+import { createPluginClient } from "@/plugin-sdk";
+import { servePluginUi } from "@/plugin-sdk/ui-serve";
 import {
   parseMcpBody,
   parseRequestBody,
+  toolCallsOf,
   type ChapterState,
   type LibrarySnapshot,
   type WireEntry,
 } from "./report";
-import { evalLibrary, type EvalTask } from "./tasks";
+import { evalLibrary, evalShelf, type EvalTask } from "./tasks";
 
 export const ENDPOINT_PREFIX = "/plugin/maibuk-mcp";
 
@@ -32,10 +38,9 @@ export interface EvalLibrary {
   wire: WireEntry[];
   handle(request: EvalRequest, sink: EvalAnswerSink): Promise<void>;
   snapshot(): Promise<LibrarySnapshot>;
+  toolsOffered(): Promise<string[]>;
   stop(): Promise<void>;
 }
-
-const READ_ONLY_PERMISSIONS = ["serve", "library:read", "clipboard"] as const;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -52,19 +57,33 @@ function opensStream(method: string, rpcMethod: string | null): boolean {
 export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
   const fixture = evalLibrary();
   const { host, key } = await connect({ library: fixture });
-  if (task.readOnly === true) host.setGranted([...READ_ONLY_PERMISSIONS]);
+  const { required, optional } = mcpManifest().permissions;
+  if (task.readOnly === true) {
+    host.setGranted([...required, ...optional].filter((name) => name !== "library:write"));
+  }
+  const readers: TestHost[] = [];
+  host.connectPlugins([
+    {
+      manifest: readerManifest(),
+      start() {
+        const reader = createTestHost({ manifest: readerManifest(), storage: evalShelf() });
+        startReader(createPluginClient(reader.port), servePluginUi);
+        readers.push(reader);
+        return reader;
+      },
+    },
+  ]);
   const wire: WireEntry[] = [];
   let authorTyped = false;
 
   function afterExchange(entry: WireEntry): void {
     const typing = task.authorTypes;
     if (typing === undefined || authorTyped || entry.method !== "tools/call") return;
-    const params = entry.request?.params ?? {};
-    const ref = String(params.arguments?.chapter ?? "").trim();
-    const ok = entry.response?.result !== undefined && entry.response.result.isError !== true;
+    const [call] = toolCallsOf([entry]);
+    const ref = String(call.args.chapter ?? "").trim();
     if (
-      params.name === "read_chapter" &&
-      ok &&
+      call.name === "read_chapter" &&
+      !call.isError &&
       ref.length >= 8 &&
       typing.chapterId.startsWith(ref)
     ) {
@@ -124,7 +143,7 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
     afterExchange(entry);
   }
 
-  async function inspect(name: string, args: Record<string, unknown>): Promise<any> {
+  async function inspectWith(name: string, args: Record<string, unknown>): Promise<any> {
     await mcpRequest(host, key, {
       jsonrpc: "2.0",
       id: 1,
@@ -146,6 +165,44 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
       throw new Error(`The eval could not read the Library back (${name}): ${answer.text}`);
     }
     return result;
+  }
+
+  function inspect(name: string, input: Record<string, unknown>): Promise<any> {
+    return inspectWith("call_tool", { name, input });
+  }
+
+  async function toolsOffered(): Promise<string[]> {
+    const text = String((await inspectWith("list_tools", {})).content?.[0]?.text ?? "");
+    return [...text.matchAll(/^- ([^\s:*]+)/gmu)].map((match) => match[1]);
+  }
+
+  async function createdNotes(): Promise<LibrarySnapshot["notes"]> {
+    const known = (fixture.notes ?? []).map((entry) => entry.id);
+    const listing = String((await inspect("list_notes", { limit: 100 })).content?.[0]?.text ?? "");
+    const created: LibrarySnapshot["notes"] = [];
+    for (const line of listing.split("\n")) {
+      const id = /^(\S{8,}) {2}/.exec(line)?.[1];
+      if (id === undefined || known.some((entry) => entry.startsWith(id))) continue;
+      const read = await inspect("read_note", { note: id, format: "html", length: 50_000 });
+      const header = String(read.content?.[0]?.text ?? "");
+      const field = (name: string) =>
+        header
+          .split("\n")
+          .find((entry) => entry.startsWith(`${name}: `))
+          ?.slice(name.length + 2) ?? "";
+      const bookRef = field("Book").split(" ")[0];
+      created.push({
+        id,
+        bookId:
+          bookRef === "Unfiled"
+            ? null
+            : ((fixture.books ?? []).find((book) => book.id.startsWith(bookRef))?.id ?? null),
+        title: /^Note \S+: (.*)$/m.exec(header)?.[1] ?? "",
+        tags: field("Tags") === "none" ? [] : field("Tags").split(", "),
+        html: String(read.content?.[1]?.text ?? ""),
+      });
+    }
+    return created;
   }
 
   async function snapshot(): Promise<LibrarySnapshot> {
@@ -184,18 +241,32 @@ export async function startEvalLibrary(task: EvalTask): Promise<EvalLibrary> {
         status,
       })),
       chapters,
-      notes: (fixture.notes ?? []).map((entry) => ({
-        id: entry.id,
-        bookId: entry.bookId,
-        title: entry.title,
-        tags: [...entry.tags],
-        html: entry.content?.html ?? "",
-      })),
+      notes: [
+        ...(fixture.notes ?? []).map((entry) => ({
+          id: entry.id,
+          bookId: entry.bookId,
+          title: entry.title,
+          tags: [...entry.tags],
+          html: entry.content?.html ?? "",
+        })),
+        ...(await createdNotes()),
+      ],
       checkpoints: host.checkpoints.map(({ bookId, label }) => ({ bookId, label })),
     };
   }
 
-  return { key, host, wire, handle, snapshot, stop: () => host.stop() };
+  return {
+    key,
+    host,
+    wire,
+    handle,
+    snapshot,
+    toolsOffered,
+    async stop() {
+      await host.stop();
+      await Promise.all(readers.map((reader) => reader.stop()));
+    },
+  };
 }
 
 export function bodyOf(text: string): Uint8Array {

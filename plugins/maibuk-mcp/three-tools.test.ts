@@ -125,6 +125,29 @@ async function agent(permissions: readonly PluginPermissionId[] = ALL) {
   };
 }
 
+describe("what an Agent always loads", () => {
+  it.each([
+    ["read-write", ALL],
+    ["read-only", READ_ONLY],
+  ])("stays under 1,500 tokens in %s mode and names no Plugin", async (_mode, permissions) => {
+    const { rpc } = await agent(permissions);
+    const { instructions } = await rpc("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "probe", version: "1" },
+    });
+    const { tools } = await rpc("tools/list", {});
+    expect(tools.map((tool: { name: string }) => tool.name)).toEqual([
+      "list_tools",
+      "get_tool",
+      "call_tool",
+    ]);
+    const loaded = `${instructions}${JSON.stringify(tools)}`;
+    expect(Math.ceil(loaded.length / 4)).toBeLessThanOrEqual(1_500);
+    expect(loaded).not.toMatch(/garden|reader|highlight/iu);
+  });
+});
+
 describe("list_tools", () => {
   it("groups every available tool by owner, marks the ones that write, and starts no Plugin", async () => {
     const { list, garden } = await agent();
