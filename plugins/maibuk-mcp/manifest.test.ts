@@ -27,9 +27,14 @@ describe("MCP Server manifest", () => {
     expect(manifest().lifecycle).toBe("persistent");
   });
 
-  it("asks for the endpoint, Library reads, and the clipboard, with writes optional", () => {
+  it("asks for the endpoint, Library reads, and the clipboard, with writes and other Plugins' tools optional", () => {
     expect(manifest().permissions.required).toEqual(["serve", "library:read", "clipboard"]);
-    expect(manifest().permissions.optional).toEqual(["library:write"]);
+    expect(manifest().permissions.optional).toEqual(["library:write", "plugin-tools"]);
+  });
+
+  it("is version 0.6.0 and asks for plugin API ^0.1.29", () => {
+    expect(manifest().version).toBe("0.6.0");
+    expect(manifest().apiVersion).toBe("^0.1.29");
   });
 
   it("contributes the newKey Command with no default shortcut", () => {

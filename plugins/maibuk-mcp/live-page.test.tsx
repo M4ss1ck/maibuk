@@ -91,7 +91,12 @@ function toolsListBody(id: unknown = 1) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 function freezeClock(at: number): void {
@@ -284,9 +289,9 @@ describe("MCP Server live page", () => {
           jsonrpc: "2.0",
           id: 6,
           method: "tools/call",
-          params: modernParams({ name: "list_books", arguments: {} }),
+          params: modernParams({ name: "call_tool", arguments: { name: "list_books", input: {} } }),
         },
-        modernHeaders("tools/call", { "mcp-name": "list_books" })
+        modernHeaders("tools/call", { "mcp-name": "call_tool" })
       );
       const unnamed = await within(fresh).findByText(en.unnamedAgent);
       expect(unnamed.closest('[role="row"]')?.textContent).toContain(en.emptyValue);

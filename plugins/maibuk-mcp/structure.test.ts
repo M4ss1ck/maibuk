@@ -8,6 +8,7 @@ import {
   CHAPTER_STATUSES as MIRRORED_CHAPTER_STATUSES,
   CHAPTER_TYPES as MIRRORED_CHAPTER_TYPES,
 } from "./structure";
+import { READ_ONLY_TEXT } from "./library";
 import { connect, mcpRequest, type McpAnswer } from "./test-support";
 
 function initializeBody(id: unknown = 1) {
@@ -23,8 +24,17 @@ function initializeBody(id: unknown = 1) {
   };
 }
 
-function toolsCall(name: string, args: unknown, id: unknown = 2) {
+function directCall(name: string, args: unknown, id: unknown = 2) {
   return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+}
+
+function toolsCall(name: string, args: unknown, id: unknown = 2) {
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 async function callTool(host: any, key: string, name: string, args: unknown, id = 2) {
@@ -483,25 +493,13 @@ describe("update_book", () => {
     const { host, key } = await connect({ library: { books, chapters } as any });
     try {
       await mcpRequest(host, key, initializeBody());
-      const listed = await mcpRequest(host, key, {
-        jsonrpc: "2.0",
-        id: 3,
-        method: "tools/list",
-        params: {},
-      });
-      expect(listed.json.result.tools.map((tool: any) => tool.name)).toContain("update_book");
+      const listed = await mcpRequest(host, key, directCall("list_tools", {}, 3));
+      expect(listed.json.result.content[0].text).toContain("- update_book*: ");
 
       host.setGranted(["serve", "library:read"]);
       await vi.waitFor(async () => {
-        const readonly = await mcpRequest(host, key, {
-          jsonrpc: "2.0",
-          id: 4,
-          method: "tools/list",
-          params: {},
-        });
-        expect(readonly.json.result.tools.map((tool: any) => tool.name)).not.toContain(
-          "update_book"
-        );
+        const readonly = await mcpRequest(host, key, directCall("list_tools", {}, 4));
+        expect(readonly.json.result.content[0].text).not.toContain("update_book");
       });
 
       const refused = await mcpRequest(
@@ -509,10 +507,9 @@ describe("update_book", () => {
         key,
         toolsCall("update_book", { book: "bookalpha1", title: "New Title" }, 5)
       );
-      expect(refused.json).toEqual({
-        jsonrpc: "2.0",
-        id: 5,
-        error: { code: -32602, message: "Tool update_book not found" },
+      expect(refused.json.result).toEqual({
+        content: [{ type: "text", text: READ_ONLY_TEXT }],
+        isError: true,
       });
       expect(books[0].title).toBe("The Book");
       expect(host.checkpoints).toEqual([]);

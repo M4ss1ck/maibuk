@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { PluginApiError } from "@/plugin-sdk";
-import { excerptOf, libraryCall, readWindow } from "./library";
+import { excerptOf, libraryCall, READ_ONLY_TEXT, readWindow } from "./library";
 
 describe("excerptOf", () => {
   it("collapses whitespace runs and trims", () => {
@@ -102,9 +102,6 @@ describe("readWindow", () => {
 });
 
 describe("libraryCall", () => {
-  const READ_ONLY_TEXT =
-    "The author made this Plugin read-only, so it cannot change the Library; use the read tools.";
-
   it("answers the read-only text when the host refuses a write as permission-denied", async () => {
     const result = await libraryCall(() => {
       throw new PluginApiError({

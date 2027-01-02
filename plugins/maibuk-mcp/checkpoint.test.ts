@@ -29,7 +29,12 @@ function initializeFrom(name: string, id: unknown = 1) {
 }
 
 function toolsCall(name: string, args: unknown, id: unknown = 2) {
-  return { jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } };
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "call_tool", arguments: { name, input: args } },
+  };
 }
 
 function modernToolsCall(tool: string, args: unknown, name: string, id: unknown = 2) {
@@ -42,7 +47,7 @@ function modernToolsCall(tool: string, args: unknown, name: string, id: unknown 
     jsonrpc: "2.0",
     id,
     method: "tools/call",
-    params: { name: tool, arguments: args, ...params },
+    params: { name: "call_tool", arguments: { name: tool, input: args }, ...params },
   };
 }
 
@@ -55,8 +60,8 @@ function discoverFrom(name: string, id: unknown = 1) {
   return { jsonrpc: "2.0", id, method: "server/discover", params };
 }
 
-function modernCallHeaders(tool: string): Record<string, string> {
-  return { ...modernHeaders("tools/call"), "mcp-name": tool };
+function modernCallHeaders(): Record<string, string> {
+  return { ...modernHeaders("tools/call"), "mcp-name": "call_tool" };
 }
 
 function textOf(answer: McpAnswer): string {
@@ -422,7 +427,7 @@ describe("write checkpoints", () => {
         host,
         key,
         modernToolsCall("edit_chapter", { chapter: "chapteralpha", append: "More." }, "Codex", 2),
-        modernCallHeaders("edit_chapter")
+        modernCallHeaders()
       );
       expect(isError(answer)).toBe(false);
       expect(host.checkpoints).toEqual([
