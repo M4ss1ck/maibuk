@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.1] - 2027-01-02
+
+### Added
+- Plugin API: A Plugin can now declare tools that other Plugins can list, describe and call
+
+### Changed
+- White text on primary and destructive buttons now stays readable in light and dark themes
+- The default accent is a deeper blue, and a saved old default updates to it once
+- Links, icons and the logo now use their own accent colors so they read clearly
+- Book Status and export format now show clearly which option is selected
+- MCP Server Plugin: Three tools replace eighteen and can list, describe and call any tool, including tools from other Plugins
+
+### Fixed
+- Spaces at the end of a paragraph are kept after reloading
+- Backspace no longer causes an error just before a Scene Break
+- Creating a Note from the empty Notes page now works
+- Restoring a backup now keeps text that contains a null character
+
 ## [0.35.0] - 2026-12-31
 
 ### Added

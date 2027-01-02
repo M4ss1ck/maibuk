@@ -5,6 +5,24 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue el [Versionado Semántico](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.1] - 2027-01-02
+
+### Added
+- API de Plugin: Un Plugin ahora puede declarar herramientas que otros Plugins pueden listar, describir y llamar
+
+### Changed
+- El texto blanco en los botones primarios y destructivos ahora sigue siendo legible en temas claros y oscuros
+- El color de acento predeterminado es un azul más profundo, y un antiguo valor predeterminado guardado se actualiza a este una vez
+- Los enlaces, iconos y el logotipo ahora usan sus propios colores de acento para que se lean con claridad
+- El estado del libro y el formato de exportación ahora muestran claramente qué opción está seleccionada
+- Plugin MCP Server: Tres herramientas reemplazan a dieciocho y pueden listar, describir y llamar a cualquier herramienta, incluidas las herramientas de otros Plugins
+
+### Fixed
+- Los espacios al final de un párrafo se conservan después de recargar
+- Retroceso ya no provoca un error justo antes de un salto de escena
+- Crear una nota desde la página de notas vacía ahora funciona
+- Restaurar una copia de seguridad ahora conserva el texto que contiene un carácter nulo
+
 ## [0.35.0] - 2026-12-31
 
 ### Added
