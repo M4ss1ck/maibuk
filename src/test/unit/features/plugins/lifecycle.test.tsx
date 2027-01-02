@@ -15,6 +15,7 @@ import {
 import { PLUGIN_API_VERSION } from "@/features/plugins/api-table";
 import {
   getPluginSidebarEntries,
+  getPluginTools,
   type PluginSidebarEntryDef,
 } from "@/features/plugins/contributions-registry";
 import { registerPluginContributions } from "@/features/plugins/contributions";
@@ -2788,6 +2789,33 @@ describe("Plugin lifecycle: Plugin Tools change events", () => {
     unregister();
     await advance(0);
     expect(toolChanges()).toHaveLength(2);
+  });
+
+  it("offers the new tools when a loaded Plugin is installed again with a changed manifest", async () => {
+    const withTool = (writes: boolean) =>
+      makePlugin("beta", {
+        platforms: ["desktop", "web"],
+        contributes: { tools: [{ ...TOOL, writes }] },
+      });
+    const h = await createHarness({
+      approved: [
+        makePlugin("alpha", { permissions: { required: ["plugin-tools"], optional: [] } }),
+        withTool(false),
+      ],
+      granted: ["plugin-tools"],
+    });
+    await launchAll(h);
+    const events = captureToolEvents(h, "alpha");
+    await advance(0);
+    const betaTools = () => getPluginTools().filter((tool) => tool.pluginId === "beta");
+    expect(betaTools().map((tool) => tool.writes)).toEqual([false]);
+
+    (h.directory.readFolder as ReturnType<typeof vi.fn>).mockResolvedValue(withTool(true));
+    await h.lifecycle.install("beta", "enable");
+    await advance(0);
+
+    expect(betaTools().map((tool) => tool.writes)).toEqual([true]);
+    expect(events).toContain("tools.changed");
   });
 
   it("stays silent when contributions change but the tool list does not", async () => {

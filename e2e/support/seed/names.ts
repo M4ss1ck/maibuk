@@ -132,3 +132,10 @@ export const PERF_SIZES = {
   taggedNotes: 2000,
   manyChapters: 100,
 } as const;
+
+export const READER_DOCUMENT_TITLE = "Harbor Notes";
+export const READER_HIGHLIGHT_NOTE = "Ask the keeper what the lamp was for.";
+export const READER_HIGHLIGHT_PASSAGES = [
+  "The harbor was calm before the keeper lit the lamp.",
+  "We left the harbor late with nothing but the tide.",
+] as const;

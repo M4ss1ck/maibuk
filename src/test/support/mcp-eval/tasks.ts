@@ -1,4 +1,4 @@
-export const FIXED_COST = 322;
+export const FIXED_COST = 319;
 
 const LIST_COST = 300;
 

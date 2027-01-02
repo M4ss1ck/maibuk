@@ -15,13 +15,6 @@ export const EXCLUSIONS: Exclusion[] = [
     owner: "none: nothing to test",
   },
   {
-    kind: "term",
-    items: ["Plugin Tool"],
-    reason:
-      "Decided, not built (ADR 0098); the change that builds it replaces this entry with a row",
-    owner: "none yet: nothing to test",
-  },
-  {
     kind: "shortcut",
     items: ["global.toggleAlwaysOnTop"],
     reason: "Tauri-only window behavior; the web build has no always-on-top",
@@ -4430,6 +4423,22 @@ export const ROWS: MatrixRow[] = [
     routes: ["/settings", "/plugin/:pluginId/:pageId", "/book/:bookId"],
     fixture: "oneBookThreeChapters",
     tags: ["chromium-only"],
+    status: "accepted",
+  },
+  {
+    id: "plugins-plugin-tools",
+    area: "plugins",
+    workflow:
+      "Plugin Tools: an Agent that connects to the MCP Server with the Key, initializes, and lists the tools sees Reader's readHighlights and listDocuments beside the Library tools, with owner Reader and its one-line summary; get_tool shows its description and input schema; a listDocuments call finds the Document on Reader's Shelf, and a readHighlights call for that Document answers with both Highlight passages and the author's note, while Reader is not running, so the Plugin starts only for the call; the MCP Activity log lists plugin.maibuk-reader.readHighlights with Result OK beside the Agent's name; then the author turns off the MCP Server's optional Use other Plugins' tools Permission in Settings by keyboard, and the server keeps running: list_books still answers, and list_tools no longer lists Reader's tools and says the author has not allowed other Plugins' tools; asserts: the Plugin Tool ids in list_tools and get_tool, the Highlight passages and note in the answer, the Activity row and its OK Result, the Permission's checkbox state, the Library answer after the Permission is off, and the tool list without Reader's tools; persists: yes (the Highlights and the Shelf are Reader's Plugin storage; the Permission is device-local approval)",
+    edges: [
+      "An outside Agent lists Reader's tools and reads its Highlights and note while Reader is not running",
+      "Turning off the optional Use other Plugins' tools Permission keeps the MCP Server running and hides Reader's tools",
+    ],
+    terms: ["Plugin", "Plugin Tool", "Plugin Permission", "Plugin Endpoint"],
+    shortcuts: [],
+    routes: ["/settings", "/plugin/:pluginId/:pageId"],
+    fixture: "readerHighlights",
+    tags: ["sandbox"],
     status: "accepted",
   },
   {

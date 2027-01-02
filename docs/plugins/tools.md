@@ -86,7 +86,7 @@ When a caller asks for a tool, the host does these steps in order:
 
 1. It finds the tool by its full id. An unknown id is refused.
 2. It checks the input against the tool's schema. A mismatch is refused before your Plugin runs, so your handler never sees bad input.
-3. It starts your Plugin if the Plugin is not running. The start counts toward the 30 seconds.
+3. It starts your Plugin if the Plugin is not running. The start counts toward the 25 seconds.
 4. It sends the call to your Plugin, which runs the handler with your Plugin's own Plugin Permissions.
 5. It takes the answer, which must be text of at most 50,000 characters.
 
@@ -104,7 +104,7 @@ The caller gets a `PluginApiError` with one of these codes:
 | The handler throws | `internal-error` | `<Plugin name> could not run <full id>: <the error message>` |
 | The answer is not text | `internal-error` | `... it did not answer with text` |
 | The answer is over 50,000 characters | `internal-error` | `... its answer has <n> characters, over the limit of 50000` |
-| No answer within 30 seconds, start included | `internal-error` | `... it did not answer within 30 seconds` |
+| No answer within 25 seconds, start included | `internal-error` | `... it did not answer within 25 seconds` |
 | The Plugin cannot start | `internal-error` | `... it could not start` |
 | Your handler reports the Library is unavailable | `library-unavailable` | passed through |
 

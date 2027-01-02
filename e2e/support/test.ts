@@ -21,7 +21,7 @@ interface Options {
   plugins: Iterable<PluginSeed | PluginSeedEntry>;
   unapprovedPlugins: PluginSeed[];
   pluginApprovals: PluginApprovalSeed[];
-  builtInPlugins: BuiltInPluginSeed[];
+  builtInPlugins: Iterable<BuiltInPluginSeed>;
   usesPluginDirectory: boolean;
   persistentContext: boolean;
   macPlatform: boolean;

@@ -143,7 +143,7 @@ export function readerTools(
       );
     }
     throw new Error(
-      `No Document matches "${value}". Call listDocuments to find its id; a prefix needs 8 or more characters.`
+      `No Document matches "${value}". Call plugin.maibuk-reader.listDocuments to find its id; a prefix needs 8 or more characters.`
     );
   }
 

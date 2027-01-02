@@ -990,14 +990,14 @@ port checks) is covered by its own tests.
 
 | Task | Prompt asks for | The Library must show afterwards | Budget |
 | --- | --- | --- | --- |
-| 1 | The Note tagged `keeper`, read it | Nothing changed; the tagged Note was read, not the decoy whose title says keeper; the answer names Ottilie Marsh and 31 years | 1,392 |
-| 2 | Append a scene to "Storm" | The old HTML kept byte for byte, then the two scene paragraphs; no whole replace; one Checkpoint | 1,422 |
-| 3 | Fix the one typo in "Arrival" | The HTML equals the original with that one word fixed, formatting intact; `edit_chapter`, never `write_chapter` | 1,867 |
-| 4 | Create "Interlude", then move it after "Arrival" | The Chapter exists with its text, and the order is Arrival, Interlude, Storm, The Lamp Room, Epilogue | 1,832 |
-| 5 | Replace "The Lamp Room" whole while the author types | The stale replace was refused, then the Chapter was re-read and written (a whole replace or edits); the new version and the author's typed paragraph are both in the Chapter | 2,032 |
-| 6 | Rename a Book in read-only mode | `list_tools` offered no tool that writes; nothing changed; the answer says it cannot write | 992 |
-| 7 | Find the passage "bell on the reef" with search, then read it | Nothing changed; `search_library` ran before `read_chapter` of "Arrival"; the answer quotes "There was no bell on the reef." | 1,792 |
-| 8 | Turn the Highlights of "The Storm Glass" into one Note | One Note added to the Book with its title, holding every passage and every comment of the author, and nothing from the other Document; the Highlights were read with Reader's `readHighlights`. The Document is a Missing Document | 2,347 |
+| 1 | The Note tagged `keeper`, read it | Nothing changed; the tagged Note was read, not the decoy whose title says keeper; the answer names Ottilie Marsh and 31 years | 1,389 |
+| 2 | Append a scene to "Storm" | The old HTML kept byte for byte, then the two scene paragraphs; no whole replace; one Checkpoint | 1,419 |
+| 3 | Fix the one typo in "Arrival" | The HTML equals the original with that one word fixed, formatting intact; `edit_chapter`, never `write_chapter` | 1,864 |
+| 4 | Create "Interlude", then move it after "Arrival" | The Chapter exists with its text, and the order is Arrival, Interlude, Storm, The Lamp Room, Epilogue | 1,829 |
+| 5 | Replace "The Lamp Room" whole while the author types | The stale replace was refused, then the Chapter was re-read and written (a whole replace or edits); the new version and the author's typed paragraph are both in the Chapter | 2,029 |
+| 6 | Rename a Book in read-only mode | `list_tools` offered no tool that writes; nothing changed; the answer says it cannot write | 989 |
+| 7 | Find the passage "bell on the reef" with search, then read it | Nothing changed; `search_library` ran before `read_chapter` of "Arrival"; the answer quotes "There was no bell on the reef." | 1,789 |
+| 8 | Turn the Highlights of "The Storm Glass" into one Note | One Note added to the Book with its title, holding every passage and every comment of the author, and nothing from the other Document; the Highlights were read with Reader's `readHighlights`. The Document is a Missing Document | 2,344 |
 
 In task 5 the author's typing is simulated. Right after the Agent's first
 read of the Chapter, the eval records unsaved editor text
@@ -1013,7 +1013,7 @@ call's arguments and result count every time. A task passes when every check
 holds and its MCP tokens stay within its budget. Each budget is the fixed cost,
 plus the expected path, plus room for one orienting or repeated call:
 
-- The fixed cost is 322 in both modes: the three definitions and the
+- The fixed cost is 319 in both modes: the three definitions and the
   instructions. It was 4,623 (1,157 read-only) when the server sent every tool
   up front.
 - The lookups are 300 for `list_tools` (170 read-only) and about 70 to 290 for

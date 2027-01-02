@@ -2473,7 +2473,7 @@ Output:
 
 ### `tools.call`
 
-Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included.
+Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 25 seconds, its start included.
 
 - Plugin Permission: `plugin-tools`
 - Effect: write

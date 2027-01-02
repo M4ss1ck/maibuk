@@ -33,6 +33,10 @@ interface ListedTool {
 
 class InputMismatch extends Error {}
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function textResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }] };
 }
@@ -191,16 +195,17 @@ export function buildMcpServer(
           : available.filter((tool) =>
               [tool.owner, tool.ownerId].some((name) => name.toLowerCase() === wanted)
             );
-      if (listed.length === 0) {
-        const owners = [...new Set(available.map((tool) => tool.owner))].join(", ");
-        return errorResult(`No owner is named ${JSON.stringify(owner)}. Owners: ${owners}.`);
-      }
       const notes = [
         ...(canWrite ? [] : ["Read-only: the author turned off every tool that writes."]),
         ...(fromPlugins === null
           ? ["The author has not allowed the MCP Server to use other Plugins' tools."]
           : []),
       ];
+      if (listed.length === 0) {
+        const owners = [...new Set(available.map((tool) => tool.owner))].join(", ");
+        const unknownOwner = `No owner is named ${JSON.stringify(owner)}. Owners: ${owners}.`;
+        return errorResult([unknownOwner, ...notes].join("\n"));
+      }
       return textResult([formatList(listed), ...notes].join("\n"));
     }
   );
@@ -232,20 +237,30 @@ export function buildMcpServer(
     "call_tool",
     {
       description: "Run one tool with the input its schema asks for.",
-      inputSchema: z.object({ name: z.string(), input: z.looseObject({}).optional() }),
+      inputSchema: z
+        .looseObject({ name: z.string(), input: z.unknown().meta({ type: "object" }).optional() })
+        .meta({ additionalProperties: false }),
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    async ({ name, input = {} }) => {
+    async ({ name, input = {}, ...misplaced }) => {
       const tool = (await findTools([name])).get(name);
       if (tool === undefined) return errorResult(unknownTool(name));
       if (tool.writes && !canWrite) return readOnlyResult();
+      const stray = Object.keys(misplaced);
+      if (stray.length > 0) {
+        return inputRefusal(tool, `${stray.join(", ")} must go inside input, not beside name`);
+      }
+      if (!isRecord(input)) return inputRefusal(tool, "input must be an object");
       const item = tool.itemOf(input);
       try {
         const result = await tool.run(input);
         record({ tool: name, item, result: result.isError === true ? "error" : "ok" });
         return result;
       } catch (error) {
-        if (error instanceof InputMismatch) return inputRefusal(tool, error.message);
+        if (error instanceof InputMismatch) {
+          if (!(await findTools([name])).has(name)) return errorResult(unknownTool(name));
+          return inputRefusal(tool, error.message);
+        }
         record({ tool: name, item, result: "error" });
         throw error;
       }

@@ -1402,7 +1402,7 @@ export const PLUGIN_API_TABLE = [
   defineApiRow({
     id: "tools.call",
     description:
-      "Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included.",
+      "Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 25 seconds, its start included.",
     input: z.strictObject({
       id: z.string().min(1).max(256).describe("A full id from tools.list."),
       input: z.record(z.string(), z.unknown()),

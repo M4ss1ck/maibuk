@@ -330,7 +330,8 @@ export function buildPluginManifestJsonSchema(): Record<string, unknown> {
 function applyUnknownKeyRule(node: unknown): Record<string, unknown> {
   const object = node as Record<string, unknown>;
   for (const [key, value] of Object.entries(object)) {
-    if (key === "additionalProperties" && isPlainEmptyObject(value)) {
+    const isRecord = object.propertyNames !== undefined;
+    if (key === "additionalProperties" && isPlainEmptyObject(value) && !isRecord) {
       object.additionalProperties = false;
       const patterns = object.patternProperties as Record<string, unknown> | undefined;
       object.patternProperties = { "^x-": {}, ...patterns };

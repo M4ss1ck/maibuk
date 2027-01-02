@@ -118,6 +118,7 @@ async function agent(permissions: readonly PluginPermissionId[] = ALL) {
     key,
     garden,
     rpc,
+    use,
     list: (owner?: string) => use("list_tools", owner === undefined ? {} : { owner }),
     get: (...names: string[]) => use("get_tool", { names }),
     call: (name: string, input?: Record<string, unknown>) =>
@@ -240,6 +241,7 @@ describe("list_tools", () => {
     expect(text).toContain("- write_note*");
     expect(text).not.toContain("garden");
     expect(text).toContain("has not allowed the MCP Server to use other Plugins' tools");
+    expect((await list("garden")).text).toContain("has not allowed the MCP Server");
     expect((await get(LIST_BEDS)).isError).toBe(true);
     expect((await call(LIST_BEDS)).isError).toBe(true);
     expect(garden.plugin.start).not.toHaveBeenCalled();
@@ -330,6 +332,38 @@ describe("call_tool", () => {
     }
   );
 
+  it.each([
+    ["a JSON string", { name: LIST_BEDS, input: '{"season":"spring"}' }, "must be an object"],
+    ["null", { name: LIST_BEDS, input: null }, "must be an object"],
+    ["a list", { name: LIST_BEDS, input: [] }, "must be an object"],
+    ["fields beside name", { name: LIST_BEDS, season: "spring" }, "season must go inside input"],
+  ])("answers input sent as %s with the reason and the schema", async (_case, args, reason) => {
+    const { use, garden } = await agent();
+    const { text, isError } = await use("call_tool", args);
+    expect(isError).toBe(true);
+    expect(text).toContain(reason);
+    expect(text).toContain('"enum":["spring","autumn"]');
+    expect(garden.plugin.start).not.toHaveBeenCalled();
+  });
+
+  it("points to the list when the Plugin is turned off while its tool is being called", async () => {
+    const { call, host, garden } = await agent();
+    host.connectPlugins([
+      {
+        ...garden.plugin,
+        get manifest() {
+          queueMicrotask(() => host.connectPlugins([]));
+          return garden.plugin.manifest;
+        },
+      },
+    ]);
+    const { text, isError } = await call(LIST_BEDS);
+    expect(isError).toBe(true);
+    expect(text).toContain("call list_tools");
+    expect(text).not.toContain("input schema");
+    expect(garden.ran).toEqual([]);
+  });
+
   it("does not record looking at tools or a name that does not exist", async () => {
     const { list, get, call } = await agent();
     const before = activityEntries().length;
@@ -369,8 +403,8 @@ describe("call_tool", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const stuck = call(LIST_BEDS);
     await vi.waitFor(() => expect(garden.ran).toHaveLength(2));
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect((await stuck).text).toContain("within 30 seconds");
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect((await stuck).text).toContain("within 25 seconds");
   });
 });
 

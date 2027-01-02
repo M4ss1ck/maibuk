@@ -692,11 +692,8 @@
                 "propertyNames": {
                   "type": "string"
                 },
-                "additionalProperties": false,
-                "description": "A JSON Schema of type \"object\". Maibuk checks a call against it before the Plugin runs.",
-                "patternProperties": {
-                  "^x-": {}
-                }
+                "additionalProperties": {},
+                "description": "A JSON Schema of type \"object\". Maibuk checks a call against it before the Plugin runs."
               },
               "writes": {
                 "type": "boolean",

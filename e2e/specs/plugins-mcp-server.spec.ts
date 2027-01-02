@@ -36,6 +36,7 @@ const REQUIRED_LABELS = [
   "Use the clipboard · Required to enable this Plugin",
 ] as const;
 const WRITE_LABEL = "Change your Library · Optional";
+const PLUGIN_TOOLS_LABEL = "Use other Plugins' tools · Optional";
 
 async function openPermissions(page: Page): Promise<void> {
   const trigger = page.getByRole("button", { name: /Plugin permissions/ });
@@ -74,6 +75,9 @@ test.describe("MCP Server page @wf:plugins-mcp-server @chromium-only", () => {
     const writeGrant = page.getByRole("checkbox", { name: WRITE_LABEL, exact: true });
     await expect(writeGrant).toBeChecked();
     await expect(writeGrant).toBeEnabled();
+    const toolsGrant = page.getByRole("checkbox", { name: PLUGIN_TOOLS_LABEL, exact: true });
+    await expect(toolsGrant).toBeChecked();
+    await expect(toolsGrant).toBeEnabled();
 
     await openMcpPage(page);
     await expect(

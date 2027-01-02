@@ -284,7 +284,7 @@ export const TUTORIAL_OUT_OF_SCOPE_TERMS: Readonly<Record<string, string>> = {
   "Plugin Item":
     "decided, not built (ADR 0090); it is a row inside a Plugin's own page, and the Tutorial Library has no Plugin to point at",
   "Plugin Tool":
-    "decided, not built (ADR 0098); a manifest declaration one Plugin makes for others, and the Tutorial Library has no Plugin to point at",
+    "a manifest declaration one Plugin makes for others to call (ADR 0098), and the Tutorial Library has no Plugin to point at",
   "Plugin Item Kind":
     "decided, not built (ADR 0090); a manifest declaration of a Plugin, and the Tutorial Library has no Plugin to point at",
   Pane: "a keyboard concept: F6 and the arrow keys move between Panes, and a Tutorial run keeps the app inert, so no step can show focus travelling",

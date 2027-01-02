@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestHost } from "@/features/plugins/test-kit";
 import { PLUGIN_TOOL_MAX_TEXT, PLUGIN_TOOL_TIMEOUT_MS } from "@/features/plugins/tools";
@@ -179,7 +181,7 @@ describe("Plugin Tools through the broker", () => {
   it.each([
     ["never starts", true],
     ["never answers", false],
-  ])("gives up after 30 seconds on a Plugin that %s", async (_name, stuckStart) => {
+  ])("gives up after 25 seconds on a Plugin that %s", async (_name, stuckStart) => {
     const { host, client } = caller();
     const fixture = owner(() => new Promise<string>(() => {}));
     host.connectPlugins([
@@ -192,7 +194,7 @@ describe("Plugin Tools through the broker", () => {
     const call = client.tools.call({ id: ECHO, input: { word: "a" } });
     const refused = expect(call).rejects.toMatchObject({
       code: "internal-error",
-      message: expect.stringContaining("within 30 seconds"),
+      message: expect.stringContaining("within 25 seconds"),
     });
     await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
     await vi.advanceTimersByTimeAsync(PLUGIN_TOOL_TIMEOUT_MS);
@@ -222,5 +224,13 @@ describe("Plugin Tools through the broker", () => {
 
     expect(await host.callTool("echo", { word: "reef" })).toBe("REEF");
     await expect(host.callTool("echo")).rejects.toMatchObject({ code: "invalid-params" });
+  });
+});
+
+describe("PLUGIN_TOOL_TIMEOUT_MS", () => {
+  it("ends before the Plugin Endpoint gives up, so an Agent gets the tool's own error", () => {
+    const endpoint = readFileSync(join(process.cwd(), "src-tauri/src/plugins/endpoint.rs"), "utf8");
+    const seconds = /ANSWER_TIMEOUT: Duration = Duration::from_secs\((\d+)\)/.exec(endpoint)?.[1];
+    expect(Number(seconds) * 1_000 - PLUGIN_TOOL_TIMEOUT_MS).toBeGreaterThanOrEqual(5_000);
   });
 });

@@ -1424,7 +1424,7 @@ export interface PluginApiMethods {
       writes: boolean;
     }[];
   };
-  /** Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included. */
+  /** Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 25 seconds, its start included. */
   "tools.call": {
     input: {
       /** A full id from tools.list. */
@@ -1740,7 +1740,7 @@ export interface PluginApi {
   tools: {
     /** Lists the Plugin Tools of every enabled Plugin that runs on this platform, as their manifests declare them. It starts no Plugin. */
     list(params?: PluginApiMethods["tools.list"]["input"]): Promise<PluginApiMethods["tools.list"]["output"]>;
-    /** Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 30 seconds, its start included. */
+    /** Runs a Plugin Tool and returns its text. Maibuk checks the input against the tool's schema and refuses a mismatch with invalid-params before the Plugin runs, then starts the Plugin if it is not running. The tool runs with its own Plugin's Permissions. A call ends with internal-error when the Plugin fails, answers more than 50,000 characters, or takes more than 25 seconds, its start included. */
     call(params: PluginApiMethods["tools.call"]["input"]): Promise<PluginApiMethods["tools.call"]["output"]>;
   };
 }

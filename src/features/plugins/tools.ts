@@ -9,7 +9,7 @@ import type {
 } from "@/features/plugins/types";
 import { PLUGIN_TOOL_CALL_REQUEST, PluginApiError } from "@/plugin-sdk/protocol";
 
-export const PLUGIN_TOOL_TIMEOUT_MS = 30_000;
+export const PLUGIN_TOOL_TIMEOUT_MS = 25_000;
 
 export const PLUGIN_TOOL_MAX_TEXT = 50_000;
 

@@ -350,7 +350,7 @@ export async function prepareDevice(
     plugins?: Iterable<PluginSeed | PluginSeedEntry>;
     unapprovedPlugins?: PluginSeed[];
     pluginApprovals?: PluginApprovalSeed[];
-    builtInPlugins?: BuiltInPluginSeed[];
+    builtInPlugins?: Iterable<BuiltInPluginSeed>;
   }
 ): Promise<void> {
   const bytes =
@@ -363,7 +363,8 @@ export async function prepareDevice(
   const byId = new Map(seeds.map((seed) => [seed.name, seed]));
   const custom = new Map(pluginApprovals.map((approval) => [approval.pluginId, approval]));
   const unapproved = new Set<string>(unapprovedPlugins);
-  const builtInIds = new Set(builtInPlugins.map((entry) => entry.id as string));
+  const builtInList = [...builtInPlugins];
+  const builtInIds = new Set(builtInList.map((entry) => entry.id as string));
 
   const approvals: PluginApproval[] = [];
   for (const seed of seeds) {
@@ -391,7 +392,7 @@ export async function prepareDevice(
   }
   const serialized = serializePluginApprovals(approvals);
 
-  const builtIns = builtInPlugins.map((entry) => {
+  const builtIns = builtInList.map((entry) => {
     const seed = byId.get(entry.id);
     if (seed === undefined) {
       throw new Error(`built-in "${entry.id}" names no seeded Plugin folder`);

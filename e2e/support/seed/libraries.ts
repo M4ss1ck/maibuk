@@ -13,6 +13,7 @@ import {
 } from "@/features/covers/scene/defaults";
 import type { CoverScene } from "@/features/covers/scene/schema";
 import { setPluginStorageValue } from "@/features/plugins/storage";
+import { highlightsKey, SHELF_KEY } from "../../../plugins/maibuk-reader/shelf";
 import { backupsPresent } from "./backups-present";
 import {
   SEED_BOOK,
@@ -27,6 +28,9 @@ import {
   OUTLINE_HEADINGS,
   PALETTE_CANVAS,
   PORTUGUESE_BOOK,
+  READER_DOCUMENT_TITLE,
+  READER_HIGHLIGHT_NOTE,
+  READER_HIGHLIGHT_PASSAGES,
   SVG_COVER_LAYERS,
   TIGHT_FIXED_COVER,
 } from "./names";
@@ -467,6 +471,48 @@ async function pluginData(): Promise<void> {
   await setPluginStorageValue("tracer", "scratch", { text: "x".repeat(1024) });
 }
 
+async function readerHighlights(): Promise<void> {
+  await oneBookThreeChapters();
+  const id = "harbor-notes-document";
+  await setPluginStorageValue("maibuk-reader", SHELF_KEY, [
+    {
+      id,
+      grant: "harbor-notes-grant",
+      fingerprint: "harbor-notes-fingerprint",
+      title: READER_DOCUMENT_TITLE,
+      author: "Ada Keeper",
+      format: "epub",
+      lastReadAt: 1_700_000_000_000,
+      addedAt: 1_700_000_000_000,
+      progress: null,
+    },
+  ]);
+  await setPluginStorageValue("maibuk-reader", highlightsKey(id), [
+    {
+      id: "highlight-calm",
+      section: 0,
+      start: 0,
+      end: READER_HIGHLIGHT_PASSAGES[0].length,
+      color: "yellow",
+      note: "",
+      text: READER_HIGHLIGHT_PASSAGES[0],
+      where: "Chapter 1",
+      createdAt: 1_700_000_000_000,
+    },
+    {
+      id: "highlight-tide",
+      section: 1,
+      start: 0,
+      end: READER_HIGHLIGHT_PASSAGES[1].length,
+      color: "green",
+      note: READER_HIGHLIGHT_NOTE,
+      text: READER_HIGHLIGHT_PASSAGES[1],
+      where: "Chapter 2",
+      createdAt: 1_700_000_100_000,
+    },
+  ]);
+}
+
 async function echoesBook(): Promise<void> {
   const book = await createBookRow({ ...SEED_BOOK }, "local");
   let words = 0;
@@ -743,6 +789,7 @@ export const SEED_LIBRARIES = {
   backupsPresent,
   metricsHistory,
   pluginData,
+  readerHighlights,
   ...PERF_SEED_LIBRARIES,
 } satisfies Record<string, () => Promise<void>>;
 

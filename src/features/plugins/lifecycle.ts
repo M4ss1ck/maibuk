@@ -962,7 +962,21 @@ export function createPluginLifecycle(options: PluginLifecycleOptions = {}): Plu
         }
         entries.set(pluginId, entry);
       } else {
+        const previous = entry.installed.manifest;
         entry.installed = installed;
+        if (JSON.stringify(previous) !== JSON.stringify(installed.manifest)) {
+          entry.unregisterContributions?.();
+          entry.unregisterContributions = null;
+          try {
+            entry.unregisterContributions = registerPluginContributions({
+              manifest: installed.manifest,
+              folder,
+            });
+          } catch (error) {
+            console.error(`Plugin ${pluginId} contributions failed to register`, error);
+            return { ok: false, refusal: { code: "module-refused", problems: [] } };
+          }
+        }
         entry.limitStopped = false;
         if (entry.state.status === "stopped" && entry.state.refusal !== null) {
           entry.state = { status: "stopped", reason: null, refusal: null };

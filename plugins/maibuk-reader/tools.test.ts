@@ -282,7 +282,7 @@ describe("Reader Plugin Tools", () => {
     const { host } = startTools(seededStorage());
     try {
       await expect(host.callTool("readBookmarks", { document: "zzzzzzzzzz" })).rejects.toThrow(
-        'No Document matches "zzzzzzzzzz". Call listDocuments'
+        'No Document matches "zzzzzzzzzz". Call plugin.maibuk-reader.listDocuments'
       );
     } finally {
       await host.stop();

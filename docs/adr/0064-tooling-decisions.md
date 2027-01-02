@@ -1291,3 +1291,15 @@ Governs: `e2e/run-steps.mjs`, `src/features/update/e2e-seam.ts`
 `fetchTinyAsrWasm` in `scripts/fetch-dictation-runtime.mjs` downloads the relaxed SIMD and plain builds from the same library commit `src-tauri/Cargo.toml` pins, into git-ignored `vendor/tinyasr/wasm`, and rejects any other sha256. The two pins move together, or web and desktop run different recognizers. crates.io 0.1.0 predates the change to Apache-2.0, so neither pin may use it (#1553).
 
 Governs: `scripts/fetch-dictation-runtime.mjs`, `src-tauri/Cargo.toml`
+
+### builtInPlugins takes an Iterable, so a spec with two Built-in Plugins passes a Set
+
+Playwright reads a two-item array whose second item is an object as `[value, options]`, so `builtInPlugins: [{ id: a }, { id: b }]` in `test.use` silently keeps only the first Built-in. The option is typed `Iterable<BuiltInPluginSeed>` in `e2e/support/test.ts`, as `plugins` is, and a spec that seeds two passes a `Set`.
+
+Governs: `e2e/support/test.ts`, `e2e/support/storage.ts`, `e2e/specs/plugins-plugin-tools.spec.ts`
+
+### The Plugin Tools spec opens the MCP Server page by URL
+
+The palette warm-starts Reader (`warmStart: "intent"`), so opening the page by its Command would start Reader before the Agent's first request and the spec could not show that the call itself starts it.
+
+Governs: `e2e/specs/plugins-plugin-tools.spec.ts`
