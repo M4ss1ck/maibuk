@@ -22,15 +22,45 @@ describe("Reader manifest", () => {
     expect(parsed.platforms).toEqual(["desktop", "web", "android"]);
     expect(parsed.lifecycle).toBe("on-demand");
     expect(parsed.customUi).toBe(true);
-    expect(parsed.apiVersion).toBe("^0.1.21");
+    expect(parsed.apiVersion).toBe("^0.1.29");
   });
 
   it("declares the Documents Canvas Reference source and the API version it needs", () => {
     const parsed = manifest();
-    expect(parsed.apiVersion).toBe("^0.1.21");
+    expect(parsed.apiVersion).toBe("^0.1.29");
     expect(parsed.contributes?.canvasReferenceSources).toEqual([
       { id: "documents", label: "Documents", icon: "book-open-text", preview: "portrait" },
     ]);
+  });
+
+  it("declares three read-only Plugin Tools for outside callers", () => {
+    const tools = manifest().contributes?.tools ?? [];
+    expect(tools.map((tool) => tool.id)).toEqual([
+      "listDocuments",
+      "readHighlights",
+      "readBookmarks",
+    ]);
+    for (const tool of tools) {
+      expect(tool.writes).toBe(false);
+      expect(tool.input.additionalProperties).toBe(false);
+      expect(tool.input.type).toBe("object");
+    }
+    const [list, highlights, bookmarks] = tools;
+    expect(list.input.required).toBeUndefined();
+    expect(highlights.input.required).toEqual(["document"]);
+    expect(bookmarks.input.required).toEqual(["document"]);
+    for (const tool of [highlights, bookmarks]) {
+      expect(tool.input.properties).toMatchObject({
+        document: { type: "string", minLength: 1 },
+        cursor: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 100 },
+      });
+    }
+    expect(list.input.properties).toMatchObject({
+      query: { type: "string" },
+      cursor: { type: "string" },
+      limit: { type: "integer", minimum: 1, maximum: 100 },
+    });
   });
 
   it("requires only File Grants; Library writes and saves stay optional (#961)", () => {

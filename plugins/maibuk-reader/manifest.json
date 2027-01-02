@@ -4,8 +4,8 @@
   "name": "Reader",
   "description": "Reads PDF, EPUB, MOBI, AZW3, FB2, and CBZ files from your device beside your writing, and remembers where you were.",
   "author": "Maibuk",
-  "version": "0.3.1",
-  "apiVersion": "^0.1.21",
+  "version": "0.4.0",
+  "apiVersion": "^0.1.29",
   "entry": "index.js",
   "platforms": ["desktop", "web", "android"],
   "lifecycle": "on-demand",
@@ -302,6 +302,90 @@
     "sidebarEntries": [{ "page": "reader", "icon": "book-open-text" }],
     "canvasReferenceSources": [
       { "id": "documents", "label": "Documents", "icon": "book-open-text", "preview": "portrait" }
+    ],
+    "tools": [
+      {
+        "id": "listDocuments",
+        "summary": "List the Documents on the Shelf, with ids",
+        "description": "One line per Document: full id, title, author when known, format, progress, and Missing Document when its file is gone. The first line counts the answer and the total. When next cursor is shown, pass it back as cursor to read more.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Matches the title or author, ignoring case."
+            },
+            "cursor": {
+              "type": "string",
+              "description": "The next cursor from an earlier answer."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Lines per answer, 1 to 100. Default 50."
+            }
+          },
+          "additionalProperties": false
+        },
+        "writes": false
+      },
+      {
+        "id": "readHighlights",
+        "summary": "Read a Document's Highlights with the author's notes",
+        "description": "One block per Highlight: the quoted text, color, where it is, and the author's note when there is one. The document takes a full id or an unambiguous prefix of 8 or more characters from listDocuments. The first line counts the answer and the total. When next cursor is shown, pass it back as cursor to read more.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "document": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A Document id or an unambiguous prefix of 8 or more characters from listDocuments."
+            },
+            "cursor": {
+              "type": "string",
+              "description": "The next cursor from an earlier answer."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Blocks per answer, 1 to 100. Default 50."
+            }
+          },
+          "required": ["document"],
+          "additionalProperties": false
+        },
+        "writes": false
+      },
+      {
+        "id": "readBookmarks",
+        "summary": "Read a Document's Bookmarks",
+        "description": "One block per Bookmark: where it is, its text when it has any, and the date it was made. The document takes a full id or an unambiguous prefix of 8 or more characters from listDocuments. The first line counts the answer and the total. When next cursor is shown, pass it back as cursor to read more.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "document": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A Document id or an unambiguous prefix of 8 or more characters from listDocuments."
+            },
+            "cursor": {
+              "type": "string",
+              "description": "The next cursor from an earlier answer."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Blocks per answer, 1 to 100. Default 50."
+            }
+          },
+          "required": ["document"],
+          "additionalProperties": false
+        },
+        "writes": false
+      }
     ]
   }
 }

@@ -9,6 +9,7 @@ import {
   type PluginClient,
   type PluginFrame,
   canvasReferenceRequests,
+  toolRequests,
 } from "@/plugin-sdk";
 import type { FrameCommandId } from "./frame-protocol";
 import { format, translate } from "./i18n";
@@ -17,6 +18,7 @@ import { createShelfService, type ShelfService } from "./library";
 import { frameImportState } from "./frame-shelf";
 import { createReaderSession, type ReaderSession } from "./session";
 import { SHELF_KEY, SUPPORTED_EXTENSIONS, type ShelfEntry, parseShelf, sortShelf } from "./shelf";
+import { readerTools } from "./tools";
 
 export const SHELF_PAGE_ID = "reader";
 
@@ -294,8 +296,11 @@ export function startReader(client: PluginClient, serve: ReaderServe): void {
 
   serve(client, {
     pages: {},
-    onHostRequest: canvasReferenceRequests({ documents: documentSource }, (method, params) =>
-      handleHostRequest(client, library, importer, runtime, method, params)
+    onHostRequest: toolRequests(
+      readerTools(client),
+      canvasReferenceRequests({ documents: documentSource }, (method, params) =>
+        handleHostRequest(client, library, importer, runtime, method, params)
+      )
     ),
   });
 }
