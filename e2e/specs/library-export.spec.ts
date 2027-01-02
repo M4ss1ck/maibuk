@@ -114,6 +114,7 @@ test.describe("Book export @wf:export-book-pdf", () => {
     await tabTo(page, dialog.getByRole("button", { name: "PDF", exact: true }), { max: 6 });
     await page.keyboard.press("Enter");
     await expect(dialog.getByRole("switch", { name: "Include page numbers" })).toBeVisible();
+    await capture(page, "button-contrast-export-pdf");
     await expectTabContained(page, dialog);
 
     await page.keyboard.press("Escape");
